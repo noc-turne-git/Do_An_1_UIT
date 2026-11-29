@@ -3,15 +3,17 @@ import asyncio
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.api.auth import get_current_user_id
 from app.db.session import get_session
-from shared.contracts import TripRequest, AnswerHistory
+from shared.contracts import TripRequest, AnswerHistory, Itinerary
+from app.db.models import PlaceRecord
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.services.persistence import WorkflowPersistence
 from ai.interface import LangGraphOrchestrator, GraphRun
-from app.services.workflow_factory import get_graph_orchestrator
+from app.services.workflow_factory import get_mock_graph_orchestrator
 
 router = APIRouter(prefix='/api/v1', tags=['Persistence'])
 
@@ -26,6 +28,11 @@ class TripView(BaseModel):
     trip_id: UUID
     user_id: UUID
     title: str | None
+
+
+class TripItineraryView(BaseModel):
+    itinerary: Itinerary
+    place_names: dict[str, str]
 
 
 class RequestView(BaseModel):
@@ -59,6 +66,19 @@ def create_trip(body: TripCreate, user: UUID = Depends(get_current_user_id), ses
 @router.get('/trips/{trip_id}', response_model=TripView)
 def get_trip(trip_id: UUID, user: UUID = Depends(get_current_user_id), session: Session = Depends(get_session)):
     return TripRepository(session, user).get(trip_id)
+
+
+@router.get('/trips/{trip_id}/itinerary', response_model=TripItineraryView)
+def get_trip_itinerary(trip_id: UUID, user: UUID = Depends(get_current_user_id),
+                       session: Session = Depends(get_session)):
+    artifact = ArtifactRepository(session, user).latest_itinerary_for_trip(trip_id)
+    if artifact is None:
+        raise HTTPException(404, 'Itinerary not found')
+    itinerary = Itinerary.model_validate(artifact.payload)
+    place_ids = {activity.place_id for day in itinerary.days for activity in day.activities}
+    names = session.execute(select(PlaceRecord.place_id, PlaceRecord.name)
+                            .where(PlaceRecord.place_id.in_(place_ids)))
+    return TripItineraryView(itinerary=itinerary, place_names=dict(names.tuples().all()))
 
 
 @router.post('/trips/{trip_id}/requests', response_model=RequestView, status_code=201)
@@ -96,7 +116,7 @@ def latest_artifact(request_id: UUID, artifact_type: str, user: UUID = Depends(g
 @router.post('/requests/{request_id}/mock-run', response_model=GraphRun)
 def persist_mock_run(request_id: UUID, body: RunInput, user: UUID = Depends(get_current_user_id),
                      session: Session = Depends(get_session),
-                     graph: LangGraphOrchestrator = Depends(get_graph_orchestrator)):
+                     graph: LangGraphOrchestrator = Depends(get_mock_graph_orchestrator)):
     from datetime import datetime
     from zoneinfo import ZoneInfo
     persistence = WorkflowPersistence(session, user)

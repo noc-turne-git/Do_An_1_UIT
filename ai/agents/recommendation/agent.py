@@ -1,0 +1,349 @@
+"""Place recommendation with structured LLM planning and classification."""
+from collections import Counter, deque
+from dataclasses import replace
+from itertools import islice
+import json
+import logging
+
+import httpx
+
+from ai.agents.llm import LLMRequest, ProviderError, TransientLLMError
+from ai.agents.llm.openai import OpenAILLMAdapter
+from ai.agents.runtime.context import execution_identity
+from ai.planning.place_references import place_key, resolve_places
+from shared.contracts import PlaceCandidate, RecommendationReport
+from shared.errors import ApplicationError
+from .availability import availability
+from .contracts import Classification, Classifications, Match, QueryPlan, Taxonomy
+from .google_places import GoogleHTTP, GooglePlacesProvider
+from .limiter import GoogleLimiter, TripAllowance
+from .prompts import CATALOG_PLAN_PROMPT, CLASSIFY_PROMPT, PLAN_PROMPT
+from .scoring import export_score, pool_cap, score
+from .selection import ORDER, allocate_demand, daily_demand, demand, priority_order, select
+from .validation import validate_classifications, validate_plan
+
+logger = logging.getLogger(__name__)
+
+
+class RecommendationResult(list[PlaceCandidate]):
+    """List contract with diagnostics available even when the pool is empty."""
+    def __init__(self, places: list[PlaceCandidate], report: RecommendationReport):
+        super().__init__(places)
+        self.report = report
+
+
+async def structured(llm, prompt, data, schema, validate):
+    error = ""
+    for attempt in range(2):
+        messages = [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+        ]
+        if error:
+            messages.append({"role": "user", "content": "Correct the previous output. " + error})
+        try:
+            response = await llm.respond(LLMRequest(messages=messages, tools=[],
+                                                   output_schema=schema.model_json_schema()))
+            return validate(response.output)
+        except ValueError as exc:
+            error = str(exc)[:1200]
+        except ProviderError as exc:
+            if exc.code not in {"INVALID_LLM_RESPONSE", "LLM_REFUSAL", "LLM_INCOMPLETE_RESPONSE", "MAX_OUTPUT_BYTES"}:
+                raise ApplicationError(exc.code, "Recommendation LLM request failed") from exc
+            error = exc.code
+        except (TimeoutError, TransientLLMError) as exc:
+            if attempt == 0:
+                continue
+            if isinstance(exc, TimeoutError):
+                detail = "LLM request timed out"
+            elif exc.status_code is not None:
+                detail = f"LLM provider returned HTTP {exc.status_code}"
+            else:
+                detail = "Could not connect to the LLM provider"
+            raise ApplicationError("place_llm_provider_unavailable", detail, retryable=True) from None
+    raise ApplicationError("place_llm_output_invalid", error)
+
+
+def merge_round(pool, results, mandatory, query_groups, keep, round_index=0):
+    best = {}
+    for group, places in results:
+        for rank, place in enumerate(places):
+            if place.place_id in pool or not keep(place):
+                continue
+            match = Match(place, group.taxonomy, rank, mandatory.get(place.place_id), round_index)
+            key = (rank, -query_groups[group.taxonomy].priority, ORDER[group.taxonomy])
+            if place.place_id not in best or key < best[place.place_id][0]:
+                best[place.place_id] = key, match
+    pool.update((identifier, entry[1]) for identifier, entry in best.items())
+
+
+def candidate_limit(group, quotas):
+    quota = quotas[group.taxonomy]
+    return quota + (3 * quota + 9) // 10
+
+
+def trim_pool(pool, groups, quotas):
+    result = {identifier: match for identifier, match in pool.items() if match.must_visit}
+    for group in groups:
+        entries = sorted((m for m in pool.values() if m.taxonomy == group.taxonomy and not m.must_visit),
+                         key=lambda m: (m.round_index, m.rank))
+        result.update((m.place.place_id, m) for m in entries[:candidate_limit(group, quotas)])
+    return result
+
+
+class GoogleRecommendationAgent:
+    def __init__(self, settings, usage_counter=None, *, catalog=None):
+        self.settings = settings
+        self.limiter = GoogleLimiter(usage_counter, settings)
+        self.catalog = catalog
+
+    async def find(self, request, destination, time_constraints, *, max_candidates, exclude_place_ids):
+        settings = self.settings
+        if self.catalog is None and self.limiter.counter is None:
+            raise ApplicationError("google_usage_not_configured", "Recommendation B requires the shared Google Maps usage counter")
+        key = settings.openai_api_key or settings.llm_api_key
+        if self.catalog is None and (not settings.google_maps_api_key or not settings.google_maps_api_key.get_secret_value().strip()):
+            raise ApplicationError("google_maps_not_configured", "GOOGLE_MAPS_API_KEY is required")
+        if settings.llm_provider != "openai" or not key or not key.get_secret_value().strip():
+            raise ApplicationError("place_llm_not_configured", "Set LLM_PROVIDER=openai and OPENAI_API_KEY or LLM_API_KEY")
+        model = settings.openai_model or settings.llm_model
+        if not model or model == "mock-model":
+            raise ApplicationError("place_llm_not_configured", "Set OPENAI_MODEL or LLM_MODEL")
+        region = destination.selected_region
+        if not region or not request.trip.timezone:
+            raise ApplicationError("place_destination_incomplete", "A selected destination and local timezone are required")
+        llm = OpenAILLMAdapter(model=model, api_key=key.get_secret_value(), base_url=settings.openai_base_url,
+                               timeout=settings.llm_timeout_seconds,
+                               include_encrypted_reasoning=settings.openai_include_encrypted_reasoning)
+        try:
+            if self.catalog is not None:
+                return await self._find(llm, None, request, region, time_constraints.days, max_candidates,
+                                        set(exclude_place_ids))
+            async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds, trust_env=True) as client:
+                return await self._find(llm, client, request, region, time_constraints.days, max_candidates,
+                                        set(exclude_place_ids))
+        finally:
+            await llm.aclose()
+
+    async def _find(self, llm, client, request, region, days, limit, excluded):
+        settings = self.settings
+        dining, others = demand(days, settings.place_pool_alpha, settings.place_pool_single_day_alpha)
+        catalog_taxonomies = None
+        if self.catalog is not None:
+            places = await self.catalog.list_places(region.city, request.trip.timezone)
+            if not places:
+                return self._result([], {}, TripAllowance(0, exhausted=True), ["place_catalog_empty"])
+            catalog_taxonomies = {tag for place in places for tag in place.taxonomy_tags}
+        taxonomies = [tag.value for tag in Taxonomy if catalog_taxonomies is None or tag.value in catalog_taxonomies]
+        group_limit = min(len(taxonomies), dining // 2 + max(1, others // 2))
+        profile = {"city": region.city, "preferred_areas": request.destination.preferred_areas,
+                   "preferences": request.preferences.model_dump(mode="json"), "must_do": request.must_do,
+                   "travelers": request.travelers.model_dump(mode="json"),
+                   "constraints": [c.model_dump(mode="json") for c in request.additional_constraints]}
+        prompt = CATALOG_PLAN_PROMPT if self.catalog is not None else PLAN_PROMPT
+        plan = await structured(llm, prompt, profile | {
+            "maximum_groups": group_limit, "taxonomy": taxonomies,
+            "traveler_request": request.meta.raw_prompt,
+            "days": [daily_demand(d) | {"window": d.activity_window.model_dump()} for d in days],
+            "dining_quota": dining, "sightseeing_quota": others,
+        }, QueryPlan, lambda raw: validate_plan(raw, region.city, group_limit, catalog_taxonomies=catalog_taxonomies))
+        quotas = allocate_demand(plan, dining, others)
+        groups = sorted((g for g in plan if quotas[g.taxonomy]), key=priority_order)
+        warnings = []
+        if self.catalog is not None:
+            allowance = TripAllowance(0)
+            matches = self._collect_catalog(places, request, days, groups, quotas, excluded, warnings)
+        else:
+            identity = execution_identity.get() or {}
+            allowance = TripAllowance(2 * len(plan), trip_id=identity.get("trip_id"))
+            provider = GooglePlacesProvider(GoogleHTTP(client, settings, self.limiter, allowance),
+                                            request.trip.timezone, settings.place_min_rating)
+            area = ", ".join(dict.fromkeys(part for part in (region.city, region.province, region.country) if part))
+            matches = await self._collect(provider, settings.places_destination_viewport, request,
+                                          region.city, area, days, groups, quotas, excluded, warnings)
+        classified = {}
+        values = list(matches.values())
+        hard_constraints = {c.description for c in request.additional_constraints if c.is_hard}
+        for start in range(0, len(values), 15):
+            batch = values[start:start + 15]
+            entries = [{"place_id": m.place.place_id, "name": m.place.name, "types": m.place.types,
+                        "taxonomy": m.taxonomy.value, "address": m.place.location.address} for m in batch]
+            ids = {row["place_id"] for row in entries}
+            try:
+                classified.update(await structured(llm, CLASSIFY_PROMPT, profile | {"places": entries},
+                    Classifications, lambda raw: validate_classifications(raw, ids, hard_constraints)))
+            except ApplicationError as exc:
+                if exc.code != "place_llm_output_invalid":
+                    raise
+                warnings.append("place_classification_fallback")
+        values = [m for m in values if m.must_visit or m.place.place_id not in classified
+                  or not classified[m.place.place_id].violated_constraints]
+        cap = pool_cap((m.place.user_rating_count for m in values), cap_floor=settings.place_score_v_cap_floor,
+                       percentile=settings.place_score_percentile)
+        scored = [self._export(m, classified.get(m.place.place_id), cap, days) for m in values]
+        chosen, quotas = select(scored, groups, quotas, limit)
+        return self._result(chosen, quotas, allowance, warnings)
+
+    def _collect_catalog(self, places, request, days, groups, quotas, excluded, warnings):
+        required = resolve_places(request.destination.must_visit, places)
+        mandatory = {identifier: ref for ref, identifier in required.items() if identifier}
+        warnings.extend(f"unresolved_must_visit: {ref}" for ref, identifier in required.items() if not identifier)
+        avoid = {place_key(ref) for ref in request.destination.avoid_places}
+        banned_types = {place_key(c.description).replace(" ", "_") for c in request.additional_constraints
+                        if c.is_hard and c.type == "avoid_place_type"}
+        pool = {
+            place.place_id: Match(place, Taxonomy(place.primary_type), 0, mandatory[place.place_id])
+            for place in places if place.place_id in mandatory
+        }
+        eligible = [
+            place for place in places
+            if place.place_id not in excluded and place.place_id not in pool
+            and not {place_key(place.name), place_key(place.place_id)} & avoid
+            and not banned_types.intersection((*place.types, *place.taxonomy_tags))
+            and place.business_status != "CLOSED_PERMANENTLY"
+            and (place.rating is None or place.rating >= self.settings.place_min_rating)
+            and availability(place, days, 1) > 0
+        ]
+        for group in groups:
+            tag = group.taxonomy.value
+            candidates = sorted((place for place in eligible if tag in place.taxonomy_tags),
+                                key=lambda place: (place.primary_type != tag, -(place.rating or 0),
+                                                   -(place.user_rating_count or 0), place.place_id))
+            remaining = (place for place in candidates if place.place_id not in pool)
+            for rank, place in enumerate(islice(remaining, candidate_limit(group, quotas))):
+                pool[place.place_id] = Match(place, group.taxonomy, rank)
+        return pool
+
+    async def _collect(self, provider, viewport, request, city, area, days, groups, quotas, excluded, warnings):
+        required = request.destination.must_visit
+        avoid = {place_key(ref) for ref in request.destination.avoid_places}
+        banned_types = {place_key(c.description).replace(" ", "_") for c in request.additional_constraints
+                        if c.is_hard and c.type == "avoid_place_type"}
+
+        def text_query(query):
+            # The validated plan already includes the city, usually at the end.
+            words = query.split()
+            city_words = len(city.split())
+            if place_key(" ".join(words[-city_words:])) == place_key(city):
+                group = " ".join(words[:-city_words])
+                if place_key(group).endswith(" tai"):
+                    group = group.rsplit(" ", 1)[0]
+                if group:
+                    return f"{group} tại {area}"
+            return f"{query}, {area}"
+
+        def keep(place):
+            return (place.place_id not in excluded and not {place_key(place.name), place_key(place.place_id)} & avoid
+                    and not banned_types.intersection(place.types)
+                    and place.business_status != "CLOSED_PERMANENTLY"
+                    and (place.rating is None or place.rating >= provider.min_rating)
+                    and availability(place, days, 1) > 0)
+
+        query_groups = {group.taxonomy: group for group in groups}
+        pool = {}
+        initial = []
+        pending = {g.taxonomy: deque((query, None) for query in g.queries[1:]) for g in groups}
+        seen_pages = {g.taxonomy: set() for g in groups}
+
+        def enqueue_page(taxonomy, query, token):
+            page = query, token
+            if token and page not in seen_pages[taxonomy]:
+                pending[taxonomy].append(page)
+                seen_pages[taxonomy].add(page)
+
+        for group in groups:
+            places, token = await provider.search(text_query(group.queries[0]), city, viewport)
+            initial.append((group, places))
+            enqueue_page(group.taxonomy, group.queries[0], token)
+
+        found = resolve_places(required, (p for _, places in initial for p in places))
+        mandatory = {identifier: name for name, identifier in found.items() if identifier}
+        merge_round(pool, initial, mandatory, query_groups, lambda p: p.place_id in mandatory or keep(p))
+        unresolved = []
+        for ref, identifier in found.items():
+            if identifier:
+                continue
+            places = await provider.resolve_required(ref, city, area, viewport)
+            exact = resolve_places([ref], places)[ref]
+            if not exact:
+                unresolved.append(ref)
+                continue
+            place = next(p for p in places if p.place_id == exact)
+            previous = pool.get(exact)
+            if previous:
+                pool[exact] = replace(previous, must_visit=ref)
+            else:
+                taxonomy = next((tag for tag in Taxonomy if tag.value in place.types),
+                                Taxonomy.restaurant if "food" in place.types else Taxonomy.culture_history)
+                pool[exact] = Match(place, taxonomy, 0, ref)
+
+        round_index = 0
+        while any(pending.values()):
+            round_index += 1
+            counts = Counter(m.taxonomy for m in pool.values() if not m.must_visit)
+            results = []
+            for group in groups:
+                remaining = pending[group.taxonomy]
+                if counts[group.taxonomy] >= quotas[group.taxonomy]:
+                    remaining.clear()
+                elif remaining:
+                    query, token = remaining.popleft()
+                    places, next_token = await provider.search(text_query(query), city, viewport, token=token)
+                    results.append((group, places))
+                    enqueue_page(group.taxonomy, query, next_token)
+            found_in_backups = resolve_places(unresolved, (p for _, places in results for p in places))
+            unresolved = [ref for ref, identifier in found_in_backups.items() if not identifier]
+            mandatory.update((identifier, ref) for ref, identifier in found_in_backups.items() if identifier)
+            merge_round(pool, results, mandatory, query_groups,
+                        lambda p: p.place_id in mandatory or keep(p), round_index=round_index)
+        warnings.extend(f"unresolved_must_visit: {ref}" for ref in unresolved)
+        return trim_pool(pool, groups, quotas)
+
+    def _export(self, match, classification, cap, days):
+        place = match.place
+        item = classification or Classification(
+            place_id=place.place_id, estimated_duration_minutes=60, indoor_outdoor="unknown",
+            suitable_time_slots=[], group_suitability=[], relevance_score=.5, confidence=0.)
+        duration = place.visit_duration.typical_minutes if place.visit_duration else item.estimated_duration_minutes
+        available = availability(place, days, duration)
+        value = score(place.rating, place.user_rating_count, cap, item.relevance_score, available,
+                      bool(match.must_visit), self.settings)
+        warnings = ["must_visit_unavailable"] if match.must_visit and available == 0 else []
+        warnings.extend(f"must_visit_constraint_violation: {reason}" for reason in item.violated_constraints)
+        if classification is None:
+            warnings.append("place_classification_fallback")
+        return PlaceCandidate(
+            place_id=place.place_id, google_place_id=place.google_place_id if self.catalog is not None else place.place_id,
+            name=place.name,
+            category=match.taxonomy.value, types=list(place.types), google_maps_url=None,
+            rating=place.rating, user_rating_count=place.user_rating_count, business_status=place.business_status,
+            photos=[], location=place.location, opening_hours=place.opening_hours,
+            visit_duration=place.visit_duration or {"min_minutes": duration, "typical_minutes": duration, "max_minutes": duration,
+                            "source": "estimated", "confidence": item.confidence},
+            suitability={"score_places": export_score(value.place_score),
+                         "matched_interests": [match.taxonomy.value], "reason": "Recommendation place score"},
+            constraints={"reservation_required": False, "accessibility_notes": []}, cluster_id=None,
+            data_quality={"source": "places_db" if self.catalog is not None else "google_places",
+                          "opening_hours_verified": place.hours_known if self.catalog is None else False,
+                          "last_verified_at": None},
+            source={"type": "user_requested" if match.must_visit else "agent_suggested",
+                    "original_name": match.must_visit},
+            recommendation={"score": value, "indoor_outdoor": item.indoor_outdoor,
+                            "suitable_time_slots": item.suitable_time_slots,
+                            "group_suitability": item.group_suitability, "confidence": item.confidence,
+                            "price_level": place.price_level, "warnings": warnings})
+
+    @staticmethod
+    def _result(places, quotas, allowance, warnings):
+        counts = Counter(p.category for p in places if p.source.type != "user_requested")
+        short = [tag.value for tag, quota in quotas.items() if counts[tag] < quota]
+        report = {"exhausted": bool(short) or allowance.exhausted, "request_count": allowance.used,
+                  "request_limit": allowance.limit, "pool_size": sum(quotas.values()),
+                  "quotas": {tag.value: quota for tag, quota in quotas.items()}, "exhausted_groups": short,
+                  "warnings": warnings}
+        for place in places:
+            details = place.recommendation
+            details.warnings = list(dict.fromkeys([*details.warnings, *warnings]))
+        logger.info("Place recommendation requests=%d limit=%d exhausted=%s",
+                    allowance.used, allowance.limit, report["exhausted"])
+        return RecommendationResult(places, RecommendationReport.model_validate(report))

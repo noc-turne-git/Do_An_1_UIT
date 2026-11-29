@@ -33,8 +33,8 @@ class OwnedRepository:
 
 
 class TripRepository(OwnedRepository):
-    def create(self, *, title: str | None = None) -> TripRecord:
-        row = TripRecord(trip_id=uuid4(), user_id=self.user_id, title=title)
+    def create(self, *, title: str | None = None, trip_id: UUID | None = None) -> TripRecord:
+        row = TripRecord(trip_id=trip_id or uuid4(), user_id=self.user_id, title=title)
         self.session.add(row)
         self.session.flush()
         return row

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   MoreHorizontal,
@@ -18,6 +18,10 @@ import { useAddTripChat, useTrip, useUpdateTrip } from '../hooks/useTrips'
 import { TripWorkspace } from './TripWorkspace'
 import { TripFieldModals } from './TripFieldModals'
 
+const MIN_SIDEBAR_WIDTH = 28
+const DEFAULT_SIDEBAR_WIDTH = 33.33
+const MAX_SIDEBAR_WIDTH = 55
+
 export function TripDetailRedesign() {
   const { tripId = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -26,6 +30,13 @@ export function TripDetailRedesign() {
   const { data: trip, isLoading } = useTrip(tripId)
   const updateTrip = useUpdateTrip()
   const addTripChat = useAddTripChat()
+  const layoutRef = useRef<HTMLDivElement>(null)
+  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH)
+  const [resizing, setResizing] = useState(false)
+
+  function resizeSidebar(width: number) {
+    setSidebarWidth(Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width)))
+  }
 
   const [chatOverride, setChatOverride] = useState<
     string | null | undefined
@@ -183,7 +194,11 @@ export function TripDetailRedesign() {
   }
 
   return (
-    <div className="trip-layout flex h-screen min-h-0 flex-col overflow-hidden lg:flex-row">
+    <div
+      ref={layoutRef}
+      style={{ '--trip-sidebar-width': `${sidebarWidth}%` } as CSSProperties}
+      className={`trip-layout flex h-screen min-h-0 flex-col overflow-hidden lg:flex-row ${resizing ? 'cursor-col-resize select-none' : ''}`}
+    >
 
       {/* =========================================================
           LEFT SIDEBAR
@@ -201,10 +216,10 @@ export function TripDetailRedesign() {
           border-b
           border-slate-200/90
           bg-white
-          lg:w-[410px]
+          lg:w-[var(--trip-sidebar-width)]
           lg:border-b-0
-          lg:border-r
         "
+        id="trip-sidebar"
         aria-label="Trip details and chats"
       >
         <div className="flex min-h-0 flex-1 flex-col space-y-5 p-5 sm:p-6">
@@ -841,6 +856,48 @@ export function TripDetailRedesign() {
           )}
         </div>
       </section>
+
+      <div
+        role="separator"
+        tabIndex={0}
+        aria-label="Resize trip details"
+        aria-orientation="vertical"
+        aria-controls="trip-sidebar"
+        aria-valuemin={MIN_SIDEBAR_WIDTH}
+        aria-valuemax={MAX_SIDEBAR_WIDTH}
+        aria-valuenow={Math.round(sidebarWidth)}
+        onPointerDown={(event) => {
+          if (event.button !== 0 || !event.isPrimary) return
+          event.preventDefault()
+          event.currentTarget.focus()
+          event.currentTarget.setPointerCapture(event.pointerId)
+          setResizing(true)
+        }}
+        onPointerMove={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+          const bounds = layoutRef.current?.getBoundingClientRect()
+          if (bounds?.width) {
+            const handleOffset = event.currentTarget.offsetWidth / 2
+            resizeSidebar((event.clientX - bounds.left - handleOffset) / bounds.width * 100)
+          }
+        }}
+        onLostPointerCapture={() => setResizing(false)}
+        onDoubleClick={() => resizeSidebar(DEFAULT_SIDEBAR_WIDTH)}
+        onKeyDown={(event) => {
+          const widths = {
+            ArrowLeft: sidebarWidth - 2,
+            ArrowRight: sidebarWidth + 2,
+            Home: MIN_SIDEBAR_WIDTH,
+            End: MAX_SIDEBAR_WIDTH,
+          }
+          if (!Object.hasOwn(widths, event.key)) return
+          event.preventDefault()
+          resizeSidebar(widths[event.key as keyof typeof widths])
+        }}
+        className={`group z-10 hidden w-2.5 shrink-0 touch-none cursor-col-resize items-center justify-center border-x border-slate-200 bg-slate-50 outline-none hover:bg-slate-200 focus-visible:bg-slate-200 lg:flex ${resizing ? 'bg-slate-200' : ''}`}
+      >
+        <span aria-hidden="true" className="h-10 w-0.5 rounded-full bg-slate-400 group-hover:bg-slate-600 group-focus-visible:bg-slate-600" />
+      </div>
 
       {/* =========================================================
           TRIP FIELD MODALS

@@ -55,23 +55,22 @@ Production nên dùng role runtime **không phải admin**, được cấp quy�
 
 ## Alembic
 
-Alembic có hai branch tách biệt. `0001_initial.py` là legacy, được giữ nguyên để
-audit lịch sử và **không** là parent của canonical schema. Canonical branch bắt
-đầu tại `20261105_canonical_baseline`: revision này kiểm SHA-256 rồi chạy đúng
-baseline `schema.sql`; migration tiếp theo chạy tuần tự trên branch `canonical`.
+Từ thư mục gốc repo, bật môi trường Python và cấu hình `DATABASE_URL` trong
+`backend/.env`, rồi chạy:
 
-- Database mới có Supabase Auth scaffold: revision baseline cũ hiện có hash/header
-  không khớp schema.sql đã commit. Không bỏ kiểm tra hash hoặc sửa migration cũ.
-  Provision bằng baseline SQL trên database rỗng, kiểm chứng schema, rồi stamp
-  `20261105_canonical_baseline` và `alembic upgrade canonical@head`.
-  Nếu đã áp cả hai SQL migrations, kiểm chứng schema trước khi stamp head.
-- Database canonical đã tồn tại ở đúng `schema.sql` nhưng **chưa** có migration
-  mới: backup và kiểm chứng cột/constraint hiện hữu, rồi mới
-  `alembic stamp 20261105_canonical_baseline` và
-  `alembic upgrade canonical@head`. Nếu migration
-  `20261107_clarification_round_kinds` đã được chạy thủ công và schema đã khớp
-  head, stamp trực tiếp revision đó; không stamp baseline rồi chạy lại. Không
-  có thao tác stamp tự động.
+```powershell
+python -m alembic -c backend/alembic.ini upgrade canonical@head
+```
+
+Lệnh áp dụng các revision còn thiếu, gồm cả migration tìm kiếm ngữ nghĩa.
+Database cần hỗ trợ extension `vector`. Trên Supabase mới có sẵn Auth và chưa có
+bảng ứng dụng, Alembic tự chạy baseline cố định `canonical_baseline.sql` rồi
+chạy các revision tiếp theo.
+
+- Database đã được Alembic theo dõi trên nhánh canonical: chạy lệnh upgrade trên.
+- Database canonical đã tạo qua SQL Editor: backup và đối chiếu schema để xác
+  định revision đã áp dụng. Chạy `python -m alembic -c backend/alembic.ini stamp <revision>`
+  một lần với revision đã xác minh, rồi chạy upgrade. Stamp chỉ ghi nhận revision.
 - Database đang ở legacy `0001`: không được stamp canonical hoặc chạy canonical
   upgrade. Cần một dự án chuyển dữ liệu riêng (owner/UUID/payload mapping) sau
   backup và đối soát; migration này không tự đoán mapping.

@@ -1,0 +1,47 @@
+{
+  "sample-dalat-ho-xuan-huong": {
+    "name": "Hồ Xuân Hương",
+    "latitude": 11.9419,
+    "longitude": 108.4469
+  },
+  "sample-dalat-vuon-hoa": {
+    "name": "Vườn hoa Thành phố Đà Lạt",
+    "latitude": 11.9495,
+    "longitude": 108.4522
+  },
+  "sample-dalat-nha-ga": {
+    "name": "Nhà ga Đà Lạt",
+    "latitude": 11.941,
+    "longitude": 108.4547
+  },
+  "sample-dalat-cho-da-lat": {
+    "name": "Chợ Đà Lạt",
+    "latitude": 11.942,
+    "longitude": 108.4374
+  },
+  "sample-dalat-bao-tang": {
+    "name": "Bảo tàng Lâm Đồng",
+    "latitude": 11.9387,
+    "longitude": 108.4609
+  },
+  "sample-dalat-quang-truong": {
+    "name": "Quảng trường Lâm Viên",
+    "latitude": 11.9369,
+    "longitude": 108.4462
+  },
+  "sample-dalat-ho-tuyen-lam": {
+    "name": "Hồ Tuyền Lâm",
+    "latitude": 11.8927,
+    "longitude": 108.4345
+  },
+  "sample-dalat-thien-vien": {
+    "name": "Thiền viện Trúc Lâm",
+    "latitude": 11.9025,
+    "longitude": 108.4367
+  },
+  "sample-dalat-dinh-bao-dai": {
+    "name": "Dinh III Bảo Đại",
+    "latitude": 11.9301,
+    "longitude": 108.43
+  }
+}

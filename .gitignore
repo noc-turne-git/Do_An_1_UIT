@@ -39,3 +39,4 @@ ai/logs/*
 !ai/logs/.gitkeep
 build/
 .tmp-monorepo-wheels/
+.places-cache/

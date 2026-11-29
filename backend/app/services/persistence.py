@@ -229,7 +229,8 @@ class WorkflowPersistence(OwnedRepository):
             PlaceRepository(self.session, self.user_id).save_candidates(request_id, value)
         if step == 'budget_module':
             PlaceRepository(self.session, self.user_id).save_costs(request_id, value)
-        payload = PlaceCandidates(places=value) if step == 'place_agent' else value
+        payload = (PlaceCandidates(places=value, recommendation=run.recommendation_report)
+                   if step == 'place_agent' else value)
         artifact = ArtifactRepository(self.session, self.user_id).add(
             request_id, TYPES[step], payload, artifact_id=artifact_id)
         results = ResultRepository(self.session, self.user_id)

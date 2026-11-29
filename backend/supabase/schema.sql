@@ -1,7 +1,9 @@
 -- Fresh Supabase database only. Not an upgrade of Alembic revision 0001.
 -- Execute as database owner in Supabase SQL Editor; never with a client key.
 BEGIN;
-SET LOCAL search_path = public;
+SET LOCAL search_path = public, extensions;
+
+CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TYPE public.price_status AS ENUM ('ESTIMATED','UNKNOWN','VERIFIED_FREE');
 CREATE TYPE public.request_type AS ENUM ('EXPLICIT','IMPLICIT','AMBIGUOUS','INSUFFICIENT');
@@ -150,6 +152,9 @@ CREATE TABLE public.places (
  photos jsonb CHECK (jsonb_typeof(photos) = 'array'),
  visit_duration jsonb CHECK (jsonb_typeof(visit_duration) = 'object'),
  price jsonb CHECK (jsonb_typeof(price) = 'object'),
+ description text,
+ embedding vector(1024), embedding_model text, embedding_hash text, embedded_at timestamptz,
+ taxonomy_tags text[], primary_taxonomy text, area_id text,
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
  CHECK (price IS NULL OR (
    (price->>'min' IS NULL OR price->>'min' ~ '^[0-9]+$') AND
@@ -158,6 +163,8 @@ CREATE TABLE public.places (
    public.valid_price((price->>'min')::bigint, (price->>'max')::bigint,
                       (price->>'price_status')::public.price_status)))
 );
+CREATE INDEX IF NOT EXISTS places_taxonomy_tags_idx ON public.places USING gin (taxonomy_tags);
+CREATE INDEX IF NOT EXISTS places_area_id_idx ON public.places USING btree (area_id);
 CREATE TRIGGER places_updated BEFORE UPDATE ON public.places
 FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
 -- Shared directed travel cache; departure bucket captures time-dependent estimates.

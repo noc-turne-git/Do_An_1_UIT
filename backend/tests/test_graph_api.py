@@ -13,7 +13,7 @@ from ai.orchestration.clarification_questions import attach_identity
 from ai.orchestration.graph_workflow import GraphRun, LangGraphOrchestrator
 from ai.orchestration.mock_workflow import fixture, mock_components
 from app.services.persistence import WorkflowPersistence
-from app.services.workflow_factory import get_graph_orchestrator
+from app.services.workflow_factory import get_mock_graph_orchestrator
 
 
 def graph():
@@ -64,7 +64,7 @@ def test_api_graph_dependency_and_persisted_result(monkeypatch):
     monkeypatch.setattr(WorkflowPersistence, "load_graph", lambda *a: GraphRun.model_validate_json(stored["snapshot"]))
     application.dependency_overrides[get_current_user_id] = uuid4
     application.dependency_overrides[get_session] = lambda: session
-    application.dependency_overrides[get_graph_orchestrator] = graph
+    application.dependency_overrides[get_mock_graph_orchestrator] = graph
     with TestClient(application) as client:
         body = fixture("trip_request")
         body["destination"]["city"] = None

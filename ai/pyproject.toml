@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "travel-planning-ai"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["travel-planning-shared==0.1.0", "pydantic>=2.9,<3", "pydantic-settings>=2.5,<3", "tzdata>=2024.1", "langgraph>=1.0,<2", "openai>=3.39,<3.40", "sqlalchemy>=2.0,<2.1"]
+dependencies = ["travel-planning-shared==0.1.0", "pydantic>=2.9,<3", "pydantic-settings>=2.5,<3", "tzdata>=2024.1", "langgraph>=1.0,<2", "openai>=3.39,<3.40", "sqlalchemy>=2.0,<2.1", "httpx>=0.27,<1"]
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]
@@ -18,3 +18,5 @@ package-dir = {"ai" = "."}
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["..", "tests"]
+addopts = '-m "not live"'
+markers = ["live: calls real Google Places and LLM providers"]

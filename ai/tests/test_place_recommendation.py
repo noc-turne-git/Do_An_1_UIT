@@ -1,0 +1,273 @@
+"""Deterministic tests for place scoring and provider data conversion."""
+import asyncio
+from datetime import date
+import json
+from types import SimpleNamespace
+
+import httpx
+from pydantic import ValidationError
+import pytest
+
+from ai.config import AISettings
+from ai.agents.recommendation.agent import GoogleRecommendationAgent, merge_round
+from ai.agents.recommendation.availability import availability, longest_overlap
+from ai.agents.recommendation.contracts import Match, Taxonomy
+from ai.agents.recommendation.google_places import FIELD_MASK, SEARCH_URL, map_place, parse_hours
+from ai.agents.recommendation.limiter import GoogleLimiter, TripAllowance
+from ai.agents.recommendation.scoring import export_score, pool_cap, popularity, quality, score
+from ai.agents.recommendation.selection import allocate_demand, demand, select
+from ai.agents.recommendation.validation import validate_classifications, validate_plan
+from ai.orchestration.mock_workflow import fixture
+from shared.contracts import ActivityWindow, TripRequest
+
+
+def test_scoring_and_interpolated_cap():
+    assert [popularity(v, 5000) for v in (20, 200, 2000, 20000)] == pytest.approx(
+        [.357, .622, .892, 1.], abs=.001)
+    assert quality(5, 50) == pytest.approx(.92)
+    assert quality(5, 0) == pytest.approx(.84)
+    assert quality(5, None) == pytest.approx(.84)
+    assert quality(None, 50) == .3
+    assert popularity(None, 500) == 0
+    assert pool_cap([1000] * 9 + [None]) == 500
+    assert pool_cap([1000 * n for n in range(10)] + [None]) == pytest.approx(8550)
+    result = score(5, 1_000_000, 500, 1, 1, True, AISettings())
+    assert result.place_score > 1 and result.bonus == .1 and export_score(result.place_score) == 100
+
+
+@pytest.mark.parametrize("weights", [{"place_score_w1": .4}, {"place_score_w1": -1},
+                                     {"place_score_w1": float("nan")}])
+def test_invalid_weights(weights):
+    with pytest.raises(ValidationError):
+        AISettings(**weights)
+
+
+def _day(date_, start, end):
+    return SimpleNamespace(date=date_, activity_window=SimpleNamespace(
+        start=SimpleNamespace(value=start), end=SimpleNamespace(value=end)))
+
+
+def _place(periods=None, **fields):
+    payload = {"id": "p1", "displayName": {"text": "Place"}, "location": {"latitude": 11, "longitude": 108}}
+    if periods is not None:
+        payload["regularOpeningHours"] = {"periods": periods}
+    return map_place(payload | fields, "Asia/Ho_Chi_Minh")
+
+
+def test_mapper_and_availability_intersections():
+    periods = [
+        {"open": {"day": 0, "hour": 23}, "close": {"day": 1, "hour": 9}},
+        {"open": {"day": 1, "hour": 9}, "close": {"day": 1, "hour": 10}},
+        {"open": {"day": 1, "hour": 11}, "close": {"day": 1, "hour": 13}},
+    ]
+    place = _place(periods, userRatingCount=0)
+    assert place.user_rating_count == 0 and place.rating is None
+    assert _place().user_rating_count is None
+    day = _day(date(2026, 11, 16), "08:00", "13:00")
+    assert longest_overlap(place.opening_hours, 7, "23:30", "00:30") == 60
+    assert availability(place, [day], 120) == 1
+    assert availability(place, [day], 121) == 0
+    assert availability(place, [day], None) == .5
+    tuesday = _day(date(2026, 11, 17), "08:00", "13:00")
+    assert availability(place, [day, tuesday], 90) == .5
+    assert availability(_place(), [day], 60) == .5
+    assert availability(_place([]), [day], 60) == 0
+    always = _place([{"open": {"day": 0, "hour": 0, "minute": 0}}])
+    assert availability(always, [day], 0) == 1
+    assert len(parse_hours({"periods": periods}, "Asia/Ho_Chi_Minh")[0].weekly_schedule) == 4
+
+
+def test_required_closed_place_stays_scored_and_has_a_warning():
+    agent = GoogleRecommendationAgent(AISettings(), None)
+    match = Match(_place([]), Taxonomy.museum, 0, "Place")
+    day = _day(date(2026, 11, 16), "08:00", "12:00")
+    candidate = agent._export(match, None, 500, [day])
+    assert candidate.source.type == "user_requested"
+    assert candidate.recommendation.score.availability == 0
+    assert candidate.recommendation.score.bonus == .1
+    assert "must_visit_unavailable" in candidate.recommendation.warnings
+
+
+def test_selection_transfers_shortage_within_demand_and_breaks_score_ties_by_id():
+    def place(identifier, taxonomy, value, required=False):
+        return SimpleNamespace(place_id=identifier, category=taxonomy,
+            source=SimpleNamespace(type="user_requested" if required else "agent_suggested"),
+            recommendation=SimpleNamespace(score=SimpleNamespace(place_score=value)))
+
+    groups = validate_plan(_plan(), "Đà Lạt", 3)
+    quotas = {"local_food": 1, "museum": 2, "photo_spot": 2}
+    pool = [place("food", "local_food", .9), place("z", "museum", .8),
+            place("a", "museum", .8), place("b", "museum", .8),
+            place("c", "museum", .7), place("d", "museum", .6),
+            place("required", "photo_spot", .1, required=True)]
+    chosen, adjusted = select(pool, groups, quotas, 10)
+    assert adjusted == {"local_food": 1, "museum": 4, "photo_spot": 0}
+    assert [p.place_id for p in chosen] == ["food", "a", "b", "z", "c", "required"]
+
+
+def _plan():
+    return {"groups": [
+        {"taxonomy": "local_food", "origin": "default", "priority": .5,
+         "evidence_priorities": [.5], "queries": ["món ngon Đà Lạt", "quán ăn Đà Lạt"]},
+        {"taxonomy": "museum", "origin": "explicit", "priority": .96,
+         "evidence_priorities": [.8, .8], "queries": ["bảo tàng Đà Lạt", "museum Đà Lạt"]},
+        {"taxonomy": "photo_spot", "origin": "diversity", "priority": .2,
+         "evidence_priorities": [.2], "queries": ["điểm ảnh Đà Lạt", "góc chụp Đà Lạt"]},
+    ]}
+
+
+def test_plan_validation_and_quota_allocation():
+    plan = validate_plan(_plan(), "Đà Lạt", 3)
+    monday = date(2026, 11, 16)
+    assert demand([_day(monday, "08:00", "11:00")], .8) == (3, 5)
+    assert demand([_day(monday, "08:00", "17:00")], .8) == (4, 7)
+    assert demand([_day(monday, "08:00", "20:00")] * 2, .8) == (10, 16)
+    assert allocate_demand(plan, 3, 3) == {"local_food": 3, "museum": 3, "photo_spot": 0}
+    quotas = allocate_demand(plan, 5, 10)
+    assert quotas == {"local_food": 5, "museum": 7, "photo_spot": 3}
+    invalid = _plan()
+    invalid["groups"][1]["priority"] = .95
+    with pytest.raises(ValueError):
+        validate_plan(invalid, "Đà Lạt", 3)
+    invalid = _plan()
+    invalid["groups"][1]["queries"] = ["món ngon Đà Lạt", "mon ngon Da Lat"]
+    with pytest.raises(ValueError):
+        validate_plan(invalid, "Đà Lạt", 3)
+
+
+@pytest.mark.parametrize("viewport", [None, ((10, 107), (12, 109))])
+def test_agent_b_searches_places_without_geocoding(monkeypatch, viewport):
+    from ai.agents.recommendation import agent as recommendation
+
+    async def structured(llm, prompt, data, schema, validate):
+        if schema is recommendation.QueryPlan:
+            return validate(_plan())
+        return {}
+
+    monkeypatch.setattr(recommendation, "structured", structured)
+
+    class Counter:
+        count = 0
+
+        async def reserve(self, *args):
+            self.count += 1
+            return self.count
+
+    def place(identifier, name, address, latitude=11):
+        return {"id": identifier, "displayName": {"text": name},
+                "location": {"latitude": latitude, "longitude": 108},
+                "formattedAddress": address, "rating": 5}
+
+    local = "1 Nguyễn Trãi, TP. Đà Lạt, Lâm Đồng, Việt Nam"
+    outside = "Đường Đà Lạt, Bảo Lộc, Lâm Đồng, Việt Nam"
+    requests = []
+
+    def respond(request):
+        assert request.method == "POST" and str(request.url) == SEARCH_URL
+        assert request.headers["X-Goog-FieldMask"] == FIELD_MASK
+        body = json.loads(request.content)
+        requests.append(body)
+        query = body["textQuery"]
+        assert query.endswith(" tại Đà Lạt, Lâm Đồng, Việt Nam")
+        assert "locationBias" not in body
+        assert ("locationRestriction" in body) == (viewport is not None and "minRating" in body)
+        if query.startswith("Chợ"):
+            assert "minRating" not in body
+            return httpx.Response(200, json={"places": [
+                place("outside-market", "Chợ", outside, latitude=13),
+                place("market", "Chợ", local),
+            ]})
+        if body.get("pageToken"):
+            assert body["pageToken"] == "page-2"
+            return httpx.Response(200, json={"places": [place("museum", "Bảo tàng", local)]})
+        if query.startswith("bảo tàng"):
+            return httpx.Response(200, json={"places": [
+                place("outside", "Bảo tàng", outside, latitude=13),
+            ], "nextPageToken": "page-2"})
+        prefix, count = ("food", 3) if query.startswith("món ngon") else ("photo", 2)
+        return httpx.Response(200, json={"places": [
+            place(f"{prefix}-{index}", f"{prefix} {index}", local) for index in range(count)
+        ]})
+
+    async def run():
+        payload = fixture("trip_request")
+        payload["destination"]["must_visit"] = ["Chợ"]
+        request = TripRequest.model_validate(payload)
+        counter = Counter()
+        settings = AISettings(google_maps_api_key="test-key", places_response_cache=False,
+                              places_destination_viewport=viewport)
+        agent = GoogleRecommendationAgent(settings, counter)
+        day = _day(date(2026, 11, 16), "08:00", "11:00")
+        day.activity_window = ActivityWindow(
+            start={"value": "08:00", "is_hard": True}, end={"value": "11:00", "is_hard": True})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            result = await agent._find(None, client, request, request.destination, [day], 20, set())
+        assert {p.place_id for p in result} == {
+            "food-0", "food-1", "food-2", "photo-0", "photo-1", "museum", "market"}
+        assert next(p for p in result if p.place_id == "market").source.type == "user_requested"
+        assert any(b["textQuery"] == "món ngon tại Đà Lạt, Lâm Đồng, Việt Nam" for b in requests)
+        first_page = next(b for b in requests if b["textQuery"].startswith("bảo tàng"))
+        assert first_page | {"pageToken": "page-2"} in requests
+        assert result.report.request_count == counter.count == len(requests)
+        assert result.report.request_limit == 2 * len(_plan()["groups"])
+
+    asyncio.run(run())
+
+
+def test_taxonomy_compares_rank_then_priority_and_retains_prior_assignment():
+    groups = {g.taxonomy: g for g in validate_plan(_plan(), "Đà Lạt", 3)}
+    museum = groups[Taxonomy.museum]
+    food = groups[Taxonomy.local_food]
+    place = _place()
+    another = map_place({"id": "p2", "displayName": {"text": "Another"},
+                         "location": {"latitude": 11, "longitude": 108}}, "Asia/Ho_Chi_Minh")
+    pool = {}
+    merge_round(pool, [(museum, [another, place]), (food, [place])], {}, groups, lambda p: True)
+    assert pool["p1"].taxonomy == food.taxonomy
+    merge_round(pool, [(museum, [place])], {}, groups, lambda p: True)
+    assert pool["p1"].taxonomy == food.taxonomy
+    pool = {}
+    merge_round(pool, [(food, [place]), (museum, [place])], {}, groups, lambda p: True)
+    assert pool["p1"].taxonomy == museum.taxonomy
+
+
+def test_classification_validation_discards_foreign_ids():
+    entry = {"place_id": "p1", "estimated_duration_minutes": 60, "indoor_outdoor": "indoor",
+             "suitable_time_slots": ["morning"], "group_suitability": ["family"],
+             "relevance_score": .8, "confidence": .7}
+    assert set(validate_classifications({"places": [{"place_id": "other"}, entry]}, {"p1"})) == {"p1"}
+    for change in ({"relevance_score": 1.1}, {"confidence": float("nan")},
+                   {"estimated_duration_minutes": 0}, {"indoor_outdoor": "maybe"}):
+        with pytest.raises(ValueError):
+            validate_classifications({"places": [entry | change]}, {"p1"})
+
+
+def test_limiter_uses_one_shared_reservation_and_warns_on_threshold(caplog):
+    class Counter:
+        count = 798
+        async def reserve(self, now, minute, month, trip_id, trip_limit):
+            assert now.utcoffset().total_seconds() == 0 and (minute, month) == (30, 900)
+            if self.count >= month:
+                return 0
+            self.count += 1
+            return self.count
+
+    async def execute():
+        counter = Counter()
+        first = GoogleLimiter(counter, AISettings())
+        second = GoogleLimiter(counter, AISettings())
+        allowance = TripAllowance(2)
+        assert await allowance.acquire(first)
+        assert await allowance.acquire(second)
+        assert not await allowance.acquire(first)
+        assert allowance.used == 2 and allowance.exhausted
+        assert counter.count == 800
+        counter.count = 899
+        final = TripAllowance(2)
+        assert await final.acquire(first)
+        assert not await final.acquire(second)
+        assert final.used == 1 and final.exhausted
+        assert not (await first.acquire()).allowed
+
+    asyncio.run(execute())
+    assert caplog.text.count("monthly usage reached 800") == 1

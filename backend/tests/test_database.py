@@ -59,15 +59,7 @@ def database():
     from alembic.config import Config
     config = Config(str(ROOT / 'alembic.ini'))
     config.attributes['database_url'] = parsed.render_as_string(hide_password=False)
-    # Historical baseline revision has a mismatched hash/header for committed
-    # schema.sql. Preserve that migration: provision the exact Supabase baseline
-    # into this verified EMPTY database, then stamp that known baseline and test
-    # the real sequential Alembic upgrades. No production database is stamped.
-    with db.engine.connect() as connection:
-        with connection.connection.driver_connection.cursor() as cursor:
-            cursor.execute((ROOT / 'supabase' / 'schema.sql').read_text(encoding='utf-8'))
-        connection.commit()
-    command.stamp(config, '20261105_canonical_baseline')
+    command.upgrade(config, '20261105_canonical_baseline')
     legacy_user, legacy_trip, legacy_request = uuid4(), uuid4(), uuid4()
     with db.engine.begin() as connection:
         connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': legacy_user})
@@ -95,6 +87,59 @@ def seed(db):
         trip = TripRepository(session, user).create(title='test')
         request = RequestRepository(session, user).create(trip.trip_id)
         return user, trip.trip_id, request.request_id
+
+
+@pytest.mark.postgres
+def test_seeded_itinerary_is_persisted_and_readable_by_trip_owner(database):
+    from fastapi.testclient import TestClient
+    from app.api.auth import get_current_user_id
+    from app.db.models import ItineraryActivityRecord, ItineraryDayRecord
+    from app.db.session import get_session
+    from app.main import create_app
+    from backend.scripts.seed_sample_itinerary import TITLE, load_sample, seed_itinerary
+
+    itinerary, places = load_sample()
+    user, other_user = uuid4(), uuid4()
+    with database.engine.begin() as connection:
+        connection.execute(text('INSERT INTO auth.users(id) VALUES (:owner), (:other)'),
+                           {'owner': user, 'other': other_user})
+    with database.sessions.begin() as session:
+        artifact_id = seed_itinerary(session, user, itinerary, places)
+    with database.sessions.begin() as session:
+        assert seed_itinerary(session, user, itinerary, places) == artifact_id
+        request_ids = select(WorkflowRequestRecord.request_id).where(
+            WorkflowRequestRecord.trip_id == itinerary.trip_id)
+        assert len(session.scalars(request_ids).all()) == 1
+        artifacts = session.scalars(select(WorkflowArtifactRecord)
+            .where(WorkflowArtifactRecord.request_id.in_(request_ids))).all()
+        assert [(row.artifact_id, row.artifact_type) for row in artifacts] == [(artifact_id, 'itinerary')]
+        days = session.scalars(select(ItineraryDayRecord).where(
+            ItineraryDayRecord.itinerary_id == artifact_id).order_by(ItineraryDayRecord.day)).all()
+        assert [day.date for day in days] == [day.date for day in itinerary.days]
+        for row, day in zip(days, itinerary.days, strict=True):
+            visits = session.scalars(select(ItineraryActivityRecord).where(
+                ItineraryActivityRecord.itinerary_day_id == row.id).order_by(ItineraryActivityRecord.seq)).all()
+            assert [(visit.place_id, visit.start_time.isoformat(timespec='minutes')) for visit in visits] == [
+                (activity.place_id, activity.start_time) for activity in day.activities]
+
+    app = create_app(Settings(_env_file=None, database_url=None))
+    app.dependency_overrides[get_session] = database.session
+    path = f'/api/v1/trips/{itinerary.trip_id}'
+    with TestClient(app) as client:
+        assert client.get(f'{path}/itinerary').status_code == 401
+        app.dependency_overrides[get_current_user_id] = lambda: user
+        assert client.get(path).json() == {
+            'trip_id': str(itinerary.trip_id), 'user_id': str(user), 'title': TITLE}
+        expected = {'itinerary': itinerary.model_dump(mode='json'),
+                    'place_names': {place.place_id: place.name for place in places}}
+        for _ in range(2):
+            response = client.get(f'{path}/itinerary')
+            assert response.status_code == 200
+            assert response.json() == expected
+        empty_trip = client.post('/api/v1/trips', json={}).json()['trip_id']
+        assert client.get(f'/api/v1/trips/{empty_trip}/itinerary').status_code == 404
+        app.dependency_overrides[get_current_user_id] = lambda: other_user
+        assert client.get(f'{path}/itinerary').status_code == 404
 
 
 @pytest.mark.postgres
@@ -212,10 +257,15 @@ def test_conversation_to_trip_with_real_persistence(database):
 def test_schema_metadata_matches_columns_and_fks(database):
     from app.db.base import Base
     inspector = inspect(database.engine)
-    assert set(inspector.get_table_names()) - {'alembic_version'} == set(Base.metadata.tables)
+    sql_only_tables = {'alembic_version', 'google_maps_requests', 'google_maps_trip_usage'}
+    assert set(inspector.get_table_names()) - sql_only_tables == set(Base.metadata.tables)
     for table in Base.metadata.tables.values():
         actual = {c['name']: c for c in inspector.get_columns(table.name)}
-        assert set(actual) == set(table.c.keys()), table.name
+        sql_only_columns = {
+            'description', 'embedding', 'embedding_model', 'embedding_hash',
+            'embedded_at', 'taxonomy_tags', 'primary_taxonomy', 'area_id',
+        } if table.name == 'places' else set()
+        assert set(actual) == set(table.c.keys()) | sql_only_columns, table.name
         for column in table.c:
             assert actual[column.name]['nullable'] == column.nullable, (table.name, column.name)
             assert str(actual[column.name]['type'].compile(dialect=database.engine.dialect)).removeprefix('public.') == str(column.type.compile(dialect=database.engine.dialect)).removeprefix('public.'), (table.name, column.name)
@@ -907,7 +957,10 @@ def test_canonical_supabase_alembic_schema_parity(database):
                              ROOT / 'supabase' / 'migrations' / '20261107_canonical_episodes.sql',
                              ROOT / 'supabase' / 'migrations' / '20261108_destination_responses.sql',
                              ROOT / 'supabase' / 'migrations' / '20261108_conversation_lifecycle.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261117_five_intent_destination_policy.sql']:
+                             ROOT / 'supabase' / 'migrations' / '20261117_five_intent_destination_policy.sql',
+                             ROOT / 'supabase' / 'migrations' / '20261117_anonymous_chat_sessions.sql',
+                             ROOT / 'supabase' / 'migrations' / '20261125_google_maps_requests.sql',
+                             ROOT / 'supabase' / 'migrations' / '20261127_places_semantic_search_columns.sql']:
                     cursor.execute(path.read_text(encoding='utf-8'))
                 connection.commit()
         def fingerprint(engine):

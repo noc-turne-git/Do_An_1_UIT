@@ -416,6 +416,136 @@
       ],
       "title": "WeeklyHours",
       "type": "object"
+    },
+    "PlaceRecommendation": {
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "$ref": "#/$defs/PlaceScore"
+        },
+        "indoor_outdoor": {
+          "enum": [
+            "indoor",
+            "outdoor",
+            "mixed",
+            "unknown"
+          ],
+          "title": "Indoor Outdoor",
+          "type": "string"
+        },
+        "suitable_time_slots": {
+          "items": {
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ],
+            "type": "string"
+          },
+          "title": "Suitable Time Slots",
+          "type": "array"
+        },
+        "group_suitability": {
+          "items": {
+            "enum": [
+              "solo",
+              "couple",
+              "family",
+              "friends",
+              "group"
+            ],
+            "type": "string"
+          },
+          "title": "Group Suitability",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "price_level": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Level"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "score",
+        "indoor_outdoor",
+        "suitable_time_slots",
+        "group_suitability",
+        "confidence"
+      ],
+      "title": "PlaceRecommendation",
+      "type": "object"
+    },
+    "PlaceScore": {
+      "additionalProperties": false,
+      "properties": {
+        "quality": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Quality",
+          "type": "number"
+        },
+        "popularity": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Popularity",
+          "type": "number"
+        },
+        "relevance": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Relevance",
+          "type": "number"
+        },
+        "availability": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Availability",
+          "type": "number"
+        },
+        "base_score": {
+          "title": "Base Score",
+          "type": "number"
+        },
+        "bonus": {
+          "title": "Bonus",
+          "type": "number"
+        },
+        "place_score": {
+          "title": "Place Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "quality",
+        "popularity",
+        "relevance",
+        "availability",
+        "base_score",
+        "bonus",
+        "place_score"
+      ],
+      "title": "PlaceScore",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -542,6 +672,17 @@
     },
     "source": {
       "$ref": "#/$defs/PlaceSource"
+    },
+    "recommendation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlaceRecommendation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

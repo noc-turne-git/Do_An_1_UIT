@@ -82,6 +82,8 @@ Các test PostgreSQL chỉ chạy khi `TEST_DATABASE_URL` trỏ tới database l
 
 Contract wire nằm trong `shared/schemas/`; `shared/contracts.py` là nguồn Python duy nhất để sinh schema. TripRequest được kiểm tra JSON Schema ở interface AI và đầu vào graph, đồng thời giữ các validator Pydantic về ngày và business invariants. Model API và model runtime AI nội bộ nằm ở component tương ứng.
 
+Để kiểm tra luồng lưu và xem lịch trình với fixture Đà Lạt, xem [hướng dẫn seed và kiểm thử](docs/api/SAMPLE_ITINERARY.md).
+
 ## Logging và giới hạn hiện tại
 
 Backend ghi sự kiện vận hành lên console. Trace AI và chat nằm tại `ai/logs/conversations/<conversation_id>/runs/<run_id>/events.jsonl`, gồm trạng thái và quyết định của parser, agent, workflow, LLM, thao tác database và kết quả transaction. Nội dung người dùng và chuỗi tự do được che; response chat trả `X-Trace-Run-ID` để tìm lượt chạy. Không tạo thêm `execution.jsonl` hoặc file audit cũ.
