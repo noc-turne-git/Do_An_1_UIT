@@ -72,7 +72,15 @@ def database():
         connection.execute(text('''INSERT INTO clarification_rounds
             (request_id, round, asked_fields, question)
             VALUES (:request, 1, '[]'::jsonb, 'pre-upgrade')'''), {'request': legacy_request})
+        connection.execute(text("""
+            UPDATE public.profiles
+            SET last_name = 'Saved', preferences = jsonb_build_object(
+                'firstName', 'Legacy', 'lastName', 'Ignored',
+                'email', 'legacy@example.test', 'language', 'vi')
+            WHERE id = :id
+        """), {'id': legacy_user})
     command.upgrade(config, 'canonical@head')
+    db.pre_upgrade_user_id = legacy_user
     db.pre_upgrade_request_id = legacy_request
     yield db
     db.dispose()
@@ -933,50 +941,23 @@ def test_canonical_rls_and_snapshot_immutability(database):
 
 
 @pytest.mark.postgres
-def test_canonical_supabase_alembic_schema_parity(database):
-    import psycopg
-    from psycopg import sql
-    from sqlalchemy import create_engine
-    url = database.engine.url
-    peer_name = 'canonical_parity_test_' + uuid4().hex[:12]
-    with psycopg.connect(host=url.host, port=url.port, user=url.username, password=url.password,
-                         dbname='postgres', autocommit=True) as admin:
-        admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(peer_name)))
-    peer = create_engine(url.set(database=peer_name))
-    try:
-        with peer.connect() as connection:
-            with connection.connection.driver_connection.cursor() as cursor:
-                cursor.execute("""CREATE SCHEMA auth;
-                    CREATE TABLE auth.users(id uuid PRIMARY KEY, raw_user_meta_data jsonb NOT NULL DEFAULT '{}');
-                    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
-                    SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-                    GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role;""")
-                connection.commit()
-                for path in [ROOT / 'supabase' / 'schema.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261107_clarification_round_kinds.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261107_canonical_episodes.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261108_destination_responses.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261108_conversation_lifecycle.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261117_five_intent_destination_policy.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261117_anonymous_chat_sessions.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261125_google_maps_requests.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261127_places_semantic_search_columns.sql']:
-                    cursor.execute(path.read_text(encoding='utf-8'))
-                connection.commit()
-        def fingerprint(engine):
-            queries = [
-                "SELECT table_name,column_name,data_type,is_nullable,column_default FROM information_schema.columns WHERE table_schema='public' AND table_name<>'alembic_version' ORDER BY 1,2",
-                "SELECT c.relname,pg_get_constraintdef(k.oid) FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname<>'alembic_version' ORDER BY 1,2",
-                "SELECT tablename,indexdef FROM pg_indexes WHERE schemaname='public' AND tablename<>'alembic_version' ORDER BY 1,2",
-                "SELECT c.relname,t.tgname,pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal ORDER BY 1,2",
-                "SELECT tablename,policyname,roles,cmd,qual,with_check FROM pg_policies WHERE schemaname='public' ORDER BY 1,2",
-                "SELECT p.proname,pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' ORDER BY 1,2",
-            ]
-            with engine.connect() as connection:
-                return [connection.execute(text(query)).all() for query in queries]
-        assert fingerprint(database.engine) == fingerprint(peer)
-    finally:
-        peer.dispose()  # Leave both disposable databases for inspection; no destructive cleanup.
+def test_canonical_profile_backfill(database):
+    with database.engine.connect() as connection:
+        profile = connection.execute(text("""
+            SELECT first_name, last_name, preferences FROM public.profiles WHERE id = :id
+        """), {'id': database.pre_upgrade_user_id}).one()
+    assert profile == ('Legacy', 'Saved', {'language': 'vi'})
+
+
+@pytest.mark.postgres
+def test_canonical_place_indexes(database):
+    with database.engine.connect() as connection:
+        definitions = dict(connection.execute(text("""
+            SELECT indexname, indexdef FROM pg_indexes
+            WHERE schemaname = 'public' AND tablename = 'places'
+        """)).all())
+    assert 'USING hnsw (embedding vector_cosine_ops)' in definitions['places_embedding_cosine_idx']
+    assert 'USING gin (taxonomy_tags)' in definitions['places_taxonomy_tags_idx']
 
 
 @pytest.mark.postgres

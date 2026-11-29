@@ -12,27 +12,105 @@ from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
 
 
+PLACE_COLUMNS = """
+    place_id, google_place_id, name, types, primary_taxonomy, taxonomy_tags,
+    business_status, rating, user_rating_count, latitude, longitude, address,
+    opening_hours, visit_duration
+"""
+AREA_FILTER = "area_id = :area_id AND latitude IS NOT NULL AND longitude IS NOT NULL"
+CANDIDATE_FILTER = f"""
+    SELECT {PLACE_COLUMNS}
+    FROM public.places WHERE {AREA_FILTER}
+      AND taxonomy_tags @> ARRAY[CAST(:taxonomy AS text)]
+      AND business_status IS DISTINCT FROM 'CLOSED_PERMANENTLY'
+      AND (rating IS NULL OR rating >= :min_rating)
+      AND NOT (place_id = ANY(CAST(:excluded AS text[])))
+      AND NOT (COALESCE(types, ARRAY[]::text[]) && CAST(:banned_types AS text[]))
+      AND NOT (taxonomy_tags && CAST(:banned_types AS text[]))
+"""
+CANDIDATE_TIES = """
+    (primary_taxonomy = :taxonomy) DESC NULLS LAST,
+    rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id ASC
+    LIMIT :candidate_limit
+"""
+FALLBACK_CANDIDATES = text(f"{CANDIDATE_FILTER} ORDER BY {CANDIDATE_TIES}")
+SEMANTIC_CANDIDATES = {
+    schema: text(f"""
+        {CANDIDATE_FILTER}
+        AND (embedding IS NULL OR embedding_model = :embedding_model)
+        ORDER BY embedding OPERATOR({schema}.<=>) CAST(:query_embedding AS {schema}.vector)
+                 ASC NULLS LAST, {CANDIDATE_TIES}
+    """)
+    for schema in ("public", "extensions")
+}
+
+
 class PlaceCatalog:
     def __init__(self, engine):
         self.engine = engine
 
     async def list_places(self, city, timezone):
-        area_id = re.sub(r"[^a-z0-9]+", "_", place_key(city)).strip("_")
-        return await asyncio.to_thread(self._list_places, area_id, timezone)
+        """Deprecated for recommendation. Retained for the DB inspection CLI."""
+        rows = await self._query(text(f"SELECT {PLACE_COLUMNS} FROM public.places WHERE {AREA_FILTER}"),
+                                 area_id=self._area_id(city))
+        return self._places(rows, timezone)
 
-    def _list_places(self, area_id, timezone):
+    @staticmethod
+    def _area_id(city):
+        return re.sub(r"[^a-z0-9]+", "_", place_key(city)).strip("_")
+
+    async def embedding_status(self, city, model):
+        rows = await self._query(text(f"""
+            SELECT EXISTS (SELECT 1 FROM public.places WHERE {AREA_FILTER}) AS has_places,
+                   EXISTS (SELECT 1 FROM public.places WHERE {AREA_FILTER}
+                           AND embedding IS NOT NULL AND embedding_model = :model)
+                   AND NOT EXISTS (SELECT 1 FROM public.places WHERE {AREA_FILTER}
+                           AND embedding IS NOT NULL AND embedding_model IS DISTINCT FROM :model)
+                   AS has_embeddings,
+                   (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
+                    WHERE e.extname = 'vector') AS vector_schema
+        """), area_id=self._area_id(city), model=model)
+        return rows[0]["has_places"], rows[0]["vector_schema"] if rows[0]["has_embeddings"] else None
+
+    async def fetch_references(self, city, timezone, references):
+        if not references:
+            return []
+        rows = await self._query(text(f"""
+            SELECT {PLACE_COLUMNS} FROM public.places WHERE {AREA_FILTER}
+              AND (place_id = ANY(CAST(:ids AS text[])) OR
+                   btrim(regexp_replace(regexp_replace(
+                       lower(translate(normalize(name, NFKD), 'Đđ', 'Dd')),
+                       :combining_marks, '', 'g'), '[[:space:]]+', ' ', 'g'))
+                   = ANY(CAST(:names AS text[])))
+        """), area_id=self._area_id(city), ids=list(references),
+            names=[place_key(ref) for ref in references], combining_marks="[\u0300-\u036f]")
+        return self._places(rows, timezone)
+
+    async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, *, limit,
+                                           excluded, banned_types, min_rating, embedding=None,
+                                           embedding_model=None, vector_schema=None):
+        params = dict(area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
+                      excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating)
+        statement = FALLBACK_CANDIDATES
+        if embedding is not None:
+            statement = SEMANTIC_CANDIDATES.get(vector_schema)
+            if statement is None:
+                raise ApplicationError("places_db_unavailable", "Unsupported pgvector schema")
+            params.update(query_embedding=str(embedding), embedding_model=embedding_model)
+        return self._places(await self._query(statement, **params), timezone)
+
+    async def _query(self, statement, **params):
+        return await asyncio.to_thread(self._execute, statement, params)
+
+    def _execute(self, statement, params):
         try:
             with self.engine.connect() as connection:
-                rows = connection.execute(text("""
-                    SELECT place_id, google_place_id, name, types, primary_taxonomy, taxonomy_tags,
-                           business_status, rating, user_rating_count, latitude, longitude, address,
-                           opening_hours, visit_duration
-                    FROM public.places
-                    WHERE area_id = :area_id AND latitude IS NOT NULL AND longitude IS NOT NULL
-                """), {"area_id": area_id}).mappings().all()
+                return connection.execute(statement, params).mappings().all()
         except SQLAlchemyError:
             raise ApplicationError("places_db_unavailable", "Could not read the place catalog", retryable=True) from None
 
+    @staticmethod
+    def _places(rows, timezone):
         places = []
         taxonomies = {tag.value for tag in Taxonomy}
         for row in rows:

@@ -15,7 +15,7 @@ from ai.agents.recommendation.contracts import Match, Taxonomy
 from ai.agents.recommendation.google_places import FIELD_MASK, SEARCH_URL, map_place, parse_hours
 from ai.agents.recommendation.limiter import GoogleLimiter, TripAllowance
 from ai.agents.recommendation.scoring import export_score, pool_cap, popularity, quality, score
-from ai.agents.recommendation.selection import allocate_demand, demand, select
+from ai.agents.recommendation.selection import allocate_demand, demand, group_caps, priority_order, select
 from ai.agents.recommendation.validation import validate_classifications, validate_plan
 from ai.orchestration.mock_workflow import fixture
 from shared.contracts import ActivityWindow, TripRequest
@@ -133,6 +133,113 @@ def test_plan_validation_and_quota_allocation():
     invalid["groups"][1]["queries"] = ["món ngon Đà Lạt", "mon ngon Da Lat"]
     with pytest.raises(ValueError):
         validate_plan(invalid, "Đà Lạt", 3)
+
+
+def _semantic_group(taxonomy, origin, priority):
+    return {"taxonomy": taxonomy, "origin": origin, "priority": priority,
+            "evidence_priorities": [priority], "queries": ["Find places for this experience."]}
+
+
+@pytest.mark.parametrize(("windows", "expected_pool", "expected_caps"), [
+    ([("08:00", "11:00")], (3, 5), (1, 2)),
+    ([("08:00", "20:00"), ("09:00", "12:00"), ("08:00", "20:00")], (13, 20), (3, 5)),
+    ([("08:00", "20:00")] * 5, (25, 40), (4, 6)),
+])
+def test_catalog_group_caps(windows, expected_pool, expected_caps):
+    days = [_day(date(2026, 11, 14 + i), *window) for i, window in enumerate(windows)]
+    pools = demand(days, .8)
+    assert pools == expected_pool
+    assert group_caps(*pools, 4) == expected_caps
+    assert group_caps(3, 3, 4) == (1, 1)
+
+
+def test_catalog_plan_trims_by_origin_then_priority_and_allocates():
+    groups = [
+        _semantic_group("street_food", "diversity", .3),
+        _semantic_group("restaurant", "default", .5),
+        _semantic_group("local_food", "inferred", .4),
+        _semantic_group("seafood_dining", "explicit", .8),
+        _semantic_group("museum", "explicit", .8),
+        _semantic_group("nature_scenery", "explicit", .9),
+        _semantic_group("photo_spot", "explicit", .85),
+    ]
+    plan = validate_plan({"groups": groups}, "Đà Lạt", 5, catalog_caps=(3, 2))
+    assert [g.taxonomy.value for g in plan] == [
+        "seafood_dining", "local_food", "restaurant", "nature_scenery", "photo_spot"]
+    assert allocate_demand(plan, 11, 7) == {
+        "seafood_dining": 4, "local_food": 3, "restaurant": 4, "nature_scenery": 4, "photo_spot": 3}
+    diversity = [_semantic_group(tag, "diversity", weight) for tag, weight in [
+        ("local_food", .2), ("museum", .3), ("photo_spot", .28), ("nature_scenery", .25)]]
+    kept = validate_plan({"groups": diversity}, "Đà Lạt", 5, catalog_caps=(1, 4))
+    assert [g.taxonomy.value for g in kept] == ["local_food", "museum", "photo_spot"]
+
+
+@pytest.mark.parametrize("vector_schema", [None, "extensions"])
+def test_catalog_queries_deduplicate_and_report_remaining_shortage(monkeypatch, vector_schema):
+    from contextlib import asynccontextmanager
+    from dataclasses import replace
+    from ai.agents.recommendation import agent as recommendation
+
+    queries = []
+    required = replace(_place(), place_id="required", primary_type="museum")
+    avoided = replace(_place(), place_id="avoid", name="Đồi Thông")
+    vectors = [[float(i)] * 1024 for i in (1, 2, 3)]
+
+    @asynccontextmanager
+    async def embedding_client(settings):
+        yield object()
+
+    async def embed(client, settings, texts):
+        assert vector_schema is not None
+        assert texts == ["Find places for this experience."] * 3
+        return vectors
+
+    monkeypatch.setattr(recommendation, "embedding_client", embedding_client)
+    monkeypatch.setattr(recommendation, "embed_texts", embed)
+
+    class Catalog:
+        async def embedding_status(self, city, model):
+            return True, vector_schema
+
+        async def fetch_references(self, city, timezone, refs):
+            assert refs == ["required", "Doi Thong"]
+            return [required, avoided]
+
+        async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, **params):
+            assert params["embedding"] == (vectors[len(queries)] if vector_schema else None)
+            assert params["vector_schema"] == vector_schema
+            assert params["limit"] == 3
+            assert params["min_rating"] == 3
+            assert {"avoid", "required", "external"} <= params["excluded"]
+            queries.append(taxonomy)
+            if taxonomy == "local_food":
+                return []
+            if taxonomy == "museum":
+                return [replace(_place(), place_id="shared")]
+            assert "shared" in params["excluded"]
+            return [replace(_place(), place_id=identifier) for identifier in ("shared", "a", "b", "c")]
+
+    groups = validate_plan({"groups": [
+        _semantic_group("local_food", "default", .5), _semantic_group("museum", "explicit", .9),
+        _semantic_group("photo_spot", "inferred", .6),
+    ]}, "Đà Lạt", 3, catalog_caps=(1, 2))
+    groups.sort(key=priority_order)
+    quotas = allocate_demand(groups, 2, 4)
+    agent = GoogleRecommendationAgent(AISettings(), catalog=Catalog())
+    request = SimpleNamespace(trip=SimpleNamespace(timezone="Asia/Ho_Chi_Minh"),
+        destination=SimpleNamespace(must_visit=["required"], avoid_places=["Doi Thong"]),
+        additional_constraints=[])
+    days = [_day(date(2026, 11, 14), "08:00", "18:00")]
+    warnings = []
+    matches = asyncio.run(agent._collect_catalog("Đà Lạt", request, days, groups, quotas, {"external"}, warnings))
+    scored = [agent._export(match, None, 500, days) for match in matches.values()]
+    chosen, adjusted = select(scored, groups, quotas, 20)
+    result = agent._result(chosen, adjusted, TripAllowance(0), warnings)
+    assert queries == ["museum", "photo_spot", "local_food"]
+    assert {p.place_id for p in result} == {"required", "shared", "a", "b", "c"}
+    assert result.report.exhausted_groups == ["local_food"]
+    assert result.report.exhausted
+    assert result.report.warnings == ([] if vector_schema else ["embedding_missing"])
 
 
 @pytest.mark.parametrize("viewport", [None, ((10, 107), (12, 109))])

@@ -65,7 +65,25 @@ AI demo độc lập, không cần FastAPI hoặc database:
 python -m ai.agents.runtime.demo
 ```
 
-API, authentication, conversation history và persistence vẫn do Backend quản lý. Chat thu thập yêu cầu qua LLM rồi cập nhật TripRequest; trạng thái ready chưa tự tạo Trip. Workflow tiếp tục qua LangGraph, agents, Planner, Validator và itinerary như trước. Schema database và migration không thay đổi trong refactor này; không tự chạy migration trên database đang có dữ liệu. Xem `backend/supabase/README.md` trước khi thiết lập database.
+API, authentication, conversation history và persistence vẫn do Backend quản lý. Chat thu thập yêu cầu qua LLM rồi cập nhật TripRequest; trạng thái ready chưa tự tạo Trip. Workflow tiếp tục qua LangGraph, agents, Planner, Validator và itinerary như trước.
+
+## Migration database
+
+Alembic quản lý schema trên nhánh `canonical`. Từ thư mục gốc repo, bật môi trường Python và đặt `DATABASE_URL` cho DB đích.
+
+Cập nhật database
+
+```powershell
+python -m alembic -c backend/alembic.ini upgrade canonical@head
+```
+
+Tạo revision mới
+
+```powershell
+python -m alembic -c backend/alembic.ini revision --head canonical@head -m "<mo_ta>"
+```
+
+Xem [điều kiện khởi tạo và chuyển tiếp](backend/supabase/README.md#alembic) trước khi áp dụng.
 
 ## Kiểm thử
 

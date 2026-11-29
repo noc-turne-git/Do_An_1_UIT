@@ -40,3 +40,4 @@ ai/logs/*
 build/
 .tmp-monorepo-wheels/
 .places-cache/
+/agent_results/

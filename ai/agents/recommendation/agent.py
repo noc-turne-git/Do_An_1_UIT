@@ -1,7 +1,6 @@
 """Place recommendation with structured LLM planning and classification."""
 from collections import Counter, deque
 from dataclasses import replace
-from itertools import islice
 import json
 import logging
 
@@ -15,11 +14,12 @@ from shared.contracts import PlaceCandidate, RecommendationReport
 from shared.errors import ApplicationError
 from .availability import availability
 from .contracts import Classification, Classifications, Match, QueryPlan, Taxonomy
+from .embeddings import embed_texts, embedding_client
 from .google_places import GoogleHTTP, GooglePlacesProvider
 from .limiter import GoogleLimiter, TripAllowance
 from .prompts import CATALOG_PLAN_PROMPT, CLASSIFY_PROMPT, PLAN_PROMPT
 from .scoring import export_score, pool_cap, score
-from .selection import ORDER, allocate_demand, daily_demand, demand, priority_order, select
+from .selection import ORDER, allocate_demand, daily_demand, demand, group_caps, priority_order, select
 from .validation import validate_classifications, validate_plan
 
 logger = logging.getLogger(__name__)
@@ -128,31 +128,31 @@ class GoogleRecommendationAgent:
     async def _find(self, llm, client, request, region, days, limit, excluded):
         settings = self.settings
         dining, others = demand(days, settings.place_pool_alpha, settings.place_pool_single_day_alpha)
-        catalog_taxonomies = None
-        if self.catalog is not None:
-            places = await self.catalog.list_places(region.city, request.trip.timezone)
-            if not places:
-                return self._result([], {}, TripAllowance(0, exhausted=True), ["place_catalog_empty"])
-            catalog_taxonomies = {tag for place in places for tag in place.taxonomy_tags}
-        taxonomies = [tag.value for tag in Taxonomy if catalog_taxonomies is None or tag.value in catalog_taxonomies]
+        caps = None
+        taxonomies = [tag.value for tag in Taxonomy]
         group_limit = min(len(taxonomies), dining // 2 + max(1, others // 2))
+        group_options = {"maximum_groups": group_limit}
+        if self.catalog is not None:
+            caps = group_caps(dining, others, settings.min_avg_per_group)
+            group_options = {"max_groups_dining": caps[0], "max_groups_other": caps[1],
+                             "query_language": settings.place_embedding_query_language}
         profile = {"city": region.city, "preferred_areas": request.destination.preferred_areas,
                    "preferences": request.preferences.model_dump(mode="json"), "must_do": request.must_do,
                    "travelers": request.travelers.model_dump(mode="json"),
                    "constraints": [c.model_dump(mode="json") for c in request.additional_constraints]}
         prompt = CATALOG_PLAN_PROMPT if self.catalog is not None else PLAN_PROMPT
-        plan = await structured(llm, prompt, profile | {
-            "maximum_groups": group_limit, "taxonomy": taxonomies,
+        plan = await structured(llm, prompt, profile | group_options | {
+            "taxonomy": taxonomies,
             "traveler_request": request.meta.raw_prompt,
             "days": [daily_demand(d) | {"window": d.activity_window.model_dump()} for d in days],
             "dining_quota": dining, "sightseeing_quota": others,
-        }, QueryPlan, lambda raw: validate_plan(raw, region.city, group_limit, catalog_taxonomies=catalog_taxonomies))
+        }, QueryPlan, lambda raw: validate_plan(raw, region.city, group_limit, catalog_caps=caps))
         quotas = allocate_demand(plan, dining, others)
         groups = sorted((g for g in plan if quotas[g.taxonomy]), key=priority_order)
         warnings = []
         if self.catalog is not None:
             allowance = TripAllowance(0)
-            matches = self._collect_catalog(places, request, days, groups, quotas, excluded, warnings)
+            matches = await self._collect_catalog(region.city, request, days, groups, quotas, excluded, warnings)
         else:
             identity = execution_identity.get() or {}
             allowance = TripAllowance(2 * len(plan), trip_id=identity.get("trip_id"))
@@ -184,34 +184,46 @@ class GoogleRecommendationAgent:
         chosen, quotas = select(scored, groups, quotas, limit)
         return self._result(chosen, quotas, allowance, warnings)
 
-    def _collect_catalog(self, places, request, days, groups, quotas, excluded, warnings):
-        required = resolve_places(request.destination.must_visit, places)
+    async def _collect_catalog(self, city, request, days, groups, quotas, excluded, warnings):
+        settings = self.settings
+        timezone = request.trip.timezone
+        has_places, vector_schema = await self.catalog.embedding_status(city, settings.place_embedding_model)
+        if not has_places:
+            warnings.append("place_catalog_empty")
+        if vector_schema is None:
+            warnings.append("embedding_missing")
+        refs = request.destination.must_visit
+        avoid_refs = request.destination.avoid_places
+        places = await self.catalog.fetch_references(city, timezone, [*refs, *avoid_refs])
+        required = resolve_places(refs, places)
         mandatory = {identifier: ref for ref, identifier in required.items() if identifier}
         warnings.extend(f"unresolved_must_visit: {ref}" for ref, identifier in required.items() if not identifier)
-        avoid = {place_key(ref) for ref in request.destination.avoid_places}
+        avoid = {place_key(ref) for ref in avoid_refs}
+        avoided_ids = {place.place_id for place in places
+                       if {place_key(place.name), place_key(place.place_id)} & avoid}
         banned_types = {place_key(c.description).replace(" ", "_") for c in request.additional_constraints
                         if c.is_hard and c.type == "avoid_place_type"}
         pool = {
             place.place_id: Match(place, Taxonomy(place.primary_type), 0, mandatory[place.place_id])
             for place in places if place.place_id in mandatory
         }
-        eligible = [
-            place for place in places
-            if place.place_id not in excluded and place.place_id not in pool
-            and not {place_key(place.name), place_key(place.place_id)} & avoid
-            and not banned_types.intersection((*place.types, *place.taxonomy_tags))
-            and place.business_status != "CLOSED_PERMANENTLY"
-            and (place.rating is None or place.rating >= self.settings.place_min_rating)
-            and availability(place, days, 1) > 0
-        ]
-        for group in groups:
-            tag = group.taxonomy.value
-            candidates = sorted((place for place in eligible if tag in place.taxonomy_tags),
-                                key=lambda place: (place.primary_type != tag, -(place.rating or 0),
-                                                   -(place.user_rating_count or 0), place.place_id))
-            remaining = (place for place in candidates if place.place_id not in pool)
-            for rank, place in enumerate(islice(remaining, candidate_limit(group, quotas))):
-                pool[place.place_id] = Match(place, group.taxonomy, rank)
+        embeddings = [None] * len(groups)
+        if vector_schema is not None and groups:
+            async with embedding_client(settings) as client:
+                embeddings = await embed_texts(client, settings, [group.queries[0] for group in groups])
+        seen = excluded | avoided_ids | pool.keys()
+        for group, embedding in zip(groups, embeddings):
+            candidates = await self.catalog.fetch_candidates_by_taxonomy(
+                city, timezone, group.taxonomy.value, limit=candidate_limit(group, quotas),
+                excluded=seen, banned_types=banned_types, min_rating=max(3., settings.place_min_rating),
+                embedding=embedding, embedding_model=settings.place_embedding_model, vector_schema=vector_schema,
+            )
+            for rank, place in enumerate(candidates):
+                if place.place_id in seen:
+                    continue
+                seen.add(place.place_id)
+                if not {place_key(place.name), place_key(place.place_id)} & avoid and availability(place, days, 1) > 0:
+                    pool[place.place_id] = Match(place, group.taxonomy, rank)
         return pool
 
     async def _collect(self, provider, viewport, request, city, area, days, groups, quotas, excluded, warnings):

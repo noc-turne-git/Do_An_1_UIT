@@ -11,9 +11,8 @@ down_revision = "20261125_google_maps_requests"
 
 def upgrade():
     path = (
-        Path(__file__).resolve().parents[2]
-        / "supabase"
-        / "migrations"
+        Path(__file__).resolve().parents[1]
+        / "sql"
         / f"{revision}.sql"
     )
     source = path.read_text(encoding="utf-8")

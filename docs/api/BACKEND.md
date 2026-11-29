@@ -1,7 +1,7 @@
 # Travel Planning Backend
 
 Backend Python 3.11+, FastAPI, Pydantic 2, SQLAlchemy 2 và PostgreSQL/Supabase.
-Nguồn schema duy nhất: [supabase/schema.sql](../../backend/supabase/schema.sql), gồm 19 bảng.
+Nguồn schema duy nhất là nhánh [Alembic canonical](../../README.md#migration-database).
 ORM khớp cột, kiểu, nullable, server default, FK, unique và index. CHECK, trigger và RLS do SQL quản lý; không dùng create_all() để khởi tạo DB.
 
 LangGraph is the sole workflow orchestrator for HTTP and Python callers. See [workflow architecture](../ai/GRAPH_WORKFLOW.md). Agents, Engine and Validator use mock fixtures; Constraint Planner is deterministic. WorkflowPersistence stores business artifacts, UI projections and a JSON GraphRun snapshot for restart/resume. Native LangGraph checkpointers/PostgresSaver and automatic transient retries are not implemented.
@@ -51,7 +51,7 @@ Luồng: tạo trip → tạo request → mock-run với body chứa trip_reques
 
 ## Database và migration
 
-Không chạy alembic upgrade head: revision 0001 là schema cũ, giữ nguyên để bảo toàn lịch sử. Chưa có migration dữ liệu cũ. Xem [supabase/README.md](../../backend/supabase/README.md) để khởi tạo schema và xử lý dữ liệu cũ.
+Xem [thiết lập database](../../backend/supabase/README.md#alembic) để khởi tạo hoặc chuyển tiếp từ database hiện có.
 
 Không sửa .env và không áp dụng SQL lên database thật trong đợt này. Production nên dùng role runtime không phải admin với grants/policy phù hợp backend. Auth token chưa được SET thành DB JWT context trong SQLAlchemy.
 
@@ -61,7 +61,7 @@ Không sửa .env và không áp dụng SQL lên database thật trong đợt n�
 .\.venv\Scripts\python.exe -m pytest -m "not postgres" -q -rs -p no:cacheprovider --basetemp=.tmp-langgraph-tests
 ```
 
-Integration chỉ đọc TEST_DATABASE_URL, không fallback DATABASE_URL hoặc .env. Host phải local, tên DB chứa test, public rỗng và chưa có auth schema. Test dựng scaffold Supabase local rồi thực thi nguyên văn schema.sql; không chạy Alembic. Dữ liệu test được giữ để kiểm tra, không tự xóa. Tạo DB disposable mới trước mỗi lần chạy.
+Integration chỉ dùng TEST_DATABASE_URL. Host phải local, tên DB chứa test, public rỗng và chưa có auth schema. Fixture dựng scaffold Supabase và áp dụng nhánh canonical của Alembic.
 
 ```powershell
 $env:TEST_DATABASE_URL = 'postgresql+psycopg://postgres@127.0.0.1:55432/travel_test'

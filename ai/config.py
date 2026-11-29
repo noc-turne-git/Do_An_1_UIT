@@ -46,6 +46,10 @@ class AISettings(BaseSettings):
     place_pool_alpha: float = Field(default=.8, gt=0, le=1)
     place_pool_single_day_alpha: float = Field(default=1., gt=0, le=1)
     place_min_rating: float = Field(default=3., ge=0, le=5)
+    min_avg_per_group: int = Field(default=4, ge=1)
+    place_embedding_model: str = Field(default="text-embedding-3-small", min_length=1)
+    place_embedding_dimensions: Literal[1024] = 1024
+    place_embedding_query_language: Literal["vi", "en"] = "vi"
     places_destination_viewport: tuple[tuple[float, float], tuple[float, float]] | None = None
 
     @property

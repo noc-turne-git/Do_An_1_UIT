@@ -1,6 +1,14 @@
--- Existing databases: preserve saved names before removing identity from preferences.
-BEGIN;
+"""Backfill names stored in legacy profile preferences."""
 
+from alembic import op
+from alembic.util import CommandError
+
+revision = "20261130_profile_names_backfill"
+down_revision = "20261130_places_embedding_indexes"
+
+
+def upgrade():
+    op.execute("""
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS first_name text;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS last_name text;
 
@@ -21,4 +29,8 @@ END $$;
 REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC;
 
 NOTIFY pgrst, 'reload schema';
-COMMIT;
+""")
+
+
+def downgrade():
+    raise CommandError("Cannot restore legacy identity keys removed from profile preferences")

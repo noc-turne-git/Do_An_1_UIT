@@ -49,8 +49,7 @@ configuration test). Canonical cases cover:
   no old question/history/downstream references.
 - Pre-migration legacy rows remain readable without fabricated canonical IDs or
   delegation. Explicit legacy adoption retains consumed budget.
-- Alembic/Supabase parity for columns/defaults, constraints, indexes, triggers,
-  policies and functions, using two separately provisioned local databases.
+- The local Alembic fixture verifies canonical schema behavior, place indexes and profile backfill.
 
 The full suite also covers existing graph/API/planning behavior. Frozen legacy
 business expectations are deserialized through current contracts to add only
@@ -58,16 +57,9 @@ safe schema defaults; their business values remain frozen.
 
 ## Migration boundary
 
-Committed migrations and baseline SQL were preserved. The historical Alembic
-baseline currently expects a SHA-256/header that differs from committed
-`schema.sql`. It cannot provision a fresh database directly. The test and documented
-installation path provision the exact Supabase baseline in a verified empty
-database, stamp that known baseline, then run the real sequential Alembic
-upgrades. No hash check is bypassed and no old migration is rewritten.
-
-The previous revision ID also exceeds Alembic's default varchar(32); Alembic env
-now provisions/widens its version column to varchar(128), keeping old IDs intact.
-The five-intent migration executes the same SQL as the new Supabase migration.
+The canonical branch provisions a fresh database from the immutable SQL baseline
+and applies sequential upgrades. Alembic uses varchar(128) for version tracking
+to preserve existing revision IDs. See the [migration commands](../../README.md#migration-database).
 
 ## Implemented versus planned
 

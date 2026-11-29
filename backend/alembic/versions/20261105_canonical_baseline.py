@@ -28,7 +28,7 @@ BASELINE_HEADER = (
 
 
 def _baseline_sql() -> str:
-    path = Path(__file__).resolve().parents[2] / "supabase" / "canonical_baseline.sql"
+    path = Path(__file__).resolve().parents[1] / "sql" / "canonical_baseline.sql"
     source = path.read_text(encoding="utf-8")
     if sha256(source.encode("utf-8")).hexdigest() != BASELINE_SHA256:
         raise CommandError("Canonical baseline SQL changed; create a new migration instead")

@@ -10,7 +10,7 @@ depends_on = None
 
 
 def migration_sql():
-    source = (Path(__file__).resolve().parents[2] / 'supabase' / 'migrations' /
+    source = (Path(__file__).resolve().parents[1] / 'sql' /
               '20261108_conversation_lifecycle.sql').read_text(encoding='utf-8')
     return source.split('BEGIN;\n', 1)[1].rsplit('COMMIT;', 1)[0]
 

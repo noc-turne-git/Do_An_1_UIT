@@ -28,12 +28,21 @@ def priority_order(group):
     return -group.priority, ORDER[group.taxonomy]
 
 
+def group_caps(dining, others, min_avg_per_group):
+    return (min(4, max(1, dining // min_avg_per_group), dining // 2),
+            min(6, max(2, others // min_avg_per_group), others // 2))
+
+
+def retention_order(group):
+    return -ORIGINS[group.origin], *priority_order(group)
+
+
 def allocate(groups, total):
     if not groups:
         if total:
             raise ValueError("A nonzero quota requires at least one group")
         return {}
-    retained = sorted(groups, key=lambda g: (-ORIGINS[g.origin], *priority_order(g)))
+    retained = sorted(groups, key=retention_order)
     retained = retained[:max(1, total // 2)] if total else []
     if not retained:
         return {group.taxonomy: 0 for group in groups}

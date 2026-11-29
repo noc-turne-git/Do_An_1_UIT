@@ -2,10 +2,12 @@
 
 import argparse
 import asyncio
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 
 def main():
@@ -33,10 +35,10 @@ def main():
     catalog = PlaceCatalog(db.engine)
     try:
         if args.db_only:
-            city, timezone = request.destination.city, request.trip.timezone
-            if not city or not timezone:
+            city, trip_timezone = request.destination.city, request.trip.timezone
+            if not city or not trip_timezone:
                 parser.error("--db-only requires destination.city and trip.timezone in the input")
-            places = asyncio.run(catalog.list_places(city, timezone))
+            places = asyncio.run(catalog.list_places(city, trip_timezone))
             print(json.dumps({
                 "city": city,
                 "count": len(places),
@@ -51,7 +53,18 @@ def main():
             recommend_places(settings, request, place_catalog=catalog)
         )
         output = PlaceCandidates(places=result, recommendation=result.report)
-        print(output.model_dump_json(indent=2))
+        payload = output.model_dump_json(indent=2)
+        results_dir = backend_root.parent / "agent_results" / "agent_b"
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        output_path = results_dir / f"{timestamp}-{uuid4().hex[:8]}.json"
+        try:
+            results_dir.mkdir(parents=True, exist_ok=True)
+            with output_path.open("x", encoding="utf-8") as output_file:
+                output_file.write(payload + "\n")
+        except OSError as exc:
+            parser.exit(1, f"Could not save Agent B result: {exc}\n")
+        print(payload)
+        print(f"Saved Agent B result to {output_path}", file=sys.stderr)
     except ApplicationError as exc:
         hint = ""
         if exc.code == "place_llm_provider_unavailable":

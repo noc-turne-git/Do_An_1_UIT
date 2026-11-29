@@ -3,23 +3,22 @@ import re
 
 from ai.planning.place_references import place_key
 from .contracts import DINING, Classifications, QueryPlan
+from .selection import retention_order
 
 PRIORITIES = {"explicit": (.8, 1), "inferred": (.4, .6), "diversity": (.2, .3), "default": (.5, .5)}
 VIETNAMESE = re.compile(r"[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵấầẩẫậắằẳẵặếềểễệốồổỗộớờởỡợứừửữự]", re.I)
 LOCAL_TERMS = {"quán", "chợ", "hồ", "đồi", "ăn", "vườn", "bảo", "cà", "chùa", "biển"}
 
 
-def validate_plan(payload, area, maximum_groups, *, catalog_taxonomies=None):
+def validate_plan(payload, area, maximum_groups, *, catalog_caps=None):
     plan = QueryPlan.model_validate(payload)
     groups = plan.groups
     tags = {g.taxonomy for g in groups}
-    if len(tags) != len(groups) or len(tags) > maximum_groups:
+    if len(tags) != len(groups) or (catalog_caps is None and len(tags) > maximum_groups):
         raise ValueError("Return distinct taxonomy groups within the group limit")
-    if catalog_taxonomies is not None and not tags <= catalog_taxonomies:
-        raise ValueError("Use only taxonomy groups present in the place catalog")
     if not tags & DINING or not tags - DINING:
         raise ValueError("Include both dining and sightseeing groups")
-    if sum(g.origin == "diversity" for g in groups) > 3:
+    if catalog_caps is None and sum(g.origin == "diversity" for g in groups) > 3:
         raise ValueError("Use at most three diversity groups")
     seen = set()
     for group in groups:
@@ -33,7 +32,10 @@ def validate_plan(payload, area, maximum_groups, *, catalog_taxonomies=None):
             combined *= 1 - priority
         if abs(group.priority - (1 - combined)) > .001:
             raise ValueError("Priority must equal 1 minus the product of 1 minus each evidence priority")
-        if catalog_taxonomies is not None:
+        if catalog_caps is not None:
+            if len(group.queries) != 1 or not group.queries[0].strip():
+                raise ValueError("Return one short semantic query per group")
+            group.queries = [group.queries[0].strip()]
             group.priority = 1 - combined
             continue
         queries = []
@@ -53,7 +55,22 @@ def validate_plan(payload, area, maximum_groups, *, catalog_taxonomies=None):
             raise ValueError("Use a distinct primary and backup and include a Vietnamese query per group")
         group.queries = queries
         group.priority = 1 - combined
-    return groups
+    if catalog_caps is None:
+        return groups
+    retained = []
+    required_diversity = set()
+    for dining, cap in zip((True, False), catalog_caps):
+        block = [g for g in groups if (g.taxonomy in DINING) == dining]
+        selected = sorted(block, key=retention_order)[:cap]
+        if not selected:
+            raise ValueError("Each block needs enough quota for one group")
+        if selected[0].origin == "diversity":
+            required_diversity.add(selected[0].taxonomy)
+        retained.extend(selected)
+    extra_diversity = [g.taxonomy for g in sorted(retained, key=retention_order)
+                       if g.origin == "diversity" and g.taxonomy not in required_diversity]
+    allowed_diversity = required_diversity | set(extra_diversity[:3 - len(required_diversity)])
+    return [g for g in retained if g.origin != "diversity" or g.taxonomy in allowed_diversity]
 
 
 def validate_classifications(payload, place_ids, hard_constraints=()):

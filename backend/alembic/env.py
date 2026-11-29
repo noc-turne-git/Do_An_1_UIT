@@ -8,10 +8,12 @@ from app.db.session import postgres_url
 
 target_metadata = Base.metadata
 override = context.config.attributes.get("database_url")
-secret = get_settings().database_url
-if not override and not secret:
-    raise RuntimeError("Set DATABASE_URL before running Alembic (including offline SQL generation)")
-url = postgres_url(override or secret.get_secret_value())
+if not override:
+    secret = get_settings().database_url
+    if not secret:
+        raise RuntimeError("Set DATABASE_URL before running Alembic (including offline SQL generation)")
+    override = secret.get_secret_value()
+url = postgres_url(override)
 
 if context.is_offline_mode():
     context.configure(url=url, target_metadata=target_metadata, literal_binds=True, compare_type=True)
