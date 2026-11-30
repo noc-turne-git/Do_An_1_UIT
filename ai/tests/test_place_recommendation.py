@@ -140,6 +140,31 @@ def _semantic_group(taxonomy, origin, priority):
             "evidence_priorities": [priority], "queries": ["Find places for this experience."]}
 
 
+@pytest.mark.parametrize(("status", "retryable"), [(429, True), (503, True), (None, True), (401, False)])
+def test_embedding_provider_errors_classify_temporary_failures(status, retryable):
+    from openai import AsyncOpenAI
+    from ai.agents.recommendation.embeddings import embed_texts
+    from shared.errors import ApplicationError
+
+    def respond(request):
+        if status is None:
+            raise httpx.ReadTimeout("simulated timeout", request=request)
+        return httpx.Response(status, json={"error": {"message": "simulated provider error"}})
+
+    async def run():
+        async with AsyncOpenAI(
+            api_key="test", base_url="https://embedding.test/v1", max_retries=0,
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond)),
+        ) as client:
+            await embed_texts(client, AISettings(), ["museum"])
+
+    with pytest.raises(ApplicationError) as caught:
+        asyncio.run(run())
+    assert caught.value.code == "place_embedding_unavailable"
+    assert caught.value.retryable is retryable
+    assert ("timed out" if status is None else f"HTTP {status}") in str(caught.value)
+
+
 @pytest.mark.parametrize(("windows", "expected_pool", "expected_caps"), [
     ([("08:00", "11:00")], (3, 5), (1, 2)),
     ([("08:00", "20:00"), ("09:00", "12:00"), ("08:00", "20:00")], (13, 20), (3, 5)),
@@ -174,8 +199,29 @@ def test_catalog_plan_trims_by_origin_then_priority_and_allocates():
     assert [g.taxonomy.value for g in kept] == ["local_food", "museum", "photo_spot"]
 
 
-@pytest.mark.parametrize("vector_schema", [None, "extensions"])
-def test_catalog_queries_deduplicate_and_report_remaining_shortage(monkeypatch, vector_schema):
+def test_catalog_plan_recomputes_priority_from_validated_evidence():
+    groups = [
+        _semantic_group("local_food", "default", .5),
+        _semantic_group("museum", "explicit", 0) | {"evidence_priorities": [.8, .9]},
+    ]
+    plan = validate_plan({"groups": groups}, "Huế", 2, catalog_caps=(1, 1))
+    assert plan[1].priority == pytest.approx(.98)
+    groups[1]["evidence_priorities"] = [.1]
+    with pytest.raises(ValueError, match="Evidence priority"):
+        validate_plan({"groups": groups}, "Huế", 2, catalog_caps=(1, 1))
+
+
+@pytest.mark.parametrize(("vector_schema", "embedding_failure", "warning"), [
+    (None, None, "embedding_missing"),
+    ("extensions", None, None),
+    ("extensions", "HTTP 429", "embedding_fallback"),
+    ("extensions", "timed out", "embedding_fallback"),
+    ("extensions", "HTTP 503", "embedding_fallback"),
+    ("extensions", "HTTP 401", None),
+])
+def test_catalog_queries_deduplicate_and_report_remaining_shortage(
+    monkeypatch, vector_schema, embedding_failure, warning,
+):
     from contextlib import asynccontextmanager
     from dataclasses import replace
     from ai.agents.recommendation import agent as recommendation
@@ -192,6 +238,11 @@ def test_catalog_queries_deduplicate_and_report_remaining_shortage(monkeypatch, 
     async def embed(client, settings, texts):
         assert vector_schema is not None
         assert texts == ["Find places for this experience."] * 3
+        if embedding_failure:
+            raise recommendation.ApplicationError(
+                "place_embedding_unavailable", embedding_failure,
+                retryable=embedding_failure != "HTTP 401",
+            )
         return vectors
 
     monkeypatch.setattr(recommendation, "embedding_client", embedding_client)
@@ -206,8 +257,9 @@ def test_catalog_queries_deduplicate_and_report_remaining_shortage(monkeypatch, 
             return [required, avoided]
 
         async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, **params):
-            assert params["embedding"] == (vectors[len(queries)] if vector_schema else None)
-            assert params["vector_schema"] == vector_schema
+            expected_schema = vector_schema if embedding_failure is None else None
+            assert params["embedding"] == (vectors[len(queries)] if expected_schema else None)
+            assert params["vector_schema"] == expected_schema
             assert params["limit"] == 3
             assert params["min_rating"] == 3
             assert {"avoid", "required", "external"} <= params["excluded"]
@@ -231,6 +283,13 @@ def test_catalog_queries_deduplicate_and_report_remaining_shortage(monkeypatch, 
         additional_constraints=[])
     days = [_day(date(2026, 11, 14), "08:00", "18:00")]
     warnings = []
+    if embedding_failure == "HTTP 401":
+        with pytest.raises(recommendation.ApplicationError, match="HTTP 401"):
+            asyncio.run(agent._collect_catalog(
+                "Đà Lạt", request, days, groups, quotas, {"external"}, warnings,
+            ))
+        assert queries == []
+        return
     matches = asyncio.run(agent._collect_catalog("Đà Lạt", request, days, groups, quotas, {"external"}, warnings))
     scored = [agent._export(match, None, 500, days) for match in matches.values()]
     chosen, adjusted = select(scored, groups, quotas, 20)
@@ -239,7 +298,7 @@ def test_catalog_queries_deduplicate_and_report_remaining_shortage(monkeypatch, 
     assert {p.place_id for p in result} == {"required", "shared", "a", "b", "c"}
     assert result.report.exhausted_groups == ["local_food"]
     assert result.report.exhausted
-    assert result.report.warnings == ([] if vector_schema else ["embedding_missing"])
+    assert result.report.warnings == ([warning] if warning else [])
 
 
 @pytest.mark.parametrize("viewport", [None, ((10, 107), (12, 109))])

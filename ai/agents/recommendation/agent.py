@@ -209,8 +209,15 @@ class GoogleRecommendationAgent:
         }
         embeddings = [None] * len(groups)
         if vector_schema is not None and groups:
-            async with embedding_client(settings) as client:
-                embeddings = await embed_texts(client, settings, [group.queries[0] for group in groups])
+            try:
+                async with embedding_client(settings) as client:
+                    embeddings = await embed_texts(client, settings, [group.queries[0] for group in groups])
+            except ApplicationError as exc:
+                if exc.code != "place_embedding_unavailable" or not exc.retryable:
+                    raise
+                logger.warning("Using taxonomy and rating after a temporary embedding failure: %s", exc)
+                warnings.append("embedding_fallback")
+                vector_schema = None
         seen = excluded | avoided_ids | pool.keys()
         for group, embedding in zip(groups, embeddings):
             candidates = await self.catalog.fetch_candidates_by_taxonomy(

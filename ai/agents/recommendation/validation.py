@@ -30,14 +30,14 @@ def validate_plan(payload, area, maximum_groups, *, catalog_caps=None):
             if not low <= priority <= high:
                 raise ValueError("Evidence priority outside the requested origin range")
             combined *= 1 - priority
-        if abs(group.priority - (1 - combined)) > .001:
-            raise ValueError("Priority must equal 1 minus the product of 1 minus each evidence priority")
         if catalog_caps is not None:
             if len(group.queries) != 1 or not group.queries[0].strip():
                 raise ValueError("Return one short semantic query per group")
             group.queries = [group.queries[0].strip()]
             group.priority = 1 - combined
             continue
+        if abs(group.priority - (1 - combined)) > .001:
+            raise ValueError("Priority must equal 1 minus the product of 1 minus each evidence priority")
         queries = []
         for query in group.queries:
             key = place_key(query)

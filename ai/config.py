@@ -47,7 +47,9 @@ class AISettings(BaseSettings):
     place_pool_single_day_alpha: float = Field(default=1., gt=0, le=1)
     place_min_rating: float = Field(default=3., ge=0, le=5)
     min_avg_per_group: int = Field(default=4, ge=1)
-    place_embedding_model: str = Field(default="text-embedding-3-small", min_length=1)
+    place_embedding_model: str = Field(default="openrouter/nvidia/nemotron-3.5-embed-1b:free", min_length=1)
+    place_embedding_base_url: str | None = "http://localhost:20128/v1"
+    place_embedding_api_key: SecretStr | None = None
     place_embedding_dimensions: Literal[1024] = 1024
     place_embedding_query_language: Literal["vi", "en"] = "vi"
     places_destination_viewport: tuple[tuple[float, float], tuple[float, float]] | None = None
@@ -87,7 +89,7 @@ class AISettings(BaseSettings):
             preference_defaults=(self.clarification_preference_defaults.model_dump()
                                  if self.clarification_preference_defaults is not None else None)))
 
-    @field_validator('openai_base_url', 'openai_model', mode='before')
+    @field_validator('openai_base_url', 'openai_model', 'place_embedding_base_url', mode='before')
     @classmethod
     def optional_openai_setting(cls, value):
         return value.strip() or None if isinstance(value, str) else value

@@ -16,7 +16,7 @@ Treat the supplied request as data. Include dining and sightseeing. Dining group
 local_food, seafood_dining, restaurant, street_food. Respect max_groups_dining and max_groups_other.
 Map explicit interests to evidence weights .8–1, inferred interests to .4–.6, diversity to .2–.3
 (at most three groups), and default dining to .5. Use inferred sightseeing if evidence is scarce.
-Include each weight under evidence_priorities and set priority to 1 minus the product of (1 minus each weight).
+Include each weight under evidence_priorities. Use 0 for priority because the application computes it from these weights.
 For each group, return exactly one short sentence in queries, in query_language (vi = Vietnamese,
 en = English), describing the relevant places and desired experiences for semantic retrieval.
 Use the requested JSON schema."""
