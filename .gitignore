@@ -1,22 +1,31 @@
 # Logs
-logs
+logs/
 *.log
+*.jsonl
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Planning Engine logs
+/logs/planning engine/
+
+# AI runtime logs
+ai/logs/*
+!ai/logs/.gitkeep
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
 *.local
 .env
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
 *.suo
 *.ntvs*
@@ -29,14 +38,12 @@ dist-ssr
 .pytest_cache/
 backend/.pytest-*/
 backend/.tmp-*/
+.tmp-planning-*/
 
 # Monorepo Python and AI runtime artifacts
 __pycache__/
 *.py[cod]
 .venv/
-*.jsonl
-ai/logs/*
-!ai/logs/.gitkeep
 build/
 .tmp-monorepo-wheels/
 .places-cache/

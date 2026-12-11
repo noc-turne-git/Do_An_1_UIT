@@ -797,6 +797,30 @@ class SolverConfig(Model):
     time_limit_seconds: Annotated[StrictInt, Field(gt=0)]
     random_seed: int
     max_retries: Minutes
+    num_workers: Annotated[StrictInt, Field(ge=1, le=64)] = 1
+
+
+class PlanningHotel(Model):
+    """Standalone hotel data; not an Agent B/C output."""
+    place_id: str
+    name: str
+    latitude: Annotated[float, Field(ge=-90, le=90)]
+    longitude: Annotated[float, Field(ge=-180, le=180)]
+    score: Annotated[StrictInt, Field(ge=0, le=100)]
+    nightly_cost: Money
+    currency: str
+    check_in: Clock
+    check_out: Clock
+    breakfast_included: StrictBool
+    breakfast_start: Clock
+    breakfast_end: Clock
+    breakfast_duration_minutes: Annotated[StrictInt, Field(gt=0)]
+
+    @model_validator(mode="after")
+    def breakfast_fits(self):
+        if clock_minutes(self.breakfast_end) - clock_minutes(self.breakfast_start) < self.breakfast_duration_minutes:
+            raise ValueError("hotel breakfast must fit its service window")
+        return self
 
 
 class PlanningInput(Contract):
@@ -811,6 +835,12 @@ class PlanningInput(Contract):
     weights: Weights
     optimization: Optimization
     solver_config: SolverConfig
+    hotel_candidates: list[PlanningHotel] = Field(default_factory=list)
+    hotel_nights: Minutes = 0
+    travel_cost_per_km: Money = 0
+    hotel_service_minutes: Annotated[StrictInt, Field(gt=0)] = 15
+    interest_types: dict[str, list[str]] = Field(default_factory=dict)
+    target_activities_per_day: Minutes | None = None
 
     @model_validator(mode="after")
     def consistent(self):
@@ -829,6 +859,18 @@ class PlanningInput(Contract):
         for day in self.time_constraints.days:
             if day.start_location_id not in times.locations or day.end_location_id not in times.locations:
                 raise ValueError("day endpoints must be resolved and present in matrices")
+        hotel_ids = [h.place_id for h in self.hotel_candidates]
+        if len(set(hotel_ids)) != len(hotel_ids) or set(hotel_ids) & set(ids) or not set(hotel_ids) <= set(times.locations):
+            raise ValueError("hotel IDs must be unique, separate from activities and present in matrices")
+        if self.hotel_candidates:
+            if not 1 <= self.hotel_nights < len(self.time_constraints.days):
+                raise ValueError("hotel nights must be between 1 and days - 1")
+        elif self.hotel_nights:
+            raise ValueError("hotel nights require hotel candidates")
+        if any(h.currency != self.budget.currency for h in self.hotel_candidates) or any(
+            p.estimated_total_cost.currency != self.budget.currency for p in self.candidate_places
+        ):
+            raise ValueError("all modeled costs must use the budget currency")
         return self
 
 
@@ -841,6 +883,8 @@ class Activity(Model):
     travel_minutes_from_previous: Minutes | None
     estimated_total_cost: CostRange | None
     price_status: PriceStatus
+    kind: Literal["visit", "meal", "hotel_breakfast", "check_in", "check_out"] | None = None
+    meal_type: str | None = None
 
     @model_validator(mode="after")
     def time_order(self):
@@ -861,6 +905,10 @@ class ItineraryDay(Model):
     activities: list[Activity]
     day_total_cost: CostRange | None
     price_status: PriceStatus
+    start_location_id: str | None = None
+    end_location_id: str | None = None
+    return_time: Clock | None = None
+    return_travel_minutes: Minutes | None = None
 
 
     @model_validator(mode="after")
@@ -894,6 +942,7 @@ class Diagnostics(Model):
     optimality_proven: StrictBool
     unsatisfied_constraints: list[str]
     warnings: list[str]
+    native_solver_status: Literal["OPTIMAL", "FEASIBLE", "INFEASIBLE", "UNKNOWN", "MODEL_INVALID"] | None = None
 
 
 class Itinerary(Contract):
@@ -905,6 +954,8 @@ class Itinerary(Contract):
     dropped_places: list[DroppedPlace]
     relaxation_suggestions: list["RelaxationProposal"]
     diagnostics: Diagnostics
+    selected_hotel_id: str | None = None
+    hotel_nights: Minutes = 0
 
 
     @model_validator(mode="after")
