@@ -620,6 +620,26 @@ class PlaceSource(Model):
     original_name: str | None = None
 
 
+class PlaceScore(Model):
+    quality: Confidence
+    popularity: Confidence
+    relevance: Confidence
+    availability: Confidence
+    base_score: float
+    bonus: float
+    place_score: float
+
+
+class PlaceRecommendation(Model):
+    score: PlaceScore
+    indoor_outdoor: Literal["indoor", "outdoor", "mixed", "unknown"]
+    suitable_time_slots: list[Literal["morning", "afternoon", "evening"]]
+    group_suitability: list[Literal["solo", "couple", "family", "friends", "group"]]
+    confidence: Confidence
+    price_level: str | None = None
+    warnings: list[str] = Field(default_factory=list)
+
+
 class PlaceCandidate(Contract):
     place_id: str
     google_place_id: str | None
@@ -639,11 +659,45 @@ class PlaceCandidate(Contract):
     cluster_id: int | None
     data_quality: DataQuality
     source: PlaceSource
+    recommendation: PlaceRecommendation | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        payload = handler(self)
+        if self.recommendation is None:
+            payload.pop("recommendation", None)
+        return payload
+
+
+class RecommendationReport(Model):
+    exhausted: StrictBool
+    request_count: Minutes
+    request_limit: Minutes
+    pool_size: Minutes
+    quotas: dict[str, Minutes]
+    exhausted_groups: list[str]
+    warnings: list[str]
+
+    @model_validator(mode="after")
+    def totals(self):
+        if self.request_count > self.request_limit or sum(self.quotas.values()) != self.pool_size:
+            raise ValueError("Recommendation request and quota totals are inconsistent")
+        if not set(self.exhausted_groups) <= self.quotas.keys():
+            raise ValueError("Exhausted groups must exist in quotas")
+        return self
 
 
 class PlaceCandidates(Contract):
     """Storage envelope only; PlaceAgent still returns list[PlaceCandidate]."""
     places: list[PlaceCandidate]
+    recommendation: RecommendationReport | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        payload = handler(self)
+        if self.recommendation is None:
+            payload.pop("recommendation", None)
+        return payload
 
 
 class CostRange(Model):

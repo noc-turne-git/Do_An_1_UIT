@@ -15,7 +15,25 @@ def get_clarification_policy(settings) -> ClarificationPolicy:
     return settings.build_clarification_policy()
 
 
-def build_orchestrator(settings, *, persistence=None, clarification_policy=None):
+async def recommend_places(settings, trip_request, *, google_usage_counter=None, place_catalog=None):
+    """Run Recommendation B directly from a structured TripRequest."""
+    from ai.agents.destination.agent import ExplicitDestinationAgent
+    from ai.agents.recommendation.agent import GoogleRecommendationAgent
+    from ai.planning.constraint_planner import DeterministicConstraintPlanner
+    from shared.contracts import TripRequest
+
+    request = TripRequest.model_validate(trip_request)
+    validate_trip_request(request.model_dump(mode="json"))
+    destination = await ExplicitDestinationAgent().select(request)
+    windows = await DeterministicConstraintPlanner().build(
+        request, destination, defaults=fixture("planner_defaults"))
+    return await GoogleRecommendationAgent(settings, google_usage_counter, catalog=place_catalog).find(
+        request, destination, windows, max_candidates=settings.graph_max_candidates,
+        exclude_place_ids=[])
+
+
+def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
+                       google_usage_counter=None, place_catalog=None):
     policy = clarification_policy or get_clarification_policy(settings)
     if settings.agent_runtime_enabled:
         from ai.agents.adapters.mock import runtime_mock_components
@@ -25,6 +43,14 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None)
     if settings.llm_provider != 'mock':
         from ai.agents.destination.agent import DestinationAgent
         components.destination_agent = DestinationAgent(settings)
+    if settings.place_recommendation_enabled:
+        from ai.agents.destination.agent import ExplicitDestinationAgent
+        from ai.agents.recommendation.agent import GoogleRecommendationAgent
+        from shared.errors import ApplicationError
+        if place_catalog is None and google_usage_counter is None:
+            raise ApplicationError("places_db_not_configured", "Recommendation B requires the place catalog")
+        components.place_agent = GoogleRecommendationAgent(settings, google_usage_counter, catalog=place_catalog)
+        components.destination_agent = ExplicitDestinationAgent(components.destination_agent)
     return LangGraphOrchestrator(components, defaults=fixture('planner_defaults'),
         clarification_policy=policy, persistence=persistence,
         limits=GraphLimits(**{name: getattr(settings, 'graph_' + name)

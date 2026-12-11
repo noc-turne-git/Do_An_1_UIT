@@ -1,10 +1,6 @@
 # Schema Supabase cho hệ thống lập lịch trình
 
-`schema.sql` là baseline cho **database Supabase mới**, chạy một lần bằng SQL Editor với quyền database owner. Giữ nguyên SQL và migrations đã commit. Baseline hiện đã chứa conversations; không chạy lại migration conversations trên baseline này. Chạy tiếp `20261107_clarification_round_kinds.sql`, rồi `20261107_canonical_episodes.sql` theo đúng thứ tự phụ thuộc (không sort tên file). Schema hiện có 23 bảng nghiệp vụ.
-
-Đây là lựa chọn **DDL SQL** trong yêu cầu, không phải migration nâng cấp schema hiện tại. Không chạy lên database đã có bảng `trips` của Alembic `0001`. Model và repository đã đồng bộ schema mới; dữ liệu cũ vẫn cần chuyển đổi riêng. Script chưa được áp dụng lên Supabase.
-
-Thứ tự phụ thuộc: profiles → trips → messages → workflow_requests → workflow_artifacts/clarification_rounds/pending_items/workflow_errors → places → travel_time_cache/request_place_candidates → itineraries → itinerary_days → itinerary_activities/itinerary_dropped_places/relaxation_suggestions → validation_results → validation_issues → solver_attempts. FK bổ sung của parent artifact được thêm sau khi tạo bảng.
+Nhánh `canonical` của Alembic quản lý schema ứng dụng.
 
 ## Quyền truy cập
 
@@ -48,43 +44,30 @@ Production nên dùng role runtime **không phải admin**, được cấp quy�
 ## Việc cần làm tay
 
 1. Cài dependencies mới (httpx là dependency runtime).
-2. Với database Supabase mới/rỗng: chạy schema.sql, sau đó `20261107_clarification_round_kinds.sql` và `20261107_canonical_episodes.sql`. Đăng ký/đăng nhập qua Supabase Auth để có profile; script backfill cho user đã tồn tại.
+2. Khởi tạo database theo mục [Alembic](#alembic). Supabase Auth tạo profile qua trigger.
 3. Bổ sung SUPABASE_URL và SUPABASE_PUBLISHABLE_KEY vào backend/.env. Dùng publishable/legacy anon key, không cần service role API key cho xác minh token. DATABASE_URL chỉ ở server.
 4. Chuẩn bị role runtime không phải admin và kiểm tra grants/RLS phù hợp triển khai.
 5. Nếu giữ dữ liệu cũ: backup, tạo DB đích mới, ánh xạ ID chuỗi → UUID, xác định chủ sở hữu từng trip, trích workflow/artifact và dựng parent/latest. Không tự gán owner hay ép chuỗi tùy ý thành UUID. Chưa có công cụ chuyển dữ liệu trong đợt này.
 
 ## Alembic
 
-Alembic có hai branch tách biệt. `0001_initial.py` là legacy, được giữ nguyên để
-audit lịch sử và **không** là parent của canonical schema. Canonical branch bắt
-đầu tại `20261105_canonical_baseline`: revision này kiểm SHA-256 rồi chạy đúng
-baseline `schema.sql`; migration tiếp theo chạy tuần tự trên branch `canonical`.
+Chạy từ thư mục gốc repo, trong môi trường Python đã cài dependencies và có
+`DATABASE_URL` cho database đích:
 
-- Database mới có Supabase Auth scaffold: revision baseline cũ hiện có hash/header
-  không khớp schema.sql đã commit. Không bỏ kiểm tra hash hoặc sửa migration cũ.
-  Provision bằng baseline SQL trên database rỗng, kiểm chứng schema, rồi stamp
-  `20261105_canonical_baseline` và `alembic upgrade canonical@head`.
-  Nếu đã áp cả hai SQL migrations, kiểm chứng schema trước khi stamp head.
-- Database canonical đã tồn tại ở đúng `schema.sql` nhưng **chưa** có migration
-  mới: backup và kiểm chứng cột/constraint hiện hữu, rồi mới
-  `alembic stamp 20261105_canonical_baseline` và
-  `alembic upgrade canonical@head`. Nếu migration
-  `20261107_clarification_round_kinds` đã được chạy thủ công và schema đã khớp
-  head, stamp trực tiếp revision đó; không stamp baseline rồi chạy lại. Không
-  có thao tác stamp tự động.
-- Database đang ở legacy `0001`: không được stamp canonical hoặc chạy canonical
-  upgrade. Cần một dự án chuyển dữ liệu riêng (owner/UUID/payload mapping) sau
-  backup và đối soát; migration này không tự đoán mapping.
+```powershell
+python -m alembic -c backend/alembic.ini upgrade canonical@head
+python -m alembic -c backend/alembic.ini revision --head canonical@head -m "<mo_ta>"
+```
 
-`20261105_canonical_baseline` không hỗ trợ downgrade vì rollback sẽ phá hủy
-canonical schema. `20261107_clarification_round_kinds` chỉ downgrade khi chưa
-có `destination_choice` history hoặc destination state không-default.
+Revision merge `20261211_clarification_places` hợp nhất lịch sử consultation và
+place catalog, giữ nguyên ID revision đã áp dụng ở cả hai nhánh.
 
-`20261107_canonical_episodes` chạy chính SQL migration Supabase, để hai đường
-triển khai không lệch. Downgrade bị từ chối để giữ lịch sử canonical. Alembic env
-dùng version_num varchar(128), vì revision đã commit trước đó vượt 32 ký tự.
-Migration chỉ bổ sung schema; không tạo question identity hoặc delegation giả
-cho legacy. Legacy counters được giữ khi explicit adoption tạo episode đầu tiên.
+- Database Supabase mới cần Auth, các role Supabase và extension `vector` khả dụng. Alembic áp dụng baseline cố định rồi chạy các revision theo thứ tự.
+- Database đang được Alembic theo dõi trên nhánh canonical có thể dùng lệnh upgrade chuẩn.
+- Với database canonical từng khởi tạo thủ công, hãy backup và đối chiếu schema, index và dữ liệu để xác định revision đã áp dụng trước khi ghi nhận revision tương ứng trong Alembic.
+- Database ở revision legacy `0001` cần quy trình chuyển dữ liệu riêng cho owner, UUID và payload trước khi chuyển sang canonical.
+
+Revision `20261130_places_embedding_indexes` tạo index HNSW. Revision kế tiếp chuyển tên từ preferences cũ sang cột hồ sơ khi cột còn trống, bỏ các khóa định danh cũ và cập nhật hàm tạo profile.
 
 Repository `ClarificationRepository` cung cấp `start_episode`, `issue`, `answer`,
 `close_episode`, `claim_final_resolve`, `complete_final_resolve` và
@@ -101,6 +84,6 @@ Orchestrator/parser/Chat chưa được chuyển sang API canonical trong ba com
 
 ## Kiểm tra local
 
-Đã thực thi nguyên văn schema.sql trên PostgreSQL 17 local tạm, có scaffold auth.users/auth.uid và roles Supabase dành riêng cho test. Đã kiểm tra metadata 19 bảng, FK/index/nullable/default, profile trigger, parent/latest, writer đồng thời, bất biến, rollback, cascade, owner isolation, RLS và API lưu/khôi phục/replan.
+Fixture PostgreSQL local dựng scaffold Auth rồi chạy toàn bộ chuỗi Alembic canonical.
 
 Integration chỉ dùng TEST_DATABASE_URL local, DB mới/rỗng/tên chứa test; không dùng .env hay DATABASE_URL. Không kiểm tra Supabase/Auth thật. Token được test bằng mock HTTP; cần kiểm thử token thật trên development trước triển khai.

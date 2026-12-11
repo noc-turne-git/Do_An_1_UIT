@@ -1,6 +1,7 @@
 """AI configuration independent of FastAPI and backend database settings."""
 from pathlib import Path
-from pydantic import AliasChoices, Field, SecretStr, field_validator
+from typing import Literal
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 from ai.orchestration.clarification_policy import (
@@ -8,7 +9,7 @@ from ai.orchestration.clarification_policy import (
 )
 
 class AISettings(BaseSettings):
-    model_config = SettingsConfigDict(extra="ignore")
+    model_config = SettingsConfigDict(extra="ignore", hide_input_in_errors=True)
     graph_max_clarifications: int = Field(default=10, ge=0)
     max_destination_rounds: int = Field(default=DEFAULT_MAX_DESTINATION_ROUNDS, ge=0,
         validation_alias=AliasChoices('MAX_DESTINATION_ROUNDS', 'GRAPH_MAX_DESTINATION_ROUNDS',
@@ -28,6 +29,59 @@ class AISettings(BaseSettings):
     openai_model: str | None = None
     openai_include_encrypted_reasoning: bool = False
     llm_timeout_seconds: float = Field(default=30, gt=0)
+    place_recommendation_enabled: bool = False
+    google_maps_api_key: SecretStr | None = None
+    google_maps_rate_limit_per_minute: int = Field(default=30, gt=0, le=30)
+    google_maps_monthly_limit: int = Field(default=900, gt=0, le=900)
+    google_maps_monthly_warning: int = Field(default=800, gt=0, le=800)
+    places_response_cache: bool = False
+    places_cache_dir: Path = Path(".places-cache")
+    places_environment: Literal["development", "production"] = "production"
+    place_score_w1: float = Field(default=.45, ge=0, le=1)
+    place_score_w2: float = Field(default=.25, ge=0, le=1)
+    place_score_w3: float = Field(default=.10, ge=0, le=1)
+    place_score_w4: float = Field(default=.20, ge=0, le=1)
+    place_score_must_visit_bonus: float = Field(default=.1, ge=0, allow_inf_nan=False)
+    place_score_m: float = Field(default=50, gt=0, allow_inf_nan=False)
+    place_score_c: float = Field(default=4.2, ge=4.2, le=4.2)
+    place_score_v_cap_floor: int = Field(default=500, gt=0)
+    place_score_percentile: float = Field(default=.95, ge=0, le=1)
+    place_pool_alpha: float = Field(default=.8, gt=0, le=1)
+    place_pool_single_day_alpha: float = Field(default=1., gt=0, le=1)
+    place_min_rating: float = Field(default=3., ge=0, le=5)
+    min_avg_per_group: int = Field(default=4, ge=1)
+    place_embedding_model: str = Field(default="openrouter/nvidia/nemotron-3.5-embed-1b:free", min_length=1)
+    place_embedding_base_url: str | None = "http://localhost:20128/v1"
+    place_embedding_api_key: SecretStr | None = None
+    place_embedding_dimensions: Literal[1024] = 1024
+    place_embedding_query_language: Literal["vi", "en"] = "vi"
+    places_destination_viewport: tuple[tuple[float, float], tuple[float, float]] | None = None
+
+    @property
+    def place_score_weights(self):
+        return self.place_score_w1, self.place_score_w2, self.place_score_w3, self.place_score_w4
+
+    @model_validator(mode="after")
+    def validate_recommendation(self):
+        if abs(sum(self.place_score_weights) - 1) > 1e-6:
+            raise ValueError("PLACE_SCORE_W1 through PLACE_SCORE_W4 must sum to 1")
+        if self.google_maps_monthly_warning > self.google_maps_monthly_limit:
+            raise ValueError("GOOGLE_MAPS_MONTHLY_WARNING must be within the monthly limit")
+        if self.places_response_cache and self.places_environment != "development":
+            raise ValueError("PLACES_RESPONSE_CACHE requires PLACES_ENVIRONMENT=development")
+        if self.place_min_rating * 2 != round(self.place_min_rating * 2):
+            raise ValueError("PLACE_MIN_RATING must use increments of 0.5")
+        if self.places_destination_viewport:
+            (south, west), (north, east) = self.places_destination_viewport
+            if not (-90 <= south < north <= 90 and -180 <= west <= 180 and -180 <= east <= 180 and west != east):
+                raise ValueError("PLACES_DESTINATION_VIEWPORT requires valid southwest and northeast coordinates")
+        if self.place_recommendation_enabled:
+            key = self.openai_api_key or self.llm_api_key
+            if self.llm_provider != "openai" or not key or not key.get_secret_value().strip():
+                raise ValueError("Recommendation B requires LLM_PROVIDER=openai and OPENAI_API_KEY or LLM_API_KEY")
+            if not (self.openai_model or self.llm_model) or (self.openai_model or self.llm_model) == "mock-model":
+                raise ValueError("Recommendation B requires OPENAI_MODEL or LLM_MODEL")
+        return self
 
     def build_clarification_policy(self) -> ClarificationPolicy:
         # Revalidate and detach configuration, including nested values.
@@ -38,7 +92,7 @@ class AISettings(BaseSettings):
             preference_defaults=(self.clarification_preference_defaults.model_dump()
                                  if self.clarification_preference_defaults is not None else None)))
 
-    @field_validator('openai_base_url', 'openai_model', mode='before')
+    @field_validator('openai_base_url', 'openai_model', 'place_embedding_base_url', mode='before')
     @classmethod
     def optional_openai_setting(cls, value):
         return value.strip() or None if isinstance(value, str) else value

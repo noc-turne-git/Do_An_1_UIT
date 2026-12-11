@@ -1,0 +1,4 @@
+place_id,name,area_id,primary_taxonomy,taxonomy_tags,types,address,latitude,longitude,rating,user_rating_count,business_status,opening_hours,visit_duration_minutes,price_min_vnd,price_max_vnd,description
+sample-da-nang-food,Quán mì Quảng mẫu,da_nang,local_food,local_food|restaurant,restaurant|food,Đà Nẵng,16.0678,108.2208,4.5,24,OPERATIONAL,"{""timezone"":""Asia/Ho_Chi_Minh"",""weekly_schedule"":[],""special_hours"":[]}",45,40000,80000,Địa điểm ăn uống minh họa.
+sample-da-nang-beach,Bãi biển mẫu,da_nang,beach,beach|photo_spot,natural_feature,Đà Nẵng,16.0606,108.2477,,,,,90,0,0,Địa điểm tham quan minh họa.
+sample-hoi-an-museum,Bảo tàng mẫu,hoi_an,museum,museum|culture_history,museum,Quảng Nam,15.8794,108.3286,,,,,60,,,Địa điểm tham quan minh họa.

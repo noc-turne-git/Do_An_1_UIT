@@ -10,12 +10,14 @@ from shared.contracts import (
     TripRequest, ValidationResult,
 )
 from ai.planning.constraint_planner import DeterministicConstraintPlanner
+from ai.planning.place_references import resolve_places
 
 FIXTURES = Path(__file__).resolve().parents[2] / "shared" / "samples"
 
 
 def fixture(name):
-    return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+    filename = "mock_workflow_itinerary.json" if name == "itinerary" else f"{name}.json"
+    return json.loads((FIXTURES / filename).read_text(encoding="utf-8"))
 
 
 class MockRequestParser:
@@ -89,12 +91,10 @@ class MockPlanningInputBuilder:
             price_confidence_score=by_id[p.place_id].price_confidence_score,
             latitude=p.location.latitude, longitude=p.location.longitude,
             cluster_id=p.cluster_id, opening_hours=p.opening_hours) for p in places]
-        def resolve(names):
-            ids = {p.place_id for p in places}
-            names_to_ids = {p.name: p.place_id for p in places}
-            return [name if name in ids else names_to_ids.get(name, name) for name in names]
-        data["must_visit_place_ids"] = resolve(request.destination.must_visit)
-        data["avoid_place_ids"] = resolve(request.destination.avoid_places)
+        must = resolve_places(request.destination.must_visit, places)
+        avoid = resolve_places(request.destination.avoid_places, places)
+        data["must_visit_place_ids"] = list(dict.fromkeys(identifier or name for name, identifier in must.items()))
+        data["avoid_place_ids"] = [identifier or name for name, identifier in avoid.items()]
         if set(configuration) - {"weights", "optimization", "solver_config"}:
             raise ApplicationError("planning_input_inconsistent", "Mock configuration may only set weights, optimization and solver_config")
         if configuration:

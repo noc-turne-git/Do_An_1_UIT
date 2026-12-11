@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from ai.config import AISettings
@@ -29,6 +29,13 @@ class Settings(AISettings):
     database_url: SecretStr | None = None
     supabase_url: str | None = None
     supabase_publishable_key: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def recommendation_database(self):
+        if self.place_recommendation_enabled and self.database_url is None:
+            raise ValueError("DATABASE_URL is required for the place catalog")
+        return self
+
     @field_validator("database_url")
     @classmethod
     def postgres_only(cls, value: SecretStr | None) -> SecretStr | None:

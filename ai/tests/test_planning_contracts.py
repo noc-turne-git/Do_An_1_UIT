@@ -50,7 +50,9 @@ def test_fixture_roundtrip(name, model, many):
 def test_fixture_links_and_totals():
     places = {p["place_id"]:p for p in payload("place_candidates")}
     costs = {p["place_id"]:p for p in payload("costed_place_candidates")}
-    inp, itinerary, validation = payload("planning_input"), payload("itinerary"), payload("validation_result")
+    inp = payload("planning_input")
+    itinerary = payload("mock_workflow_itinerary")
+    validation = payload("validation_result")
     assert set(places) == set(costs) == {p["place_id"] for p in inp["candidate_places"]}
     for day in itinerary["days"]:
         for activity in day["activities"]:

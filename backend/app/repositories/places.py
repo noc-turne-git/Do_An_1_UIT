@@ -22,8 +22,11 @@ class PlaceRepository(OwnedRepository):
                 photos=[photo.model_dump(mode='json') for photo in p.photos],
                 visit_duration=p.visit_duration.model_dump(mode='json'))
             stmt = insert(PlaceRecord).values(**facts)
-            self.session.execute(stmt.on_conflict_do_update(index_elements=['place_id'],
-                set_={k: getattr(stmt.excluded, k) for k in facts if k != 'place_id'}))
+            if p.data_quality.source == "places_db":
+                self.session.execute(stmt.on_conflict_do_nothing(index_elements=['place_id']))
+            else:
+                self.session.execute(stmt.on_conflict_do_update(index_elements=['place_id'],
+                    set_={k: getattr(stmt.excluded, k) for k in facts if k != 'place_id'}))
             values = dict(id=uuid4(), request_id=request_id, place_id=p.place_id,
                 schema_version=p.schema_version, score_places=p.suitability.score_places,
                 matched_interests=p.suitability.matched_interests, reason=p.suitability.reason,

@@ -9,93 +9,141 @@
       "date": "2026-11-14",
       "activities": [
         {
-          "place_id": "p001",
+          "place_id": "sample-dalat-ho-xuan-huong",
           "types": [
-            "park",
+            "tourist_attraction"
+          ],
+          "arrival_time": "08:00",
+          "start_time": "08:00",
+          "departure_time": "08:50",
+          "travel_minutes_from_previous": null,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
+        },
+        {
+          "place_id": "sample-dalat-vuon-hoa",
+          "types": [
             "tourist_attraction"
           ],
           "arrival_time": "09:10",
-          "start_time": "09:10",
-          "departure_time": "10:40",
-          "travel_minutes_from_previous": 10,
-          "estimated_total_cost": {
-            "min": 40000,
-            "max": 60000
-          },
-          "price_status": "ESTIMATED"
+          "start_time": "09:15",
+          "departure_time": "10:05",
+          "travel_minutes_from_previous": 15,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
+        },
+        {
+          "place_id": "sample-dalat-nha-ga",
+          "types": [
+            "tourist_attraction"
+          ],
+          "arrival_time": "10:35",
+          "start_time": "10:35",
+          "departure_time": "11:20",
+          "travel_minutes_from_previous": 15,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
+        },
+        {
+          "place_id": "sample-dalat-cho-da-lat",
+          "types": [
+            "tourist_attraction"
+          ],
+          "arrival_time": "12:00",
+          "start_time": "12:00",
+          "departure_time": "13:00",
+          "travel_minutes_from_previous": 15,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
+        },
+        {
+          "place_id": "sample-dalat-bao-tang",
+          "types": [
+            "tourist_attraction"
+          ],
+          "arrival_time": "14:05",
+          "start_time": "14:05",
+          "departure_time": "15:15",
+          "travel_minutes_from_previous": 15,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
+        },
+        {
+          "place_id": "sample-dalat-quang-truong",
+          "types": [
+            "tourist_attraction"
+          ],
+          "arrival_time": "16:35",
+          "start_time": "16:35",
+          "departure_time": "17:30",
+          "travel_minutes_from_previous": 15,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
         }
       ],
-      "day_total_cost": {
-        "min": 40000,
-        "max": 60000
-      },
-      "price_status": "ESTIMATED"
+      "day_total_cost": null,
+      "price_status": "UNKNOWN"
     },
     {
       "day": 2,
       "date": "2026-11-15",
       "activities": [
         {
-          "place_id": "p002",
+          "place_id": "sample-dalat-ho-tuyen-lam",
           "types": [
-            "restaurant",
-            "food"
+            "tourist_attraction"
           ],
-          "arrival_time": "09:10",
-          "start_time": "09:10",
-          "departure_time": "10:10",
-          "travel_minutes_from_previous": 10,
-          "estimated_total_cost": {
-            "min": 120000,
-            "max": 200000
-          },
-          "price_status": "ESTIMATED"
+          "arrival_time": "09:40",
+          "start_time": "09:40",
+          "departure_time": "11:55",
+          "travel_minutes_from_previous": null,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
         }
       ],
-      "day_total_cost": {
-        "min": 120000,
-        "max": 200000
-      },
-      "price_status": "ESTIMATED"
+      "day_total_cost": null,
+      "price_status": "UNKNOWN"
     },
     {
       "day": 3,
       "date": "2026-11-16",
       "activities": [
         {
-          "place_id": "p003",
+          "place_id": "sample-dalat-thien-vien",
           "types": [
-            "park",
             "tourist_attraction"
           ],
-          "arrival_time": "09:10",
-          "start_time": "09:10",
-          "departure_time": "10:40",
-          "travel_minutes_from_previous": 10,
-          "estimated_total_cost": {
-            "min": 30000,
-            "max": 50000
-          },
-          "price_status": "ESTIMATED"
+          "arrival_time": "08:25",
+          "start_time": "08:25",
+          "departure_time": "10:00",
+          "travel_minutes_from_previous": null,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
+        },
+        {
+          "place_id": "sample-dalat-dinh-bao-dai",
+          "types": [
+            "tourist_attraction"
+          ],
+          "arrival_time": "11:00",
+          "start_time": "11:10",
+          "departure_time": "12:35",
+          "travel_minutes_from_previous": 15,
+          "estimated_total_cost": null,
+          "price_status": "UNKNOWN"
         }
       ],
-      "day_total_cost": {
-        "min": 30000,
-        "max": 50000
-      },
-      "price_status": "ESTIMATED"
+      "day_total_cost": null,
+      "price_status": "UNKNOWN"
     }
   ],
   "summary": {
-    "total_scheduled_places": 3,
-    "total_cost": {
-      "min": 190000,
-      "max": 310000
-    },
-    "total_travel_minutes": 0,
+    "total_scheduled_places": 9,
+    "total_cost": null,
+    "total_travel_minutes": 90,
     "objective_value": null,
-    "summary_message": "Fixture viết tay: 3 địa điểm trong 3 ngày; không chạy solver.",
-    "price_status": "ESTIMATED"
+    "summary_message": "Ngày đầu đi qua nhiều điểm ở trung tâm Đà Lạt. Nếu trời mưa, hãy dành thêm thời gian di chuyển giữa Nhà ga Đà Lạt và Bảo tàng Lâm Đồng. Mang theo áo khoác mỏng vì buổi chiều ở Quảng trường Lâm Viên có thể lạnh. Ngày thứ hai chỉ có Hồ Tuyền Lâm để cả nhóm có thời gian nghỉ, chụp ảnh và ăn trưa. Ngày cuối nên chừa thời gian gửi hành lý trước khi ghé Thiền viện Trúc Lâm và Dinh III Bảo Đại.",
+    "price_status": "UNKNOWN"
   },
   "dropped_places": [],
   "relaxation_suggestions": [],

@@ -87,13 +87,12 @@ class OpenAILLMAdapter:
             raise ProviderError('LLM_AUTHENTICATION_ERROR', diagnostic=_diagnostic(exc)) from None
         except APITimeoutError:
             raise TimeoutError() from None
-        except (RateLimitError, APIConnectionError) as exc:
+        except APIConnectionError:
             raise TransientLLMError('Provider temporarily unavailable') from None
         except APIStatusError as exc:
-            diagnostic = _diagnostic(exc)
-            if exc.status_code >= 500 or exc.status_code in (408, 409):
-                raise TransientLLMError('Provider temporarily unavailable') from None
-            raise ProviderError('LLM_REQUEST_ERROR', diagnostic=diagnostic) from None
+            if isinstance(exc, RateLimitError) or exc.status_code >= 500 or exc.status_code in (408, 409):
+                raise TransientLLMError('Provider temporarily unavailable', status_code=exc.status_code) from None
+            raise ProviderError('LLM_REQUEST_ERROR', diagnostic=_diagnostic(exc)) from None
         except APIError as exc:
             raise ProviderError('LLM_PROVIDER_ERROR', diagnostic=_diagnostic(exc)) from None
         except (AttributeError, TypeError, ValueError) as exc:

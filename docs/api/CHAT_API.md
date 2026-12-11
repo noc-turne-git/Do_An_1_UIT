@@ -62,11 +62,7 @@ trip_id and the stored trip_request once real planning components are ready.
 
 ## Database upgrade
 
-For an EXISTING database on the previous schema, apply the sequential migrations through
-`backend/supabase/migrations/20261108_conversation_lifecycle.sql` via Supabase SQL Editor
-or psql with ON_ERROR_STOP enabled. It is transactional: failures roll back the DDL
-and backfill. Do not rerun the entire schema.sql on an existing database and do not
-use the obsolete Alembic migration. This migration has not been applied automatically.
+Use the [canonical Alembic branch](../../README.md#migration-database) to provision or upgrade the database.
 
 The migration preserves all trips and messages, creates a Conversation per existing
 Trip, and backfills messages.conversation_id. Legacy messages.trip_id remains
@@ -75,9 +71,6 @@ ownership has RLS; authenticated clients can read their conversations/messages,
 while writes go through the backend. service_role retains CRUD grants. No existing
 message content or trip is deleted. Old Conversations already linked to legacy
 Trips are kept as-is; prepare-trip rejects relinking them.
-
-For a NEW empty database, use the updated canonical `backend/supabase/schema.sql`
-(includes the same Conversation schema). Do not also run the incremental migration.
 
 ## Run and verify
 

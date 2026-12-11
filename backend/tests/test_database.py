@@ -30,6 +30,19 @@ def test_database_without_configuration():
     db.dispose()
 
 
+def test_canonical_migrations_join_consultation_and_place_catalog():
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
+    head = scripts.get_revision('canonical@head')
+    assert head.revision == '20261211_clarification_places'
+    assert set(head.down_revision) == {
+        '20261124_destination_rounds', '20261130_profile_names_backfill'}
+    for previous in head.down_revision:
+        assert list(scripts.iterate_revisions(head.revision, previous))[0] == head
+
+
 @pytest.fixture(scope='module')
 def database():
     url = os.getenv('TEST_DATABASE_URL')
@@ -59,15 +72,7 @@ def database():
     from alembic.config import Config
     config = Config(str(ROOT / 'alembic.ini'))
     config.attributes['database_url'] = parsed.render_as_string(hide_password=False)
-    # Historical baseline revision has a mismatched hash/header for committed
-    # schema.sql. Preserve that migration: provision the exact Supabase baseline
-    # into this verified EMPTY database, then stamp that known baseline and test
-    # the real sequential Alembic upgrades. No production database is stamped.
-    with db.engine.connect() as connection:
-        with connection.connection.driver_connection.cursor() as cursor:
-            cursor.execute((ROOT / 'supabase' / 'schema.sql').read_text(encoding='utf-8'))
-        connection.commit()
-    command.stamp(config, '20261105_canonical_baseline')
+    command.upgrade(config, '20261105_canonical_baseline')
     legacy_user, legacy_trip, legacy_request = uuid4(), uuid4(), uuid4()
     with db.engine.begin() as connection:
         connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': legacy_user})
@@ -80,7 +85,15 @@ def database():
         connection.execute(text('''INSERT INTO clarification_rounds
             (request_id, round, asked_fields, question)
             VALUES (:request, 1, '[]'::jsonb, 'pre-upgrade')'''), {'request': legacy_request})
+        connection.execute(text("""
+            UPDATE public.profiles
+            SET last_name = 'Saved', preferences = jsonb_build_object(
+                'firstName', 'Legacy', 'lastName', 'Ignored',
+                'email', 'legacy@example.test', 'language', 'vi')
+            WHERE id = :id
+        """), {'id': legacy_user})
     command.upgrade(config, 'canonical@head')
+    db.pre_upgrade_user_id = legacy_user
     db.pre_upgrade_request_id = legacy_request
     yield db
     db.dispose()
@@ -95,6 +108,59 @@ def seed(db):
         trip = TripRepository(session, user).create(title='test')
         request = RequestRepository(session, user).create(trip.trip_id)
         return user, trip.trip_id, request.request_id
+
+
+@pytest.mark.postgres
+def test_seeded_itinerary_is_persisted_and_readable_by_trip_owner(database):
+    from fastapi.testclient import TestClient
+    from app.api.auth import get_current_user_id
+    from app.db.models import ItineraryActivityRecord, ItineraryDayRecord
+    from app.db.session import get_session
+    from app.main import create_app
+    from backend.scripts.seed_sample_itinerary import TITLE, load_sample, seed_itinerary
+
+    itinerary, places = load_sample()
+    user, other_user = uuid4(), uuid4()
+    with database.engine.begin() as connection:
+        connection.execute(text('INSERT INTO auth.users(id) VALUES (:owner), (:other)'),
+                           {'owner': user, 'other': other_user})
+    with database.sessions.begin() as session:
+        artifact_id = seed_itinerary(session, user, itinerary, places)
+    with database.sessions.begin() as session:
+        assert seed_itinerary(session, user, itinerary, places) == artifact_id
+        request_ids = select(WorkflowRequestRecord.request_id).where(
+            WorkflowRequestRecord.trip_id == itinerary.trip_id)
+        assert len(session.scalars(request_ids).all()) == 1
+        artifacts = session.scalars(select(WorkflowArtifactRecord)
+            .where(WorkflowArtifactRecord.request_id.in_(request_ids))).all()
+        assert [(row.artifact_id, row.artifact_type) for row in artifacts] == [(artifact_id, 'itinerary')]
+        days = session.scalars(select(ItineraryDayRecord).where(
+            ItineraryDayRecord.itinerary_id == artifact_id).order_by(ItineraryDayRecord.day)).all()
+        assert [day.date for day in days] == [day.date for day in itinerary.days]
+        for row, day in zip(days, itinerary.days, strict=True):
+            visits = session.scalars(select(ItineraryActivityRecord).where(
+                ItineraryActivityRecord.itinerary_day_id == row.id).order_by(ItineraryActivityRecord.seq)).all()
+            assert [(visit.place_id, visit.start_time.isoformat(timespec='minutes')) for visit in visits] == [
+                (activity.place_id, activity.start_time) for activity in day.activities]
+
+    app = create_app(Settings(_env_file=None, database_url=None))
+    app.dependency_overrides[get_session] = database.session
+    path = f'/api/v1/trips/{itinerary.trip_id}'
+    with TestClient(app) as client:
+        assert client.get(f'{path}/itinerary').status_code == 401
+        app.dependency_overrides[get_current_user_id] = lambda: user
+        assert client.get(path).json() == {
+            'trip_id': str(itinerary.trip_id), 'user_id': str(user), 'title': TITLE}
+        expected = {'itinerary': itinerary.model_dump(mode='json'),
+                    'place_names': {place.place_id: place.name for place in places}}
+        for _ in range(2):
+            response = client.get(f'{path}/itinerary')
+            assert response.status_code == 200
+            assert response.json() == expected
+        empty_trip = client.post('/api/v1/trips', json={}).json()['trip_id']
+        assert client.get(f'/api/v1/trips/{empty_trip}/itinerary').status_code == 404
+        app.dependency_overrides[get_current_user_id] = lambda: other_user
+        assert client.get(f'{path}/itinerary').status_code == 404
 
 
 @pytest.mark.postgres
@@ -207,6 +273,40 @@ def test_conversation_to_trip_with_real_persistence(database):
         assert len([m for m in client.get(f'/api/v1/chat/conversations/{identifier}/messages').json() if m['role'] == 'user']) == 3
         app.dependency_overrides[get_current_user_id] = uuid4
         assert client.get(f'/api/v1/chat/conversations/{identifier}/messages').status_code == 404
+
+
+@pytest.mark.postgres
+def test_schema_metadata_matches_columns_and_fks(database):
+    from app.db.base import Base
+    inspector = inspect(database.engine)
+    sql_only_tables = {'alembic_version', 'google_maps_requests', 'google_maps_trip_usage'}
+    assert set(inspector.get_table_names()) - sql_only_tables == set(Base.metadata.tables)
+    for table in Base.metadata.tables.values():
+        actual = {c['name']: c for c in inspector.get_columns(table.name)}
+        sql_only_columns = {
+            'description', 'embedding', 'embedding_model', 'embedding_hash',
+            'embedded_at', 'taxonomy_tags', 'primary_taxonomy', 'area_id',
+        } if table.name == 'places' else set()
+        assert set(actual) == set(table.c.keys()) | sql_only_columns, table.name
+        for column in table.c:
+            assert actual[column.name]['nullable'] == column.nullable, (table.name, column.name)
+            assert str(actual[column.name]['type'].compile(dialect=database.engine.dialect)).removeprefix('public.') == str(column.type.compile(dialect=database.engine.dialect)).removeprefix('public.'), (table.name, column.name)
+        model_fks = {(tuple(f.column_keys), tuple(e.target_fullname for e in f.elements), f.ondelete)
+                     for f in table.foreign_key_constraints}
+        db_fks = {(tuple(f['constrained_columns']), tuple((('auth.' if f['referred_schema']=='auth' else '') + f['referred_table'] + '.' + col) for col in f['referred_columns']), f['options'].get('ondelete'))
+                  for f in inspector.get_foreign_keys(table.name)}
+        assert model_fks == db_fks, table.name
+        assert {tuple(c.columns.keys()) for c in table.constraints if c.__class__.__name__ == 'UniqueConstraint'} == {
+            tuple(c['column_names']) for c in inspector.get_unique_constraints(table.name)}, table.name
+        indexes = {i['name']: i for i in inspector.get_indexes(table.name)}
+        for index in table.indexes:
+            assert index.name in indexes
+            assert indexes[index.name]['column_names'] == list(index.columns.keys())
+            assert indexes[index.name]['unique'] == index.unique
+        for column in table.c:
+            assert (actual[column.name].get('default') is not None) == (column.server_default is not None and column.computed is None)
+            if column.computed is not None:
+                assert actual[column.name]['computed']['persisted'] is True
 
 
 @pytest.mark.postgres
@@ -502,47 +602,23 @@ def test_canonical_rls_and_snapshot_immutability(database):
 
 
 @pytest.mark.postgres
-def test_canonical_supabase_alembic_schema_parity(database):
-    import psycopg
-    from psycopg import sql
-    from sqlalchemy import create_engine
-    url = database.engine.url
-    peer_name = 'canonical_parity_test_' + uuid4().hex[:12]
-    with psycopg.connect(host=url.host, port=url.port, user=url.username, password=url.password,
-                         dbname='postgres', autocommit=True) as admin:
-        admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(peer_name)))
-    peer = create_engine(url.set(database=peer_name))
-    try:
-        with peer.connect() as connection:
-            with connection.connection.driver_connection.cursor() as cursor:
-                cursor.execute("""CREATE SCHEMA auth;
-                    CREATE TABLE auth.users(id uuid PRIMARY KEY, raw_user_meta_data jsonb NOT NULL DEFAULT '{}');
-                    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
-                    SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-                    GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role;""")
-                connection.commit()
-                for path in [ROOT / 'supabase' / 'schema.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261107_clarification_round_kinds.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261107_canonical_episodes.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261108_destination_responses.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261108_conversation_lifecycle.sql',
-                             ROOT / 'supabase' / 'migrations' / '20261117_five_intent_destination_policy.sql']:
-                    cursor.execute(path.read_text(encoding='utf-8'))
-                connection.commit()
-        def fingerprint(engine):
-            queries = [
-                "SELECT table_name,column_name,data_type,is_nullable,column_default FROM information_schema.columns WHERE table_schema='public' AND table_name<>'alembic_version' ORDER BY 1,2",
-                "SELECT c.relname,pg_get_constraintdef(k.oid) FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname<>'alembic_version' ORDER BY 1,2",
-                "SELECT tablename,indexdef FROM pg_indexes WHERE schemaname='public' AND tablename<>'alembic_version' ORDER BY 1,2",
-                "SELECT c.relname,t.tgname,pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal ORDER BY 1,2",
-                "SELECT tablename,policyname,roles,cmd,qual,with_check FROM pg_policies WHERE schemaname='public' ORDER BY 1,2",
-                "SELECT p.proname,pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' ORDER BY 1,2",
-            ]
-            with engine.connect() as connection:
-                return [connection.execute(text(query)).all() for query in queries]
-        assert fingerprint(database.engine) == fingerprint(peer)
-    finally:
-        peer.dispose()  # Leave both disposable databases for inspection; no destructive cleanup.
+def test_canonical_profile_backfill(database):
+    with database.engine.connect() as connection:
+        profile = connection.execute(text("""
+            SELECT first_name, last_name, preferences FROM public.profiles WHERE id = :id
+        """), {'id': database.pre_upgrade_user_id}).one()
+    assert profile == ('Legacy', 'Saved', {'language': 'vi'})
+
+
+@pytest.mark.postgres
+def test_canonical_place_indexes(database):
+    with database.engine.connect() as connection:
+        definitions = dict(connection.execute(text("""
+            SELECT indexname, indexdef FROM pg_indexes
+            WHERE schemaname = 'public' AND tablename = 'places'
+        """)).all())
+    assert 'USING hnsw (embedding vector_cosine_ops)' in definitions['places_embedding_cosine_idx']
+    assert 'USING gin (taxonomy_tags)' in definitions['places_taxonomy_tags_idx']
 
 
 @pytest.mark.postgres

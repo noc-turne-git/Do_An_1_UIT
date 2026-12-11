@@ -11,7 +11,7 @@ depends_on = None
 
 
 def upgrade():
-    source = (Path(__file__).resolve().parents[2] / 'supabase' / 'migrations' /
+    source = (Path(__file__).resolve().parents[1] / 'sql' /
               '20261124_configurable_destination_rounds.sql').read_text(encoding='utf-8')
     sql = source.split('BEGIN;\n', 1)[1].rsplit('COMMIT;', 1)[0]
     with op.get_bind().connection.driver_connection.cursor() as cursor:

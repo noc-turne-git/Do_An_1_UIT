@@ -40,3 +40,12 @@ class ArtifactRepository(OwnedRepository):
         return self.session.scalar(select(ArtifactRecord).where(
             ArtifactRecord.request_id == request_id, ArtifactRecord.artifact_type == artifact_type,
             ArtifactRecord.is_latest.is_(True)))
+
+    def latest_itinerary_for_trip(self, trip_id: UUID) -> ArtifactRecord | None:
+        self.trip(trip_id)
+        return self.session.scalar(select(ArtifactRecord)
+            .join(WorkflowRequestRecord, ArtifactRecord.request_id == WorkflowRequestRecord.request_id)
+            .where(WorkflowRequestRecord.trip_id == trip_id,
+                   ArtifactRecord.artifact_type == 'itinerary', ArtifactRecord.is_latest.is_(True))
+            .order_by(ArtifactRecord.created_at.desc(), ArtifactRecord.artifact_id.desc())
+            .limit(1))

@@ -22,8 +22,10 @@ from shared.errors import ApplicationError
 from ai.agents.runtime.context import execution_identity
 from shared.contracts import (AnswerHistory, Attempt, Model, TripRequest, WorkflowState,
                               DestinationResult, DestinationEpisode, SelectionPolicy, PendingQuestion,
-                              CandidateRegion, DestinationConversation, TRIP_COLLECTION_FIELDS)
+                              CandidateRegion, DestinationConversation, TRIP_COLLECTION_FIELDS,
+                              RecommendationReport)
 from ai.planning.constraint_planner import ConstraintPlanningError
+from ai.planning.place_references import resolve_places
 from ai.orchestration.workflow_state import OUTPUTS, REFS, STEPS, StateMachine, WorkflowRun
 from ai.orchestration.clarification_policy import ClarificationPolicy
 from ai.orchestration.clarification_questions import QuestionSpec
@@ -82,6 +84,7 @@ class GraphRun(WorkflowRun):
     resolved_destination: DestinationResult | None = None
     destination_confirmation: str | None = None
     itinerary_requested: bool = True
+    recommendation_report: RecommendationReport | None = None
 
     @field_validator("outputs", mode="before")
     @classmethod
@@ -169,6 +172,9 @@ class LangGraphOrchestrator:
                 target = next((s for s in STEPS if s not in o), END)
         if target == END:
             return route(END, 'all_steps_complete')
+        if target == "place_agent" and r.recommendation_report is not None:
+            r.stop_reason = "place_recommendation_limit"
+            return route('halt', r.stop_reason)
         if target == "planning_engine" and r.visits.get(target, 0):
             maximum = min(self.limits.max_retries, r.outputs["planning_input_builder"].solver_config.max_retries)
             if r.retries >= maximum:
@@ -181,7 +187,9 @@ class LangGraphOrchestrator:
         r = state["run"].model_copy(deep=True)
         reason = r.stop_reason or ("transition_limit" if r.transitions - r.turn_start_transitions >= self.limits.max_transitions
                                   else "retry_limit")
-        StateMachine(r).fail(r.state.current_step, reason, "Workflow stopped at configured limit")
+        message = ("Recommendation completed its search pass for this trip"
+                   if reason == "place_recommendation_limit" else "Workflow stopped at configured limit")
+        StateMachine(r).fail(r.state.current_step, reason, message)
         r.final_result = None
         r.explanation = None
         r.stop_reason = reason
@@ -192,6 +200,8 @@ class LangGraphOrchestrator:
 
     def _invalidate(self, r, step):
         index = STEPS.index(step)
+        if index <= STEPS.index('place_agent'):
+            r.recommendation_report = None
         removed = [s for s in STEPS[index:] if s in r.outputs]
         for s in STEPS[index:]:
             r.outputs.pop(s, None)
@@ -277,6 +287,10 @@ class LangGraphOrchestrator:
                     raw = await self._call(step, r, state)
                 finally:
                     execution_identity.reset(token)
+                if step == "place_agent" and hasattr(raw, "report"):
+                    r.recommendation_report = raw.report
+                    r.mode = "google_places_recommendation"
+                    r.notice = "Real Google Places and LLM recommendation. Budget and itinerary components use development fixtures."
                 raw = (raw.model_dump() if isinstance(raw, BaseModel) else
                        [v.model_dump() if isinstance(v, BaseModel) else v for v in raw]
                        if isinstance(raw, list) else raw)
@@ -481,9 +495,10 @@ class LangGraphOrchestrator:
                 'exclude_place_ids': r.exclude_place_ids})
             return await c.place_agent.find(request, destination, times, max_candidates=r.candidate_limit, exclude_place_ids=list(r.exclude_place_ids))
         if step == "budget_module":
+            must = list(dict.fromkeys(p for p in resolve_places(request.destination.must_visit, places).values() if p))
             stage_input('budget_module', {'request': request, 'places': places,
-                'must_visit_place_ids': [p.place_id for p in places if p.place_id in request.destination.must_visit or p.name in request.destination.must_visit]})
-            return await c.budget_module.estimate(request, places, must_visit_place_ids=[p.place_id for p in places if p.place_id in request.destination.must_visit or p.name in request.destination.must_visit])
+                'must_visit_place_ids': must})
+            return await c.budget_module.estimate(request, places, must_visit_place_ids=must)
         if step == "planning_input_builder":
             stage_input('planning_input_builder', {'trip_id': r.state.trip_id, 'request': request,
                 'destination': destination, 'time_constraints': times, 'places': places,
@@ -750,13 +765,13 @@ class LangGraphOrchestrator:
                 reject('Destination candidates require a consultation intent')
             self._ask_destination(r, specs[0], request, draft=destination_draft(value, specs[0]))
         elif step == "place_agent":
-            names = {p.place_id for p in value} | {p.name for p in value}
-            if not value or not set(o["request_parser"].destination.must_visit) <= names:
+            required = resolve_places(o["request_parser"].destination.must_visit, value)
+            if not value or None in required.values():
                 r.route_provider, r.route_reason = "place_agent", "empty_or_missing_required_places"
                 r.candidate_limit = min(r.candidate_limit + 100, self.limits.max_candidates)
         elif step == "budget_module":
             request = o["request_parser"]
-            must = {p.place_id for p in o["place_agent"] if p.place_id in request.destination.must_visit or p.name in request.destination.must_visit}
+            must = set(resolve_places(request.destination.must_visit, o["place_agent"]).values())
             limit = request.budget.amount
             # Optional candidates may be skipped: never sum the entire catalog as a hard limit.
             required_cost = sum(p.estimated_total_cost.max for p in value.places if p.place_id in must and p.estimated_total_cost)

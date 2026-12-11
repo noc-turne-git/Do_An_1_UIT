@@ -10,6 +10,7 @@ from pathlib import Path
 
 from alembic import op
 from alembic.util import CommandError
+from sqlalchemy import text
 
 
 revision = "20261105_canonical_baseline"
@@ -17,23 +18,32 @@ down_revision = None
 branch_labels = ("canonical",)
 depends_on = None
 
-BASELINE_SHA256 = "82773cdde861b1dfcd7eeb94bafc9ce4a4c2a3539bf8c0d855398d0a4ad64264"
+# Pin the committed canonical schema from before the semantic-search migration.
+BASELINE_SHA256 = "272b65ca87e5771d83b5c5712ea3cb12192150734ad745b3c157ae7544295512"
+BASELINE_HEADER = (
+    "-- Fresh Supabase database only. Not an upgrade of Alembic revision 0001.\n"
+    "-- Execute as database owner in Supabase SQL Editor; never with a client key.\n"
+    "BEGIN;\n"
+)
 
 
 def _baseline_sql() -> str:
-    path = Path(__file__).resolve().parents[2] / "supabase" / "schema.sql"
+    path = Path(__file__).resolve().parents[1] / "sql" / "canonical_baseline.sql"
     source = path.read_text(encoding="utf-8")
     if sha256(source.encode("utf-8")).hexdigest() != BASELINE_SHA256:
-        raise CommandError("Canonical baseline schema.sql changed; create a new migration instead")
-    if not source.startswith("-- Fresh Supabase database only.\n-- Execute as database owner in Supabase SQL Editor; never with a client key.\nBEGIN;\n") or not source.endswith("COMMIT;\n"):
+        raise CommandError("Canonical baseline SQL changed; create a new migration instead")
+    if not source.startswith(BASELINE_HEADER) or not source.endswith("COMMIT;\n"):
         raise CommandError("Unexpected canonical baseline transaction envelope")
-    return source.removeprefix("-- Fresh Supabase database only.\n-- Execute as database owner in Supabase SQL Editor; never with a client key.\nBEGIN;\n").removesuffix("COMMIT;\n")
+    return source.removeprefix(BASELINE_HEADER).removesuffix("COMMIT;\n")
 
 
 def upgrade():
-    # Execute the same immutable SQL used by the canonical Supabase baseline;
-    # Alembic owns the enclosing transaction.
     bind = op.get_bind()
+    if bind.execute(text("SELECT to_regclass('public.trips') IS NOT NULL")).scalar():
+        raise CommandError(
+            "Existing trips table without a canonical baseline revision. "
+            "Verify the database schema before stamping its matching revision."
+        )
     with bind.connection.driver_connection.cursor() as cursor:
         cursor.execute(_baseline_sql())
 

@@ -67,6 +67,19 @@ def test_happy_path_and_actual_langgraph_nodes():
     assert r.attempts[0].result == "accepted"
 
 
+def test_required_place_resolution_and_legacy_graph_contract():
+    from ai.planning.place_references import resolve_places
+    from shared.contracts import PlaceCandidates
+
+    stored = fixture("place_candidates")
+    envelope = PlaceCandidates.model_validate({"places": stored})
+    place = envelope.places[0]
+    assert resolve_places([place.place_id, place.name.swapcase(), "Unknown"], envelope.places) == {
+        place.place_id: place.place_id, place.name.swapcase(): place.place_id, "Unknown": None}
+    assert "recommendation" not in envelope.model_dump(mode="json")
+    assert "recommendation" not in place.model_dump(mode="json")
+
+
 @pytest.mark.parametrize('repairs', [1, 3])
 def test_validator_engine_validator(repairs):
     c = mock_components()

@@ -11,7 +11,7 @@ depends_on = None
 
 
 def migration_sql():
-    source = (Path(__file__).resolve().parents[2] / 'supabase' / 'migrations' /
+    source = (Path(__file__).resolve().parents[1] / 'sql' /
               '20261107_canonical_episodes.sql').read_text(encoding='utf-8')
     # One SQL implementation, two transaction owners; parity cannot drift.
     return source.split('BEGIN;\n', 1)[1].rsplit('COMMIT;', 1)[0]

@@ -3,15 +3,15 @@ import { ChevronDown, MoreHorizontal, Plus, Share2, Users } from 'lucide-react'
 import type { Trip } from '../types'
 import { Button } from '../../../components/Button'
 import { IdeaBoard } from '../../idea'
-import { CalendarBoard, ItineraryBoard, PreferencesBoard } from '../../itinerary'
+import { CalendarBoard, LocalItineraryBoard, PreferencesBoard } from '../../itinerary'
 import { TripMap } from '../../map'
 import { INITIAL_IDEAS } from '../../idea/components/ideaData'
 
 type Tab = 'Ideas' | 'Itinerary' | 'Trip preferences' | 'Calendar' | 'Map'
-const tabs: Tab[] = ['Ideas', 'Itinerary', 'Trip preferences', 'Calendar', 'Map']
+const tabs: Tab[] = ['Itinerary', 'Ideas', 'Trip preferences', 'Calendar', 'Map']
 
 export function TripWorkspace({ trip }: { trip: Trip }) {
-  const [tab, setTab] = useState<Tab>('Ideas')
+  const [tab, setTab] = useState<Tab>('Itinerary')
   const [noteOpen, setNoteOpen] = useState(false)
   const [note, setNote] = useState('')
   const [notes, setNotes] = useState<string[]>([])
@@ -34,8 +34,8 @@ export function TripWorkspace({ trip }: { trip: Trip }) {
       </div>
       {noteOpen && <form onSubmit={(event) => { event.preventDefault(); if (note.trim()) setNotes((items) => [...items, note.trim()]); setNote(''); setNoteOpen(false) }} className="mb-4 flex gap-2"><input autoFocus value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a trip note" className="min-w-0 flex-1 rounded-xl border border-slate-200 p-3 text-sm"/><Button variant="primary" type="submit">Save note</Button></form>}
       {notes.map((item,index) => <p key={index} className="mb-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm text-slate-700">{item}</p>)}
+      {tab === 'Itinerary' && <><LocalItineraryBoard duration={trip.duration} showSampleData={trip.id === 'dalat'}/>{itineraryAdds.length > 0 && <div className="mt-4 rounded-xl border p-3"><h3 className="mb-2 text-sm font-semibold">Added from ideas</h3>{itineraryAdds.map((name,index)=><p key={index} className="py-1 text-sm">{name}</p>)}</div>}</>}
       {tab === 'Ideas' && <IdeaBoard initialIdeas={trip.id === 'dalat' ? INITIAL_IDEAS : []} onAddToItinerary={(name) => setItineraryAdds((items) => [...items,name])}/>}
-      {tab === 'Itinerary' && <><ItineraryBoard duration={trip.duration} showSampleData={trip.id === 'dalat'}/>{itineraryAdds.length > 0 && <div className="mt-4 rounded-xl border p-3"><h3 className="mb-2 text-sm font-semibold">Added from ideas</h3>{itineraryAdds.map((name,index)=><p key={index} className="py-1 text-sm">{name}</p>)}</div>}</>}
       {tab === 'Trip preferences' && <PreferencesBoard/>}
       {tab === 'Calendar' && <CalendarBoard when={trip.when} showSampleData={trip.id === 'dalat'}/>}
       {tab === 'Map' && <TripMap destination={trip.destination}/>}
