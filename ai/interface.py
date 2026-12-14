@@ -20,11 +20,13 @@ async def recommend_places(settings, trip_request, *, google_usage_counter=None,
     from ai.agents.destination.agent import ExplicitDestinationAgent
     from ai.agents.recommendation.agent import GoogleRecommendationAgent
     from ai.planning.constraint_planner import DeterministicConstraintPlanner
+    from ai.orchestration.destination_timezone import apply_destination_timezone
     from shared.contracts import TripRequest
 
     request = TripRequest.model_validate(trip_request)
     validate_trip_request(request.model_dump(mode="json"))
     destination = await ExplicitDestinationAgent().select(request)
+    request = apply_destination_timezone(request, destination.selected_region)
     windows = await DeterministicConstraintPlanner().build(
         request, destination, defaults=fixture("planner_defaults"))
     return await GoogleRecommendationAgent(settings, google_usage_counter, catalog=place_catalog).find(
@@ -33,7 +35,7 @@ async def recommend_places(settings, trip_request, *, google_usage_counter=None,
 
 
 def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
-                       google_usage_counter=None, place_catalog=None):
+                       google_usage_counter=None, place_catalog=None, stop_after=None, budget_agent=None):
     policy = clarification_policy or get_clarification_policy(settings)
     if settings.agent_runtime_enabled:
         from ai.agents.adapters.mock import runtime_mock_components
@@ -41,15 +43,19 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
     else:
         components = mock_components()
     if settings.place_recommendation_enabled:
-        from ai.agents.destination.agent import ExplicitDestinationAgent
+        from ai.agents.destination.agent import CatalogDestinationAgent, ExplicitDestinationAgent
         from ai.agents.recommendation.agent import GoogleRecommendationAgent
         from shared.errors import ApplicationError
         if place_catalog is None and google_usage_counter is None:
             raise ApplicationError("places_db_not_configured", "Recommendation B requires the place catalog")
         components.place_agent = GoogleRecommendationAgent(settings, google_usage_counter, catalog=place_catalog)
-        components.destination_agent = ExplicitDestinationAgent(components.destination_agent)
+        components.destination_agent = (CatalogDestinationAgent(settings, place_catalog) if place_catalog is not None
+                                        else ExplicitDestinationAgent())
     return LangGraphOrchestrator(components, defaults=fixture('planner_defaults'),
         clarification_policy=policy, persistence=persistence,
+        require_destination_timezone=settings.place_recommendation_enabled, stop_after=stop_after,
+        budget_agent=budget_agent, score_weights=settings.score_aggregation_weights,
+        place_score_ceiling=sum(settings.place_score_weights) + settings.place_score_must_visit_bonus,
         limits=GraphLimits(**{name: getattr(settings, 'graph_' + name)
             for name in GraphLimits.model_fields}))
 
@@ -75,6 +81,7 @@ async def run_turn(settings, *, graph=None, history=(), conversation_id=None,
                    correlation_id=None, **kwargs):
     """Shared chat/graph entry; extraction never issues questions or writes history."""
     graph = graph or build_orchestrator(settings)
+    correlation_id = correlation_id or str(uuid4())
     @traced('parser')
     async def extract(previous, content, question, workflow):
         try:

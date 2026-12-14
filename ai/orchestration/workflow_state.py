@@ -7,6 +7,8 @@ import sys
 from ai.logging import state_snapshot, log_state_update
 
 from pydantic import Field
+from ai.agents.budget.contracts import BudgetEvaluation
+from ai.orchestration.planning_handoff import PlanningHandoff
 
 from shared.contracts import (
     AnswerHistory, Attempt, BudgetResult, DestinationResult, Itinerary, Model,
@@ -19,7 +21,7 @@ STEPS = ("request_parser", "destination_agent", "constraint_planner", "place_age
 REFS = ("trip_request_id", "destination_result_id", "time_constraints_id", "candidates_id",
         "costed_candidates_id", "planning_input_id", "itinerary_id", "validation_result_id", None)
 OUTPUTS = (TripRequest, DestinationResult, TimeConstraints, list[PlaceCandidate],
-           BudgetResult, PlanningInput, Itinerary, ValidationResult, str)
+           BudgetResult | BudgetEvaluation, PlanningInput | PlanningHandoff, Itinerary, ValidationResult, str)
 
 
 class WorkflowRun(Model):

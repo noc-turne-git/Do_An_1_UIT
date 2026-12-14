@@ -1,6 +1,7 @@
 """Canonical selection gates. Agent output cannot grant itself authority."""
 from shared.contracts import DestinationResult, Region, TripRequest
 from shared.errors import ApplicationError
+from ai.agents.destination.catalog import area_key
 
 ANY_INTENTS = {'ANY_DESTINATION'}
 
@@ -47,13 +48,20 @@ def authorize_selection(request, result, *, final=False, user_choice=False):
     region = result.selected_region
     if not region.city.strip():
         reject('Destination resolver returned an empty city')
-    if destination.selection_intent == 'EXPLICIT':
+    if destination.selection_intent == 'EXPLICIT' or destination.destination_source in {'user', 'SYSTEM_DEFAULT'}:
         for field in ('city', 'province', 'country'):
             expected = getattr(destination, field)
-            if expected and getattr(region, field) != expected:
+            actual = getattr(region, field)
+            if field == 'city' and expected and actual and area_key(expected) == area_key(actual):
+                continue
+            if expected and actual != expected:
                 reject('Validated destination differs from the explicit user destination')
+        if destination.destination_source == 'SYSTEM_DEFAULT':
+            return DestinationResult.model_validate(result.model_dump() | dict(
+                destination_source='SYSTEM_DEFAULT', selection_method='SYSTEM_DEFAULT'))
+        method = 'USER_EXPLICIT' if destination.selection_intent == 'EXPLICIT' and not user_choice else 'USER_CHOICE'
         return DestinationResult.model_validate(result.model_dump() | dict(
-            destination_source='user', selection_method='USER_CHOICE' if user_choice else 'USER_EXPLICIT'))
+            destination_source='user', selection_method=method))
     if destination.selection_intent == 'DELEGATE_SELECTION' and destination.selection_authority == 'AGENT':
         return DestinationResult.model_validate(result.model_dump() | dict(
             destination_source='AGENT_DELEGATED', selection_method='AGENT_DELEGATED'))

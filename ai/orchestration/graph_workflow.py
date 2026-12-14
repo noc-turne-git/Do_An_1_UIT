@@ -6,6 +6,7 @@ structured control signal, never inferred from free text or a test call count.
 import asyncio
 from copy import deepcopy
 from datetime import date
+from math import isfinite
 from typing import TypedDict
 from uuid import uuid4
 
@@ -31,6 +32,11 @@ from ai.orchestration.trip_request_defaults import apply_trip_defaults
 from ai.orchestration.destination_resolution import (ANY_INTENTS, apply_resolved_destination,
     authorize_selection, can_offer_choice, can_select, reject)
 from ai.orchestration.clarification_answers import accept_answer, option_request, InvalidAnswer
+from ai.agents.destination.catalog import area_key
+from ai.orchestration.destination_timezone import apply_destination_timezone
+from ai.agents.budget.contracts import BudgetEvaluation, BudgetInput
+from ai.orchestration.planning_handoff import PlanningHandoff, prepare_planning_handoff
+from ai.orchestration.score_aggregation import ScoreWeights
 
 
 class DataRequirement(Exception):
@@ -101,9 +107,20 @@ class GraphState(TypedDict):
 
 class LangGraphOrchestrator:
     def __init__(self, components, *, defaults, configuration=None, limits=None,
-                 clarification_defaults=None, clarification_policy=None, persistence=None):
+                 clarification_defaults=None, clarification_policy=None, persistence=None,
+                 require_destination_timezone=False, stop_after=None, budget_agent=None,
+                 place_score_ceiling=1.1, score_weights=None):
         self.persistence = persistence
+        self.require_destination_timezone = require_destination_timezone
+        if stop_after is not None and stop_after not in STEPS:
+            raise ValueError('Unknown workflow checkpoint')
+        self.stop_after = stop_after
         self.components = components
+        self.budget_agent = budget_agent
+        if not isfinite(place_score_ceiling) or place_score_ceiling <= 0:
+            raise ValueError('Place score ceiling must be finite and positive')
+        self.place_score_ceiling = place_score_ceiling
+        self.score_weights = score_weights or ScoreWeights()
         self.defaults = deepcopy(defaults)
         self.configuration = deepcopy(configuration or {})
         self.limits = limits or GraphLimits()
@@ -146,6 +163,11 @@ class LangGraphOrchestrator:
             return route(END, 'awaiting_final_resolve')
         if r.state.status in {"completed", "failed", "clarifying", "awaiting_relaxation"}:
             return route(END, 'terminal_or_waiting_state')
+        if not r.route_provider and isinstance(r.outputs.get('planning_input_builder'), PlanningHandoff):
+            return route(END, 'planning_handoff_checkpoint')
+        if self.stop_after in r.outputs and (not r.route_provider or
+                r.route_provider == self.stop_after == 'place_agent'):
+            return route(END, 'requested_checkpoint')
         if r.stop_reason or r.transitions >= self.limits.max_transitions:
             return route('halt', r.stop_reason or 'transition_limit')
         if r.route_provider:
@@ -193,6 +215,8 @@ class LangGraphOrchestrator:
 
     def _invalidate(self, r, step):
         index = STEPS.index(step)
+        if index <= STEPS.index('place_agent'):
+            r.recommendation_report = None
         removed = [s for s in STEPS[index:] if s in r.outputs]
         for s in STEPS[index:]:
             r.outputs.pop(s, None)
@@ -276,17 +300,27 @@ class LangGraphOrchestrator:
                     execution_identity.reset(token)
                 if step == "place_agent" and hasattr(raw, "report"):
                     r.recommendation_report = raw.report
-                    r.mode = "google_places_recommendation"
-                    r.notice = "Real Google Places and LLM recommendation. Budget and itinerary components use development fixtures."
+                    if getattr(self.components.place_agent, 'catalog', None) is not None:
+                        r.mode = "catalog_place_recommendation"
+                        r.notice = "Place recommendations use PostgreSQL and LLM."
+                    else:
+                        r.mode = "google_places_recommendation"
+                        r.notice = "Place recommendations use Google Places and LLM."
                 raw = (raw.model_dump() if isinstance(raw, BaseModel) else
                        [v.model_dump() if isinstance(v, BaseModel) else v for v in raw]
                        if isinstance(raw, list) else raw)
+                output_type = OUTPUTS[STEPS.index(step)]
+                if step == 'budget_module' and self.budget_agent is not None:
+                    output_type = BudgetEvaluation
+                elif step == 'planning_input_builder' and isinstance(r.outputs.get('budget_module'), BudgetEvaluation):
+                    output_type = PlanningHandoff
+                adapter = TypeAdapter(output_type)
                 log_execution(run_id=r.state.request_id, trip_id=r.state.trip_id, step=step,
                     event_type='workflow.validation', phase='started',
                     input={'node': step, 'raw_output': raw,
-                           'output_schema': TypeAdapter(OUTPUTS[STEPS.index(step)]).json_schema()})
+                           'output_schema': adapter.json_schema()})
                 with trace_span('validation'):
-                    value = TypeAdapter(OUTPUTS[STEPS.index(step)]).validate_python(raw, strict=step == "explainer")
+                    value = adapter.validate_python(raw, strict=step == "explainer")
                 log_execution(run_id=r.state.request_id, trip_id=r.state.trip_id, step=step,
                     event_type='workflow.validation', phase='succeeded',
                     input={'node': step, 'raw_output': raw}, output={'validated_output': value})
@@ -473,11 +507,22 @@ class LangGraphOrchestrator:
                 'exclude_place_ids': r.exclude_place_ids})
             return await c.place_agent.find(request, destination, times, max_candidates=r.candidate_limit, exclude_place_ids=list(r.exclude_place_ids))
         if step == "budget_module":
+            if self.budget_agent is not None:
+                data = self._budget_input(r, o)
+                stage_input('agent_c', {'budget_input': data})
+                return await self.budget_agent.evaluate(data)
             must = list(dict.fromkeys(p for p in resolve_places(request.destination.must_visit, places).values() if p))
             stage_input('budget_module', {'request': request, 'places': places,
                 'must_visit_place_ids': must})
             return await c.budget_module.estimate(request, places, must_visit_place_ids=must)
         if step == "planning_input_builder":
+            if isinstance(o['budget_module'], BudgetEvaluation):
+                data = self._budget_input(r, o)
+                stage_input('score_aggregation', {'budget_input': data, 'budget_evaluation': o['budget_module'],
+                                                   'place_score_ceiling': self.place_score_ceiling,
+                                                   'score_weights': self.score_weights})
+                return prepare_planning_handoff(r.state.trip_id, data, o['budget_module'],
+                                                self.place_score_ceiling, self.score_weights)
             stage_input('planning_input_builder', {'trip_id': r.state.trip_id, 'request': request,
                 'destination': destination, 'time_constraints': times, 'places': places,
                 'budget': o['budget_module'], 'configuration': self.configuration})
@@ -491,6 +536,12 @@ class LangGraphOrchestrator:
             return await c.validator.validate(o["planning_engine"], o["planning_input_builder"])
         stage_input('explainer', {'itinerary': o['planning_engine'], 'validation': o['validator']})
         return await c.explainer.explain(o["planning_engine"], o["validator"])
+
+    @staticmethod
+    def _budget_input(run, outputs):
+        return BudgetInput(request=outputs['request_parser'], destination=outputs['destination_agent'],
+                           time_constraints=outputs['constraint_planner'], places=outputs['place_agent'],
+                           recommendation_report=run.recommendation_report)
 
     def _update_episode_policy(self, r, request):
         episode = r.state.destination_episode
@@ -517,13 +568,19 @@ class LangGraphOrchestrator:
         question = r.selection_question
         chosen = next((a for a in reversed(r.answers_history) if question
                        and a.question_id == question.question_id and a.selected_option_id), None)
-        choice = bool(chosen)
-        if final or value.selection_status == 'selected' and (can_select(request.destination) or choice):
+        provenance = request.destination.selection_provenance
+        choice = bool(chosen and provenance and provenance.question_id == question.question_id
+                      and provenance.evidence == 'Selected option ' + chosen.selected_option_id)
+        fixed = request.destination.destination_source in {'user', 'SYSTEM_DEFAULT'}
+        if (final and value.selection_status in {'selected', 'needs_user_choice'}
+                or value.selection_status == 'selected' and (can_select(request.destination) or choice or fixed)):
             selected = authorize_selection(request, value, final=final, user_choice=choice)
             if choice:
                 option = next(o for o in question.options if o.option_id == chosen.selected_option_id)
                 selected.selected_candidate_id = option.candidate_id
             resolved_request = apply_resolved_destination(request, selected)
+            if self.require_destination_timezone:
+                resolved_request = apply_destination_timezone(resolved_request, selected.selected_region)
             if resolved_request != request:
                 self._save(r, 'request_parser', resolved_request)
                 self._update_episode_policy(r, resolved_request)
@@ -555,7 +612,14 @@ class LangGraphOrchestrator:
                 if any(read_path(data, path) != spec.constraint_proposal.current_values[path]
                        for path in spec.constraint_proposal.fields):
                     reject('Constraint proposal does not match the current request')
-        StateMachine(r, self.persistence).issue_question(spec, request=request)
+        draft = None
+        if (spec.kind == 'destination_choice'
+                and getattr(self.components.destination_agent, 'suggests_without_candidates', False)):
+            lines = [f'{option.rank}. {option.city} · {option.reason}'
+                     for option in sorted(spec.options, key=lambda option: option.rank)]
+            draft = PendingQuestion(kind=spec.kind, fields=list(spec.fields), options=list(spec.options),
+                question='Bạn muốn chọn khu vực nào?\n' + '\n'.join(lines))
+        StateMachine(r, self.persistence).issue_question(spec, request=request, draft=draft)
 
     @staticmethod
     def _draft_for_fields(fields, question_drafts):
@@ -585,11 +649,11 @@ class LangGraphOrchestrator:
         elif (step == 'request_parser' and 'destination.city' in value.missing_fields
               and (value.destination.selection_intent == 'EXPLICIT'
                    or (value.destination.selection_intent == 'USER_UNKNOWN'
-                       and not value.destination.candidate_cities))):
+                       and not value.destination.candidate_cities
+                       and not getattr(self.components.destination_agent, 'suggests_without_candidates', False)))):
             # ``USER_UNKNOWN`` is deliberately not delegation.  Ask the
-            # destination owner for a city when there are no canonical
-            # candidates.  If candidates exist, the resolver issues the
-            # established user-owned choice instead.
+            # destination owner for a city when the adapter cannot supply
+            # candidates. Catalog-backed suggestions preserve USER authority.
             self._ask_destination(r, QuestionSpec('destination_info', ('destination.city',)), value)
         elif step == "destination_agent":
             # _destination_selection may have persisted the selected option or
@@ -617,7 +681,7 @@ class LangGraphOrchestrator:
                 from ai.orchestration.clarification_questions import specifications
                 specs = specifications(value)
                 if not specs:
-                    reject('No valid destination and no concrete recovery fields')
+                    reject(value.selection_reason or 'No valid destination and no concrete recovery fields')
                 if value.selection_status == 'needs_user_choice' and not can_offer_choice(request.destination):
                     if request.destination.selection_intent == 'UNSPECIFIED':
                         self._ask_destination(r, QuestionSpec('destination_info', ('destination.selection_intent',)), request)
@@ -625,11 +689,15 @@ class LangGraphOrchestrator:
                     reject('destination_choice is not authorized for this intent')
                 self._ask_destination(r, specs[0], request)
         elif step == "place_agent":
+            if self.budget_agent is not None:
+                return  # Carry shortages and unresolved places into the handoff.
             required = resolve_places(o["request_parser"].destination.must_visit, value)
             if not value or None in required.values():
                 r.route_provider, r.route_reason = "place_agent", "empty_or_missing_required_places"
                 r.candidate_limit = min(r.candidate_limit + 100, self.limits.max_candidates)
         elif step == "budget_module":
+            if isinstance(value, BudgetEvaluation):
+                return
             request = o["request_parser"]
             must = set(resolve_places(request.destination.must_visit, o["place_agent"]).values())
             limit = request.budget.amount
@@ -707,6 +775,13 @@ class LangGraphOrchestrator:
             answer_raw = answer.answer_raw
         old = previous.outputs.get('request_parser') if previous else seed
         reply = None
+        # Plain-text replies can select the unique matching option in the active
+        # snapshot after the parser confirms the city. Old drafts remain read-only.
+        if question is None and previous and content is not None:
+            active_choice = next((q for q in previous.pending_questions
+                                  if q.status == 'open' and q.kind == 'destination_choice'), None)
+        else:
+            active_choice = None
         if content is not None:
             if parser is None:
                 raise ValueError('Text turns require an extraction parser')
@@ -717,7 +792,7 @@ class LangGraphOrchestrator:
                 for name in ('field_sources', 'field_confidences', 'field_decisions'):
                     setattr(base.meta, name, {k: v for k, v in getattr(base.meta, name).items()
                                              if not k.startswith('destination.')})
-            parsed = await parser(base, content, question, previous)
+            parsed = await parser(base, content, question or active_choice, previous)
             if parsed.error or parsed.request is None or not parsed.planning:
                 log_execution(run_id=request_id, trip_id=trip_id, step='run_turn.completed',
                     result={'parsed_request': parsed.request or old or base,
@@ -726,6 +801,18 @@ class LangGraphOrchestrator:
                 return TurnResult(old or base, parsed.reply, parsed.error, parsed.planning, run=previous)
             request, reply = parsed.request, parsed.reply
             answer_raw = content
+            if answer is None and request.destination.selection_intent == 'EXPLICIT':
+                snapshot = question or active_choice
+                if snapshot is not None and snapshot.kind == 'destination_choice':
+                    matches = [option for option in snapshot.options
+                               if area_key(option.city) == area_key(request.destination.city or '')]
+                    if len(matches) == 1:
+                        question = snapshot
+                        answer = AnswerHistory(answer_id=uuid4(), question_id=question.question_id,
+                            episode_id=question.episode_id, round=question.round, kind=question.kind,
+                            asked_fields=question.fields, question=question.question, answer_raw=content,
+                            resolved_fields=['destination.city'], declared_unknown_fields=[],
+                            selected_option_id=matches[0].option_id)
         if request is None:
             raise ValueError('A structured request or text input is required')
         validate_trip_request(request.model_dump(mode='json'))
@@ -735,7 +822,8 @@ class LangGraphOrchestrator:
                 log_execution(run_id=retained.state.request_id, trip_id=retained.state.trip_id,
                     step='run_turn.completed', result={'run': retained, 'status': 'retained_failed'})
                 return TurnResult(old, reply, run=retained)
-            request = seed_after_failed(old, request.destination, content or answer_raw)
+            request = seed_after_failed(request if content is not None else old,
+                                        request.destination, content or answer_raw)
             if self.persistence:
                 request_id, episode, request = self.persistence.new_workflow_after_failed(previous, request)
                 trip_id = previous.state.trip_id
@@ -778,7 +866,17 @@ class LangGraphOrchestrator:
         if run.pending_questions:
             reply = '\n\n'.join(q.question for q in run.pending_questions)
         elif run.state.status == 'failed':
-            reply = 'Không thể hoàn tất yêu cầu này. Bạn có thể gửi một điểm đến mới để bắt đầu yêu cầu mới.'
+            destination = run.outputs.get('destination_agent')
+            if destination and destination.selection_status == 'no_valid_candidate':
+                reply = destination.selection_reason + ' Bạn có thể chọn một khu vực khác.'
+            elif any(error.message.startswith('[place_reference_conflict]') for error in run.errors):
+                reply = ('Một địa điểm vừa được yêu cầu ghé, vừa nằm trong danh sách cần tránh. '
+                         'Bạn hãy gửi lại điểm đến và xác nhận muốn ghé hay tránh địa điểm đó.')
+            elif run.recommendation_report and run.route_reason == 'empty_or_missing_required_places':
+                reply = ('Danh mục không có đủ địa điểm đáp ứng các ràng buộc của chuyến đi. '
+                         'Bạn có thể chọn khu vực khác hoặc gửi lại yêu cầu đã điều chỉnh.')
+            else:
+                reply = 'Không thể hoàn tất yêu cầu này. Bạn có thể gửi một điểm đến mới để bắt đầu yêu cầu mới.'
         else:
             reply = reply or run.explanation or 'Đã ghi nhận yêu cầu.'
         return TurnResult(value, reply, run=run)
@@ -829,6 +927,18 @@ class LangGraphOrchestrator:
                     'parsed_input': parsed_input, 'canonical': canonical})
         old = r.outputs.get("request_parser")
         if previous:
+            if self.budget_agent is not None and answer_raw is None:
+                if old is not None and request != old:
+                    from ai.orchestration.turns import StaleTurn
+                    raise StaleTurn('Changed input requires an explicit edit to the workflow')
+                if 'budget_module' in r.outputs and not isinstance(r.outputs['budget_module'], BudgetEvaluation):
+                    self._invalidate(r, 'budget_module')
+                handoff = r.outputs.get('planning_input_builder')
+                if isinstance(handoff, PlanningHandoff):
+                    if handoff.place_score_ceiling != self.place_score_ceiling:
+                        self._invalidate(r, 'place_agent')
+                    elif handoff.score_weights != self.score_weights:
+                        self._invalidate(r, 'planning_input_builder')
             if previous.state.status == 'completed':
                 # A completed edit gets a fresh execution budget on the same
                 # workflow. Audit history and the transition revision stay intact.
@@ -866,9 +976,12 @@ class LangGraphOrchestrator:
             # Parser owns changed user input; downstream artifacts are invalidated at entry.
             if answer_raw is not None:
                 r.route_provider, r.route_reason = "request_parser", "user_update"
+                r.exclude_place_ids = []
             r.final_result = None
             r.explanation = None
-            StateMachine(r).update(status="parsing",
+            status = ('planning' if self.budget_agent is not None and answer_raw is None
+                      and previous.state.status == 'planning' else 'parsing')
+            StateMachine(r).update(status=status,
                 pending_fields=question.fields if question else [],
                 pending_questions=[question] if question else [])
         try:

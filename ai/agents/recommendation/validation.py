@@ -81,11 +81,14 @@ def validate_classifications(payload, place_ids, hard_constraints=()):
         if not isinstance(row, dict) or not isinstance(row.get("place_id"), str):
             raise ValueError("Each classification requires a place_id")
         if row["place_id"] in place_ids:
+            if hard_constraints and not {"violated_constraints", "unverified_constraints"} <= row.keys():
+                raise ValueError("Include the assessment of hard constraints for each place")
             entries.append(row)
     result = Classifications.model_validate({"places": entries})
     by_id = {p.place_id: p for p in result.places}
     if len(by_id) != len(entries) or by_id.keys() != place_ids:
         raise ValueError("Classify each requested place exactly once")
-    if any(set(p.violated_constraints) - set(hard_constraints) for p in result.places):
+    if any((set(p.violated_constraints) | set(p.unverified_constraints)) - set(hard_constraints)
+           or set(p.violated_constraints).intersection(p.unverified_constraints) for p in result.places):
         raise ValueError("Copy only supplied hard constraint descriptions")
     return by_id

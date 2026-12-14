@@ -3,13 +3,14 @@ import json
 from copy import deepcopy
 from datetime import datetime
 from typing import Literal
-from zoneinfo import ZoneInfo
 
 from pydantic import Field, ValidationError
 from shared.contracts import Model, TripRequest
 from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, ExecutionLimits
 from ai.agents.runtime.factory import create_agent_harness
 from ai.orchestration.date_normalization import DATE_PATHS, normalize_trip_dates
+from ai.agents.destination.catalog import area_key
+from ai.orchestration.destination_timezone import VIETNAM_TIMEZONE, timezone_or_none
 from ai.logging import log_execution
 
 DECISIONS = Literal['UNKNOWN', 'FLEXIBLE', 'AI_DECIDE', 'NO_PREFERENCE', 'DEFERRED', 'SPECIFIED']
@@ -88,12 +89,15 @@ def apply_changes(previous, output, *, current_date=None):
             raise ValueError('Update individual fields to preserve previous answers')
         node = payload
         for part in parts[:-1]:
-            node = node[part]
+            node = node[int(part)] if isinstance(node, list) and part.isdecimal() else node[part]
         if parts[-1] not in node:
             raise ValueError('Unknown parser path')
         value = json.loads(change.value_json)
         if change.decision != 'SPECIFIED' and value is not None:
             raise ValueError('Undecided fields cannot contain invented values')
+        if change.path == 'trip.timezone' and value is not None and not timezone_or_none(value):
+            # Invalid model/user text cannot erase a valid saved timezone.
+            continue
         # Deferring a destination-selection answer is intentionally a no-op for
         # the current selection state.  In particular, do not erase an existing
         # selection_mode merely because the user wants to settle it later.
@@ -113,6 +117,27 @@ def apply_changes(previous, output, *, current_date=None):
         payload['meta']['field_decisions'][change.path] = change.decision
         payload['meta']['field_sources'][change.path] = 'user'
         payload['meta']['field_confidences'].pop(change.path, None)
+        if change.path == 'daily_preferences' and isinstance(value, list):
+            # Planner reads leaf provenance to distinguish hard windows from defaults.
+            previous_by_day = {day.day: (index, day.model_dump(mode='json'))
+                               for index, day in enumerate(previous.daily_preferences)}
+            for key in ('field_sources', 'field_decisions', 'field_confidences'):
+                metadata = payload['meta'][key]
+                old = {path: metadata.pop(path) for path in list(metadata)
+                       if path.startswith('daily_preferences.')}
+                for index, day in enumerate(value):
+                    if not isinstance(day, dict) or type(day.get('day')) is not int:
+                        continue  # TripRequest validates malformed values below.
+                    old_index, old_day = previous_by_day.get(day['day'], (None, {}))
+                    for field, current in day.items():
+                        if field == 'day' or current is None:
+                            continue
+                        prior = f'daily_preferences.{old_index}.{field}'
+                        path = f'daily_preferences.{index}.{field}'
+                        if old_day.get(field) == current and prior in old:
+                            metadata[path] = old[prior]
+                        elif key == 'field_sources':
+                            metadata[path] = 'user'
     normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
     if normalized.conflicting:
         raise ValidationError.from_exception_data('TripRequest', [{
@@ -120,6 +145,8 @@ def apply_changes(previous, output, *, current_date=None):
             'ctx': {'error': ValueError('; '.join(issue.detail for issue in normalized.issues
                                                   if issue.reason == 'conflicting'))}}])
     payload['trip'].update(normalized.trip_fields())
+    if not timezone_or_none(payload['trip']['timezone']):
+        payload['trip']['timezone'] = None
     for issue in normalized.issues:
         if issue.reason == 'ambiguous':
             for path in issue.fields:
@@ -137,6 +164,13 @@ def apply_changes(previous, output, *, current_date=None):
                     'NO_PREFERENCE' if 'NO_PREFERENCE' in decisions else
                     'UNKNOWN' if 'UNKNOWN' in decisions else None)
         if city and city[0] == 'SPECIFIED' and isinstance(city[1], str) and city[1].strip():
+            if area_key(city[1]) != area_key(previous.destination.city or ''):
+                for field, default in (('province', None), ('country', None), ('candidate_cities', [])):
+                    path = 'destination.' + field
+                    if not any(change.path == path for change in output.changes):
+                        payload['destination'][field] = default
+                        for key in ('field_sources', 'field_decisions', 'field_confidences'):
+                            payload['meta'][key].pop(path, None)
             payload['destination'].update(selection_intent='EXPLICIT',
                 selection_authority='USER', destination_source='user', selection_mode='explicit',
                 selection_provenance=dict(source='user', evidence='destination.city=' + city[1]))
@@ -151,6 +185,13 @@ def apply_changes(previous, output, *, current_date=None):
                 selection_authority=authority, destination_source=None,
                 selection_mode='implicit' if decision != 'UNKNOWN' else 'ambiguous',
                 selection_provenance=dict(source='user', evidence='destination:' + decision), city=None)
+            if previous.destination.city:
+                for field in ('province', 'country'):
+                    path = 'destination.' + field
+                    if not any(change.path == path for change in output.changes):
+                        payload['destination'][field] = None
+                        for key in ('field_sources', 'field_decisions', 'field_confidences'):
+                            payload['meta'][key].pop(path, None)
             payload['meta']['field_sources']['destination.selection_mode'] = 'user'
             payload['meta']['field_decisions']['destination.selection_mode'] = decision
         elif 'DEFERRED' in decisions:
@@ -196,8 +237,9 @@ async def parse_turn(settings, *, previous, content, history, request_id, conver
     from ai.orchestration.turns import ParsedTurn
     def result_value(value, reply, error, planning=True):
         return ParsedTurn(value, reply, error, planning) if extraction_only else (value, reply, error)
-    timezone_name = previous.trip.timezone or 'Asia/Ho_Chi_Minh'
-    user_date = datetime.now(ZoneInfo(timezone_name)).date()
+    timezone = timezone_or_none(previous.trip.timezone) or timezone_or_none(VIETNAM_TIMEZONE)
+    timezone_name = timezone.key
+    user_date = datetime.now(timezone).date()
     definition = AgentDefinition(name='chat_request_parser', description='Travelio conversation, travel advice and trip requirements',
         system_prompt=PROMPT, output_schema=ParserOutput,
         limits=ExecutionLimits(max_steps=1, max_tool_calls=0, max_retries=1,
@@ -238,7 +280,7 @@ async def parse_turn(settings, *, previous, content, history, request_id, conver
             return result_value(None, None, 'INVALID_PARSER_JSON')
         except ValidationError:
             return result_value(None, None, 'INVALID_TRIP_REQUEST')
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, IndexError, TypeError):
             return result_value(None, None, 'INVALID_PARSER_CHANGE')
         if extraction_only:
             request.meta.raw_prompt = content

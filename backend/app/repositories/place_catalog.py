@@ -1,12 +1,12 @@
 """Read the destination's place catalog from PostgreSQL."""
 import asyncio
-import re
 
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ai.agents.recommendation.contracts import GooglePlace, Taxonomy
+from ai.agents.destination.catalog import area_key
 from ai.planning.place_references import place_key
 from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
@@ -17,7 +17,8 @@ PLACE_COLUMNS = """
     business_status, rating, user_rating_count, latitude, longitude, address,
     opening_hours, visit_duration
 """
-AREA_FILTER = "area_id = :area_id AND latitude IS NOT NULL AND longitude IS NOT NULL"
+VALID_LOCATION = "latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180"
+AREA_FILTER = f"area_id = :area_id AND {VALID_LOCATION}"
 CANDIDATE_FILTER = f"""
     SELECT {PLACE_COLUMNS}
     FROM public.places WHERE {AREA_FILTER}
@@ -57,7 +58,16 @@ class PlaceCatalog:
 
     @staticmethod
     def _area_id(city):
-        return re.sub(r"[^a-z0-9]+", "_", place_key(city)).strip("_")
+        return area_key(city)
+
+    async def list_areas(self):
+        rows = await self._query(text(f"""
+            SELECT DISTINCT area_id FROM public.places
+            WHERE area_id IS NOT NULL AND {VALID_LOCATION}
+              AND business_status IS DISTINCT FROM 'CLOSED_PERMANENTLY'
+            ORDER BY area_id
+        """))
+        return [row["area_id"] for row in rows]
 
     async def embedding_status(self, city, model):
         rows = await self._query(text(f"""
@@ -77,7 +87,7 @@ class PlaceCatalog:
             return []
         rows = await self._query(text(f"""
             SELECT {PLACE_COLUMNS} FROM public.places WHERE {AREA_FILTER}
-              AND (place_id = ANY(CAST(:ids AS text[])) OR
+              AND (place_id = ANY(CAST(:ids AS text[])) OR google_place_id = ANY(CAST(:ids AS text[])) OR
                    btrim(regexp_replace(regexp_replace(
                        lower(translate(normalize(name, NFKD), 'Đđ', 'Dd')),
                        :combining_marks, '', 'g'), '[[:space:]]+', ' ', 'g'))

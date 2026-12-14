@@ -23,7 +23,7 @@ def write_path(data, path, value):
     node[int(parts[-1]) if isinstance(node, list) else parts[-1]] = deepcopy(value)
 
 
-def option_request(request, question, selected):
+def option_request(request, question, selected, *, previous=None):
     option = next((o for o in question.options if o.option_id == selected), None)
     if option is None:
         raise InvalidAnswer('Option does not belong to the issued snapshot')
@@ -31,6 +31,9 @@ def option_request(request, question, selected):
     # Choosing an issued option is a USER decision, not evidence that the
     # episode's intent has become EXPLICIT.  The intent remains USER_UNKNOWN or
     # ANY_DESTINATION while the source records this actual selection.
+    if previous is not None:
+        data['destination'].update(selection_intent=previous.destination.selection_intent,
+                                   selection_mode=previous.destination.selection_mode)
     data['destination'].update(city=option.city, province=option.province, country=option.country,
         selection_authority='USER', destination_source='user',
         selection_provenance=dict(source='user', evidence='Selected option ' + option.option_id,
@@ -47,7 +50,7 @@ def accept_answer(previous, parsed, question, raw, supplied=None):
     if selected:
         if supplied is None:
             raise InvalidAnswer('Option response requires the exact issued question identity')
-        parsed = option_request(parsed, question, selected)
+        parsed = option_request(parsed, question, selected, previous=previous)
         # The resolver subsequently validates this exact option region.
     before, data = previous.model_dump(mode='json'), parsed.model_dump(mode='json')
     proposal = question.constraint_proposal
