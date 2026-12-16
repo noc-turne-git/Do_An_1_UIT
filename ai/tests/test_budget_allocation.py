@@ -33,6 +33,7 @@ def test_budget_scope_person_group_and_missing_party():
     req = empty_request()
     req.travelers.adults, req.travelers.children = 2, 1
     req.budget.amount = 100001
+    req.budget.scope = "whole_trip"
     req.budget.includes = ["food", "transport", "tickets"]
     req.budget.excludes = ["transport"]
     data = SimpleNamespace(request=req, time_constraints=SimpleNamespace(days=[None]), accommodation_nights=None)

@@ -2,7 +2,7 @@
 from collections import defaultdict
 from fractions import Fraction
 
-from .contracts import EvaluatedPlace, Group, Rating
+from .contracts import EvaluatedPlace, Group, PriceStatus, Rating, RequiredCostAssessment
 
 
 def fit_score(lo, hi, budget, confidence):
@@ -21,7 +21,7 @@ def rate(role, price, reference, in_scope):
         return Rating(role=role, budget_status="OUT_OF_SCOPE")
     if price.price_min is None or price.price_max is None or price.price_unit is None:
         return Rating(role=role, reference_budget=amount, budget_status="UNKNOWN_PRICE")
-    if amount is None or price.price_unit != reference.price_unit:
+    if amount is None or (price.comparison_unit or price.price_unit) != reference.price_unit:
         return Rating(role=role, budget_status="NO_REFERENCE")
     status = ("WITHIN_REFERENCE" if amount >= price.price_max else
               "PARTIAL" if amount >= price.price_min else "ABOVE_REFERENCE")
@@ -71,23 +71,52 @@ def evaluate_places(candidates, profiles, prices, references, context, must, mea
     return sorted(evaluated, key=lambda p: (p.group, p.budget_rank is None, p.budget_rank or 0, p.place_id))
 
 
-def must_visit_total(evaluated, context, warnings):
+def required_costs(evaluated, context, warnings, max_overrun_percent, unresolved=()):
+    by_group = context.amount_basis == "GROUP" and context.party_size is not None
+    cap = context.total_group if by_group else context.per_person
+    factor = context.party_size if by_group else 1
+    allowed = cap * (1 + Fraction(str(max_overrun_percent)) / 100) if cap is not None else None
     charges = {}
+    unpriced = []
     for item in evaluated:
-        if (not item.must_visit or item.group not in context.groups or item.group == Group.TRANSPORT
-                or item.price_min is None):
+        if not item.must_visit or item.group not in context.groups:
+            continue
+        nights = context.nights if item.group == Group.ACCOMMODATION else 1
+        if not nights:
+            continue
+        if item.group == Group.TRANSPORT or item.price_min is None or item.price_max is None:
+            unpriced.append(item.place_id)
             continue
         key = ("pass", item.shared_cost_key) if item.shared_cost_key else ("place", item.place_id)
         if item.booking_total_vnd is not None and context.party_size:
-            minimum = Fraction(item.booking_total_vnd, context.party_size)
+            maximum = item.booking_max_total_vnd
+            bounds = (Fraction(item.booking_total_vnd, context.party_size),
+                      Fraction(maximum if maximum is not None else item.booking_total_vnd, context.party_size))
         else:
-            minimum = Fraction(str(item.price_min))
-        if item.group == Group.ACCOMMODATION:
-            minimum *= context.nights
-        charges[key] = max(charges.get(key, 0), minimum)
-        if context.per_person is not None and minimum > context.per_person:
+            bounds = (Fraction(str(item.price_min)), Fraction(str(item.price_max)))
+        minimum, maximum = (amount * nights * factor for amount in bounds)
+        confirmed = minimum if item.price_status in {
+            PriceStatus.VERIFIED, PriceStatus.VERIFIED_PRICE, PriceStatus.VERIFIED_FREE, PriceStatus.DOCUMENTED_PRICE,
+        } else 0
+        previous_min, previous_max, previous_confirmed = charges.get(key, (0, 0, 0))
+        charges[key] = max(previous_min, minimum), max(previous_max, maximum), max(previous_confirmed, confirmed)
+        if cap is not None and minimum > cap:
             item.warnings.append("must_visit_above_total_budget")
-    total = sum(charges.values(), Fraction())
-    if context.per_person is not None and total > context.per_person:
+    minimum = sum((lo for lo, _, _ in charges.values()), Fraction())
+    maximum = sum((hi for _, hi, _ in charges.values()), Fraction())
+    confirmed = sum((lo for _, _, lo in charges.values()), Fraction())
+    if cap is not None and minimum > cap:
         warnings.append("must_visit_minimum_above_total_budget")
-    return int(total) if total.denominator == 1 else float(total)
+    status = ("ABOVE_ALLOWED_BUDGET" if allowed is not None and confirmed > allowed else
+              "OVERRUN_RISK" if allowed is not None and maximum > allowed else
+              "INCOMPLETE" if allowed is None or unpriced or unresolved else "NO_KNOWN_OVERRUN")
+    return RequiredCostAssessment(basis="GROUP" if by_group else "PERSON", budget_vnd=cap, allowed_vnd=allowed,
+                                  known_min_vnd=minimum, known_max_vnd=maximum, confirmed_min_vnd=confirmed,
+                                  unpriced_place_ids=sorted(unpriced), status=status)
+
+
+def per_person_minimum(assessment, party_size):
+    amount = assessment.known_min_vnd
+    if assessment.basis == "GROUP" and party_size:
+        amount /= party_size
+    return int(amount) if amount.denominator == 1 else float(amount)

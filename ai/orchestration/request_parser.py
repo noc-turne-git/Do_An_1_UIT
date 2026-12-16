@@ -22,7 +22,7 @@ LABELS = {
     'travelers.adults': 'Có bao nhiêu người lớn? Mình cần số người thực tế để tính chuyến đi.',
     'travelers.children': 'Có bao nhiêu trẻ em (nếu không có, bạn cho mình biết nhé)?',
     'budget.amount': 'Ngân sách dự kiến là bao nhiêu, hay bạn muốn AI đề xuất?',
-    'budget.scope': 'Ngân sách dành cho cả nhóm hay mỗi người, gồm những khoản nào?',
+    'budget.scope': 'Ngân sách dành cho cả nhóm hay mỗi người, tính theo ngày hay cả chuyến, gồm những khoản nào?',
     'preferences.interests': 'Bạn thích hoạt động gì, hay không có ưu tiên?',
     'preferences.pace': 'Bạn thích đi thư thả hay dày hoạt động?',
     'preferences.transport_modes': 'Bạn muốn di chuyển bằng gì, hay để AI chọn?',

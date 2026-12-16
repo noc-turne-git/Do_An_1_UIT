@@ -17,9 +17,8 @@ Each selected main meal must appear as a key in that day's meal_windows. Suggest
 aggregate activities by distinct supplied roles. Stay within the day's activity limits and available
 minutes including the selected meals and rest. Copy an activity role key from activity_minimum_minutes;
 put cafes only in cafe and snacks only in snack. Cafe counts as food and consumes an activity slot,
-as do snacks, but main meals are tracked separately. Use the provided lodging night count unless
-the user explicitly needs fewer paid nights and the count is unlocked. Never add nights or reinterpret
-the amount, included groups or schedule. Summarize relevant special needs.
+as do snacks, but main meals are tracked separately. Copy the provided lodging night count.
+Summarize relevant special needs without reinterpreting the amount, included groups or schedule.
 """.strip()
 
 SPENDING_STRATEGY = """

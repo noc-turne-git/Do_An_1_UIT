@@ -1,14 +1,15 @@
 """Lossless input for a future adapter to the solver's PlanningInput contract."""
 from collections import defaultdict
-from decimal import Decimal
+from fractions import Fraction
 from typing import Literal
 from uuid import UUID
 
 from pydantic import Field
 
-from ai.agents.budget.contracts import BudgetEvaluation, BudgetInput, PriceStatus
+from ai.agents.budget.contracts import BudgetDiagnostic, BudgetEvaluation, BudgetInput, PriceStatus, RequiredCostAssessment
+from ai.agents.budget.demand import normalize_input
 from ai.orchestration.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
-from ai.planning.place_references import resolve_places
+from ai.planning.place_references import resolve_budget_must_visits, resolve_places
 from shared.contracts import Contract, DestinationResult, TimeConstraints, TripRequest
 from shared.errors import ApplicationError
 
@@ -30,6 +31,10 @@ class PlanningHandoff(Contract):
     blockers: list[str]
     conflicts: list[str]
     engine_blockers: list[str]
+    unresolved_must_visit: list[str] = Field(default_factory=list)
+    must_visit_resolutions: dict[str, str | None] = Field(default_factory=dict)
+    diagnostics: list[BudgetDiagnostic] = Field(default_factory=list)
+    required_cost: RequiredCostAssessment | None = None
 
 
 def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetEvaluation,
@@ -43,15 +48,17 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         raise ApplicationError("planning_input_inconsistent", "Budget evaluation differs from Agent B candidates")
 
     budget = evaluation.trip_budget
-    required = resolve_places(request.destination.must_visit, places)
+    required = resolve_budget_must_visits(upstream)
     must = {place_id for place_id in required.values() if place_id}
-    must.update(item.place_id for item in evaluation.places if item.must_visit or item.candidate.source.type == "user_requested")
+    must.update(item.place_id for item in evaluation.places if item.must_visit)
+    unresolved = list(dict.fromkeys([*(ref for ref, key in required.items() if key is None),
+                                     *evaluation.unresolved_must_visit]))
     avoid = {place_id for place_id in resolve_places(request.destination.avoid_places, places).values() if place_id}
     warnings = [*(evaluation.recommendation_report.warnings if evaluation.recommendation_report else []), *budget.warnings]
     if evaluation.recommendation_report:
         warnings.extend(f"recommendation_group_exhausted:{group}" for group in evaluation.recommendation_report.exhausted_groups)
     blockers, conflicts = [], []
-    conflicts.extend(f"unresolved_must_visit:{ref}" for ref, key in required.items() if key is None)
+    conflicts.extend(f"unresolved_must_visit:{ref}" for ref in unresolved)
     conflicts.extend(f"must_visit_avoid_conflict:{key}" for key in sorted(must & avoid))
     if not places:
         blockers.append("no_candidates")
@@ -60,11 +67,23 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
     for category in request.budget.includes:
         if f"unsupported_budget_category:{category}" in budget.warnings:
             blockers.append(f"unresolved_included_budget_category:{category}")
+    for category in request.budget.excludes:
+        if f"unsupported_budget_category:{category}" in budget.warnings:
+            blockers.append(f"unresolved_excluded_budget_category:{category}")
     if "time_demand_constraints_unmet" in budget.warnings:
         blockers.append("time_demand_constraints_unmet")
-    if budget.total_per_person is not None:
-        allowed = Decimal(budget.total_per_person) * (1 + Decimal(str(request.budget.max_overrun_percent)) / 100)
-        if Decimal(str(budget.known_must_visit_min_per_person)) > allowed:
+    diagnostics = evaluation.diagnostics
+    cost = evaluation.required_cost
+    if cost is not None and cost.status == "ABOVE_ALLOWED_BUDGET":
+        conflicts.append("must_visit_minimum_above_allowed_budget")
+    elif cost is None and budget.total_per_person is not None:
+        # Old checkpoints carry the known minimum only in per-person VND.
+        normalized = normalize_input(upstream)
+        hard_cap = (Fraction(normalized.total_group, budget.party_size)
+                    if normalized.total_group is not None and budget.party_size
+                    and normalized.per_person == budget.total_per_person else budget.total_per_person)
+        allowed = hard_cap * (1 + Fraction(str(request.budget.max_overrun_percent)) / 100)
+        if Fraction(str(budget.known_must_visit_min_per_person)) > allowed:
             conflicts.append("must_visit_minimum_above_allowed_budget")
 
     by_role = defaultdict(list)
@@ -74,19 +93,37 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         warnings.extend(f"{item.place_id}:{message}" for message in item.warnings)
         if item.price_status == PriceStatus.UNKNOWN:
             warnings.append(f"unknown_price:{item.place_id}")
-            if item.place_id in must and item.group in budget.included_groups:
+            if (cost is None and item.place_id in must and item.group in budget.included_groups):
                 blockers.append(f"must_visit_price_unknown:{item.place_id}")
         if item.place_id not in avoid:
             for rating in item.ratings:
                 by_role[rating.role].append(rating)
-    required_meals = {meal.type for day in upstream.time_constraints.days for meal in day.meal_windows if meal.required}
-    for role in sorted(required_meals | {role for role, count in budget.demand_counts.items() if count}):
-        ratings = by_role[role]
-        if not ratings:
-            (blockers if role in required_meals else warnings).append(f"missing_candidates_for_role:{role}")
-        comparable = [r for r in ratings if r.reference_budget is not None]
-        if comparable and not any(r.budget_status in {"WITHIN_REFERENCE", "PARTIAL"} for r in comparable):
-            warnings.append(f"no_candidates_within_reference:{role}")
+    if cost is None:
+        required_meals = {meal.type for day in upstream.time_constraints.days for meal in day.meal_windows if meal.required}
+        for role in sorted(required_meals | {role for role, count in budget.demand_counts.items() if count}):
+            ratings = by_role[role]
+            if not ratings:
+                (blockers if role in required_meals else warnings).append(f"missing_candidates_for_role:{role}")
+            comparable = [r for r in ratings if r.reference_budget is not None]
+            if comparable and not any(r.budget_status in {"WITHIN_REFERENCE", "PARTIAL"} for r in comparable):
+                warnings.append(f"no_candidates_within_reference:{role}")
+    else:
+        for diagnostic in diagnostics:
+            if diagnostic.severity == "CONFLICT":
+                continue  # Project conflicts using the longstanding codes above.
+            target = blockers if diagnostic.severity == "BLOCKER" else warnings
+            role = diagnostic.role
+            if diagnostic.code in {"MISSING_CANDIDATES", "CANDIDATES_UNAVAILABLE"}:
+                target.append(f"missing_candidates_for_role:{role}")
+            elif diagnostic.code == "ABOVE_REFERENCE":
+                target.append(f"no_candidates_within_reference:{role}")
+            if diagnostic.code == "PRICE_UNAVAILABLE" and diagnostic.date is None and diagnostic.missing_slots is None:
+                if diagnostic.required:
+                    target.extend(f"must_visit_price_unknown:{key}" for key in diagnostic.place_ids)
+            else:
+                suffix = ":".join(str(value) for value in (role, diagnostic.date, *diagnostic.place_ids)
+                                  if value is not None)
+                target.append(f"{diagnostic.code.lower()}:{suffix}" if suffix else diagnostic.code.lower())
 
     scores = aggregate_scores(evaluation.places, ceiling, weights)
     if places and not any(r.final_rank for place in scores for r in place.ratings):
@@ -97,13 +134,12 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
                        "missing_travel_distance_matrix", "planning_input_lacks_role_scores_and_shared_costs"]
     if any(not day.start_location_id or not day.end_location_id for day in upstream.time_constraints.days):
         engine_blockers.append("unresolved_day_endpoints")
-    amount = request.budget.amount if budget.total_per_person is not None else None
-    if budget.amount_basis == "PERSON":
-        amount = amount * budget.party_size if amount is not None and budget.party_size else None
+    amount = normalize_input(upstream).total_group if budget.total_per_person is not None else None
     return PlanningHandoff(
         trip_id=trip_id, request=request, destination=upstream.destination, time_constraints=upstream.time_constraints,
         budget_evaluation=evaluation, total_group_budget_vnd=amount, must_visit_place_ids=sorted(must),
         avoid_place_ids=sorted(avoid), place_score_ceiling=ceiling, score_weights=weights, scores=scores,
-        readiness=readiness, warnings=list(dict.fromkeys(warnings)), blockers=blockers, conflicts=conflicts,
-        engine_blockers=engine_blockers,
+        readiness=readiness, warnings=list(dict.fromkeys(warnings)), blockers=list(dict.fromkeys(blockers)),
+        conflicts=conflicts, engine_blockers=engine_blockers, unresolved_must_visit=unresolved,
+        must_visit_resolutions=required, diagnostics=diagnostics, required_cost=cost,
     )

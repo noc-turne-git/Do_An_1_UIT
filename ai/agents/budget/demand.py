@@ -3,43 +3,36 @@ from collections import Counter
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-from ai.planning.place_references import place_key
+from shared.budget_scope import budget_category, budget_label, canonical_budget_scope
 from shared.contracts import clock_minutes
 
 from .contracts import ActivityDemand, DayProposal, Group, GroupPriority, PreferenceAnalysis, Priority
 from .prices import FOOD_ROLES, MEALS
 
-GROUP_ALIASES = {
-    Group.FOOD: {"food", "dining", "meal", "meals", "coffee", "cafe", "an uong", "an", "ca phe"},
-    Group.ACCOMMODATION: {"accommodation", "lodging", "hotel", "hotels", "stay", "luu tru", "khach san", "tien phong"},
-    Group.SIGHTSEEING: {"sightseeing", "tickets", "ticket", "admission", "activities", "entertainment",
-                        "attractions", "tham quan", "ve tham quan", "vui choi"},
-    Group.TRANSPORT: {"transport", "transportation", "travel", "di chuyen", "di lai", "van chuyen",
-                      "chi phi di lai", "xe"},
+GROUP_BY_CATEGORY = {
+    "food": Group.FOOD,
+    "accommodation": Group.ACCOMMODATION,
+    "attraction_tickets": Group.SIGHTSEEING,
+    "local_transport": Group.TRANSPORT,
 }
-PERSON_SCOPE = {"per person", "per traveler", "per traveller", "per capita", "moi nguoi", "theo dau nguoi",
-                "tren dau nguoi", "mot nguoi", "tren nguoi"}
 DEFAULT_MEALS = {"breakfast": (360, 570, 25), "lunch": (660, 825, 40), "dinner": (1020, 1260, 40)}
 
 
-def canonical(value):
-    return place_key(value).replace("-", " ").replace("_", " ").replace("/", " ")
-
-
 def budget_group(value):
-    label = canonical(value)
-    return next((group for group, aliases in GROUP_ALIASES.items() if label in aliases), None)
+    return GROUP_BY_CATEGORY.get(budget_category(value))
 
 
 @dataclass
 class Context:
     groups: list[Group]
-    amount_basis: str
+    amount_basis: str | None
     party_size: int | None
     per_person: int | None
     nights: int
     locked_priorities: dict[Group, Priority]
     warnings: list[str]
+    amount_period: str | None = None
+    total_group: int | None = None
 
 
 def normalize_input(data):
@@ -52,10 +45,9 @@ def normalize_input(data):
                 if budget_group(x) is None]
     if (included & excluded) - {None}:
         warnings.append("budget_exclusions_take_precedence")
-    scope = canonical(budget.scope or "")
-    basis = "PERSON" if scope in {"person", "individual"} or any(
-        f" {phrase} " in f" {scope} " for phrase in PERSON_SCOPE
-    ) else "GROUP"
+    scope = canonical_budget_scope(budget.scope)
+    basis = ("PERSON" if scope.startswith("per_person") else "GROUP") if scope else None
+    period = ("DAY" if scope.endswith("per_day") else "TRIP") if scope else None
     size = (travelers.adults or 0) + (travelers.children or 0)
     if not size or travelers.adults is None or travelers.children is None:
         size = None
@@ -64,20 +56,32 @@ def normalize_input(data):
     if budget.currency.upper() != "VND":
         warnings.append("unsupported_budget_currency")
         total = None
-    elif total is None:
+    if budget.amount is None:
         warnings.append("budget_amount_unknown")
-    elif basis == "GROUP":
-        total = total // size if size else None
+    if scope is None:
+        warnings.append("budget_scope_unknown" if budget.scope is None else f"unsupported_budget_scope:{budget.scope}")
+        total = None
+    if None in excluded:
+        total = None
+    if total is not None and period == "DAY":
+        total *= len(data.time_constraints.days)
+    per_person = total
+    total_group = total
+    if total is not None:
+        if basis == "GROUP":
+            per_person = total // size if size else None
+        else:
+            total_group = total * size if size else None
     nights = data.accommodation_nights
     if nights is None:
         nights = len(data.time_constraints.days) - 1
     locked = {}
     for key, value in (budget.preferences or {}).items():
         group = budget_group(key)
-        level = canonical(value).replace(" ", "_").upper()
+        level = budget_label(value).replace(" ", "_").upper()
         if group and level in Priority.__members__:
             locked[group] = Priority(level)
-    return Context(groups, basis, size, total, nights, locked, warnings)
+    return Context(groups, basis, size, per_person, nights, locked, warnings, period, total_group)
 
 
 @dataclass
@@ -121,7 +125,7 @@ def day_limits(data):
         meal_options = {}
         required = set()
         for meal in day.meal_windows:
-            role = canonical(meal.type)
+            role = budget_label(meal.type)
             if role in MEALS:
                 interval = (clock_minutes(meal.start), clock_minutes(meal.end), meal.duration_minutes)
                 # TimeConstraints can contain multiple alternatives for a meal. Keep the
@@ -158,7 +162,7 @@ def time_left(limit, meals):
     return remaining
 
 
-def preference_issue(preference, context, limits, durations, config, *, locked_nights=None):
+def preference_issue(preference, context, limits, durations, config):
     priorities = {row.group: row.level for row in preference.priorities}
     days = {row.day: row for row in preference.days}
     if (len(preference.priorities) != len(Group) or set(priorities) != set(Group)
@@ -166,8 +170,7 @@ def preference_issue(preference, context, limits, durations, config, *, locked_n
         return "priority_coverage"
     if len(days) != len(preference.days) or set(days) != {limit.day for limit in limits}:
         return "day_coverage"
-    if (preference.lodging_nights > context.nights
-            or (locked_nights is not None and preference.lodging_nights != locked_nights)):
+    if preference.lodging_nights != context.nights:
         return "lodging_nights"
     for limit in limits:
         proposal = days[limit.day]

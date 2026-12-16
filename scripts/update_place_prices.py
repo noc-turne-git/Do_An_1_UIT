@@ -23,6 +23,7 @@ FIELDS = (
 ).split()
 METHODS = Counter(DIRECT_A=20, REFERENCE_AREA=31, REFERENCE_NATIONAL=160)
 STATUS = {"ESTIMATED", "UNKNOWN", "VERIFIED_FREE"}
+PUBLISHED_PRICE_KEY = "agent_c_budget"
 
 
 def integer(value):
@@ -217,15 +218,23 @@ def diff(connection, before, updates, *, reverse=False):
     for key, item in updates.items():
         original, patch = item["price_before"], item["patch"]
         target = parse_price(original) | patch
-        if reverse and parse_price(before.get(key, {}).get("price")) == parse_price(original):
-            continue
         if reverse:
+            current = parse_price(before.get(key, {}).get("price"))
+            old = parse_price(original)
+            # A price publication can occur after the legacy backup. Restore only the legacy values.
+            restored = {field: value for field, value in old.items() if field != PUBLISHED_PRICE_KEY}
+            if isinstance(current, dict) and PUBLISHED_PRICE_KEY in current:
+                restored[PUBLISHED_PRICE_KEY] = current[PUBLISHED_PRICE_KEY]
+            if current == restored:
+                continue
+            if current != (restored | patch):
+                raise ValueError(f"{key}: legacy price changed since backup")
             mutation = connection.execute("""
                 UPDATE public.places SET price = %s::jsonb
-                WHERE place_id = %s AND price = (%s::jsonb || %s::jsonb)
+                WHERE place_id = %s AND price = %s::jsonb
                 RETURNING place_id
-            """, (original, key, original, json.dumps(patch)))
-            expected[key] = parse_price(original)
+            """, (json.dumps(restored), key, json.dumps(current)))
+            expected[key] = restored
         else:
             mutation = connection.execute("""
                 UPDATE public.places SET price = price || %s::jsonb

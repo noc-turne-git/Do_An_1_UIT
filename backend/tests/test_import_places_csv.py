@@ -1,9 +1,16 @@
 import json
 import unittest
+import os
 from decimal import Decimal
 from pathlib import Path
 
-from scripts.import_places_csv import CSV_FIELDS, read_csv, validate_row
+import psycopg
+import pytest
+from psycopg.conninfo import conninfo_to_dict
+from psycopg.types.json import Jsonb
+
+from scripts.import_places_csv import CSV_FIELDS, DB_FIELDS, read_csv, upsert_sql, validate_row
+from scripts.update_place_prices import diff
 
 
 class ValidatePlaceRowTests(unittest.TestCase):
@@ -89,3 +96,40 @@ class ValidatePlaceRowTests(unittest.TestCase):
         valid, errors = read_csv(template)
         self.assertEqual(errors, [])
         self.assertEqual(len(valid), 3)
+
+
+@pytest.mark.postgres
+def test_import_idempotently_protects_published_price_and_legacy_rollback():
+    url = os.getenv("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Set TEST_DATABASE_URL to a dedicated local PostgreSQL test database")
+    target = conninfo_to_dict(url.replace("postgresql+psycopg://", "postgresql://", 1))
+    assert target.get("host") in {"localhost", "127.0.0.1", "::1"}
+    assert "test" in target.get("dbname", "").lower()
+    price = {"min": 100, "max": 200, "currency": "VND", "price_status": "ESTIMATED"}
+    protected = {"agent_c_budget": {"schema_version": 1, "default_rate": {"min_vnd": 0}}, "other_namespace": {"x": 1}}
+    with psycopg.connect(**target) as connection:
+        assert connection.execute("SELECT to_regclass('public.places')").fetchone()[0] is None
+        columns = ", ".join(f"{name} jsonb" if name in {"price", "opening_hours", "visit_duration"}
+                            else f"{name} text" for name in DB_FIELDS)
+        connection.execute(f"CREATE TABLE public.places ({columns}, PRIMARY KEY (place_id))")
+        connection.execute("INSERT INTO public.places (place_id, price) VALUES (%s, %s)",
+                           ("existing", Jsonb(protected | price)))
+
+        def import_price(value):
+            row = {"place_id": "existing", "name": "Test", "price": Jsonb(value) if value else None}
+            for force in (False, True):
+                connection.execute(upsert_sql(force), tuple(row.get(field) for field in DB_FIELDS))
+                yield connection.execute("SELECT price FROM public.places").fetchone()[0]
+
+        updated = price | {"min": 150}
+        assert list(import_price(updated)) == [protected | updated] * 2
+        assert list(import_price(None)) == [protected] * 2
+        new_price = updated | {"max": 250}
+        assert list(import_price(new_price)) == [protected | new_price] * 2
+        backup = {"existing": {"price_before": json.dumps({"other_namespace": {"x": 1}} | updated),
+                               "patch": {"max": 250}}}
+        expected = diff(connection, {"existing": {"price": json.dumps(protected | new_price)}}, backup, reverse=True)
+        assert expected == {"existing": protected | updated}
+        assert connection.execute("SELECT price FROM public.places").fetchone()[0] == protected | updated
+        connection.rollback()

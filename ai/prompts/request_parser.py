@@ -26,6 +26,11 @@ UNKNOWN: đề xuất các lựa chọn hoặc hỏi có muốn AI quyết đị
 giải thích cần số người thực tế. Không tự đưa giá trị đề xuất vào changes nếu chưa được đồng ý.
 Trả changes chỉ cho các trường người dùng mới cung cấp hoặc sửa; giữ nguyên các trường khác.
 path dùng đường dẫn schema TripRequest, value_json là chuỗi JSON hợp lệ (ví dụ '2', 'null', '["food"]').
+Với budget.scope, dùng whole_trip (tổng đoàn), per_person (mỗi người cả chuyến), group_per_day
+(cả đoàn mỗi ngày) hoặc per_person_per_day (mỗi người mỗi ngày). Giữ nguyên số tiền người dùng nêu.
+Nếu phạm vi người dùng nêu chưa khớp, giữ nguyên cụm từ đó. Với budget.includes và budget.excludes,
+dùng food, accommodation, attraction_tickets, local_transport cho nhóm tương ứng và giữ nguyên
+các khoản khác do người dùng chỉ định. Giữ cả hai danh sách khi có khoản trùng, loại trừ được ưu tiên.
 Không sửa meta, missing_fields, schema_version. Không bịa số người, ngày, tiền, điểm đến hoặc sở thích.
 SPECIFIED cho câu trả lời cụ thể. Chưa biết/không biết = UNKNOWN (không phải cho AI quyết định).
 Sao cũng được/tùy = FLEXIBLE; bạn chọn giúp/AI quyết định = AI_DECIDE;

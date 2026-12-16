@@ -8,6 +8,7 @@ from typing import Annotated, Generic, Literal, TypeVar
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, StrictBool, field_validator, model_validator, model_serializer
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from shared.budget_scope import budget_category, canonical_budget_scope
 
 Money = Annotated[StrictInt, Field(ge=0, le=9223372036854775807)]
 Minutes = Annotated[StrictInt, Field(ge=0, le=2147483647)]
@@ -149,6 +150,16 @@ class Budget(Model):
     flexibility: str
     max_overrun_percent: Annotated[float, Field(ge=0)]
     preferences: dict[str, str] | None = None
+
+    @field_validator("includes", "excludes")
+    @classmethod
+    def canonical_categories(cls, values):
+        return list(dict.fromkeys(budget_category(value) or value for value in values))
+
+    @field_validator("scope")
+    @classmethod
+    def canonical_scope(cls, value):
+        return canonical_budget_scope(value) or value
 
     @model_validator(mode="after")
     def strict_budget(self):

@@ -4,11 +4,19 @@ import json
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
+
+from pydantic import ValidationError
 
 from ai.agents.recommendation.contracts import DINING
 from ai.planning.place_references import place_key
 
-from .contracts import Group, Price, PriceSelection, PriceStatus, Unit
+from .contracts import Group, Price, PriceSelection, PriceStatus, PublishedPrice, Unit
+from .price_validation import CALCULATION, TARIFFS
+from .published_conditions import (
+    REVIEWED_DATASET, TOUR_SCOPES, UNRESOLVED_EVIDENCE, citadel_child_fare, estimated_pass_key,
+    monument_applicable, standard_planning_rate, tariff_counts, unit_for_service,
+)
 
 MEALS = ("breakfast", "lunch", "dinner")
 FOOD_ROLES = (*MEALS, "snack", "cafe")
@@ -38,13 +46,14 @@ def is_cafe(tags, name, metadata):
             or any(mark in f" {normalized_name} " for mark in (" ca phe ", " cafe ", " coffee ", " tea house ")))
 
 
-def profile(category, types, name, metadata=None):
+def profile(category, types, name, metadata=None, *, published=None):
     tags = {category, *types}
-    if is_cafe(tags, name, metadata):
+    scope = published.default_rate.service_scope if published else None
+    if is_cafe(tags, name, metadata if published is None else None) or scope == "cafe_visit":
         return Group.FOOD, "cafe", Unit.VISIT
     if category in ACCOMMODATION_TYPES or (category not in FOOD_TYPES and tags & ACCOMMODATION_TYPES):
         return Group.ACCOMMODATION, "night", Unit.NIGHT
-    if tags & SNACK_TYPES and category != "restaurant":
+    if (tags & SNACK_TYPES and category != "restaurant") or scope == "snack_per_person":
         return Group.FOOD, "snack", Unit.MEAL
     if tags & FOOD_TYPES:
         return Group.FOOD, "meal", Unit.MEAL
@@ -127,6 +136,8 @@ def catalog_status(status, sources):
 
 
 def scope_matches(scope, role):
+    if not isinstance(scope, str):
+        return False
     if role == "meal":
         return scope in MEAL_SCOPES
     if role == "cafe":
@@ -139,6 +150,10 @@ def scope_matches(scope, role):
 
 
 def calculate(rule, selection, party_size, unit):
+    try:
+        CALCULATION.validate_python(rule)
+    except ValidationError:
+        return Price(warnings=["price_calculation_invalid"])
     inputs = selection.calculation_inputs
     if (not selection.conditions_confirmed or unit != rule.get("output_unit")
             or not set(rule["required_inputs"]) <= inputs.keys()
@@ -174,8 +189,8 @@ def calculate(rule, selection, party_size, unit):
                  source_urls=rule["source_urls"], conditions=rule["guards"])
 
 
-def normalize_price(record, metadata, role, unit, *, selection=None, children=None, party_size=None,
-                    shared_scope_in_area=False):
+def normalize_legacy_price(record, metadata, role, unit, *, selection=None, children=None, party_size=None,
+                           shared_scope_in_area=False):
     selection = selection or PriceSelection()
     raw = record.price or {} if record else {}
     if not record:
@@ -193,6 +208,7 @@ def normalize_price(record, metadata, role, unit, *, selection=None, children=No
                     and valid_bounds(lo, hi) and hi > 0):
                 return Price(price_min=lo * rooms / party_size, price_max=hi * rooms / party_size,
                              price_unit=unit, price_status=PriceStatus.UNVERIFIED, confidence=.5,
+                             booking_total_vnd=lo * rooms, booking_max_total_vnd=hi * rooms,
                              conditions=["Confirmed room allocation for the whole party"])
         return Price(warnings=["price_metadata_missing"])
     if not snapshot_matches(raw, metadata):
@@ -216,6 +232,10 @@ def normalize_price(record, metadata, role, unit, *, selection=None, children=No
         if shared:
             return Price(warnings=["shared_tariff_confirmation_required"])
         rates = metadata["conditional_rates_json"]
+        try:
+            TARIFFS.validate_python(rates)
+        except ValidationError:
+            return Price(warnings=["legacy_tariff_invalid"])
         index = selection.rate_index
         if (not selection.conditions_confirmed or not selection.service_scope or index is None
                 or index >= len(rates)):
@@ -243,3 +263,283 @@ def normalize_price(record, metadata, role, unit, *, selection=None, children=No
                            catalog_status(status, sources), sources=sources,
                            conditions=metadata["normalized_conditions_json"])
     return Price(warnings=["price_unit_or_scope_unknown"])
+
+
+NAMESPACE = "agent_c_budget"
+PUBLISHED_SCOPES = {
+    "meal": MEAL_SCOPES | {"shared_dish_meal", "shared_seafood_meal"},
+    "cafe": {"cafe_visit"},
+    "snack": {"snack_serving", "snack_per_person"},
+    "night": {"lodging_night"},
+    "transport": set(),
+}
+PUBLISHED_ADMISSION_SCOPES = ADMISSION_SCOPES | {
+    "worship_site_public_access", "public_street_or_view", "public_market_walk", "open_nature_access",
+    "managed_nature_admission", "open_village_walk", "museum_admission", "public_beach_access",
+    "basic_heritage_admission", "basic_activity_per_person", "public_mall_access", "public_park_or_lakeside",
+    "church_public_access", "scenic_garden_admission", "showroom_visit", "basic_park_admission",
+    "beach_access_by_entrance", "hot_spring_basic_pool", "orchard_basic_visit", "named_activity_package",
+    "bird_site_admission", "managed_beach_admission", "cable_car_and_park", "round_trip_cable_car",
+    "hue_citadel_shared_admission", "hoi_an_heritage_route_pass", "island_round_trip_and_admission",
+    "boat_and_admission", "checkin_with_drink", "island_ferry_round_trip", "hoi_an_pay_per_monument",
+    "private_hand_rowed_boat_cost_share", *TOUR_SCOPES,
+}
+AUDIENCE_CONFIRMATION_SCOPES = {
+    "safari_standard_entry", "water_park_day_pass", "theme_park_day_pass", "theme_park_admission",
+    "beach_access_by_entrance", "show_seat",
+}
+UNIT_BY_ROLE = {"cafe": Unit.DRINK, "snack": Unit.SNACK}
+PUBLISHED_UNITS = {member.value: member for member in Unit}
+CONFIDENCE = {"HIGH": 1, "MEDIUM": .7, "LOW": .5}
+
+
+def read_published_price(record):
+    raw = (record.price or {}) if record else {}
+    if NAMESPACE in raw:
+        try:
+            return PublishedPrice.model_validate(raw[NAMESPACE]), None
+        except ValidationError as exc:
+            paths = {tuple(error["loc"][:2]) for error in exc.errors()}
+            if ("resolution", "conditional_rates") in paths:
+                return None, "published_tariff_invalid"
+            if ("resolution", "calculation") in paths:
+                return None, "published_calculation_invalid"
+            return None, "published_price_invalid"
+    return None, "published_price_missing"
+
+
+def normalize_price(record, metadata, role, unit, *, selection=None, children=None, party_size=None,
+                    shared_scope_in_area=False, published_record=None, required=False):
+    published, reason = published_record if published_record is not None else read_published_price(record)
+    if reason in {"published_tariff_invalid", "published_calculation_invalid"}:
+        return Price(warnings=[reason])
+    if published:
+        current = resolve_published_price(published, record.place_id, role, unit, selection or PriceSelection(),
+                                          children, party_size, required=required)
+        # Only an explicitly confirmed alternate service can use its own legacy observation.
+        if (current.price_min is not None or not selection or not selection.conditions_confirmed
+                or not selection.service_scope or selection.outside_standard_scope
+                or selection.service_scope in {published.default_rate.service_scope, current.shared_product_key,
+                                               published.resolution.shared_cost_key_candidate}
+                or "published_scope_or_unit_mismatch" not in current.warnings
+                or (not metadata and record.price.get("scope") != selection.service_scope)):
+            return current
+        reason = "published_alternate_service_not_covered"
+    legacy = normalize_legacy_price(record, metadata, role, unit, selection=selection, children=children,
+                                    party_size=party_size, shared_scope_in_area=shared_scope_in_area)
+    legacy.price_fallback_reason = reason
+    legacy.warnings.insert(0, f"price_fallback:{reason}")
+    legacy.published_price = published
+    if metadata:
+        legacy.shared_product_key = metadata["shared_cost_key_candidate"] or None
+    if legacy.price_min is not None:
+        legacy.price_source = "LEGACY"
+    return legacy
+
+
+def resolve_published_price(published, place_id, role, unit, selection, children, party_size, *, required=False):
+    rate = published.default_rate
+    resolution = published.resolution
+    product = rate.shared_cost_key or resolution.shared_cost_key_candidate
+    result = Price(published_price=published, shared_product_key=product)
+    if rate.catalog_warning:
+        result.warnings.append(rate.catalog_warning)
+
+    def unresolved(reason, *extra):
+        result.warnings.extend([reason, *extra])
+        return result
+
+    try:
+        TARIFFS.validate_python(resolution.conditional_rates)
+    except ValidationError:
+        return unresolved("published_tariff_invalid")
+    if resolution.calculation:
+        try:
+            CALCULATION.validate_python(resolution.calculation)
+        except ValidationError:
+            return unresolved("published_calculation_invalid")
+
+    if rate.price_status == "UNKNOWN":
+        return unresolved("published_price_unknown")
+    if published.dataset_sha256 == REVIEWED_DATASET and place_id in UNRESOLVED_EVIDENCE:
+        return unresolved("published_identity_or_evidence_unresolved")
+    source_unit = PUBLISHED_UNITS.get(rate.unit)
+    if source_unit is None:
+        result.warnings.append("published_unit_unsupported")
+    scope = selection.service_scope
+    private_alternative = (
+        published.dataset_sha256 == REVIEWED_DATASET and place_id == "curated-can_tho-65ae84e95204"
+        and scope == "private_boat" and selection.conditions_confirmed
+    )
+    if selection.outside_standard_scope or (scope and scope not in {
+        rate.service_scope, product, resolution.shared_cost_key_candidate,
+    } and not private_alternative):
+        return unresolved("published_scope_or_unit_mismatch")
+    approved = selection.conditions_confirmed and scope is not None
+    scoped = rate.service_scope in PUBLISHED_SCOPES.get(role, PUBLISHED_ADMISSION_SCOPES)
+    simple_unit = source_unit in {unit, UNIT_BY_ROLE.get(role), Unit.FREE} and source_unit is not None
+    convertible = source_unit is not None and unit_for_service(rate.service_scope, source_unit, unit)
+    if not scoped or not (simple_unit or convertible):
+        return unresolved("published_scope_or_unit_mismatch")
+
+    trip = selection.trip
+    purchase = selection.pass_purchase
+    shared_key = None
+    if product and purchase:
+        if (not approved or place_id not in purchase.covered_place_ids
+                or (selection.rate_index is None and (purchase.min, purchase.max) != (rate.min_vnd, rate.max_vnd))):
+            return unresolved("published_shared_purchase_required")
+        shared_key = purchase.product_key
+    elif product:
+        if selection.rate_index is None:
+            shared_key = estimated_pass_key(published, selection, product, party_size, required)
+        if not shared_key:
+            return unresolved("published_shared_purchase_required")
+        result.warnings.append("published_single_visit_pass_estimate")
+
+    if resolution.route == "MATCH_SOURCE_TARIFF" and selection.rate_index is None:
+        counts = tariff_counts(published, place_id, selection)
+        if not counts or shared_key:
+            return unresolved("published_tariff_selection_required")
+        return apply_audience_tariffs(result, resolution.conditional_rates, counts, unit, rate.confidence)
+
+    requires_confirmation = (
+        rate.requires_conditions or children != 0 or product or resolution.calculation
+        or resolution.conditional_rates or rate.service_scope in AUDIENCE_CONFIRMATION_SCOPES or convertible
+    )
+    assumption = None
+    if requires_confirmation and not (approved or shared_key):
+        assumption, blocker = standard_planning_rate(published, place_id, selection, source_unit, required)
+        if blocker:
+            return unresolved(blocker)
+    if resolution.calculation:
+        if role in PUBLISHED_SCOPES or product or not monument_applicable(published, selection):
+            return unresolved("published_scope_or_unit_mismatch")
+        if approved and (source_unit != Unit.TOUR or private_alternative):
+            try:
+                computed = calculate(resolution.calculation, selection, party_size, unit)
+            except (KeyError, TypeError, ValueError, OverflowError):
+                return unresolved("published_calculation_invalid")
+            if computed.price_min is None:
+                return unresolved("published_calculation_inputs_required", *computed.warnings)
+            return computed.model_copy(update={
+                "warnings": [*result.warnings, "published_unit_converted"],
+                "published_price": published, "price_source": "SUPABASE", "confidence": CONFIDENCE[rate.confidence],
+            })
+        # A separately documented tour may cover the visit without using a
+        # private-boat calculation. Only the audited tour scenario qualifies.
+        if source_unit != Unit.TOUR or (assumption is None and not approved):
+            return unresolved("published_calculation_inputs_required")
+    if selection.rate_index is not None:
+        index = selection.rate_index
+        if not approved or index >= len(resolution.conditional_rates):
+            return unresolved("published_tariff_selection_required")
+        alternative = resolve_published_tariff(resolution.conditional_rates[index], unit)
+        if alternative.price_min is None:
+            return unresolved("published_tariff_invalid", *alternative.warnings)
+        if product and (purchase.min, purchase.max) != (alternative.price_min, alternative.price_max):
+            return unresolved("published_shared_purchase_required")
+        return alternative.model_copy(update={
+            "warnings": result.warnings + alternative.warnings,
+            "published_price": published, "price_source": "SUPABASE", "shared_product_key": product,
+            "shared_cost_key": shared_key,
+        })
+    lo, hi = rate.min_vnd, rate.max_vnd
+    booking_min = booking_max = None
+    if shared_key and not purchase and product == "hue_citadel_admission" and trip.children:
+        child_total = citadel_child_fare(published, trip) * trip.children
+        booking_min, booking_max = lo * trip.adults + child_total, hi * trip.adults + child_total
+        lo, hi = booking_min / party_size, booking_max / party_size
+        result.warnings.append("published_audience_tariff_estimate")
+    if source_unit == Unit.MONUMENT and (not approved or not monument_applicable(published, selection)):
+        return unresolved("published_monument_selection_required")
+    if source_unit == Unit.BOAT_TRIP:
+        return unresolved("published_calculation_inputs_required")
+    if source_unit == Unit.ROOM_NIGHT:
+        rooms = selection.room_occupancies
+        if not trip or not trip.nights or not approved or not rooms or sum(rooms) != party_size:
+            return unresolved("published_room_allocation_required")
+        booking_min, booking_max = lo * len(rooms), hi * len(rooms)
+        lo, hi = booking_min / party_size, booking_max / party_size
+    if source_unit == Unit.GROUP_VISIT:
+        attendees = selection.calculation_inputs.get("actual_attendees")
+        if not approved or type(attendees) is not int or not party_size or attendees != party_size:
+            return unresolved("published_group_size_required")
+        booking_min, booking_max = lo, hi
+        lo, hi = lo / attendees, hi / attendees
+    if assumption:
+        result.warnings.append(assumption)
+    if convertible:
+        result.warnings.append("published_unit_converted")
+    # Monetary conversions store per-person amounts. The original charge unit
+    # and its unmodified bounds remain in published_price.
+    normalized_unit = unit if source_unit in {Unit.ROOM_NIGHT, Unit.GROUP_VISIT} else source_unit
+    status = PriceStatus(rate.price_status)
+    if (assumption or (shared_key and not purchase)) and status in {PriceStatus.VERIFIED_PRICE, PriceStatus.DOCUMENTED_PRICE}:
+        status = PriceStatus.ESTIMATED
+    return result.model_copy(update={
+        "price_min": lo, "price_max": hi, "price_unit": normalized_unit,
+        "comparison_unit": unit if normalized_unit != unit else None,
+        "price_status": status, "confidence": CONFIDENCE[rate.confidence],
+        "source_urls": rate.source_urls, "conditions": [rate.conditions], "price_source": "SUPABASE",
+        "shared_cost_key": shared_key,
+        "booking_total_vnd": booking_min, "booking_max_total_vnd": booking_max,
+    })
+
+
+def apply_audience_tariffs(result, rates, counts, unit, default_confidence):
+    fares = [(resolve_published_tariff(rates[index], unit, default_confidence), count)
+             for index, count in counts.items() if count]
+    size = sum(count for _, count in fares)
+    if not size or any(fare.price_min is None for fare, _ in fares):
+        result.warnings.append("published_tariff_invalid")
+        return result
+    lo = sum(fare.price_min * count for fare, count in fares)
+    hi = sum(fare.price_max * count for fare, count in fares)
+    return result.model_copy(update={
+        "price_min": lo / size, "price_max": hi / size, "price_unit": unit,
+        "booking_total_vnd": lo, "booking_max_total_vnd": hi,
+        "price_status": PriceStatus.ESTIMATED_FREE if hi == 0 else PriceStatus.ESTIMATED,
+        "confidence": min(CONFIDENCE[default_confidence], *(fare.confidence for fare, _ in fares)),
+        "source_urls": list(dict.fromkeys(url for fare, _ in fares for url in fare.source_urls)),
+        "conditions": list(dict.fromkeys(condition for fare, _ in fares for condition in fare.conditions)),
+        "price_source": "SUPABASE", "warnings": [*result.warnings, "published_audience_tariff_estimate"],
+    })
+
+
+def resolve_published_tariff(rate, unit, default_confidence=None):
+    sources = rate.get("source_urls")
+    conditions = rate.get("conditions")
+    try:
+        valid_sources = isinstance(sources, list) and all(
+            isinstance(url, str) and urlsplit(url).scheme in {"http", "https"} and urlsplit(url).hostname
+            for url in sources
+        )
+    except ValueError:
+        valid_sources = False
+    if (rate.get("currency") != "VND" or rate.get("unit") != unit or not valid_sources
+            or not isinstance(conditions, list) or not all(isinstance(item, str) for item in conditions)):
+        return Price()
+    lo, hi = rate.get("min_vnd"), rate.get("max_vnd")
+    status = rate.get("price_status")
+    if (not valid_bounds(lo, hi) or not sources
+            or not isinstance(status, str)
+            or status not in {"VERIFIED", "VERIFIED_PRICE", "DOCUMENTED_PRICE",
+                              "ESTIMATED", "VERIFIED_FREE", "ESTIMATED_FREE", "UNVERIFIED"}
+            or (hi > 0 and status in {"VERIFIED_FREE", "ESTIMATED_FREE"})):
+        return Price()
+    if hi == 0 and (status in {"VERIFIED_FREE", "ESTIMATED_FREE"}
+                    or rate.get("basis") == "PUBLISHED_TARIFF"):
+        free_status = PriceStatus.VERIFIED_FREE if status == "VERIFIED_FREE" else PriceStatus.ESTIMATED_FREE
+        price = Price(price_min=0, price_max=0, price_unit=unit, price_status=free_status, confidence=.7,
+                      source_urls=sources, conditions=conditions)
+    elif hi > 0 and status in {"VERIFIED_PRICE", "DOCUMENTED_PRICE"} and lo > 0:
+        price = Price(price_min=lo, price_max=hi, price_unit=unit, price_status=PriceStatus(status),
+                      confidence=1 if status == "VERIFIED_PRICE" else .7, source_urls=sources, conditions=conditions)
+    else:
+        price = known_price(lo, hi, unit, catalog_status(status, sources),
+                            sources=sources, conditions=conditions)
+    label = rate.get("confidence_label") or default_confidence
+    if price.price_min is not None and isinstance(label, str) and label in CONFIDENCE:
+        price.confidence = CONFIDENCE[label]
+    return price
