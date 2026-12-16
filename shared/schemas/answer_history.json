@@ -338,6 +338,17 @@
       ],
       "default": null
     },
+    "destination_action": {
+      "default": "none",
+      "enum": [
+        "none",
+        "delegate",
+        "suggest_again",
+        "refine"
+      ],
+      "title": "Destination Action",
+      "type": "string"
+    },
     "interaction": {
       "anyOf": [
         {

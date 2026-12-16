@@ -40,9 +40,10 @@ def workflow_db():
 
     db, config = bootstrap_database(url)
     command.upgrade(config, "20261125_google_maps_requests")
+    command.upgrade(config, "20261124_destination_rounds")
     # These migrations only use the canonical workflow tables. The full suite
     # separately exercises their place in canonical@head with pgvector installed.
-    revisions = ("20261217_supplemental_ops", "20261217_planning_questions")
+    revisions = ("20261217_supplemental_ops", "20261217_planning_questions", "20261217_merge_workflow_heads")
     from pathlib import Path
     from importlib.util import module_from_spec, spec_from_file_location
 

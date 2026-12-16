@@ -22,7 +22,7 @@ def fingerprint(value):
 
 
 def _request_payload(request):
-    return request.model_dump(mode="json", exclude={"meta"})
+    return request.model_dump(mode="json", exclude={"meta", "missing_fields"})
 
 
 def _binding(request):

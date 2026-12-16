@@ -9,7 +9,11 @@ requires-python = ">=3.11"
 dependencies = ["travel-planning-shared==0.1.0", "pydantic>=2.9,<3", "pydantic-settings>=2.5,<3", "tzdata>=2024.1", "langgraph>=1.0,<2", "openai>=3.39,<3.40", "sqlalchemy>=2.0,<2.1", "httpx>=0.27,<1"]
 
 [project.optional-dependencies]
-test = ["pytest>=8,<10"]
+test = ["pytest>=8,<10", "ortools>=9.15,<9.16"]
+planning = ["ortools>=9.15,<9.16"]
+
+[tool.setuptools.package-data]
+"ai.planning" = ["mock_planing_engine.md"]
 
 [tool.setuptools]
 packages = {find = {where = [".."], include = ["ai", "ai.agents*", "ai.orchestration*", "ai.planning*", "ai.schemas*", "ai.prompts*"]}}

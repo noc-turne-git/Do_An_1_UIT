@@ -1,19 +1,23 @@
 """Extract and merge user requirements; lifecycle and issuance belong to Graph."""
 import json
+import re
 from copy import deepcopy
 from datetime import datetime
 from typing import Literal
 
 from pydantic import Field, ValidationError
-from shared.contracts import Model, TripRequest
+from shared.contracts import (DestinationAction, DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
+                              TRIP_COLLECTION_FIELDS, TripFieldState, TripRequest)
 from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, ExecutionLimits
 from ai.agents.runtime.factory import create_agent_harness
 from ai.orchestration.date_normalization import DATE_PATHS, normalize_trip_dates
 from ai.agents.destination.catalog import area_key
 from ai.orchestration.destination_timezone import VIETNAM_TIMEZONE, timezone_or_none
+from ai.orchestration.destination_resolution import clear_region_fields
 from ai.logging import log_execution
 
-DECISIONS = Literal['UNKNOWN', 'FLEXIBLE', 'AI_DECIDE', 'NO_PREFERENCE', 'DEFERRED', 'SPECIFIED']
+DECISIONS = TripFieldState | DestinationFieldDecision
+ACKNOWLEDGEMENT = 'Mình đã ghi nhận yêu cầu chuyến đi của bạn.'
 LABELS = {
     'destination.selection_mode': 'Bạn muốn đi đâu, hay muốn AI chọn điểm đến?',
     'destination.city': 'Bạn muốn đến thành phố nào?',
@@ -27,9 +31,6 @@ LABELS = {
     'preferences.pace': 'Bạn thích đi thư thả hay dày hoạt động?',
     'preferences.transport_modes': 'Bạn muốn di chuyển bằng gì, hay để AI chọn?',
 }
-DELEGABLE = {'destination.selection_mode', 'destination.city', 'trip.start_date', 'trip.end_date',
-             'budget.amount', 'budget.scope', 'preferences.interests', 'preferences.pace',
-             'preferences.transport_modes'}
 DESTINATION_SELECTION_PATHS = frozenset({'destination.selection_mode', 'destination.city'})
 NON_NULL_COLLECTION_FIELDS = frozenset({
     'destination.candidate_cities', 'destination.preferred_areas', 'destination.must_visit',
@@ -53,6 +54,45 @@ def empty_request():
         missing_fields=[]))
 
 
+def apply_traveler_evidence(request, content, previous=None):
+    """Keep narrow traveler phrases from becoming unsupported user facts."""
+    phrase = re.sub(r'[.!?]+$', '', content.strip().lower()).strip()
+    data = request.model_dump()
+    before = previous or empty_request()
+    has_traveler_count = bool(re.search(r'\d+\s+(?:người lớn|trẻ em|em bé|bé|con)\b', phrase))
+    adult_count = re.search(r'(?<!\d)(\d+)\s+người lớn\b', phrase)
+    has_child_evidence = bool(re.search(r'\b(?:trẻ em|em bé|bé|con)\b', phrase))
+    direct_adult_count = re.fullmatch(r'(\d+)\s+người lớn', phrase)
+    inferred_family = bool(re.fullmatch(
+        r'(?:tôi|mình|em|con)\s+(?:và|với)\s+(?:ba mẹ|bố mẹ|cha mẹ)', phrase))
+    if 'cả nhà' in phrase and not has_traveler_count:
+        fields = ('adults', 'children')
+    elif inferred_family:
+        fields = ('adults', 'children') if before.travelers.adults is not None else ('children',)
+    elif adult_count and not has_child_evidence:
+        fields = ('children',)
+    else:
+        fields = ()
+    for field in fields:
+        path = f'travelers.{field}'
+        data['travelers'][field] = getattr(before.travelers, field)
+        for key in ('field_sources', 'field_confidences', 'field_decisions'):
+            data['meta'][key].pop(path, None)
+            if path in getattr(before.meta, key):
+                data['meta'][key][path] = getattr(before.meta, key)[path]
+    if direct_adult_count:
+        data['travelers']['adults'] = int(direct_adult_count.group(1))
+        data['meta']['field_sources']['travelers.adults'] = 'user'
+        data['meta']['field_confidences'].pop('travelers.adults', None)
+        data['meta']['field_decisions']['travelers.adults'] = 'SPECIFIED'
+    if inferred_family and before.travelers.adults is None:
+        data['travelers']['adults'] = 3
+        data['meta']['field_sources']['travelers.adults'] = 'inferred'
+        data['meta']['field_confidences']['travelers.adults'] = 0.95
+        data['meta']['field_decisions']['travelers.adults'] = 'SPECIFIED'
+    return TripRequest.model_validate(data)
+
+
 class Change(Model):
     path: str
     value_json: str  # JSON scalar/list/object; validated against TripRequest after merge.
@@ -66,10 +106,14 @@ class FollowUp(Model):
 
 class ParserOutput(Model):
     intent: Literal['conversation', 'travel_advice', 'trip_planning'] = 'trip_planning'
+    requested_action: Literal['information', 'destination_recommendation',
+        'destination_selection', 'selection_delegation', 'itinerary_planning',
+        'itinerary_modification'] | None = None
     summary: str = Field(min_length=1, max_length=4000)
     changes: list[Change]
     questions: list[FollowUp] = Field(default_factory=list)
     conflicting_input: bool = False
+    destination_action: DestinationAction = 'none'
 
 
 from ai.prompts.request_parser import PROMPT
@@ -85,6 +129,9 @@ def apply_changes(previous, output, *, current_date=None):
         parts = change.path.split('.')
         if parts[0] in {'meta', 'missing_fields', 'schema_version'}:
             raise ValueError('Protected parser path')
+        if change.path.startswith(('destination.selection_intent', 'destination.selection_authority',
+                                   'destination.destination_source', 'destination.selection_provenance')):
+            raise ValueError('Selection policy is owned by CODE, not the parser')
         if len(parts) == 1 and parts[0] in {'destination', 'trip', 'travelers', 'budget', 'preferences'}:
             raise ValueError('Update individual fields to preserve previous answers')
         node = payload
@@ -93,16 +140,29 @@ def apply_changes(previous, output, *, current_date=None):
         if parts[-1] not in node:
             raise ValueError('Unknown parser path')
         value = json.loads(change.value_json)
-        if change.decision != 'SPECIFIED' and value is not None:
+        decision = change.decision
+        if decision == 'UNASKED':
+            # A failed extraction or omitted answer is not a new user decision.
+            if value is not None:
+                raise ValueError('UNASKED cannot supply a value')
+            continue
+        if change.path in TRIP_COLLECTION_FIELDS and decision in LEGACY_DECLINED_DECISIONS:
+            decision = 'DECLINED'
+        if change.path.startswith('destination.') and decision == 'DECLINED':
+            raise ValueError('Destination retains its own decision vocabulary')
+        if decision != 'SPECIFIED' and value is not None:
             raise ValueError('Undecided fields cannot contain invented values')
         if change.path == 'trip.timezone' and value is not None and not timezone_or_none(value):
             # Invalid model/user text cannot erase a valid saved timezone.
             continue
+        if decision == 'SPECIFIED' and change.path in TRIP_COLLECTION_FIELDS and (
+                value is None or isinstance(value, str) and not value.strip()):
+            raise ValueError('SPECIFIED requires a valid value')
         # Deferring a destination-selection answer is intentionally a no-op for
         # the current selection state.  In particular, do not erase an existing
         # selection_mode merely because the user wants to settle it later.
         preserve_destination_selection = (
-            change.path in DESTINATION_SELECTION_PATHS and change.decision == 'DEFERRED'
+            change.path in DESTINATION_SELECTION_PATHS and decision == 'DEFERRED'
         )
         if change.path in DATE_PATHS:
             date_updates[change.path] = value
@@ -110,11 +170,11 @@ def apply_changes(previous, output, *, current_date=None):
         # are not nullable, so retain their current list while recording a
         # non-specific decision in metadata.
         elif not preserve_destination_selection and not (
-                change.path in NON_NULL_COLLECTION_FIELDS and change.decision != 'SPECIFIED' and value is None):
+                change.path in NON_NULL_COLLECTION_FIELDS and decision != 'SPECIFIED' and value is None):
             node[parts[-1]] = value
         if change.path in DESTINATION_SELECTION_PATHS:
-            destination_changes[change.path] = (change.decision, value)
-        payload['meta']['field_decisions'][change.path] = change.decision
+            destination_changes[change.path] = (decision, value)
+        payload['meta']['field_decisions'][change.path] = decision
         payload['meta']['field_sources'][change.path] = 'user'
         payload['meta']['field_confidences'].pop(change.path, None)
         if change.path == 'daily_preferences' and isinstance(value, list):
@@ -139,6 +199,18 @@ def apply_changes(previous, output, *, current_date=None):
                         elif key == 'field_sources':
                             metadata[path] = 'user'
     normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
+    # An unresolved date expression cannot erase an established answer/refusal.
+    ambiguous = {path for issue in normalized.issues if issue.reason == 'ambiguous'
+                 for path in issue.fields}
+    preserved = {path for path in ambiguous if not previous.should_ask(path)}
+    if preserved:
+        for path in preserved:
+            date_updates.pop(path, None)
+            for key in ('field_decisions', 'field_sources', 'field_confidences'):
+                payload['meta'][key].pop(path, None)
+                if path in getattr(previous.meta, key):
+                    payload['meta'][key][path] = getattr(previous.meta, key)[path]
+        normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
     if normalized.conflicting:
         raise ValidationError.from_exception_data('TripRequest', [{
             'type': 'value_error', 'loc': ('trip',), 'input': payload['trip'],
@@ -150,7 +222,8 @@ def apply_changes(previous, output, *, current_date=None):
     for issue in normalized.issues:
         if issue.reason == 'ambiguous':
             for path in issue.fields:
-                payload['meta']['field_decisions'][path] = 'UNKNOWN'
+                payload['meta']['field_decisions'][path] = 'UNASKED'
+                payload['meta']['field_sources'].pop(path, None)
     for path in normalized.derived_fields:
         payload['meta']['field_sources'][path] = 'inferred'
         payload['meta']['field_confidences'][path] = 1.0
@@ -172,26 +245,30 @@ def apply_changes(previous, output, *, current_date=None):
                         for key in ('field_sources', 'field_decisions', 'field_confidences'):
                             payload['meta'][key].pop(path, None)
             payload['destination'].update(selection_intent='EXPLICIT',
-                selection_authority='USER', destination_source='user', selection_mode='explicit',
+                selection_authority='USER', destination_source='USER', selection_mode='explicit',
                 selection_provenance=dict(source='user', evidence='destination.city=' + city[1]))
             payload['meta']['field_sources']['destination.selection_mode'] = 'user'
             payload['meta']['field_decisions']['destination.selection_mode'] = 'SPECIFIED'
+            if city[1] != previous.destination.city:
+                changed_paths = {change.path for change in output.changes}
+                clear_region_fields(payload, [field for field in ('province', 'country')
+                    if f'destination.{field}' not in changed_paths
+                    and previous.meta.field_sources.get(f'destination.{field}') != 'user'])
         elif decision in {'UNKNOWN', 'FLEXIBLE', 'NO_PREFERENCE', 'AI_DECIDE'}:
             intent = {'UNKNOWN': 'USER_UNKNOWN', 'FLEXIBLE': 'ANY_DESTINATION',
                       'NO_PREFERENCE': 'ANY_DESTINATION', 'AI_DECIDE': 'DELEGATE_SELECTION'}[decision]
             authority = {'UNKNOWN': 'USER', 'FLEXIBLE': 'USER',
-                         'NO_PREFERENCE': 'USER', 'AI_DECIDE': 'AGENT'}[decision]
+                         'NO_PREFERENCE': 'USER', 'AI_DECIDE': 'USER'}[decision]
             payload['destination'].update(selection_intent=intent,
                 selection_authority=authority, destination_source=None,
                 selection_mode='implicit' if decision != 'UNKNOWN' else 'ambiguous',
-                selection_provenance=dict(source='user', evidence='destination:' + decision), city=None)
-            if previous.destination.city:
-                for field in ('province', 'country'):
-                    path = 'destination.' + field
-                    if not any(change.path == path for change in output.changes):
-                        payload['destination'][field] = None
-                        for key in ('field_sources', 'field_decisions', 'field_confidences'):
-                            payload['meta'][key].pop(path, None)
+                selection_provenance=dict(source='user', evidence='destination:' + decision),
+                city=None)
+            changed_paths = {change.path for change in output.changes}
+            clear_region_fields(payload, [field for field in ('province', 'country')
+                if f'destination.{field}' not in changed_paths
+                and previous.destination.destination_source is not None
+                and previous.meta.field_sources.get(f'destination.{field}') != 'user'])
             payload['meta']['field_sources']['destination.selection_mode'] = 'user'
             payload['meta']['field_decisions']['destination.selection_mode'] = decision
         elif 'DEFERRED' in decisions:
@@ -212,31 +289,54 @@ def apply_changes(previous, output, *, current_date=None):
 
 
 def applicable_followups(request, followups):
-    """Keep at most three LLM questions relevant to still-missing fields.
-
-    A model can include a compatible companion field (for example
-    ``trip.duration_days`` alongside start/end dates).  The workflow narrows
-    the field snapshot later; rejecting that wording here would discard a
-    perfectly usable question.
-    """
+    """Accept wording only when every assigned field can still be asked."""
     questions, covered = [], set()
     for followup in followups:
-        relevant_fields = set(followup.fields).intersection(request.missing_fields)
-        if (relevant_fields and not covered.intersection(relevant_fields)
-                and not all(request.meta.field_decisions.get(path) == 'DEFERRED'
-                            and path in DELEGABLE for path in relevant_fields)):
+        fields = set(followup.fields)
+        if (fields and fields <= set(request.missing_fields)
+                and all(request.should_ask(path) for path in fields)
+                and not covered.intersection(fields)):
             questions.append(followup)
-            covered.update(relevant_fields)
+            covered.update(fields)
             if len(questions) == 3:
                 break
     return questions
+
+
+def collection_question(request, *, fields=None, drafts=()):
+    """One state-checked draft or one deterministic LABELS question."""
+    allowed = set(request.missing_fields if fields is None else fields)
+    candidates = []
+    for draft in drafts:
+        try:
+            candidate = FollowUp.model_validate(draft)
+        except (ValidationError, TypeError, ValueError):
+            continue
+        if set(candidate.fields) <= allowed:
+            candidates.append(candidate)
+    followups = applicable_followups(request, candidates)
+    if followups:
+        return followups[0].model_dump()
+    for path in request.missing_fields:
+        if path in allowed and path in LABELS and request.should_ask(path):
+            return dict(fields=[path], question=LABELS[path])
+    return None
+
+
+def recommendation_request(request, *, current_date=None):
+    """A request for suggestions leaves the user in charge of choosing."""
+    if request.destination.selection_intent != 'UNSPECIFIED':
+        return request
+    return apply_changes(request, ParserOutput(summary='Destination recommendations',
+        changes=[Change(path='destination.city', value_json='null', decision='UNKNOWN')]),
+        current_date=current_date)
 
 
 async def parse_turn(settings, *, previous, content, history, request_id, conversation_id,
                      extraction_only=False, pending_question=None, workflow_context=None):
     from ai.orchestration.turns import ParsedTurn
     def result_value(value, reply, error, planning=True):
-        return ParsedTurn(value, reply, error, planning) if extraction_only else (value, reply, error)
+        return ParsedTurn(value, reply, error, planning, action='information') if extraction_only else (value, reply, error)
     timezone = timezone_or_none(previous.trip.timezone) or timezone_or_none(VIETNAM_TIMEZONE)
     timezone_name = timezone.key
     user_date = datetime.now(timezone).date()
@@ -264,14 +364,20 @@ async def parse_turn(settings, *, previous, content, history, request_id, conver
             input={'content': content, 'previous_request': previous}, output=result)
         if result.status != AgentStatus.SUCCESS:
             return result_value(None, None, result.error.code if result.error else 'INVALID_PARSER_OUTPUT')
-        if result.output.intent != 'trip_planning':
+        action = result.output.requested_action or (
+            'information' if result.output.intent != 'trip_planning' else 'itinerary_planning')
+        if action == 'information' or result.output.intent == 'conversation':
             # Casual conversation and advice must never alter the collected
             # requirements or trigger missing-field questions.
             return result_value(previous.model_copy(deep=True), result.output.summary, None, False)
         if result.output.conflicting_input:
             return result_value(None, None, 'CONFLICTING_INPUT')
         try:
-            request = apply_changes(previous, result.output, current_date=user_date)
+            request = apply_traveler_evidence(
+                apply_changes(previous, result.output, current_date=user_date), content, previous)
+            if (action == 'destination_recommendation'
+                    and request.destination.selection_intent == 'UNSPECIFIED'):
+                request = recommendation_request(request, current_date=user_date)
             log_execution(run_id=request_id, conversation_id=conversation_id, step='parser.apply_changes',
                 event_type='parser.transformation', phase='completed',
                 input={'previous_request': previous, 'parser_output': result.output,
@@ -284,29 +390,18 @@ async def parse_turn(settings, *, previous, content, history, request_id, conver
             return result_value(None, None, 'INVALID_PARSER_CHANGE')
         if extraction_only:
             request.meta.raw_prompt = content
-            return ParsedTurn(request, result.output.summary,
+            return ParsedTurn(request, ACKNOWLEDGEMENT,
+                              action=action,
+                              destination_action=result.output.destination_action,
+                              changed_fields=[change.path for change in result.output.changes],
                               question_drafts=[question.model_dump() for question in
                                                applicable_followups(request, result.output.questions)])
         # Ask one actionable question per turn.  Remaining LLM questions are
         # alternatives, not text to concatenate into the reply.
-        followups = applicable_followups(request, result.output.questions)
-        questions = [followups[0].question] if followups else []
-        covered = set(followups[0].fields) if followups else set()
-        for path in request.missing_fields:
-            if questions:
-                break
-            if path in covered:
-                continue
-            decision = request.meta.field_decisions.get(path)
-            prefix = 'Nếu chưa biết, bạn có muốn AI đề xuất không? ' if decision == 'UNKNOWN' and path in DELEGABLE else ''
-            if decision == 'DEFERRED' and path in DELEGABLE:
-                continue
-            questions.append(prefix + LABELS[path])
-        if request.missing_fields and not questions:
-            questions.append('Các thông tin để sau vẫn chưa chốt. Khi sẵn sàng, bạn có thể bổ sung hoặc cho phép AI quyết định nhé.')
+        question = collection_question(request, drafts=[q.model_dump() for q in result.output.questions])
         # Only ask for missing requirements; the API sends a separate full
         # trip summary once the collected request is ready.
-        reply = questions[0] if request.missing_fields else result.output.summary
+        reply = question['question'] if question else ACKNOWLEDGEMENT
         return request, reply, None
     finally:
         close = getattr(harness.llm, 'aclose', None)

@@ -25,5 +25,5 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -e ./shared -e './ai[test]' -e './backend[test]'
       - run: python -m shared.export_schemas && git diff --exit-code -- shared/schemas
-      - run: python -m pytest -q
+      - run: python -m pytest -q -m "not postgres"
       - run: python -m pip wheel --no-deps ./shared ./ai ./backend --wheel-dir /tmp/travel-wheels

@@ -5,6 +5,9 @@ from uuid import uuid4
 from pydantic import Field
 
 from ai.agents.destination.catalog import ALIASES, AREA_CITIES, PROVINCES, area_key, catalog_region, vietnam
+from ai.agents.destination.output import DestinationAgentOutput
+from ai.agents.destination.prompts import CONFIRMATION_PROMPT, PROMPT
+from ai.orchestration.destination_response import DestinationWording, trip_facts
 from ai.agents.runtime.context import execution_identity
 from ai.agents.runtime.factory import create_agent_harness
 from ai.planning.place_references import place_key
@@ -13,10 +16,57 @@ from shared.contracts import CandidateRegion, DestinationResult, InformationRequ
 from shared.errors import ApplicationError
 
 
+class DestinationAgent:
+    def __init__(self, settings):
+        self.settings = settings
+
+    async def _generate(self, name, prompt, schema, data):
+        definition = AgentDefinition(name=name, description='Destination consultation',
+            system_prompt=prompt, output_schema=schema,
+            limits=ExecutionLimits(max_steps=1, max_tool_calls=0, max_retries=1,
+                timeout=self.settings.llm_timeout_seconds * 2 + 2,
+                llm_timeout=self.settings.llm_timeout_seconds))
+        harness = create_agent_harness(definition, self.settings)
+        identity = execution_identity.get() or {}
+        try:
+            result = await harness.run(definition, AgentContext(
+                request_id=identity.get('request_id') or str(uuid4()),
+                metadata=identity.get('metadata', {}), input_data=data))
+            if result.status != AgentStatus.SUCCESS:
+                raise ApplicationError('llm_output_invalid', 'Destination consultation could not complete')
+            return result.output
+        finally:
+            close = getattr(harness.llm, 'aclose', None)
+            if close:
+                await close()
+
+    async def select(self, request, *, context=None):
+        output = await self._generate('destination_agent', PROMPT, DestinationAgentOutput,
+            dict(request=request.model_dump(mode='json'), context=context or {}))
+        try:
+            return output.to_destination_result()
+        except ValueError as exc:
+            raise ApplicationError('llm_output_invalid', 'Destination consultation output is invalid') from exc
+
+    async def confirmation(self, request, result):
+        return await self._generate('destination_confirmation', CONFIRMATION_PROMPT,
+            DestinationWording, dict(facts=trip_facts(request),
+                decision_source=result.destination_source, reason=result.selection_reason))
+
+
 class ExplicitDestinationAgent:
-    async def select(self, request):
+    def __init__(self, unresolved=None):
+        self.unresolved = unresolved
+
+    @property
+    def confirmation(self):
+        return getattr(self.unresolved, "confirmation", None)
+
+    async def select(self, request, *, context=None):
         destination = request.destination
         if destination.selection_intent != "EXPLICIT" or not destination.city:
+            if self.unresolved is not None:
+                return await self.unresolved.select(request, context=context)
             raise ApplicationError("place_destination_incomplete", "TripRequest requires an explicit destination city")
         return DestinationResult(
             request_type="EXPLICIT",
@@ -27,7 +77,7 @@ class ExplicitDestinationAgent:
             candidate_regions=[],
             missing_fields=[],
             selection_method="USER_EXPLICIT",
-            destination_source="user",
+            destination_source="USER",
         )
 
 
@@ -63,11 +113,12 @@ def excluded_areas(request):
 class CatalogDestinationAgent:
     suggests_without_candidates = True
 
-    def __init__(self, settings, catalog):
+    def __init__(self, settings, catalog, *, wording=None):
         self.settings = settings
         self.catalog = catalog
+        self.confirmation = getattr(wording, "confirmation", None)
 
-    async def select(self, request):
+    async def select(self, request, *, context=None):
         destination = request.destination
         intent = destination.selection_intent
         if intent == "UNSPECIFIED":
@@ -79,6 +130,12 @@ class CatalogDestinationAgent:
 
         available = set(await self.catalog.list_areas()) & AREA_CITIES.keys()
         eligible = available - excluded_areas(request)
+        if context:
+            eligible -= {area_key(item["city"]) for item in context.get("rejected_candidates", ())}
+            delegated_ids = set(context.get("delegated_candidate_ids", ()))
+            if delegated_ids:
+                eligible &= {area_key(item["city"]) for item in context["candidates"]
+                             if item["candidate_id"] in delegated_ids}
         fixed = intent == "EXPLICIT" or destination.destination_source in {"user", "SYSTEM_DEFAULT"}
         request_type = ("EXPLICIT" if intent == "EXPLICIT" else
                         "AMBIGUOUS" if destination.candidate_cities else "IMPLICIT")

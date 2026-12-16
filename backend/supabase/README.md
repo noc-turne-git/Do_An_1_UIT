@@ -51,7 +51,16 @@ Production nên dùng role runtime **không phải admin**, được cấp quy�
 
 ## Alembic
 
-Xem [hai lệnh chuẩn trong README](../../README.md#migration-database).
+Chạy từ thư mục gốc repo, trong môi trường Python đã cài dependencies và có
+`DATABASE_URL` cho database đích:
+
+```powershell
+python -m alembic -c backend/alembic.ini upgrade canonical@head
+python -m alembic -c backend/alembic.ini revision --head canonical@head -m "<mo_ta>"
+```
+
+Revision merge `20261211_clarification_places` hợp nhất lịch sử consultation và
+place catalog, giữ nguyên ID revision đã áp dụng ở cả hai nhánh.
 
 - Database Supabase mới cần Auth, các role Supabase và extension `vector` khả dụng. Alembic áp dụng baseline cố định rồi chạy các revision theo thứ tự.
 - Database đang được Alembic theo dõi trên nhánh canonical có thể dùng lệnh upgrade chuẩn.

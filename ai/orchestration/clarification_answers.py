@@ -2,12 +2,29 @@
 from copy import deepcopy
 import re
 from uuid import uuid4
+import re
 
-from shared.contracts import AnswerHistory, TripRequest
+from shared.contracts import AnswerHistory, TRIP_COLLECTION_FIELDS, TripRequest
 
 
 class InvalidAnswer(ValueError):
     """An unaccepted response leaves the issued question open."""
+
+
+def selected_option(raw, question):
+    """Exact IDs, ranks and city names need no model interpretation."""
+    from ai.orchestration.destination_resolution import normalized_text
+    if question is None or question.kind != 'destination_choice':
+        return None
+    raw = (raw or '').strip()
+    direct = next((o.option_id for o in question.options if o.option_id == raw), None)
+    if direct:
+        return direct
+    text = normalized_text(raw).strip(' .!')
+    rank = re.fullmatch(r'(?:(?:minh |toi )?chon )?(?:so |phuong an |lua chon )?(\d+)', text)
+    matches = [o for o in question.options if (rank and o.rank == int(rank[1]))
+               or text == normalized_text(o.city)]
+    return matches[0].option_id if len(matches) == 1 else None
 
 
 def read_path(data, path):
@@ -36,14 +53,17 @@ def option_request(request, question, selected, *, previous=None):
         data['destination'].update(selection_intent=previous.destination.selection_intent,
                                    selection_mode=previous.destination.selection_mode)
     data['destination'].update(city=option.city, province=option.province, country=option.country,
-        selection_authority='USER', destination_source='user',
+        selection_intent='EXPLICIT', selection_mode='explicit',
+        selection_authority='USER', destination_source='USER',
         selection_provenance=dict(source='user', evidence='Selected option ' + option.option_id,
             episode_id=question.episode_id, question_id=question.question_id))
     data['meta']['field_sources'].update({'destination.city': 'user', 'destination.selection_mode': 'user'})
+    data['meta']['field_decisions'].update({'destination.city': 'SPECIFIED', 'destination.selection_mode': 'SPECIFIED'})
     return TripRequest.model_validate(data)
 
 
-def accept_answer(previous, parsed, question, raw, supplied=None, *, allow_asked_time_edit=False):
+def accept_answer(previous, parsed, question, raw, supplied=None, *, destination_action='none',
+                  user_changed_fields=(), allow_asked_time_edit=False):
     question.require_actionable()
     selected = supplied.selected_option_id if supplied else (
         raw.strip() if question.kind == 'destination_choice'
@@ -59,6 +79,13 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, allow_asked
         daily_field = r"daily_preferences\.\d+\.(?:activity_start|activity_end|return_by|rest_minutes)"
         time_edits = [path for path in question.fields if data["meta"]["field_sources"].get(path) == "user"
                       and (path in {"trip.arrival.datetime", "trip.departure.datetime"} or re.fullmatch(daily_field, path))]
+    # A direct user edit can refine a suggestion without accepting a proposal
+    # invented by the agent. A specific active proposal still needs confirmation.
+    changed = any(before[group] != data[group] for group in (
+        'trip', 'travelers', 'budget', 'preferences', 'daily_preferences', 'must_do',
+        'additional_constraints'))
+    if question.kind == 'destination_choice' and destination_action == 'none' and changed:
+        destination_action = 'refine'
     proposal = question.constraint_proposal
     confirmed = supplied.constraint_confirmed if supplied else None
     if proposal:
@@ -67,11 +94,27 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, allow_asked
         for path in proposal.fields:
             if read_path(before, path) != proposal.current_values[path]:
                 raise InvalidAnswer('Constraint proposal is stale')
-            if path.startswith(('meta.', 'destination.selection_')):
+            if path in {'meta', 'destination'} or path.startswith((
+                    'meta.', 'destination.selection_', 'destination.destination_source')):
                 raise InvalidAnswer('Proposal cannot change authority or provenance')
             value = proposal.proposed_values[path] if confirmed else proposal.current_values[path]
             write_path(data, path, value)
             if confirmed:
+                data['meta']['field_sources'][path] = 'user'
+                data['meta']['field_confidences'].pop(path, None)
+            if path in TRIP_COLLECTION_FIELDS:
+                if confirmed:
+                    data['meta']['field_decisions'][path] = 'DECLINED' if value is None else 'SPECIFIED'
+                else:
+                    for key in ('field_decisions', 'field_sources', 'field_confidences'):
+                        data['meta'][key].pop(path, None)
+                        if path in before['meta'].get(key, {}):
+                            data['meta'][key][path] = before['meta'][key][path]
+    if supplied:
+        for path in supplied.declared_unknown_fields:
+            if path in TRIP_COLLECTION_FIELDS:
+                write_path(data, path, None)
+                data['meta']['field_decisions'][path] = 'DECLINED'
                 data['meta']['field_sources'][path] = 'user'
                 data['meta']['field_confidences'].pop(path, None)
     protected = ['trip.start_date', 'trip.end_date', 'trip.duration_days', 'trip.arrival',
@@ -88,7 +131,17 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, allow_asked
                     write_path(allowed, field, read_path(data, field))
             old = read_path(allowed, path)
         if old is not None and old != read_path(data, path) and not (
-                proposal and confirmed and path in proposal.fields):
+                proposal and confirmed and path in proposal.fields) and not (
+                any(changed_path == path or changed_path.startswith(path + '.')
+                    for changed_path in user_changed_fields)) and not (
+                question.kind in {'trip_request', 'destination_info', 'destination_choice'}
+                and path in TRIP_COLLECTION_FIELDS
+                and data['meta']['field_sources'].get(path) == 'user'
+                and data['meta']['field_decisions'].get(path) in {'DECLINED', 'SPECIFIED'}) and not (
+                path == 'trip.duration_days'
+                and data['meta']['field_sources'].get(path) == 'inferred'
+                and any(read_path(before, date_path) != read_path(data, date_path)
+                        for date_path in ('trip.start_date', 'trip.end_date'))):
             raise InvalidAnswer('Changing an existing constraint requires the specific confirmed proposal')
     parsed = TripRequest.model_validate(data)
     resolved, unknown = [], []
@@ -97,9 +150,14 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, allow_asked
             value = read_path(data, path)
         except (KeyError, TypeError, IndexError, ValueError):
             continue
-        if value is not None and value != '':
+        if path in TRIP_COLLECTION_FIELDS:
+            if parsed.meta.field_decisions[path] == 'SPECIFIED':
+                resolved.append(path)
+            elif parsed.meta.field_decisions[path] == 'DECLINED':
+                unknown.append(path)
+        elif value is not None and value != '':
             resolved.append(path)
-        elif (parsed.meta.field_decisions.get(path) in {'UNKNOWN', 'FLEXIBLE', 'AI_DECIDE', 'NO_PREFERENCE'}
+        elif (parsed.meta.field_decisions.get(path) in {'UNKNOWN', 'FLEXIBLE', 'AI_DECIDE', 'NO_PREFERENCE', 'DEFERRED'}
               or supplied and path in supplied.declared_unknown_fields
               or path == 'destination.city' and parsed.destination.selection_intent == 'USER_UNKNOWN'):
             unknown.append(path)
@@ -109,21 +167,22 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, allow_asked
         if d != previous.destination and (
                 d.selection_authority in {'USER', 'AGENT', 'SYSTEM'} or d.selection_intent == 'USER_UNKNOWN'):
             update = d
-        elif 'destination.city' not in unknown:
+        elif 'destination.city' not in unknown and destination_action == 'none':
             raise InvalidAnswer('Response is neither an option nor a parser-confirmed destination update')
     answer = AnswerHistory(round=question.round, kind=question.kind,
         asked_fields=question.fields, question=question.question, answer_raw=raw,
         resolved_fields=resolved, declared_unknown_fields=unknown,
         answer_id=supplied.answer_id if supplied else uuid4(),
         episode_id=question.episode_id, question_id=question.question_id,
-        selected_option_id=selected, destination_update=update,
+        selected_option_id=selected, destination_update=update, destination_action=destination_action,
         confirmed_proposal_id=supplied.confirmed_proposal_id if supplied else None,
         constraint_confirmed=confirmed)
     answer.validate_for(question)
     if parsed.destination.selection_authority is not None and any(
             path.startswith('destination.') for path in question.fields):
         data = parsed.model_dump()
-        provenance = data['destination']['selection_provenance']
+        provenance = data['destination']['selection_provenance'] or dict(source='user', evidence=raw)
         provenance.update(episode_id=question.episode_id, question_id=question.question_id)
+        data['destination']['selection_provenance'] = provenance
         parsed = TripRequest.model_validate(data)
     return parsed, answer

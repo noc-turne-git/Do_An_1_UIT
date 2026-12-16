@@ -42,6 +42,9 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
         components = runtime_mock_components()
     else:
         components = mock_components()
+    if settings.llm_provider != 'mock':
+        from ai.agents.destination.agent import DestinationAgent
+        components.destination_agent = DestinationAgent(settings)
     if settings.place_recommendation_enabled:
         from ai.agents.destination.agent import CatalogDestinationAgent, ExplicitDestinationAgent
         from ai.agents.recommendation.agent import GoogleRecommendationAgent
@@ -49,8 +52,10 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
         if place_catalog is None and google_usage_counter is None:
             raise ApplicationError("places_db_not_configured", "Recommendation B requires the place catalog")
         components.place_agent = GoogleRecommendationAgent(settings, google_usage_counter, catalog=place_catalog)
-        components.destination_agent = (CatalogDestinationAgent(settings, place_catalog) if place_catalog is not None
-                                        else ExplicitDestinationAgent())
+        consultation = components.destination_agent
+        components.destination_agent = (
+            CatalogDestinationAgent(settings, place_catalog, wording=consultation)
+            if place_catalog is not None else ExplicitDestinationAgent(unresolved=consultation))
     return LangGraphOrchestrator(components, defaults=fixture('planner_defaults'),
         clarification_policy=policy, persistence=persistence,
         require_destination_timezone=settings.place_recommendation_enabled, stop_after=stop_after,
@@ -91,7 +96,9 @@ async def run_turn(settings, *, graph=None, history=(), conversation_id=None,
                 history=list(history), request_id=correlation_id, conversation_id=conversation_id,
                 extraction_only=True,
                 pending_question=question.model_dump(mode='json') if question else None,
-                workflow_context=workflow.state.model_dump(mode='json') if workflow else None)
+                workflow_context=(workflow.state.model_dump(mode='json') | {
+                    'destination_conversation': workflow.destination_conversation.model_dump(mode='json')}
+                    if workflow else None))
         except Exception:
             return ParsedTurn(None, error='PARSER_ERROR')
     # A workflow/request can span many user turns. Generate a distinct run ID

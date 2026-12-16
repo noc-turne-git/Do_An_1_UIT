@@ -1,22 +1,26 @@
 """AI configuration independent of FastAPI and backend database settings."""
 from pathlib import Path
 from typing import Literal
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from ai.orchestration.score_aggregation import ScoreWeights
 from ai.orchestration.search_quota import SearchLimits
+from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 from ai.orchestration.clarification_policy import (
     ApprovedPreferenceDefaults, ClarificationPolicy, TripRequestDefaults,
 )
 
 class AISettings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore", hide_input_in_errors=True)
-    graph_max_clarifications: int = Field(default=3, ge=0)
-    max_destination_rounds: int = Field(default=2, ge=2, le=2)
+    graph_max_clarifications: int = Field(default=10, ge=0)
+    max_destination_rounds: int = Field(default=DEFAULT_MAX_DESTINATION_ROUNDS, ge=0,
+        validation_alias=AliasChoices('MAX_DESTINATION_ROUNDS', 'GRAPH_MAX_DESTINATION_ROUNDS',
+                                     'max_destination_rounds'))
     max_planning_questions: int = Field(default=3, ge=0, le=3)
     clarification_defaults: TripRequestDefaults = Field(default_factory=TripRequestDefaults)
     clarification_preference_defaults: ApprovedPreferenceDefaults | None = None
     graph_max_revisions: int = Field(default=8, ge=0)
+    graph_max_repair_rounds: int = Field(default=3, ge=0)
     graph_max_retries: int = Field(default=3, ge=0)
     graph_max_transitions: int = Field(default=80, ge=1)
     graph_max_candidates: int = Field(default=400, ge=100)

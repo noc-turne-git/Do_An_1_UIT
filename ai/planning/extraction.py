@@ -1,0 +1,119 @@
+"""Extract selected CP-SAT arcs and times; never construct a replacement schedule."""
+from shared.contracts import Activity, Itinerary, ItineraryDay
+from ai.planning.constraints import (VIRTUAL_END, VIRTUAL_START, clock, cost_group,
+                                     cost_in_scope, money_status)
+
+
+def snapshot(built, value):
+    p = built.input
+    hotel = next((hid for hid, var in built.hotel_vars.items() if value(var)), None)
+    days, routes, all_edges = [], [], []
+    total_low, total_high, total_waiting, score_places = 0, 0, 0, 0
+    visit_minutes, meal_minutes, service_minutes = 0, 0, 0
+    breakdown = {g: dict(min=0, max=0) for g in ("activities", "food", "accommodation", "transport")}
+    for di, day in enumerate(p.time_constraints.days):
+        numbered = {index+2: node for index, node in enumerate(built.nodes[di])}
+        successor = {i: j for (i, j), var in built.arcs[di].items() if value(var)}
+        start_id = hotel if hotel and 2 <= day.day <= p.hotel_nights+1 else day.start_location_id
+        end_id = hotel if hotel and day.day <= p.hotel_nights else day.end_location_id
+        previous_end = built.windows[di][0] if day.activity_window.start.is_hard else 0
+        low, high, transport = 0, 0, 0
+        activities, route, edges = [], [start_id], []
+        current = 0
+        seen = set()
+        while current != 1:
+            if current not in successor or current in seen:
+                raise ValueError("Disconnected or cyclic extracted route")
+            seen.add(current)
+            following = successor[current]
+            time_expr, _, cost_expr = built.edge_data[di][current, following]
+            travel, cost = value(time_expr), value(cost_expr)
+            transport += cost
+            edges.append(["START" if current == 0 else numbered[current].key,
+                          "END" if following == 1 else numbered[following].key])
+            if following != 1:
+                node = numbered[following]
+                start = value(node.start)
+                departure = start+node.duration
+                arrival = previous_end+travel
+                if activities:
+                    total_waiting += start-arrival
+                activities.append(Activity(place_id=node.place_id, types=node.types, arrival_time=clock(arrival),
+                    start_time=clock(start), departure_time=clock(departure), travel_minutes_from_previous=travel,
+                    estimated_total_cost=dict(min=node.low, max=node.high), price_status=money_status(node.low, node.high),
+                    kind=node.kind, meal_type=node.meal))
+                route.append(node.key)
+                group = cost_group(node.kind)
+                breakdown[group]["min"] += node.low
+                breakdown[group]["max"] += node.high
+                if cost_in_scope(p.budget, group):
+                    low += node.low
+                    high += node.high
+                if node.kind == "visit":
+                    visit_minutes += node.duration
+                elif node.kind in {"meal", "hotel_breakfast"}:
+                    meal_minutes += node.duration
+                else:
+                    service_minutes += node.duration
+                if node.kind in {"visit", "meal"}:
+                    score_places += node.score
+                previous_end = departure
+            else:
+                return_travel = travel
+            current = following
+        route.append(end_id)
+        if cost_in_scope(p.budget, "transport"):
+            low += transport
+            high += transport
+        breakdown["transport"]["min"] += transport
+        breakdown["transport"]["max"] += transport
+        days.append(ItineraryDay(day=day.day, date=day.date, activities=activities,
+            day_total_cost=dict(min=low, max=high), price_status=money_status(low, high),
+            start_location_id=start_id, end_location_id=end_id, return_time=clock(value(built.end_times[di])),
+            return_travel_minutes=return_travel))
+        total_low += low
+        total_high += high
+        routes.append(route)
+        all_edges.append(edges)
+    components = {name: sum(value(expr)/denominator for expr, denominator in terms if denominator)
+                  for name, terms in built.objective_components.items()}
+    utility = value(built.utility)/built.utility_scale
+    metrics = dict(total_cost=dict(min=total_low, max=total_high), total_score_places=score_places,
+        hotel_score=next((h.score for h in p.hotel_candidates if h.place_id == hotel), None),
+        total_score_with_hotel=value(built.score), travel_minutes=value(built.travel), distance_m=value(built.distance),
+        waiting_minutes=total_waiting, visit_minutes=visit_minutes, meal_minutes=meal_minutes,
+        hotel_service_minutes=service_minutes, breakdown=breakdown, objective_components=components,
+        utility=utility, hotel_id=hotel, hotel_nights=p.hotel_nights if hotel else 0,
+        visited_ids=[a.place_id for day in days for a in day.activities if a.kind == "visit"],
+        meals_scheduled=sum(a.kind in {"meal", "hotel_breakfast"} for day in days for a in day.activities),
+        routes=routes, selected_edges=all_edges)
+    return days, metrics
+
+
+def extract_itinerary(built, solver, native_status):
+    p = built.input
+    feasible = native_status in {"OPTIMAL", "FEASIBLE"}
+    warnings = ["Virtual boundary legs are unknown in reality; zero is a mathematical convention."] if any(
+        d.start_location_id == VIRTUAL_START or d.end_location_id == VIRTUAL_END for d in p.time_constraints.days) else []
+    if feasible:
+        days, metrics = snapshot(built, solver.value)
+        scheduled = {a.place_id for day in days for a in day.activities}
+        total_cost = metrics["total_cost"]
+        status = "feasible"
+        message = f"CP-SAT {native_status}: {len(days)} days; independent validation is required."
+    else:
+        days, metrics, scheduled, total_cost = [], None, set(), None
+        status = "infeasible" if native_status == "INFEASIBLE" else "error"
+        message = f"CP-SAT {native_status}: no itinerary extracted."
+    itinerary = Itinerary(trip_id=p.trip_id, status=status, currency=p.budget.currency, days=days,
+        summary=dict(total_scheduled_places=sum(len(d.activities) for d in days), total_cost=total_cost,
+            price_status=money_status(**dict(low=total_cost["min"], high=total_cost["max"])) if total_cost else "UNKNOWN",
+            total_travel_minutes=metrics["travel_minutes"] if metrics else 0,
+            objective_value=metrics["utility"] if metrics else None, summary_message=message),
+        dropped_places=[dict(place_id=place.place_id, reason="Not scheduled by CP-SAT; no internal explanation inferred")
+                        for place in p.candidate_places if place.place_id not in scheduled] if feasible else [],
+        relaxation_suggestions=[], diagnostics=dict(solver_status=status, optimality_proven=native_status == "OPTIMAL",
+            unsatisfied_constraints=[] if feasible else [f"Native status: {native_status}; see model and solver log"],
+            warnings=warnings, native_solver_status=native_status),
+        selected_hotel_id=metrics["hotel_id"] if metrics else None, hotel_nights=metrics["hotel_nights"] if metrics else 0)
+    return itinerary, metrics

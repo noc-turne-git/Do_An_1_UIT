@@ -60,6 +60,37 @@
           ],
           "title": "Price Status",
           "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "visit",
+                "meal",
+                "hotel_breakfast",
+                "check_in",
+                "check_out"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "meal_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Meal Type"
         }
       },
       "required": [
@@ -128,6 +159,25 @@
           },
           "title": "Warnings",
           "type": "array"
+        },
+        "native_solver_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "OPTIMAL",
+                "FEASIBLE",
+                "INFEASIBLE",
+                "UNKNOWN",
+                "MODEL_INVALID"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Solver Status"
         }
       },
       "required": [
@@ -195,6 +245,57 @@
           ],
           "title": "Price Status",
           "type": "string"
+        },
+        "start_location_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Location Id"
+        },
+        "end_location_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Location Id"
+        },
+        "return_time": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Return Time"
+        },
+        "return_travel_minutes": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Return Travel Minutes"
         }
       },
       "required": [
@@ -347,6 +448,25 @@
     },
     "diagnostics": {
       "$ref": "#/$defs/Diagnostics"
+    },
+    "selected_hotel_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Selected Hotel Id"
+    },
+    "hotel_nights": {
+      "default": 0,
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Hotel Nights",
+      "type": "integer"
     }
   },
   "required": [

@@ -14,7 +14,7 @@ def export():
     public = [getattr(contracts, name) for name in (
         'TripRequest', 'DestinationResult', 'PlaceCandidate', 'CostedPlaceCandidate',
         'TimeConstraints', 'PlanningInput', 'Itinerary', 'ValidationResult', 'WorkflowState',
-        'PendingQuestion', 'QuestionOption', 'AnswerHistory', 'DestinationEpisode',
+        'PendingQuestion', 'QuestionOption', 'AnswerHistory', 'DestinationEpisode', 'DestinationConversation',
     )]
     for model in (*public, InteractionQuestion, InteractionAnswer, PlanningHandoff):
         schema = model.model_json_schema()

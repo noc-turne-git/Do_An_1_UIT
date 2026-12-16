@@ -330,6 +330,94 @@
       "title": "Optimization",
       "type": "object"
     },
+    "PlanningHotel": {
+      "additionalProperties": false,
+      "description": "Standalone hotel data; not an Agent B/C output.",
+      "properties": {
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Longitude",
+          "type": "number"
+        },
+        "score": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Score",
+          "type": "integer"
+        },
+        "nightly_cost": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Nightly Cost",
+          "type": "integer"
+        },
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "check_in": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Check In",
+          "type": "string"
+        },
+        "check_out": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Check Out",
+          "type": "string"
+        },
+        "breakfast_included": {
+          "title": "Breakfast Included",
+          "type": "boolean"
+        },
+        "breakfast_start": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Breakfast Start",
+          "type": "string"
+        },
+        "breakfast_end": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Breakfast End",
+          "type": "string"
+        },
+        "breakfast_duration_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Breakfast Duration Minutes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "place_id",
+        "name",
+        "latitude",
+        "longitude",
+        "score",
+        "nightly_cost",
+        "currency",
+        "check_in",
+        "check_out",
+        "breakfast_included",
+        "breakfast_start",
+        "breakfast_end",
+        "breakfast_duration_minutes"
+      ],
+      "title": "PlanningHotel",
+      "type": "object"
+    },
     "PlanningPlace": {
       "additionalProperties": false,
       "properties": {
@@ -440,6 +528,13 @@
           "maximum": 2147483647,
           "minimum": 0,
           "title": "Max Retries",
+          "type": "integer"
+        },
+        "num_workers": {
+          "default": 1,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Num Workers",
           "type": "integer"
         }
       },
@@ -793,6 +888,57 @@
     },
     "solver_config": {
       "$ref": "#/$defs/SolverConfig"
+    },
+    "hotel_candidates": {
+      "items": {
+        "$ref": "#/$defs/PlanningHotel"
+      },
+      "title": "Hotel Candidates",
+      "type": "array"
+    },
+    "hotel_nights": {
+      "default": 0,
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Hotel Nights",
+      "type": "integer"
+    },
+    "travel_cost_per_km": {
+      "default": 0,
+      "maximum": 9223372036854775807,
+      "minimum": 0,
+      "title": "Travel Cost Per Km",
+      "type": "integer"
+    },
+    "hotel_service_minutes": {
+      "default": 15,
+      "exclusiveMinimum": 0,
+      "title": "Hotel Service Minutes",
+      "type": "integer"
+    },
+    "interest_types": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Interest Types",
+      "type": "object"
+    },
+    "target_activities_per_day": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Activities Per Day"
     }
   },
   "required": [

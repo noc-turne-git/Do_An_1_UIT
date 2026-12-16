@@ -1,5 +1,9 @@
 # Models và Constraint Planner
 
+> Planning Engine CP-SAT và validator độc lập đã được triển khai trong `ai/planning/`.
+> Xem [PLANNING_ENGINE.md](PLANNING_ENGINE.md) cho đường chạy mới. Phần mô tả skeleton
+> bên dưới vẫn áp dụng cho các adapter mock của graph; graph chưa tích hợp Engine mới.
+
 > Cập nhật persistence: xem [README.md](../../README.md) và [supabase/README.md](../../backend/supabase/README.md). Nội dung dưới mô tả skeleton trước đồng bộ. Hiện ID là UUID, trip_id tách request_id; state không chứa questions/history/attempts/errors. LangGraph is the sole orchestrator, with optional WorkflowPersistence; see GRAPH_WORKFLOW.md.
 
 Nguồn chính: `docs/architecture/Cấu trúc schema.md`, đối chiếu các quyết định tương thích trong `docs/architecture/Backend_ERD.md`. Mở rộng `shared/contracts.py` hiện có, dùng nguyên Protocol trong `ai/agents/interfaces.py`. Không có schema thay thế, agent thật, Planning Engine, Validator hay endpoint lập lịch trình.
