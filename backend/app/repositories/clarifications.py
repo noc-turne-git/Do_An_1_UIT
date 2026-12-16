@@ -153,7 +153,7 @@ class ClarificationRepository(OwnedRepository):
             self._snapshot(request)
             return answer
 
-    def close_episode(self, request_id, episode_id, *, status):
+    def close_episode(self, request_id, episode_id, *, status, defer_projection=False):
         if status not in {'completed', 'failed'}:
             raise ValueError('Episode closure must be terminal')
         with self.session.begin_nested():
@@ -169,7 +169,7 @@ class ClarificationRepository(OwnedRepository):
             episode.status = status
             self.session.flush()
             self._snapshot(request)
-            if status == 'failed':
+            if status == 'failed' and not defer_projection:
                 request.status = 'failed'
                 if request.graph_snapshot:
                     snapshot = deepcopy(request.graph_snapshot)

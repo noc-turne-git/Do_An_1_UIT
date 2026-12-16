@@ -13,6 +13,9 @@ import {
 
 type Props = {
   day: number
+  totalDays?: number
+  destination?: string
+  date?: string
   stops: Stop[]
   showDistances: boolean
   activeMenu: string | null
@@ -36,6 +39,9 @@ type Props = {
 
 export function ItineraryDay({
   day,
+  totalDays = 4,
+  destination = 'Da Lat, Vietnam',
+  date,
   stops,
   showDistances,
   activeMenu,
@@ -61,11 +67,11 @@ export function ItineraryDay({
 
         <div>
           <h3 className="text-base font-semibold text-neutral-900">
-            Day {day}
+            Day {day}{date ? ` · ${date}` : ''}
           </h3>
 
           <p className="mt-0.5 text-sm text-neutral-500">
-            Da Lat, Vietnam
+            {destination || '\u00a0'}
           </p>
         </div>
       </div>
@@ -99,11 +105,11 @@ export function ItineraryDay({
                 >
                   <div className="flex gap-4 p-4">
                     {/* Image */}
-                    <img
+                    {stop.image ? <img
                       src={imageUrl(stop.image)}
                       alt=""
                       className="h-24 w-24 shrink-0 rounded-xl object-cover sm:h-28 sm:w-36"
-                    />
+                    /> : <div aria-hidden="true" className="h-24 w-24 shrink-0 rounded-xl bg-neutral-100 sm:h-28 sm:w-36" />}
 
                     {/* Content */}
                     <div className="min-w-0 flex-1">
@@ -114,12 +120,16 @@ export function ItineraryDay({
                           </h4>
 
                           <div className="mt-1.5 flex items-center gap-2 text-sm text-neutral-500">
-                            <span>{stop.start}</span>
+                            <span>{stop.start || 'All day'}</span>
                             <span className="text-neutral-300">
                               →
                             </span>
                             <span>{stop.end}</span>
                           </div>
+
+                          {stop.details && (
+                            <p className="mt-1.5 text-sm text-neutral-500">{stop.details}</p>
+                          )}
 
                           {showDistances && stop.distance && (
                             <div className="mt-2 inline-flex rounded-full bg-neutral-50 px-2.5 py-1 text-xs text-neutral-500">
@@ -135,7 +145,7 @@ export function ItineraryDay({
                             isCommentOpen ||
                             commentCount > 0
                               ? 'opacity-100'
-                              : 'opacity-0 group-hover:opacity-100'
+                              : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100'
                           }`}
                         >
                           {/* Comment */}
@@ -243,7 +253,7 @@ export function ItineraryDay({
                                 {/* Move next */}
                                 <button
                                   type="button"
-                                  disabled={day >= 4}
+                                  disabled={day >= totalDays}
                                   onClick={() =>
                                     onMoveStop(
                                       stop.id,
@@ -251,7 +261,7 @@ export function ItineraryDay({
                                     )
                                   }
                                   className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${
-                                    day >= 4
+                                    day >= totalDays
                                       ? 'cursor-not-allowed text-neutral-300'
                                       : 'text-neutral-700 hover:bg-neutral-50'
                                   }`}
@@ -260,7 +270,7 @@ export function ItineraryDay({
                                     size={17}
                                     strokeWidth={1.8}
                                     className={
-                                      day >= 4
+                                      day >= totalDays
                                         ? 'text-neutral-300'
                                         : 'text-neutral-500'
                                     }
@@ -414,7 +424,7 @@ export function ItineraryDay({
             </p>
 
             <p className="text-xs text-neutral-400">
-              Add another stop to Day {day}
+              Add another stop to Day {day}{date ? ` ? ${date}` : ''}
             </p>
           </div>
         </button>

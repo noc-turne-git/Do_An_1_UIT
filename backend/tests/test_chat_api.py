@@ -8,6 +8,7 @@ from app.core.config import Settings
 from app.db.models import AnonymousSessionRecord, MessageRecord, TripRecord, ConversationRecord
 from app.db.session import get_session
 from app.main import create_app
+from app.services.workflow_factory import get_graph_orchestrator
 from shared.contracts import TripRequest
 from ai.orchestration.mock_workflow import fixture
 from ai.orchestration.request_parser import empty_request
@@ -23,6 +24,7 @@ def setup_client(settings=None):
     user = uuid4()
     app.dependency_overrides[get_current_user_id] = lambda: user
     app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_graph_orchestrator] = lambda: MagicMock()
     def fill_defaults():
         for call in session.add.call_args_list:
             row = call.args[0]
@@ -94,7 +96,7 @@ def test_guest_session_owns_persisted_chat_without_a_bearer_token():
 
 def test_prepare_complete_request_creates_trip_workflow_and_artifact_once():
     app, session, user = setup_client()
-    conversation = ConversationRecord(conversation_id=uuid4(), user_id=user)
+    conversation = ConversationRecord(conversation_id=uuid4(), user_id=user, trip_details={})
     trip = TripRecord(trip_id=uuid4(), user_id=user)
     workflow = WorkflowRequestRecord(request_id=uuid4(), trip_id=trip.trip_id)
     session.scalar.side_effect = [conversation, trip, workflow, None, conversation]

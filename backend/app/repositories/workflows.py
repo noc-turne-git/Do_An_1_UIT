@@ -33,8 +33,8 @@ class OwnedRepository:
 
 
 class TripRepository(OwnedRepository):
-    def create(self, *, title: str | None = None, trip_id: UUID | None = None) -> TripRecord:
-        row = TripRecord(trip_id=trip_id or uuid4(), user_id=self.user_id, title=title)
+    def create(self, *, title: str | None = None, trip_id: UUID | None = None, **fields) -> TripRecord:
+        row = TripRecord(trip_id=trip_id or uuid4(), user_id=self.user_id, title=title, **fields)
         self.session.add(row)
         self.session.flush()
         return row
@@ -54,7 +54,7 @@ class RequestRepository(OwnedRepository):
     def get(self, request_id: UUID) -> WorkflowRequestRecord:
         return self.request(request_id)
 
-    def update_projection(self, state) -> WorkflowRequestRecord:
+    def update_projection(self, state, *, terminal_snapshot=None) -> WorkflowRequestRecord:
         row = self.request(state.request_id, lock=True)
         if row.trip_id != state.trip_id:
             raise ApplicationError("planning_input_inconsistent", "Trip and request differ")
@@ -69,5 +69,7 @@ class RequestRepository(OwnedRepository):
         for field in ("status", "current_step", "clarification_round", "max_clarification_rounds",
                        "destination_round", "max_destination_rounds", "retry_count"):
             setattr(row, field, getattr(state, field))
+        if terminal_snapshot is not None:
+            row.graph_snapshot = terminal_snapshot
         self.session.flush()
         return row

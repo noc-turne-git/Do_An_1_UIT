@@ -85,7 +85,17 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return response.json() as Promise<T>
 }
 
+export type ConversationSummary = { conversation_id: string; trip_id: string | null; title: string | null; updated_at: string }
+type ChatDetails = { destination?: string; when?: string; budget?: string; travelers?: number }
+type Conversation = { conversation_id: string; trip_id: string | null; trip_details: ChatDetails }
+
 export const chatApi = {
+  conversation: (id: string) => request<Conversation>('/conversations/' + encodeURIComponent(id)),
+  saveDetails: (changes: ChatDetails, id?: string) => id
+    ? request<Conversation>('/conversations/' + encodeURIComponent(id) + '/trip-details', changes)
+    : request<Conversation>('/conversations', { trip_details: changes }),
+  list: () => request<ConversationSummary[]>('/conversations'),
+  create: (tripId: string, title: string) => request('/conversations', { trip_id: tripId, title }),
   send: (content: string, conversationId?: string, context?: ChatTurnContext) => request<ChatTurn>('/messages', {
     content,
     conversation_id: conversationId,

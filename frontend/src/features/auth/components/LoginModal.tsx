@@ -5,7 +5,9 @@ import { useAuthStore } from '../store/useAuthStore'
 import { useNavigate } from 'react-router-dom'
 import { ForgotPasswordModal } from './ForgotPasswordModal'
 
-export function LoginModal({ onClose, passwordUpdated = false }: { onClose: () => void; passwordUpdated?: boolean }) {
+export function LoginModal({ onClose, passwordUpdated = false, returnTo }: {
+  onClose: () => void; passwordUpdated?: boolean; returnTo?: string
+}) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [forgotOpen, setForgotOpen] = useState(false)
@@ -39,7 +41,7 @@ export function LoginModal({ onClose, passwordUpdated = false }: { onClose: () =
     setBusy(true)
     setNotice('')
     try {
-      await useAuthStore.getState().loginWithGoogle()
+      await useAuthStore.getState().loginWithGoogle(returnTo)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not sign in with Google. Please try again.')
       setBusy(false)
@@ -77,7 +79,7 @@ export function LoginModal({ onClose, passwordUpdated = false }: { onClose: () =
           try {
             await useAuthStore.getState().login(email, password)
             onClose()
-            navigate('/home', { replace: true })
+            navigate(returnTo ?? '/home', { replace: true })
           } catch (error) {
             setNotice(error instanceof Error ? error.message : 'Could not log in. Please try again.')
           } finally { setBusy(false) }

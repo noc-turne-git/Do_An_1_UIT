@@ -5,10 +5,10 @@ import './WhoModal.css'
 
 export type Travelers = { adults: number; children: number; infants: number; pets: number }
 const rows = [
-  { key: 'adults', label: 'Adults', description: 'Ages 13 or above', min: 1 },
-  { key: 'children', label: 'Children', description: 'Ages 2–12', min: 0 },
-  { key: 'infants', label: 'Infants', description: 'Under 2', min: 0 },
-  { key: 'pets', label: 'Pets', description: 'Bringing a service animal?', min: 0 },
+  { key: 'adults', label: 'Người lớn', description: 'Từ 13 tuổi trở lên', min: 1 },
+  { key: 'children', label: 'Trẻ em', description: 'Từ 2 đến 12 tuổi', min: 0 },
+  { key: 'infants', label: 'Em bé', description: 'Dưới 2 tuổi', min: 0 },
+  { key: 'pets', label: 'Thú cưng', description: 'Bạn có mang theo động vật hỗ trợ?', min: 0 },
 ] as const
 
 export function WhoModal({ value, onSave, onClose }: { value: Travelers; onSave: (value: Travelers) => void; onClose: () => void }) {
@@ -29,21 +29,21 @@ export function WhoModal({ value, onSave, onClose }: { value: Travelers; onSave:
       if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose()
     }}>
       <header>
-        <button type="button" className="who-close" aria-label="Close Who" onClick={onClose}><X size={20} /></button>
-        <h2 id="who-title">Who</h2>
-        <p aria-live="polite">{total} {total === 1 ? 'traveler' : 'travelers'}</p>
+        <button type="button" className="who-close" aria-label="Đóng chọn người đi cùng" onClick={onClose}><X size={20} /></button>
+        <h2 id="who-title">Người đi cùng</h2>
+        <p aria-live="polite">{total} {'người'}</p>
       </header>
       <div className="who-body">
         {rows.map(({ key, label, description, min }) => <div className="who-row" key={key}>
           <div className="who-label"><strong>{label}</strong><span>{description}</span></div>
           <div className="who-counter" role="group" aria-label={label}>
-            <button type="button" aria-label={`Remove ${label.toLowerCase()}`} disabled={draft[key] <= min} onClick={() => setDraft((current) => ({ ...current, [key]: Math.max(min, current[key] - 1) }))}><Minus size={20} /></button>
-            <output aria-live="polite" aria-label={`${label} count`}>{draft[key]}</output>
-            <button type="button" aria-label={`Add ${label.toLowerCase()}`} disabled={draft[key] >= 99} onClick={() => setDraft((current) => ({ ...current, [key]: Math.min(99, current[key] + 1) }))}><Plus size={20} /></button>
+            <button type="button" aria-label={`Giảm số ${label.toLowerCase()}`} disabled={draft[key] <= min} onClick={() => setDraft((current) => ({ ...current, [key]: Math.max(min, current[key] - 1) }))}><Minus size={20} /></button>
+            <output aria-live="polite" aria-label={`Số ${label.toLowerCase()}`}>{draft[key]}</output>
+            <button type="button" aria-label={`Tăng số ${label.toLowerCase()}`} disabled={draft[key] >= 99} onClick={() => setDraft((current) => ({ ...current, [key]: Math.min(99, current[key] + 1) }))}><Plus size={20} /></button>
           </div>
         </div>)}
       </div>
-      <footer><button type="button" className="who-update" onClick={() => onSave(draft)}>Update</button></footer>
+      <footer><button type="button" className="who-update" onClick={() => onSave(draft)}>Cập nhật</button></footer>
     </dialog>, document.body,
   )
 }

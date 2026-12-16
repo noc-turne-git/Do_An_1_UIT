@@ -1,6 +1,7 @@
-"""Shared contracts from docs/Cáº¥u trÃºc schema.md; ambiguities: docs/Backend_ERD.md.
+"""Shared data contracts; system overview: docs/architecture/Architecture.md.
 
-These models validate data shape, not the 14 business rules of the future Validator.
+Storage is documented in docs/architecture/Database.md. These models validate
+shape and invariants; itinerary business checks live in ai/planning/validator.py.
 """
 from copy import deepcopy
 from datetime import date

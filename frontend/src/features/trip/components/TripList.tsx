@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Filter, Plus, Search, X } from 'lucide-react'
 
 import { useCreateTrip, useTrips } from '../hooks/useTrips'
+import { matchesTripStatus } from '../services/tripStatus'
 import { TripCard } from './TripCard'
 import { NewTripModal, type NewTripInput } from './NewTripModal'
 
@@ -39,10 +40,7 @@ export function TripList() {
       ?.toLowerCase()
       .includes(search.toLowerCase())
 
-    // Status filtering can be connected to your actual trip date field later.
-    // Currently, all trips are shown for "all".
-    const matchesStatus =
-      statusFilter === 'all' ? true : true
+    const matchesStatus = matchesTripStatus(trip, statusFilter)
 
     return matchesSearch && matchesStatus
   })
@@ -438,12 +436,13 @@ export function TripList() {
           "
         >
           <h2 className="text-lg font-bold text-neutral-900">
-            {search ? 'No trips found' : 'No trips yet'}
+            {hasActiveFilter ? 'No trips found' : 'No trips yet'}
           </h2>
 
           <p className="mt-1 text-sm text-neutral-500">
             {search
               ? `No trips match "${search}".`
+              : statusFilter !== 'all' ? 'No trips match this filter.'
               : 'Create your first trip and start planning.'}
           </p>
 

@@ -52,7 +52,7 @@ export function OnboardingModal({ onClose }: { onClose: () => void }) {
       && (!foodPreferences.dietaryRestrictions.includes('Other') || Boolean(foodPreferences.dietaryOther.trim()))))
     && (step !== 'wrapping' || (wrappingUp.activities.length > 0
       && (!wrappingUp.activities.includes('Other') || Boolean(wrappingUp.other.trim()))))
-  const stepLabel = { basics: 'The basics', personality: 'Personality', trip: 'Your next trip', places: 'Favorite places you’ve been', style: 'Travel style', accommodation: 'Accommodation', food: 'Food preferences', wrapping: 'Wrapping up' }[step]
+  const stepLabel = { basics: 'Thông tin cơ bản', personality: 'Phong cách trò chuyện', trip: 'Chuyến đi tiếp theo', places: 'Những nơi đã đến và yêu thích', style: 'Phong cách du lịch', accommodation: 'Chỗ ở', food: 'Sở thích ăn uống', wrapping: 'Thông tin thêm' }[step]
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -72,14 +72,14 @@ export function OnboardingModal({ onClose }: { onClose: () => void }) {
 
   if (allSet) return (
     <dialog ref={dialogRef} className="onboarding-modal" aria-labelledby="onboarding-title" onCancel={finishOnboarding}>
-      <button type="button" className="onboarding-close" aria-label="Close onboarding" onClick={finishOnboarding}><X size={22} /></button>
+      <button type="button" className="onboarding-close" aria-label="Đóng thiết lập sở thích" onClick={finishOnboarding}><X size={22} /></button>
       <div className="onboarding-layout onboarding-complete">
         <div className="onboarding-complete-content">
           <div className="onboarding-logo" aria-hidden="true"><Sparkles size={30} fill="currentColor" /></div>
           <div className="onboarding-complete-message">
-            <h1 id="onboarding-title">You’re all set.</h1>
-            <p>I’ll use what you’ve shared to make future recommendations more personal, and I’ll keep learning as you use Travelio.<br />Let’s get started!</p>
-            <button type="button" autoFocus onClick={finishOnboarding}>Let’s go</button>
+            <h1 id="onboarding-title">Đã lưu thông tin của bạn.</h1>
+            <p>Thông tin bạn chia sẻ đã được lưu vào hồ sơ của bạn.<br />Cùng khám phá Travelio!</p>
+            <button type="button" autoFocus onClick={finishOnboarding}>Bắt đầu</button>
           </div>
         </div>
         <div className="onboarding-art onboarding-art-pool" aria-hidden="true">
@@ -91,7 +91,7 @@ export function OnboardingModal({ onClose }: { onClose: () => void }) {
 
   return (
     <dialog ref={dialogRef} className="onboarding-modal" aria-labelledby="onboarding-title" onCancel={(event) => { if (saving) event.preventDefault(); else onClose() }}>
-      <button type="button" className="onboarding-close" aria-label="Close onboarding" disabled={saving} onClick={onClose}><X size={22} /></button>
+      <button type="button" className="onboarding-close" aria-label="Đóng thiết lập sở thích" disabled={saving} onClick={onClose}><X size={22} /></button>
       <div className={`onboarding-layout ${step === 'personality' ? 'onboarding-personality' : step === 'trip' || step === 'places' || step === 'style' || step === 'accommodation' || step === 'food' || step === 'wrapping' ? 'onboarding-next-trip' : ''}`}>
         <form className="onboarding-form" aria-busy={saving} onChange={() => setNotice('')} onSubmit={async (event) => {
           event.preventDefault()
@@ -133,28 +133,28 @@ export function OnboardingModal({ onClose }: { onClose: () => void }) {
               dialogRef.current?.scrollTo(0, 0)
             }
           } catch (error) {
-            setNotice(error instanceof Error ? error.message : 'Your details could not be saved. Please try again.')
+            setNotice(error instanceof Error ? error.message : 'Không thể lưu thông tin. Vui lòng thử lại.')
           } finally { setSaving(false) }
         }}>
           {step === 'wrapping' ? <WrappingUpStep value={wrappingUp} onChange={(value) => { setWrappingUp(value); setNotice('') }} /> : step === 'food' ? <FoodPreferencesStep value={foodPreferences} onChange={(value) => { setFoodPreferences(value); setNotice('') }} /> : step === 'accommodation' ? <AccommodationStep value={accommodation} onChange={(value) => { setAccommodation(value); setNotice('') }} /> : step === 'style' ? <TravelStyleStep value={travelStyle} onChange={(value) => { setTravelStyle(value); setNotice('') }} /> : step === 'places' ? <PlacesStep value={places} onChange={(value) => { setPlaces(value); setNotice('') }} /> : step === 'trip' ? <NextTripStep value={nextTrip} onChange={(value) => { setNextTrip(value); setNotice('') }} /> : step === 'personality' ? <PersonalityStep value={personality} onChange={setPersonality} /> : <div className="onboarding-content">
             <div className="onboarding-logo" aria-hidden="true"><Sparkles size={30} fill="currentColor" /></div>
-            <h1 id="onboarding-title">Hi, I’m your travel assistant.</h1>
-            <p className="onboarding-intro">I’d love to learn how you like to travel. I’ll remember what matters to you and build on it over time, so every recommendation, plan, and trip feels more like you. First, the basics.</p>
+            <h1 id="onboarding-title">Xin chào, mình là trợ lý du lịch của bạn.</h1>
+            <p className="onboarding-intro">Hãy chia sẻ sở thích du lịch để Travelio lưu vào hồ sơ của bạn. Trước tiên, hãy điền thông tin cơ bản.</p>
             <fieldset>
-              <legend>What’s your name?</legend>
+              <legend>Bạn tên là gì?</legend>
               <div className="onboarding-name-fields">
-                <label><span className="sr-only">First name</span><input autoFocus name="givenName" autoComplete="given-name" placeholder="First name" required value={firstName} onChange={(event) => setFirstName(event.target.value)} /></label>
-                <label><span className="sr-only">Last name</span><input name="familyName" autoComplete="family-name" placeholder="Last name" required value={lastName} onChange={(event) => setLastName(event.target.value)} /></label>
+                <label><span className="sr-only">Tên</span><input autoFocus name="givenName" autoComplete="given-name" placeholder="Tên" required value={firstName} onChange={(event) => setFirstName(event.target.value)} /></label>
+                <label><span className="sr-only">Họ</span><input name="familyName" autoComplete="family-name" placeholder="Họ" required value={lastName} onChange={(event) => setLastName(event.target.value)} /></label>
               </div>
             </fieldset>
-            <label className="onboarding-city">Where do you live?<input name="city" autoComplete="address-level2" placeholder="City" required value={city} onChange={(event) => setCity(event.target.value)} /></label>
+            <label className="onboarding-city">Bạn đang sống ở đâu?<input name="city" autoComplete="address-level2" placeholder="Thành phố" required value={city} onChange={(event) => setCity(event.target.value)} /></label>
           </div>}
           <footer className="onboarding-footer">
-            <div className="onboarding-progress" aria-label={`Onboarding: ${stepLabel}`}><span style={{ width: step === 'basics' ? '10%' : step === 'personality' ? '20%' : step === 'trip' ? '30%' : step === 'places' ? '40%' : step === 'style' ? '60%' : step === 'accommodation' ? '70%' : step === 'food' ? '80%' : '90%' }} /></div>
+            <div className="onboarding-progress" aria-label={`Thiết lập sở thích – ${stepLabel}`}><span style={{ width: step === 'basics' ? '10%' : step === 'personality' ? '20%' : step === 'trip' ? '30%' : step === 'places' ? '40%' : step === 'style' ? '60%' : step === 'accommodation' ? '70%' : step === 'food' ? '80%' : '90%' }} /></div>
             {notice && <p role="status" className="onboarding-notice">{notice}</p>}
             <div className="onboarding-actions">
-              {step !== 'basics' ? <div className="onboarding-step-label"><button type="button" disabled={saving} className="onboarding-back" aria-label="Back to previous step" onClick={() => { setStep(step === 'wrapping' ? 'food' : step === 'food' ? 'accommodation' : step === 'accommodation' ? 'style' : step === 'style' ? 'places' : step === 'places' ? 'trip' : step === 'trip' ? 'personality' : 'basics'); setNotice(''); dialogRef.current?.scrollTo(0, 0) }}><ChevronLeft size={22} /></button><span>{stepLabel}</span></div> : <span>The basics</span>}
-              <button type="submit" disabled={!canContinue || saving}>{saving ? 'Saving...' : step === 'wrapping' ? 'Save' : 'Next'}</button>
+              {step !== 'basics' ? <div className="onboarding-step-label"><button type="button" disabled={saving} className="onboarding-back" aria-label="Quay lại bước trước" onClick={() => { setStep(step === 'wrapping' ? 'food' : step === 'food' ? 'accommodation' : step === 'accommodation' ? 'style' : step === 'style' ? 'places' : step === 'places' ? 'trip' : step === 'trip' ? 'personality' : 'basics'); setNotice(''); dialogRef.current?.scrollTo(0, 0) }}><ChevronLeft size={22} /></button><span>{stepLabel}</span></div> : <span>Thông tin cơ bản</span>}
+              <button type="submit" disabled={!canContinue || saving}>{saving ? 'Đang lưu…' : step === 'wrapping' ? 'Lưu' : 'Tiếp theo'}</button>
             </div>
           </footer>
         </form>

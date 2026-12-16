@@ -1,3 +1,4 @@
+import { preferenceLabel } from './preferenceLabels'
 import { useEffect, useRef } from 'react'
 import { Banknote, BedDouble, Building, ConciergeBell, Landmark, Leaf, Search, Sparkles, Star, Tent } from 'lucide-react'
 
@@ -35,26 +36,26 @@ export function AccommodationStep({ value, onChange }: { value: AccommodationPre
 
   return <div className="personality-content next-trip-content accommodation-content">
     <div className="onboarding-logo" aria-hidden="true"><Sparkles size={30} fill="currentColor" /></div>
-    <h1 id="onboarding-title" tabIndex={-1} ref={headingRef}>Let’s go a little deeper on how you stay.</h1>
+    <h1 id="onboarding-title" tabIndex={-1} ref={headingRef}>Tìm hiểu thêm về chỗ ở bạn yêu thích.</h1>
     <fieldset className="travel-style-group">
-      <legend>What’s your usual accommodation style?</legend>
+      <legend>Bạn thường chọn loại chỗ ở nào?</legend>
       <div className="travel-style-options accommodation-style-options">
         {styles.map(({ label, icon: Icon }) => <label className="travel-style-option" key={label}>
           <input type="checkbox" checked={value.styles.includes(label)} onChange={() => toggle('styles', label)} />
-          <span>{Icon && <Icon size={17} aria-hidden="true" />}{label}</span>
+          <span>{Icon && <Icon size={17} aria-hidden="true" />}{preferenceLabel(label)}</span>
         </label>)}
       </div>
-      {value.styles.includes('Other') && <input className="travel-style-other" aria-label="Other accommodation style" placeholder="Tell us more" maxLength={500} value={value.styleOther} onChange={(event) => onChange({ ...value, styleOther: event.target.value })} />}
+      {value.styles.includes('Other') && <input className="travel-style-other" aria-label="Loại chỗ ở khác" placeholder="Chia sẻ thêm" maxLength={500} value={value.styleOther} onChange={(event) => onChange({ ...value, styleOther: event.target.value })} />}
     </fieldset>
     <fieldset className="travel-style-group">
-      <legend>Are you a member of any loyalty programs?</legend>
+      <legend>Bạn tham gia chương trình khách hàng thân thiết nào?</legend>
       <div className="travel-style-options accommodation-loyalty-options">
         {programs.map((program) => <label className="travel-style-option" key={program}>
           <input type="checkbox" checked={value.loyaltyPrograms.includes(program)} onChange={() => toggle('loyaltyPrograms', program)} />
-          <span>{program}</span>
+          <span>{preferenceLabel(program)}</span>
         </label>)}
       </div>
-      {value.loyaltyPrograms.includes('Other') && <input className="travel-style-other" aria-label="Other loyalty programs" placeholder="Tell us more" maxLength={500} value={value.loyaltyOther} onChange={(event) => onChange({ ...value, loyaltyOther: event.target.value })} />}
+      {value.loyaltyPrograms.includes('Other') && <input className="travel-style-other" aria-label="Chương trình khách hàng thân thiết khác" placeholder="Chia sẻ thêm" maxLength={500} value={value.loyaltyOther} onChange={(event) => onChange({ ...value, loyaltyOther: event.target.value })} />}
     </fieldset>
   </div>
 }

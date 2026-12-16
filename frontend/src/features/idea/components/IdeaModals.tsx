@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { getImageUrl } from './ideaData'
 import type { Idea } from './ideaTypes'
 import { Upload, X } from 'lucide-react'
 
@@ -15,6 +14,7 @@ export function Modal({ children, onClose }: { children: React.ReactNode; onClos
 }
 
 type IdeaFormProps = {
+  saving: boolean
   mode: 'add' | 'edit'
   name: string
   type: string
@@ -30,7 +30,7 @@ type IdeaFormProps = {
   onClose: () => void
 }
 
-export function IdeaForm({ mode, name, type, price, currency, image, onNameChange, onTypeChange, onPriceChange, onCurrencyChange, onImageChange, onSave, onClose }: IdeaFormProps) {
+export function IdeaForm({ saving, mode, name, type, price, currency, image, onNameChange, onTypeChange, onPriceChange, onCurrencyChange, onImageChange, onSave, onClose }: IdeaFormProps) {
   const [imageError, setImageError] = useState('')
   const [uploading, setUploading] = useState(false)
   const isEdit = mode === 'edit'
@@ -38,7 +38,10 @@ export function IdeaForm({ mode, name, type, price, currency, image, onNameChang
 
   function uploadImage(file?: File) {
     if (!file) return
-    if (!file.type.startsWith('image/')) { setImageError('Please select an image.'); return }
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 256 * 1024) {
+      setImageError('Choose a PNG, JPEG or WebP photo up to 256 KB.')
+      return
+    }
     setImageError('')
     setUploading(true)
     const reader = new FileReader()
@@ -62,7 +65,7 @@ export function IdeaForm({ mode, name, type, price, currency, image, onNameChang
         </label>
         <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
           <label className="block text-sm font-medium">Price
-            <input type="number" min="0" step="any" value={price} onChange={(event) => onPriceChange(event.target.value)} placeholder="0" className={fieldClass} />
+            <input type="number" min="0" step="1" value={price} onChange={(event) => onPriceChange(event.target.value)} placeholder="0" className={fieldClass} />
           </label>
           <label className="block text-sm font-medium">Currency
             <select value={currency} onChange={(event) => onCurrencyChange(event.target.value)} className={fieldClass}>
@@ -72,17 +75,21 @@ export function IdeaForm({ mode, name, type, price, currency, image, onNameChang
         </div>
         <div>
           <p className="text-sm font-medium">Photo</p>
-          {image && <div className="relative mt-2"><img src={getImageUrl(image)} alt="Idea preview" className="h-40 w-full rounded-xl object-cover" /><button type="button" aria-label="Remove photo" onClick={() => onImageChange('')} className="absolute right-2 top-2 rounded-full bg-white p-2 shadow"><X size={16} /></button></div>}
+          {image && <div className="relative mt-2"><img src={image} alt="Idea preview" className="h-40 w-full rounded-xl object-cover" /><button type="button" aria-label="Remove photo" onClick={() => onImageChange('')} className="absolute right-2 top-2 rounded-full bg-white p-2 shadow"><X size={16} /></button></div>}
           <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-neutral-300 px-4 py-5 text-sm text-neutral-600 hover:bg-neutral-50">
             <Upload size={20} />{uploading ? 'Loading photo...' : image ? 'Replace photo' : 'Upload photo'}
             <input type="file" accept="image/*" disabled={uploading} onChange={(event) => { uploadImage(event.target.files?.[0]); event.target.value = '' }} className="sr-only" />
           </label>
           {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
+          <label className="block text-sm font-medium">Photo URL
+            <input type="url" value={image.startsWith('data:') ? '' : image} onChange={(event) => onImageChange(event.target.value)}
+              placeholder="https://" className={fieldClass}/>
+          </label>
         </div>
       </div>
       <footer className="flex shrink-0 justify-end gap-3 border-t border-neutral-200 px-6 py-4">
         <button type="button" onClick={onClose} className="rounded-full border border-neutral-200 px-5 py-2.5 text-sm font-medium">Cancel</button>
-        <button type="button" onClick={onSave} disabled={!name.trim() || uploading || (price !== '' && (!Number.isFinite(Number(price)) || Number(price) < 0))} className="rounded-full bg-black px-7 py-2.5 font-semibold text-white disabled:opacity-40">{isEdit ? 'Update' : 'Add idea'}</button>
+        <button type="button" onClick={onSave} disabled={saving || uploading || !name.trim() || (image !== '' && !image.startsWith('data:image/') && !/^https?:\/\/\S+$/i.test(image.trim())) || (price !== '' && (!Number.isSafeInteger(Number(price)) || Number(price) < 0))} className="rounded-full bg-black px-7 py-2.5 font-semibold text-white disabled:opacity-40">{isEdit ? 'Update' : 'Add idea'}</button>
       </footer>
     </section>
   )
@@ -94,10 +101,10 @@ export function DetailsModal({ idea, onClose, onAddToItinerary }: { idea: Idea; 
         <h3 className="text-xl font-semibold">Idea details</h3>
         <button aria-label="Close" onClick={onClose}><X size={20} /></button>
       </div>
-      <img src={getImageUrl(idea.image)} alt="" className="h-48 w-full rounded-xl object-cover" />
+      {idea.image && <img src={idea.image} alt="" className="h-48 w-full rounded-xl object-cover" />}
       <h4 className="font-semibold">{idea.name}</h4>
-      <p className="text-sm text-neutral-500">{idea.type}</p>
-      {idea.price !== undefined && <p className="text-sm font-medium">{idea.price.toLocaleString()} {idea.currency ?? 'VND'}</p>}
+      <p className="text-sm text-neutral-500">{idea.category}</p>
+      {idea.price != null && <p className="text-sm font-medium">{idea.price.toLocaleString()} {idea.currency ?? 'VND'}</p>}
       <button onClick={onAddToItinerary} className="w-full rounded-full bg-neutral-950 py-3 text-sm font-semibold text-white">Add to itinerary</button>
     </section>
   )
@@ -109,11 +116,15 @@ type ItineraryModalProps = {
   allDay: boolean
   onDayChange: (day: string) => void
   onAllDayChange: (value: boolean) => void
-  onConfirm: () => void
+  duration?: number
+  saving: boolean
+  onConfirm: (start: string, end: string) => void
   onClose: () => void
 }
 
-export function ItineraryModal({ idea, day, allDay, onDayChange, onAllDayChange, onConfirm, onClose }: ItineraryModalProps) {
+export function ItineraryModal({ idea, duration, saving, day, allDay, onDayChange, onAllDayChange, onConfirm, onClose }: ItineraryModalProps) {
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
   return (
     <section role="dialog" aria-modal="true" aria-labelledby="itinerary-title" className="w-[32rem] max-w-[calc(100vw-2rem)] shrink-0 rounded-[22px] bg-white shadow-2xl">
       <div className="relative border-b border-neutral-100 px-8 py-7 text-center">
@@ -126,7 +137,7 @@ export function ItineraryModal({ idea, day, allDay, onDayChange, onAllDayChange,
         <label className="block text-center font-semibold">
           Which day?
           <select value={day} onChange={(event) => onDayChange(event.target.value)} className="mt-3 w-full rounded-full border border-neutral-300 bg-white px-4 py-3 text-left font-normal">
-            <option>Day 1</option><option>Day 2</option><option>Day 3</option><option>Day 4</option>
+            {Array.from({ length: Math.min(duration ?? 366, 366) }, (_, i) => <option key={i}>Day {i + 1}</option>)}
           </select>
         </label>
 
@@ -137,14 +148,15 @@ export function ItineraryModal({ idea, day, allDay, onDayChange, onAllDayChange,
           </div>
           {!allDay && (
             <div className="flex min-h-12 flex-wrap items-center justify-center gap-3">
-              <label className="flex items-center gap-2">Start<input type="time" defaultValue="10:00" className="rounded-full border px-3 py-2" /></label>
-              <label className="flex items-center gap-2">End<input type="time" defaultValue="15:00" className="rounded-full border px-3 py-2" /></label>
+              <label className="flex items-center gap-2">Start<input type="time" value={start} onChange={(event) => setStart(event.target.value)} className="rounded-full border px-3 py-2" /></label>
+              <label className="flex items-center gap-2">End<input type="time" value={end} onChange={(event) => setEnd(event.target.value)} className="rounded-full border px-3 py-2" /></label>
             </div>
           )}
           {allDay && <div className="min-h-12" aria-hidden="true" />}
         </div>
 
-        <button onClick={onConfirm} className="w-full rounded-full bg-black py-3.5 font-semibold text-white">Update</button>
+        {!allDay && start && end && end <= start && <p role="alert">End time must be later than start time.</p>}
+        <button disabled={saving || (!allDay && (!start || !end || end <= start))} onClick={() => onConfirm(start, end)} className="w-full rounded-full bg-black py-3.5 font-semibold text-white">Update</button>
       </div>
     </section>
   )

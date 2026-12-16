@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { actionClass, closeClass, type Party } from './tripFieldModalTypes'
 
 type Props = {
@@ -25,15 +25,6 @@ export function TripTravelerFields({
     infants: 0,
     pets: 0,
   })
-
-  useEffect(() => {
-    setParty({
-      adults: Math.max(1, travelerCount),
-      children: 0,
-      infants: 0,
-      pets: 0,
-    })
-  }, [travelerCount])
 
   const totalTravelers = party.adults + party.children
 

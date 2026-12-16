@@ -1,4 +1,4 @@
-﻿# Chat → Conversation → TripRequest → Trip
+# Chat → Conversation → TripRequest → Trip
 
 ## Lifecycle
 
@@ -16,22 +16,33 @@ before parser execution. Closed, superseded, cross-episode and terminal answers 
 serialize turns. The parser sees the last 12 messages, previous_request, active question
 snapshot, workflow context and the current date in Asia/Ho_Chi_Minh.
 
+Chat form values belong to the conversation. POST /conversations accepts
+`trip_details` on creation. POST /conversations/{id}/trip-details merges
+destination, when, budget and travelers under the conversation lock.
+GET /conversations/{id} restores these fields for the owner or guest session.
+The next turn includes the form as parser context, separate from saved messages.
+Saving the form leaves shared trip metadata and the current graph revision intact.
+
 ## API contract
 
-All routes require `Authorization: Bearer <Supabase access token>`. Ownership comes
-from verified authentication, never from request bodies. Unknown/foreign IDs return 404.
+Use `Authorization: Bearer <Supabase access token>` or a guest ID issued by POST
+`/api/v1/chat/anonymous-sessions` in `X-Anonymous-Session-ID`. Guest sessions
+cannot own trips or link to them. Unknown/foreign IDs return 404.
 
-- POST `/api/v1/chat/conversations`: no body; creates an empty conversation (201).
+- POST `/api/v1/chat/conversations` creates an empty conversation (201) with optional title and trip_id.
+- GET `/api/v1/chat/conversations` lists conversations and accepts trip_id, limit and offset.
+- PATCH or DELETE `/api/v1/chat/conversations/{id}` changes the title or deletes a chat.
 - POST `/api/v1/chat/messages`: `{ "input_id": "<uuid>", "content": "Đi Đà Lạt",
   "conversation_id": null, "workflow_id": null, "episode_id": null,
   "question_id": null, "expected_revision": null, "expected_transitions": null }`.
   Omitting conversation_id creates one atomically with the first message (201).
   Response: `{ message_id, conversation_id, role, content, created_at, assistant,
-  parser_status, missing_fields, error_code, input_id, revision, workflow_id,
+  trip_id, parser_status, missing_fields, error_code, input_id, revision, workflow_id,
   episode_id, workflow_status, questions, clarification_round, destination_round,
   remaining_destination_rounds, selection_policy, transitions }`. The full issued
   question/options snapshot and selection authority are returned for the UI. A response
-  can have `remaining_destination_rounds=0` while its second question remains open.
+  can have `remaining_destination_rounds=0` while a question remains open.
+  The information cap does not revoke the user's ability to choose, refine or delegate.
   `input_id` is an idempotency identity: an identical committed retry returns the stored
   response, while reuse with different content returns 409.
   Only user messages can be submitted. Text is trimmed, nonblank, max 10,000 characters.
@@ -40,7 +51,7 @@ from verified authentication, never from request bodies. Unknown/foreign IDs ret
 - GET `/api/v1/chat/conversations/{id}`: `{ conversation_id, trip_id, request_id,
   active_episode_id, revision, trip_request }`.
 - GET `/api/v1/chat/conversations/{id}/workflows`: returns current and historical
-  workflow identities, active episode identities and statuses for the conversation trip.
+  workflow identities, active episode identities and statuses for this chat.
 - POST `/api/v1/chat/conversations/{id}/prepare-trip`:
   `{ "trip_request": <complete TripRequest object> }`.
   This is a structured handoff/testing endpoint, not an LLM call. Pydantic checks
@@ -56,44 +67,18 @@ Required values: destination.selection_mode; city for explicit destinations;
 start_date/end_date; adults/children with at least one traveler; interests, pace,
 transport_modes; budget amount/scope. Empty preference lists may represent no
 preference; an explicit zero budget is allowed. Other constraints use TripRequest.
-Preparation saves the accepted input but does not run the mock planning workflow.
-A future LLM integration can invoke the existing orchestrator using request_id,
-trip_id and the stored trip_request once real planning components are ready.
+Preparation saves the accepted input. Continue with the next chat turn or the
+[structured workflow endpoints](WORKSPACE.md).
 
-## Database upgrade
+## Dữ liệu và kiểm thử
 
-Use the [canonical Alembic branch](../../README.md#migration-database) to provision or upgrade the database.
+Conversation có thể chưa gắn trip; nhiều conversation có thể cùng gắn một trip.
+Tin nhắn mới ghi conversation_id. Preparation tái sử dụng trip đã liên kết và
+từ chối thay workflow bằng payload khác. Bảng, ownership và snapshot xem
+[Database.md](../architecture/Database.md).
 
-The migration preserves all trips and messages, creates a Conversation per existing
-Trip, and backfills messages.conversation_id. Legacy messages.trip_id remains
-nullable for compatibility; all new chat writes use conversation_id. Conversation
-ownership has RLS; authenticated clients can read their conversations/messages,
-while writes go through the backend. service_role retains CRUD grants. No existing
-message content or trip is deleted. Old Conversations already linked to legacy
-Trips are kept as-is; prepare-trip rejects relinking them.
-
-## Run and verify
-
-Configure backend DATABASE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and frontend
-Supabase settings. Run backend on port 8000 and `npm run dev` at the root. Vite proxies
-/api to backend. For separate production origins set VITE_API_BASE_URL and backend CORS.
-
-1. Sign in and send several messages on Chats home. Observe conversation_id in URL.
-2. Check conversations/messages in DB: same conversation, no new Trip.
-3. Reload the URL: history must be restored; another account must receive 404.
-4. Submit an incomplete TripRequest to prepare-trip: no Trip should be inserted.
-5. Submit a complete, actually validated TripRequest: inspect returned trip_id and
-   request_id, and the trip_request artifact. Repeating the same submission must not
-   create another Trip. Test data shape is available in shared/samples/trip_request.json.
-
-Backend tests:
-`.venv/Scripts/python.exe -m pytest tests/test_chat_api.py tests/test_file_logging.py tests/test_persistence.py -q`
-Frontend: `npm --prefix frontend run build`.
-Real PostgreSQL integration: set TEST_DATABASE_URL to an EMPTY disposable LOCAL DB
-whose name contains test, then run `pytest tests/test_database.py -q`. The existing
-integration harness refuses nonempty/nonlocal databases and never falls back to .env.
-Parser tests use scripted LLM outputs, not live model calls. Run all backend tests
-with `backend/.venv/Scripts/python.exe -m pytest backend/tests -q` from repository root.
+Cấu hình và khởi động theo [README](../../README.md). Cách test, kiểm tra history,
+idempotency và quyền tài khoản nằm ở [testing.md](../testing.md).
 
 ## Logs and limitations
 
@@ -127,8 +112,8 @@ the receipt prevents a duplicate committed turn, workflow or episode.
 Set backend/.env LLM_PROVIDER=openai, OPENAI_MODEL and OPENAI_API_KEY (or
 LLM_MODEL/LLM_API_KEY); OPENAI_BASE_URL optionally selects a compatible provider.
 Chat does not depend on AGENT_RUNTIME_ENABLED. Mock mode without scripted responses
-returns a safe error reply, not a fabricated request. The lifecycle migration adds the
-conversation association, revision and durable `conversation_turns` receipt table.
+returns a safe error reply, not a fabricated request. Conversation association, revision and the durable `conversation_turns`
+receipt table support restart and committed-turn retries.
 
 The LLM returns a Vietnamese summary, field changes and grouped follow-up questions.
 The server merges changed fields only, validates TripRequest and filters questions
@@ -136,11 +121,13 @@ against actual missing information. At most three question groups appear per tur
 Invalid JSON, inconsistent dates and invalid schema values keep the previous draft
 and produce an error reply; provider exception text is never exposed.
 
-meta.field_decisions stores SPECIFIED, UNKNOWN, FLEXIBLE, AI_DECIDE, NO_PREFERENCE
-and DEFERRED per path. UNKNOWN offers suggestions/asks permission rather than
-delegating. FLEXIBLE/AI_DECIDE/NO_PREFERENCE preserve null without repeatedly asking
-delegable constraints; DEFERRED stays missing but is not routinely asked again.
-Adults/children counts cannot be delegated and must total at least one.
+meta.field_decisions uses UNASKED/SPECIFIED/DECLINED for TripRequest collection
+fields. Legacy UNKNOWN/FLEXIBLE/AI_DECIDE/NO_PREFERENCE/DEFERRED decisions are
+normalized for collection; destination keeps its separate intent/authority rules.
+DECLINED closes a collection question without inventing a value. Defaults apply
+only through the configured policy; no destination delegation is inferred from a
+declined preference. Adults/children must total at least one for planning.
+See [CLARIFICATION_POLICY.md](../ai/CLARIFICATION_POLICY.md) for the full rules.
 
 clarifying = incomplete collection; ready = collection completed, including explicit
 delegation; error = this turn failed and the previous validated values survived.
@@ -149,13 +136,15 @@ the destination policy resolves. Failed workflows are terminal: a new explicit
 destination creates a new workflow and episode at destination_round=0 while preserving
 the failed workflow history and the approved non-destination TripRequest baseline.
 
-Inspect logs from repository root:
+Inspect a run from repository root, using `X-Trace-Run-ID` from the response:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai.logging --conversation-id <conversation_id>
-.\.venv\Scripts\python.exe -m ai.logging --run-id <run_id>
-Get-Content ai/logs/conversations/<conversation_id>/runs/<run_id>/events.jsonl
+python -B -m ai.trace_view --run-id <run_id> --mode summary
 ```
+
+Narrow with `--step` or `--agent`, then use `--mode verbose` when needed.
+Keep event sequence numbers and payload paths for follow-up. Inspect the referenced
+raw payloads when the summary does not explain the behavior.
 
 Live smoke test: sign in, send a request, answer questions, then try uncertainty,
 flexibility, AI delegation and deferral for a preference. Revise the dates. Inspect

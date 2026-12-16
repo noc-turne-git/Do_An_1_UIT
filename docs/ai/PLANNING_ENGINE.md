@@ -1,7 +1,9 @@
 # Planning Engine CP-SAT độc lập
 
 Chạy tại gốc repository, không cần backend, database, LLM hay Maps. Giải bài
-toán bằng cùng một CP-SAT Engine cho cả hai phase; chưa tích hợp B/C hoặc graph.
+toán bằng cùng một CP-SAT Engine cho cả hai phase. CLI tự chuẩn bị input từ mock;
+không gọi B/C hoặc graph. Backend cũng dùng Engine này nhưng ghép input theo
+[luồng HTTP riêng](../architecture/Architecture.md).
 
 ## Cài đặt và CLI PowerShell
 

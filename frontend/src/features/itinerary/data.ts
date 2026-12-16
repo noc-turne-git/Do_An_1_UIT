@@ -1,4 +1,5 @@
-﻿export type Stop = {
+export type Stop = {
+  place_id?: string | null
   id: string
   day: number
   name: string
@@ -6,6 +7,7 @@
   end: string
   distance: string
   image: string
+  details?: string
 }
 
 export const initialStops: Stop[] = [
@@ -84,6 +86,7 @@ export const initialStops: Stop[] = [
 ]
 
 export type PlaceSuggestion = {
+  place_id?: string | null
   name: string
   type: string
   image: string
@@ -123,5 +126,5 @@ export const suggestions: PlaceSuggestion[] = [
 ]
 
 export const imageUrl = (id: string) =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=500&q=80`
+  /^(https?:\/\/|data:image\/)/i.test(id) ? id : `https://images.unsplash.com/${id}?auto=format&fit=crop&w=500&q=80`
 

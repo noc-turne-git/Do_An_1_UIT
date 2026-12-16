@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { chatApi } from '../services/chatApi'
+import { useAuthStore } from '../../auth/store/useAuthStore'
 import { MessageSquarePlus, MapPlus, Search } from 'lucide-react'
 import { useTrips } from '../../trip'
 
@@ -23,22 +26,16 @@ export function ChatsOverlay({
   // 3. Get chats from all trips
   // =========================
 
-  const chats = useMemo(() => {
-    return trips
-      .flatMap((trip) =>
-        trip.chats.map((chat) => ({
-          tripId: trip.id,
-          chatId: chat.id,
-          name: chat.name,
-          trip: trip.name,
-        })),
-      )
-      .filter((chat) =>
-        `${chat.name} ${chat.trip}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      )
-  }, [trips, query])
+  const userId = useAuthStore((state) => state.user?.id)
+  const ready = useAuthStore((state) => state.ready)
+  const { data: conversations = [] } = useQuery({
+    queryKey: ['chat', 'conversations', userId], queryFn: chatApi.list,
+    enabled: ready && Boolean(userId),
+  })
+  const chats = conversations.map((chat) => ({
+    tripId: chat.trip_id ?? '', chatId: chat.conversation_id,
+    name: chat.title ?? 'New chat', trip: trips.find((trip) => trip.id === chat.trip_id)?.name ?? '',
+  })).filter((chat) => `${chat.name} ${chat.trip}`.toLowerCase().includes(query.toLowerCase()))
 
   // =========================
   // 4. Filter trips
@@ -124,11 +121,11 @@ export function ChatsOverlay({
         >
           {/* Trip image */}
 
-          <img
+          {trip.cover && <img
             src={trip.cover}
             alt=""
             className="h-9 w-9 shrink-0 rounded-lg object-cover"
-          />
+          />}
 
           {/* Trip name */}
 
@@ -149,7 +146,7 @@ export function ChatsOverlay({
           key={`${chat.tripId}-${chat.chatId}`}
           onClick={() =>
             onNavigate(
-              `/trips/${chat.tripId}?chatId=${chat.chatId}`,
+              `/chats?conversation_id=${chat.chatId}`,
             )
           }
           className="group flex w-full items-center rounded-xl px-3 py-2 text-left transition-colors hover:bg-neutral-200"

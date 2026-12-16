@@ -9,25 +9,16 @@ from app.api.auth import get_current_user_id
 from app.db.session import get_session
 from shared.contracts import TripRequest, AnswerHistory, Itinerary
 from app.db.models import PlaceRecord
+from app.repositories.workspace import WorkspaceRepository
+from app.models.workspace import TripCreate, TripView
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.services.persistence import WorkflowPersistence
 from ai.interface import LangGraphOrchestrator, GraphRun
-from app.services.workflow_factory import get_mock_graph_orchestrator
+from app.services.workflow_factory import CatalogGraph, get_graph_orchestrator
+from app.services.planning import RouteData, planning_input
 
 router = APIRouter(prefix='/api/v1', tags=['Persistence'])
-
-
-class TripCreate(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    title: str | None = None
-
-
-class TripView(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    trip_id: UUID
-    user_id: UUID
-    title: str | None
 
 
 class TripItineraryView(BaseModel):
@@ -60,12 +51,15 @@ class RunInput(BaseModel):
 
 @router.post('/trips', response_model=TripView, status_code=201)
 def create_trip(body: TripCreate, user: UUID = Depends(get_current_user_id), session: Session = Depends(get_session)):
-    return TripRepository(session, user).create(title=body.title)
+    fields = body.model_dump()
+    if body.cover_url:
+        fields['cover_url'] = str(body.cover_url)
+    return TripRepository(session, user).create(**fields)
 
 
 @router.get('/trips/{trip_id}', response_model=TripView)
 def get_trip(trip_id: UUID, user: UUID = Depends(get_current_user_id), session: Session = Depends(get_session)):
-    return TripRepository(session, user).get(trip_id)
+    return WorkspaceRepository(session, user).accessible(trip_id)
 
 
 @router.get('/trips/{trip_id}/itinerary', response_model=TripItineraryView)
@@ -115,10 +109,10 @@ def latest_artifact(request_id: UUID, artifact_type: str, user: UUID = Depends(g
                  if artifact_type == 'trip_request' else artifact.payload))
 
 
-@router.post('/requests/{request_id}/mock-run', response_model=GraphRun)
-def persist_mock_run(request_id: UUID, body: RunInput, user: UUID = Depends(get_current_user_id),
+@router.post('/requests/{request_id}/run', response_model=GraphRun)
+def persist_run(request_id: UUID, body: RunInput, user: UUID = Depends(get_current_user_id),
                      session: Session = Depends(get_session),
-                     graph: LangGraphOrchestrator = Depends(get_mock_graph_orchestrator)):
+                     graph: LangGraphOrchestrator = Depends(get_graph_orchestrator)):
     from datetime import datetime
     from zoneinfo import ZoneInfo
     persistence = WorkflowPersistence(session, user)
@@ -143,6 +137,24 @@ def persist_mock_run(request_id: UUID, body: RunInput, user: UUID = Depends(get_
             answer_raw=body.answer_raw, answer=body.answer, trip_id=row.trip_id, request_id=request_id,
             workflow_id=request_id if previous else None, episode_id=body.episode_id,
             question_id=body.question_id, expected_transitions=body.expected_transitions)).run
+
+
+@router.post('/requests/{request_id}/solve', response_model=GraphRun)
+def solve_request(request_id: UUID, body: RouteData, user: UUID = Depends(get_current_user_id),
+                  session: Session = Depends(get_session), graph: CatalogGraph = Depends(get_graph_orchestrator)):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    graph.persistence = WorkflowPersistence(session, user)
+    row = graph.persistence.request(request_id)
+    trip = WorkspaceRepository(session, user).accessible(row.trip_id, edit=True, owner_only=True)
+    graph.persistence.request(request_id, lock=True)
+    run = graph.persistence.load_graph(request_id)
+    data = planning_input(run, body)
+    solved = asyncio.run(graph.solve(run, data, datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date()))
+    if solved.state.status == 'completed' and 'activities' not in trip.workspace:
+        trip.workspace_revision += 1
+        session.flush()
+    return solved
 
 
 @router.get('/requests/{request_id}/run', response_model=GraphRun)

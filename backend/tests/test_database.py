@@ -1,5 +1,4 @@
 """Opt-in local integration tests. Never read DATABASE_URL or execute old Alembic."""
-import os
 from pathlib import Path
 from uuid import UUID, uuid4
 import asyncio
@@ -7,7 +6,6 @@ from datetime import date
 
 import pytest
 from sqlalchemy import inspect, text, select, func
-from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
 from app.core.config import Settings
@@ -20,6 +18,8 @@ from app.repositories.artifacts import ArtifactRepository
 from ai.orchestration.mock_workflow import fixture, mock_components
 from ai.orchestration.graph_workflow import LangGraphOrchestrator
 from app.services.persistence import WorkflowPersistence
+from app.services.workflow_factory import get_graph_orchestrator
+from ai.interface import build_orchestrator
 
 ROOT = Path(__file__).parents[1]
 
@@ -36,68 +36,14 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert head.revision == '20261211_clarification_places'
-    assert set(head.down_revision) == {
+    assert head.revision == '20261217_chat_notifications'
+    assert head.down_revision == '20261216_workspace'
+    merge = scripts.get_revision(scripts.get_revision(head.down_revision).down_revision)
+    assert merge.revision == '20261211_clarification_places'
+    assert set(merge.down_revision) == {
         '20261124_destination_rounds', '20261130_profile_names_backfill'}
-    for previous in head.down_revision:
+    for previous in merge.down_revision:
         assert list(scripts.iterate_revisions(head.revision, previous))[0] == head
-
-
-@pytest.fixture(scope='module')
-def database():
-    url = os.getenv('TEST_DATABASE_URL')
-    if not url:
-        pytest.skip('Set TEST_DATABASE_URL to a dedicated empty LOCAL disposable database')
-    parsed = make_url(url)
-    assert parsed.host in {'localhost', '127.0.0.1', '::1'}, 'Refusing non-local test database'
-    assert parsed.database and 'test' in parsed.database.lower(), 'Database name must contain test'
-    db = Database(Settings(_env_file=None, database_url=url))
-    with db.engine.begin() as connection:
-        assert not inspect(connection).get_table_names(schema='public'), 'Refusing nonempty database'
-        assert not inspect(connection).has_schema('auth'), 'Refusing database with existing auth schema'
-        # Minimal Supabase platform scaffold, only in an empty local disposable DB.
-        connection.execute(text("""DO $$ BEGIN
-          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
-        END $$"""))
-        connection.execute(text('CREATE SCHEMA auth'))
-        connection.execute(text("CREATE TABLE auth.users(id uuid PRIMARY KEY, raw_user_meta_data jsonb NOT NULL DEFAULT '{}')"))
-        connection.execute(text("""CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
-          SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$"""))
-        connection.execute(text('GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role'))
-    # The canonical Alembic branch executes the immutable Supabase baseline and
-    # then its sequential structural migrations; no create_all.
-    from alembic import command
-    from alembic.config import Config
-    config = Config(str(ROOT / 'alembic.ini'))
-    config.attributes['database_url'] = parsed.render_as_string(hide_password=False)
-    command.upgrade(config, '20261105_canonical_baseline')
-    legacy_user, legacy_trip, legacy_request = uuid4(), uuid4(), uuid4()
-    with db.engine.begin() as connection:
-        connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': legacy_user})
-        connection.execute(text('INSERT INTO trips(trip_id, user_id, title) VALUES (:trip, :user, :title)'),
-                           {'trip': legacy_trip, 'user': legacy_user, 'title': 'pre-upgrade'})
-        connection.execute(text('''INSERT INTO workflow_requests
-            (request_id, trip_id, schema_version, status, current_step)
-            VALUES (:request, :trip, '1.0', 'clarifying', 'request_parser')'''),
-                           {'request': legacy_request, 'trip': legacy_trip})
-        connection.execute(text('''INSERT INTO clarification_rounds
-            (request_id, round, asked_fields, question)
-            VALUES (:request, 1, '[]'::jsonb, 'pre-upgrade')'''), {'request': legacy_request})
-        connection.execute(text("""
-            UPDATE public.profiles
-            SET last_name = 'Saved', preferences = jsonb_build_object(
-                'firstName', 'Legacy', 'lastName', 'Ignored',
-                'email', 'legacy@example.test', 'language', 'vi')
-            WHERE id = :id
-        """), {'id': legacy_user})
-    command.upgrade(config, 'canonical@head')
-    db.pre_upgrade_user_id = legacy_user
-    db.pre_upgrade_request_id = legacy_request
-    yield db
-    db.dispose()
-    # Intentionally no destructive teardown. Recreate disposable DB before next run.
 
 
 def seed(db):
@@ -149,7 +95,8 @@ def test_seeded_itinerary_is_persisted_and_readable_by_trip_owner(database):
     with TestClient(app) as client:
         assert client.get(f'{path}/itinerary').status_code == 401
         app.dependency_overrides[get_current_user_id] = lambda: user
-        assert client.get(path).json() == {
+        detail = client.get(path).json()
+        assert {key: detail[key] for key in ('trip_id', 'user_id', 'title')} == {
             'trip_id': str(itinerary.trip_id), 'user_id': str(user), 'title': TITLE}
         expected = {'itinerary': itinerary.model_dump(mode='json'),
                     'place_names': {place.place_id: place.name for place in places}}
@@ -243,6 +190,7 @@ def test_conversation_to_trip_with_real_persistence(database):
     with database.engine.begin() as connection:
         connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': user})
     app = create_app(Settings(_env_file=None))
+    app.dependency_overrides[get_graph_orchestrator] = lambda: build_orchestrator(app.state.settings)
     app.dependency_overrides[get_current_user_id] = lambda: user
     app.dependency_overrides[get_session] = database.session
     with TestClient(app) as client:
@@ -259,7 +207,8 @@ def test_conversation_to_trip_with_real_persistence(database):
         payload = fixture('trip_request')
         payload['budget']['amount'] = None
         assert client.post(url, json={'trip_request': payload}).status_code == 400
-        payload = fixture('trip_request')
+        from support import confirmed_trip_request
+        payload = confirmed_trip_request()
         response = client.post(url, json={'trip_request': payload})
         assert response.status_code == 200, response.text
         assert client.post(url, json={'trip_request': payload}).json() == response.json()
@@ -284,8 +233,7 @@ def test_schema_metadata_matches_columns_and_fks(database):
     for table in Base.metadata.tables.values():
         actual = {c['name']: c for c in inspector.get_columns(table.name)}
         sql_only_columns = {
-            'description', 'embedding', 'embedding_model', 'embedding_hash',
-            'embedded_at', 'taxonomy_tags', 'primary_taxonomy', 'area_id',
+            'embedding', 'embedding_model', 'embedding_hash', 'embedded_at',
         } if table.name == 'places' else set()
         assert set(actual) == set(table.c.keys()) | sql_only_columns, table.name
         for column in table.c:
@@ -347,8 +295,12 @@ def test_persisted_workflow_and_resume(database):
     user, trip, request = seed(database)
     with database.sessions.begin() as session:
         service = WorkflowPersistence(session, user)
-        data = fixture('trip_request')
-        data['budget']['amount'] = None
+        from support import confirmed_trip_request
+        data = confirmed_trip_request()
+        # The current graph only blocks on dates and traveler counts here.
+        data['travelers']['adults'] = None
+        data['meta']['field_decisions'].pop('travelers.adults', None)
+        data['meta']['field_sources'].pop('travelers.adults', None)
         run = asyncio.run(LangGraphOrchestrator(mock_components(), defaults=fixture('planner_defaults'), persistence=service).run(
             TripRequest.model_validate(data), current_date=date(2026,11,4), trip_id=trip, request_id=request))
         assert run.state.status == 'clarifying'
@@ -357,10 +309,10 @@ def test_persisted_workflow_and_resume(database):
         previous = service.load_graph(request)
         assert previous.pending_questions and not previous.answers_history
         run = asyncio.run(LangGraphOrchestrator(mock_components(), defaults=fixture('planner_defaults'), persistence=service).run(
-            TripRequest.model_validate(fixture('trip_request')), current_date=date(2026,11,4), previous=previous, answer_raw='3000000'))
+            TripRequest.model_validate(confirmed_trip_request()), current_date=date(2026,11,4), previous=previous, answer_raw='2'))
         assert run.state.status == 'completed', run.errors
         assert run.state.trip_id == trip and trip != request
-        assert run.answers_history[0].resolved_fields == ['budget.amount']
+        assert run.answers_history[0].resolved_fields == ['travelers.adults']
     with database.sessions() as session:
         saved = WorkflowPersistence(session, user).load(request)
         assert saved.state.status == 'completed' and len(saved.attempts) == 1
@@ -402,14 +354,15 @@ def test_chat_turn_idempotency_persists_one_workflow_episode_and_response(databa
     user = uuid4()
     with database.engine.begin() as connection:
         connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': user})
-    value = TripRequest.model_validate(fixture('trip_request'))
-    value.destination.city = None
+    from test_destination_resolution import request as destination_request
+    value = TripRequest.model_validate(destination_request())
 
     async def deterministic_turn(settings, *, graph, previous, current_date, **kwargs):
         return await graph.run_turn(value, current_date=current_date, previous=previous)
 
     monkeypatch.setattr('app.api.chat.run_turn', deterministic_turn)
     application = create_app(Settings(_env_file=None, database_url=None))
+    application.dependency_overrides[get_graph_orchestrator] = lambda: build_orchestrator(application.state.settings)
     application.dependency_overrides[get_current_user_id] = lambda: user
     application.dependency_overrides[get_session] = database.session
     input_id = uuid4()
@@ -422,7 +375,7 @@ def test_chat_turn_idempotency_persists_one_workflow_episode_and_response(databa
     payload = first.json()
     assert payload['workflow_status'] == 'clarifying'
     assert payload['workflow_id'] and payload['episode_id']
-    assert payload['remaining_destination_rounds'] == 1
+    assert payload['remaining_destination_rounds'] == application.state.settings.max_destination_rounds - 1
     assert len(payload['questions']) == 1
     with database.sessions.begin() as session:
         conversation = session.scalar(select(ConversationRecord).where(ConversationRecord.user_id == user))
@@ -446,6 +399,9 @@ def test_canonical_roundtrip_restart_and_shared_budget(database, kinds):
     from app.repositories.clarifications import ClarificationRepository
     from app.db.models import ClarificationQuestionRecord, ClarificationAnswerRecord
     user, trip, request, ep = start(database, seed)
+    with database.sessions.begin() as session:
+        persistence = WorkflowPersistence(session, user)
+        persistence.configure_destination_limit(persistence.load_graph(request), 2)
     first, second = question(ep, kinds[0], 1), question(ep, kinds[1], 2)
     first_answer, second_answer = answer(first), answer(second)
     with database.sessions.begin() as session:
@@ -473,7 +429,7 @@ def test_canonical_roundtrip_restart_and_shared_budget(database, kinds):
         repo.answer(request, second_answer)
         assert repo.answer(request, second_answer) == second_answer
         with pytest.raises(ApplicationError):
-            repo.issue(request, question(ep, kinds[0], 3))
+            repo.issue(request, question(ep, 'destination_info', 3))
         assert repo.contract(repo.episode(request)).destination_round == 2
     with database.sessions.begin() as session:
         persistence = WorkflowPersistence(session, user)
@@ -543,7 +499,7 @@ def test_concurrent_answers_accept_only_one_question_identity(database):
 
 
 @pytest.mark.postgres
-def test_canonical_final_resolve_claim_survives_restart(database):
+def test_canonical_automatic_selection_remains_forbidden_after_restart(database):
     from canonical_cases import start, question, answer
     from app.repositories.clarifications import ClarificationRepository
     from shared.contracts import DestinationResult
@@ -558,23 +514,18 @@ def test_canonical_final_resolve_claim_survives_restart(database):
                 with pytest.raises(ApplicationError):
                     repo.claim_final_resolve(request, ep.episode_id, operation)
             repo.answer(request, answer(q))
-        _, acquired = repo.claim_final_resolve(request, ep.episode_id, operation)
-        assert acquired
-    with database.sessions.begin() as session:
-        repo = ClarificationRepository(session, user)
-        claimed, acquired = repo.claim_final_resolve(request, ep.episode_id, operation)
-        assert not acquired and claimed.final_resolve_status == 'claimed'
-        assert WorkflowPersistence(session, user).load_graph(request).state.destination_episode == claimed
         with pytest.raises(ApplicationError):
-            repo.claim_final_resolve(request, ep.episode_id, uuid4())
-        result = DestinationResult.model_validate(fixture('destination_result'))
-        completed = repo.complete_final_resolve(request, ep.episode_id, operation, result)
+            repo.claim_final_resolve(request, ep.episode_id, operation)
     with database.sessions.begin() as session:
         repo = ClarificationRepository(session, user)
-        assert repo.complete_final_resolve(request, ep.episode_id, operation, result) == completed
-        assert repo.claim_final_resolve(request, ep.episode_id, operation) == (completed, False)
-        assert WorkflowPersistence(session, user).load(request).state.destination_episode == completed
-        assert WorkflowPersistence(session, user).load_graph(request).state.destination_episode == completed
+        with pytest.raises(ApplicationError):
+            repo.claim_final_resolve(request, ep.episode_id, operation)
+        result = DestinationResult.model_validate(fixture('destination_result'))
+        with pytest.raises(ApplicationError):
+            repo.complete_final_resolve(request, ep.episode_id, operation, result)
+        restored = WorkflowPersistence(session, user).load_graph(request)
+        assert restored.state.destination_episode.final_resolve_id is None
+        assert len(restored.answers_history) == 2
 
 
 @pytest.mark.postgres
@@ -625,51 +576,33 @@ def test_canonical_place_indexes(database):
 @pytest.mark.parametrize('sequence', [
     ('needs_more_info', 'needs_user_choice'), ('needs_user_choice', 'needs_more_info'),
     ('needs_more_info', 'needs_more_info'), ('needs_user_choice', 'needs_user_choice')])
-def test_destination_graph_final_resolve_durable_across_sessions(database, sequence):
+def test_destination_graph_requires_user_choice_across_sessions(database, sequence):
     from unittest.mock import AsyncMock
     from test_destination_resolution import request as input_request, result, answer
-    from app.repositories.clarifications import ClarificationRepository
-    from ai.agents.runtime.context import execution_identity
     user, trip, request_id = seed(database)
     data = TripRequest.model_validate(input_request())
     components = mock_components()
-    results = iter([*(result(status) for status in sequence), result()])
-    seen_operations = []
-
-    async def resolve(current):
-        operation = (execution_identity.get() or {}).get('metadata', {}).get('final_resolve_id')
-        if operation:
-            # A distinct DB connection sees the claim BEFORE the business call.
-            with database.sessions() as observer:
-                repo = ClarificationRepository(observer, user)
-                ep = repo.contract(repo.episode(request_id))
-                assert ep.final_resolve_status == 'claimed' and str(ep.final_resolve_id) == operation
-                assert not repo.questions(request_id, open_only=True)
-                assert len(repo.answers(request_id)) == 2
-            seen_operations.append(operation)
-        return next(results)
-    components.destination_agent.select = AsyncMock(side_effect=resolve)
+    components.destination_agent.select = AsyncMock(side_effect=[result(s) for s in (*sequence, 'needs_user_choice')])
 
     def turn(resume=False):
-        with database.sessions() as session:
+        with database.sessions.begin() as session:
             persistence = WorkflowPersistence(session, user)
             previous = persistence.load_graph(request_id) if resume else None
             graph = LangGraphOrchestrator(components, defaults=fixture('planner_defaults'), persistence=persistence)
-            run = asyncio.run(graph.run(data, current_date=date(2026, 11, 4),
+            return asyncio.run(graph.run_turn(data, current_date=date(2026, 11, 4),
                 trip_id=trip, request_id=request_id, previous=previous,
-                answer=answer(previous) if previous and previous.pending_questions else None))
-            session.commit()
-            return run
+                answer=answer(previous) if previous and previous.pending_questions else None)).run
+
     first, second = turn(), turn(True)
-    assert first.state.destination_round == 1
-    assert second.state.destination_round == 2 and second.pending_questions[0].status == 'open'
-    assert not seen_operations
+    assert first.state.destination_round == 1, first.errors
+    assert second.state.destination_round == 2 and second.pending_questions[0].status == 'open', second.errors
     final = turn(True)
-    assert final.state.status == 'completed', final.errors
-    assert final.outputs['destination_agent'].selected_candidate_id == 'dalat'
-    assert final.outputs['destination_agent'].selection_method == 'SYSTEM_DEFAULT'
-    assert len(seen_operations) == 1 and components.destination_agent.select.await_count == 3
+    assert final.state.status == 'clarifying', final.errors
+    assert final.outputs['destination_agent'].selected_region is None
+    assert final.pending_questions[0].kind == 'destination_choice'
+    assert components.destination_agent.select.await_count == 3
     with database.sessions() as session:
         restored = WorkflowPersistence(session, user).load_graph(request_id)
-        assert restored.state.destination_episode.final_resolve_status == 'completed'
+        assert restored.state.destination_episode.final_resolve_id is None
+        assert restored.pending_questions == final.pending_questions
         assert restored.outputs['destination_agent'] == final.outputs['destination_agent']

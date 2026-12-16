@@ -1,5 +1,5 @@
 ﻿
-  import { useQuery, useQueryClient } from '@tanstack/react-query'
+  import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
   import { useEffect, useRef, useState } from 'react'
   import { useNavigate, useSearchParams } from 'react-router-dom'
   import {
@@ -12,7 +12,8 @@
   } from 'lucide-react'
 
   import { useAuthStore } from '../../auth/store/useAuthStore'
-  import { chatService } from '../services/chatService'
+  import { useExplorePlaces, usePlaceAreas } from '../../place/hooks/usePlaces'
+  import { getDestinationAreaIds } from '../../map/destinationViews'
   import { chatApi, type ChatMessage, type ChatTurnContext } from '../services/chatApi'
   import { useTrips } from '../../trip'
   import { useCreateTrip } from '../../trip/hooks/useTrips'
@@ -22,10 +23,8 @@
   } from '../../trip/components/NewTripModal'
   import { TripFieldModals } from '../../trip/components/TripFieldModals'
 
-  const photo = (id: string) =>
-    `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&q=80`
-
   type Suggestion = {
+    placeId?: string
     tripId?: string
     title: string
     detail?: string
@@ -50,7 +49,8 @@
     const conversationId = searchParams.get('conversation_id') ?? searchParams.get('chatTrip') ?? undefined
     const authUserId = useAuthStore((state) => state.user?.id ?? 'anonymous')
     const [sending, setSending] = useState(false)
-    const messagesEndRef = useRef<HTMLDivElement>(null)
+    const sendingRef = useRef(false)
+    const messagesRef = useRef<HTMLDivElement>(null)
     const [chatError, setChatError] = useState('')
     const [turnContext, setTurnContext] = useState<Omit<ChatTurnContext, 'input_id'> | null>(null)
     const [retryTurn, setRetryTurn] = useState<{ input_id: string; content: string } | null>(null)
@@ -62,22 +62,51 @@
     })
 
     useEffect(() => {
-      messagesEndRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+      const list = messagesRef.current
+      if (list) list.scrollTop = list.scrollHeight
     }, [sending, history.data, pendingMessage])
 
-    const [tripDetails, setTripDetails] = useState({
-      destination: '',
-      when: '',
-      budget: 'Any budget',
-      travelers: 1,
-    })
-
-    const { data: inspiration } = useQuery({
-      queryKey: ['chat', 'inspiration'],
-      queryFn: chatService.inspirations,
-    })
-
     const { data: trips = [] } = useTrips()
+    const conversation = useQuery({
+      queryKey: ['chat', 'conversation', authUserId, conversationId],
+      queryFn: () => chatApi.conversation(conversationId!),
+      enabled: !!conversationId,
+      retry: false,
+    })
+    const linkedTrip = trips.find(trip => trip.id === conversation.data?.trip_id)
+    const tripDetails = {
+      destination: linkedTrip?.destination ?? '',
+      when: linkedTrip?.when ?? '',
+      budget: 'Any budget',
+      travelers: linkedTrip?.travelers.length || 1,
+      ...conversation.data?.trip_details,
+    }
+    const saveDetails = useMutation({
+      mutationFn: (changes: Parameters<typeof chatApi.saveDetails>[0]) =>
+        chatApi.saveDetails(changes, conversationId),
+      onSuccess: (result) => {
+        queryClient.setQueryData(['chat', 'conversation', authUserId, result.conversation_id], result)
+        void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations', authUserId] })
+        if (!conversationId) {
+          const next = new URLSearchParams(searchParams)
+          next.set('conversation_id', result.conversation_id)
+          setSearchParams(next, { replace: true })
+        }
+        setTripField(null)
+        setChatError('')
+      },
+      onError: () => {
+        setTripField(null)
+        setChatError('Could not save trip details. Please try again.')
+      },
+    })
+    const city = useAuthStore((state) => state.preferences?.city)
+    const { data: areas = [] } = usePlaceAreas()
+    const preferredAreas = [tripDetails.destination, typeof city === 'string' ? city : '', ...trips.map((trip) => trip.destination)]
+      .flatMap(getDestinationAreaIds)
+    const area = preferredAreas.map((id) => areas.find((item) => item.id === id)).find(Boolean)
+    const { data: places = [] } = useExplorePlaces(area?.id ?? '')
+    const explore = area ? '/explore?area=' + encodeURIComponent(area.id) : '/explore'
     const createTrip = useCreateTrip()
     const navigate = useNavigate()
 
@@ -91,8 +120,7 @@
     }
 
     const recentItems: Suggestion[] = [
-      ...(inspiration?.trips ?? []),
-      ...trips.slice(0, 2).map((trip) => ({
+      ...trips.slice(0, 5).map((trip) => ({
         tripId: trip.id,
         title: trip.name,
         detail: trip.destination,
@@ -103,7 +131,8 @@
 
     const submitPrompt = async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault()
-      if (!prompt.trim() || sending || history.isFetching) return
+      if (!prompt.trim() || sendingRef.current || saveDetails.isPending || history.isFetching) return
+      sendingRef.current = true
       const content = prompt.trim()
       const inputId = retryTurn?.content === content ? retryTurn.input_id : crypto.randomUUID()
       setPendingMessage({
@@ -132,6 +161,9 @@
         )
         setPendingMessage(null)
         setRetryTurn(null)
+        void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations', authUserId] })
+        void queryClient.invalidateQueries({ queryKey: ['chat', 'conversation', authUserId, message.conversation_id] })
+        void queryClient.invalidateQueries({ queryKey: ['trips'] })
         const openQuestion = message.questions.find((question) => question.status === 'open')
         setTurnContext(message.workflow_id ? {
           workflow_id: message.workflow_id,
@@ -149,9 +181,10 @@
       } catch (error) {
         setPendingMessage(null)
         setRetryTurn({ input_id: inputId, content })
-        setPrompt(content)
+        setPrompt((current) => current || content)
         setChatError(error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
       } finally {
+        sendingRef.current = false
         setSending(false)
       }
     }
@@ -175,6 +208,7 @@
                 <button
                   key={label}
                   type="button"
+                  disabled={sending || saveDetails.isPending || conversation.isLoading || conversation.isError}
                   onClick={() => setTripField(label)}
                   className="border-0 border-r border-[#eee] bg-transparent px-[13px] py-[7px] text-sm text-[#888] last:border-r-0"
                 >
@@ -199,8 +233,8 @@
           {/* Chat area */}
           <section id="chat-panel" className="relative flex w-[var(--chat-width)] min-w-0 shrink-0 items-center justify-center bg-white max-[900px]:w-full max-[900px]:min-h-[min(650px,calc(100vh-60px))]">
             {conversationId || sending ? (
-              <div className="absolute inset-x-0 top-0 bottom-36 overflow-y-auto px-7 py-8 max-[540px]:px-4" aria-live="polite">
-                {history.isPending && <p>Đang tải tin nhắn...</p>}
+              <div ref={messagesRef} className="absolute inset-x-0 top-0 bottom-36 overflow-y-auto px-7 py-8 max-[540px]:px-4 motion-safe:scroll-smooth" aria-live="polite">
+                {history.isLoading && <p>Đang tải tin nhắn...</p>}
                 <div className="mx-auto flex w-full max-w-[800px] flex-col gap-7">
                   {[...(history.data ?? []), ...(pendingMessage ? [pendingMessage] : [])].map((message) => {
                     const isUser = message.role === 'user'
@@ -236,7 +270,6 @@
                       <span className="sr-only">Travelio đang nhập...</span>
                     </div>
                   )}
-                  <div ref={messagesEndRef} />
                 </div>
               </div>
             ) : <div className="flex flex-col items-center justify-center px-7 pb-[90px] text-center">
@@ -275,7 +308,7 @@
 
             {/* Composer */}
             <div className="absolute bottom-2 left-6 right-6">
-              {(chatError || history.error) && <p role="alert" className="mb-2 text-sm text-red-600">{chatError || history.error?.message}</p>}
+              {(chatError || history.error || conversation.error) && <p role="alert" className="mb-2 text-sm text-red-600">{chatError || history.error?.message || conversation.error?.message}</p>}
               <form
                 onSubmit={submitPrompt}
                 className="flex items-end gap-2 rounded-[18px] border border-[#ddd] bg-white p-2 shadow-[0_2px_12px_#0000000a]"
@@ -285,7 +318,6 @@
                   placeholder="Ask anything else..."
                   rows={2}
                   maxLength={10000}
-                  disabled={sending}
                   value={prompt}
                   onChange={(event) => setPrompt(event.target.value)}
                   onKeyDown={(event) => {
@@ -300,7 +332,7 @@
                 <button
                   type="submit"
                   aria-label="Send message"
-                  disabled={sending || !prompt.trim() || history.isFetching}
+                  disabled={sending || !prompt.trim() || history.isFetching || saveDetails.isPending}
                   className="grid h-[38px] w-[38px] flex-none place-items-center rounded-full border-0 bg-[#111] text-white"
                 >
                   <ArrowUp size={18} />
@@ -367,13 +399,16 @@
                   <>
                     <span>For you in</span>
                     <MapPin size={19} />
-                    <span>Ho Chi Minh City</span>
+                    <span>{area?.name}</span>
                   </>
                 }
-                items={inspiration?.places ?? []}
+                items={places.slice(0, 5).map((place) => ({
+                  placeId: place.id, title: place.name, detail: place.location, image: place.image,
+                }))}
                 action={
                   <button
                     type="button"
+                    onClick={() => navigate(explore + '&view=map')}
                     className="inline-flex items-center gap-2 rounded-full border border-[#ddd] bg-transparent px-[13px] py-2 text-sm text-[#222]"
                   >
                     <Map size={16} />
@@ -381,7 +416,8 @@
                   </button>
                 }
                 seeAll="Explore"
-                onSeeAll={() => navigate('/explore')}
+                onSeeAll={() => navigate(explore)}
+                onItemClick={() => navigate(explore)}
               />
 
             </div>
@@ -404,12 +440,9 @@
           budget={tripDetails.budget}
           travelerCount={tripDetails.travelers}
           onClose={() => setTripField(null)}
-          onSave={(changes) =>
-            setTripDetails((current) => ({
-              ...current,
-              ...changes,
-            }))
-          }
+          onSave={(changes) => {
+            if (!saveDetails.isPending) saveDetails.mutate(changes)
+          }}
         />
       </div>
     )
@@ -430,6 +463,7 @@
     onSeeAll?: () => void
     onItemClick?: (item: Suggestion) => void
   }) {
+    if (!items.length) return null
     return (
       <section className="mb-[35px]">
         <div className="mb-3.5 flex min-h-[42px] items-center gap-3 px-[34px] max-[540px]:px-5">
@@ -438,7 +472,6 @@
           </h2>
 
           {action}
-
           {seeAll && (
             <button
               type="button"
@@ -456,19 +489,11 @@
               <button
                 type="button"
                 onClick={() => onItemClick?.(item)}
-                disabled={!item.tripId}
-                key={item.title}
+                disabled={!onItemClick}
+                key={item.tripId ?? item.placeId}
                 className="relative h-[260px] w-[272px] flex-none overflow-hidden rounded-[18px] border-0 bg-[#ddd] p-0 text-left max-[540px]:h-[220px] max-[540px]:w-[230px] disabled:cursor-default"
               >
-                <img
-                  src={
-                    item.image.startsWith('https:')
-                      ? item.image
-                      : photo(item.image)
-                  }
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
+                {item.image && <img src={item.image} alt="" className="h-full w-full object-cover" />}
 
                 <div className="absolute inset-0 bg-[#00000047]" />
 

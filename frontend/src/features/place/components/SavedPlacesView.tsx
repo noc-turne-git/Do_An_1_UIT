@@ -5,14 +5,14 @@ import {
   X,
   MapPin,
 } from 'lucide-react'
-import { useExplorePlaces, useSavedPlaces } from '../hooks/usePlaces'
-import { usePlaceCollection } from '../store/usePlaceCollection'
+import { useSavedPlaces } from '../hooks/usePlaces'
 import { PlaceCard } from './PlaceCard'
 
 const categories = [
   'All',
   'Stays',
   'Restaurants',
+  'Cafes',
   'Events',
   'Attractions',
   'Activities',
@@ -87,16 +87,7 @@ function getPlaceCoordinates(place: unknown): Coordinates | null {
 }
 
 export function SavedPlacesView() {
-  const { data = [], isLoading } = useSavedPlaces()
-  const { data: explorePlaces = [] } = useExplorePlaces()
-
-  const savedIds = usePlaceCollection(
-    (state) => state.savedIds,
-  )
-
-  const toggleSaved = usePlaceCollection(
-    (state) => state.toggleSaved,
-  )
+  const { data: allSavedPlaces = [], isLoading, isError, error, refetch, saving, saveFailed, setSaved } = useSavedPlaces()
 
   const [category, setCategory] = useState('All')
   const [query, setQuery] = useState('')
@@ -112,24 +103,6 @@ export function SavedPlacesView() {
   const [locationError, setLocationError] =
     useState(false)
 
-  /*
-   * Combine saved places from both sources
-   * and remove duplicates.
-   */
-  const allSavedPlaces = useMemo(() => {
-    const places = [
-      ...data,
-      ...explorePlaces.filter((place) =>
-        savedIds.includes(place.id),
-      ),
-    ]
-
-    return Array.from(
-      new Map(
-        places.map((place) => [place.id, place]),
-      ).values(),
-    ).filter((place) => savedIds.includes(place.id))
-  }, [data, explorePlaces, savedIds])
 
   /*
    * Category counts
@@ -225,16 +198,8 @@ export function SavedPlacesView() {
       },
     )
 
-    /*
-     * Recently saved
-     *
-     * We intentionally do not sort here because
-     * the API/store order is treated as the current
-     * saved order.
-     */
-    if (sort === 'recent') {
-      return result
-    }
+    // The API already orders by saved_at descending.
+    if (sort === 'recent') return result
 
     /*
      * A-Z
@@ -327,6 +292,11 @@ export function SavedPlacesView() {
 
   return (
     <section className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:px-12 lg:py-12">
+      {saveFailed && <p role="alert">Could not remove the saved place. Please try again.</p>}
+      {isError && <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <p>{error instanceof Error ? error.message : 'Không tải được địa điểm đã lưu.'}</p>
+        <button type="button" className="mt-2 cursor-pointer font-medium underline" onClick={() => { void refetch() }}>Thử lại</button>
+      </div>}
       {/* =====================================================
           HEADER
       ===================================================== */}
@@ -511,7 +481,7 @@ export function SavedPlacesView() {
           LOADING
       ===================================================== */}
 
-      {isLoading ? (
+      {isError ? null : isLoading ? (
         <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {[
             1,
@@ -568,11 +538,8 @@ export function SavedPlacesView() {
                   key={place.id}
                   place={place}
                   saved
-                  onToggleSaved={() =>
-                    toggleSaved(
-                      place.id,
-                    )
-                  }
+                  saving={saving}
+                  onToggleSaved={() => setSaved(place.id, false)}
                 />
               ),
             )}

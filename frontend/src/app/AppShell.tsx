@@ -207,6 +207,10 @@ export function AppShell() {
             />
           ) : (
             <NotificationsPanel
+              onOpenTrip={(tripId) => {
+                closePanel()
+                navigate('/trips/' + tripId)
+              }}
               onExplore={() => {
                 closePanel()
                 navigate('/explore')

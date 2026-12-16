@@ -9,3 +9,8 @@
 - Reuse sufficient information from unchanged code already read in the session. Read again when files change, comparison is necessary, or evidence is incomplete.
 - These are starting strategies, not hard limits on files, lines, reads, or tool calls. Expand to full source files and raw logs whenever the investigation requires them.
 - Context optimization must preserve raw-log recording. Do not change the Codex model, reasoning effort, or `tool_output_token_limit` without explicit authorization.
+
+## Preserve the existing UI
+
+- Keep the existing layout, styling, controls, and visual interactions when changing data sources or behavior. Do not restyle, remove, replace, or rearrange existing UI without the user's explicit permission.
+- New display fields may be added using the existing design. Preserve the layout for missing data and keep sample values out of real user views.

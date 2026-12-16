@@ -55,7 +55,9 @@ class WorkflowPersistence(OwnedRepository):
             return row.trip_id, row.request_id
         if request_id is None:
             if trip_id is None:
-                trip_id = TripRepository(self.session, self.user_id).create(title=request.destination.city).trip_id
+                trip_id = TripRepository(self.session, self.user_id).create(title=request.destination.city,
+                    destination=request.destination.city, start_date=request.trip.start_date,
+                    end_date=request.trip.end_date, budget=request.budget.amount, currency=request.budget.currency).trip_id
             request_id = RequestRepository(self.session, self.user_id).create(
                 trip_id, schema_version=request.schema_version).request_id
         log_execution(run_id=request_id, trip_id=trip_id, step='persistence.prepare_turn',
@@ -282,9 +284,13 @@ class WorkflowPersistence(OwnedRepository):
             repo = ClarificationRepository(self.session, self.user_id)
             episode = repo.contract(repo.episode(run.state.request_id))
             if episode.status == 'active':
-                episode = repo.close_episode(run.state.request_id, episode.episode_id, status=run.state.status)
+                episode = repo.close_episode(run.state.request_id, episode.episode_id,
+                                             status=run.state.status, defer_projection=True)
                 StateMachine(run).update(destination_episode=episode, pending_questions=[], pending_fields=[])
-        RequestRepository(self.session, self.user_id).update_projection(run.state)
+        # The database freezes a failed workflow. Its final snapshot, counters
+        # and status must be written in the same UPDATE, even on a resumed turn.
+        terminal = run.model_dump(mode='json') if run.state.status == 'failed' and hasattr(run, 'outputs') else None
+        RequestRepository(self.session, self.user_id).update_projection(run.state, terminal_snapshot=terminal)
         request_id = run.state.request_id
         if run.state.destination_episode:
             self._validate_canonical(run)

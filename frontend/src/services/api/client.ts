@@ -17,5 +17,6 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
     try { message = (await response.json()).message ?? message } catch { /* response has no JSON body */ }
     throw { message, status: response.status } satisfies ApiError
   }
+  if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }

@@ -18,10 +18,13 @@ export function AuthCallbackPage() {
         const { data, error: sessionError } = await requireSupabase().auth.getSession()
         if (!active) return
         window.history.replaceState(window.history.state, '', window.location.pathname)
+        const returnTo = sessionStorage.getItem('travelio.authReturnTo')
+        sessionStorage.removeItem('travelio.authReturnTo')
         if (providerError) throw new Error(providerError)
         if (sessionError) throw sessionError
         if (!data.session) throw new Error('Google sign-in was not completed. Please try again.')
-        navigate('/home', { replace: true })
+        const invitation = returnTo && /^\/trips\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}#invite=[a-z\d_-]{43}$/i.test(returnTo)
+        navigate(invitation ? returnTo : '/home', { replace: true })
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not sign in with Google. Please try again.')
       }

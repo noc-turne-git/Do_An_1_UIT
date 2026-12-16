@@ -1,13 +1,12 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
   Clock3,
   GripVertical,
-  MapPin,
 } from 'lucide-react'
 
-type CalendarEvent = {
+export type CalendarEvent = {
   id: string
   day: number
   startHour: number
@@ -24,10 +23,17 @@ type DragState = {
   originalDay: number
   originalStartHour: number
   originalDuration: number
+  pointerId: number
+  dayWidth: number
+  element: HTMLDivElement
+  deltaX: number
+  deltaY: number
 }
 
 const HOUR_HEIGHT = 80
-const DAY_WIDTH = 184
+const TIME_COLUMN_WIDTH = 82
+const DAY_COUNT = 4
+const END_HOUR = 20
 
 const START_HOUR = 13
 const MIN_DURATION = 0.5
@@ -58,75 +64,69 @@ function snapToHalfHour(value: number) {
 
 export function CalendarBoardRefactored({
   when,
-  showSampleData = true,
+  initialEvents = [],
+  value,
+  onChange,
+  editable = true,
+  actions,
+  totalDays = 4,
 }: {
   when: string
-  showSampleData?: boolean
+  initialEvents?: CalendarEvent[]
+  value?: CalendarEvent[]
+  onChange?: (events: CalendarEvent[]) => void
+  editable?: boolean
+  actions?: React.ReactNode
+  totalDays?: number
 }) {
   const [offset, setOffset] = useState(0)
 
-  const [events, setEvents] = useState<CalendarEvent[]>(showSampleData ? [
-    {
-      id: 'xuan-huong',
-      day: 0,
-      startHour: 14,
-      duration: 1,
-      title: 'Xuan Huong Lake',
-      type: 'Nature',
-    },
-    {
-      id: 'yersin-park',
-      day: 1,
-      startHour: 16,
-      duration: 1,
-      title: 'Yersin Park',
-      type: 'Sightseeing',
-    },
-    {
-      id: 'night-market',
-      day: 2,
-      startHour: 18,
-      duration: 1.5,
-      title: 'Da Lat Night Market',
-      type: 'Food & Shopping',
-    },
-  ] : [])
+  const [localEvents, setLocalEvents] = useState<CalendarEvent[]>(initialEvents)
 
-  const [dragState, setDragState] =
-    useState<DragState | null>(null)
-
-  const calendarRef = useRef<HTMLDivElement | null>(null)
-
-  const times = [
-    '1 PM',
-    '2 PM',
-    '3 PM',
-    '4 PM',
-    '5 PM',
-    '6 PM',
-    '7 PM',
-    '8 PM',
-  ]
-
-  const days = [0, 1, 2, 3]
-
-  const visibleEvents = useMemo(() => {
-    return events
-  }, [events])
-
-  const getEvent = (id: string) => {
-    return events.find((event) => event.id === id)
+  const events = value ?? localEvents
+  const startHour = value ? 0 : START_HOUR
+  const endHour = value ? 24 : END_HOUR
+  const changeEvents = (next: CalendarEvent[]) => {
+    if (onChange) onChange(next)
+    else setLocalEvents(next)
   }
+
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const dragRef = useRef<DragState | null>(null)
+  const frameRef = useRef<number | null>(null)
+  const calendarRef = useRef<HTMLDivElement | null>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const initialScrollHour = useRef(value?.length ? Math.min(...value.map((item) => item.startHour)) : 8)
+  const controlled = value !== undefined
+
+  useEffect(() => {
+    if (scrollRef.current && controlled) {
+      scrollRef.current.scrollTop = Math.max(0, initialScrollHour.current - 1) * HOUR_HEIGHT
+    }
+  }, [controlled])
+
+  useEffect(() => () => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
+  }, [])
+
+  const times = Array.from({ length: endHour - startHour + (value ? 0 : 1) }, (_, index) => formatHour(startHour + index))
+  const visibleDays = DAY_COUNT
+  const days = Array.from({ length: visibleDays }, (_, i) => i)
+  const startDate = when.match(/\d{4}-\d{2}-\d{2}/)?.[0]
 
   const handlePointerDown = (
     event: React.PointerEvent,
     calendarEvent: CalendarEvent,
     mode: 'move' | 'resize',
   ) => {
+    if (!editable || event.button !== 0 || dragRef.current || !calendarRef.current) return
+    const element = event.currentTarget.closest<HTMLDivElement>('[data-calendar-event]')
+    if (!element) return
+
     event.preventDefault()
     event.stopPropagation()
-
-    setDragState({
+    calendarRef.current.setPointerCapture(event.pointerId)
+    dragRef.current = {
       id: calendarEvent.id,
       mode,
       startX: event.clientX,
@@ -134,103 +134,92 @@ export function CalendarBoardRefactored({
       originalDay: calendarEvent.day,
       originalStartHour: calendarEvent.startHour,
       originalDuration: calendarEvent.duration,
+      pointerId: event.pointerId,
+      dayWidth: (calendarRef.current.getBoundingClientRect().width - TIME_COLUMN_WIDTH) / visibleDays,
+      element,
+      deltaX: 0,
+      deltaY: 0,
+    }
+    setDraggingId(calendarEvent.id)
+  }
+
+  const updateDrag = (event: React.PointerEvent) => {
+    const drag = dragRef.current
+    if (!drag || event.pointerId !== drag.pointerId) return
+
+    const deltaY = event.clientY - drag.startY
+    if (drag.mode === 'move') {
+      drag.deltaX = Math.min(
+        (Math.min(totalDays - 1, offset + DAY_COUNT - 1) - drag.originalDay) * drag.dayWidth,
+        Math.max((offset - drag.originalDay) * drag.dayWidth, event.clientX - drag.startX),
+      )
+      drag.deltaY = Math.min(
+        (endHour - drag.originalDuration - drag.originalStartHour) * HOUR_HEIGHT,
+        Math.max((startHour - drag.originalStartHour) * HOUR_HEIGHT, deltaY),
+      )
+    } else {
+      const maxDuration = Math.max(drag.originalDuration, Math.min(MAX_DURATION, endHour - drag.originalStartHour))
+      drag.deltaY = Math.min(
+        (maxDuration - drag.originalDuration) * HOUR_HEIGHT,
+        Math.max((MIN_DURATION - drag.originalDuration) * HOUR_HEIGHT, deltaY),
+      )
+    }
+  }
+
+  const handlePointerMove = (event: React.PointerEvent) => {
+    if (!dragRef.current || event.pointerId !== dragRef.current.pointerId) return
+    updateDrag(event)
+    if (frameRef.current !== null) return
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null
+      const drag = dragRef.current
+      if (!drag) return
+      if (drag.mode === 'move') {
+        drag.element.style.transform = `translate3d(${drag.deltaX}px, ${drag.deltaY}px, 0)`
+      } else {
+        drag.element.style.height = `${Math.max(32, drag.originalDuration * HOUR_HEIGHT - 12 + drag.deltaY)}px`
+      }
     })
-
-    document.body.style.userSelect = 'none'
   }
 
-  const handlePointerMove = (
-    event: React.PointerEvent,
-  ) => {
-    if (!dragState || !calendarRef.current) return
-
-    const currentEvent = getEvent(dragState.id)
-
-    if (!currentEvent) return
-
-    const deltaX = event.clientX - dragState.startX
-    const deltaY = event.clientY - dragState.startY
-
-    if (dragState.mode === 'move') {
-      const dayDelta = Math.round(deltaX / DAY_WIDTH)
-
-      const hourDelta = snapToHalfHour(
-        deltaY / HOUR_HEIGHT,
-      )
-
-      const newDay = Math.min(
-        3,
-        Math.max(
-          0,
-          dragState.originalDay + dayDelta,
-        ),
-      )
-
-      const newStartHour = Math.min(
-        20 - dragState.originalDuration,
-        Math.max(
-          START_HOUR,
-          dragState.originalStartHour + hourDelta,
-        ),
-      )
-
-      setEvents((current) =>
-        current.map((item) =>
-          item.id === dragState.id
-            ? {
-                ...item,
-                day: newDay,
-                startHour: newStartHour,
-              }
-            : item,
-        ),
-      )
+  const finishDrag = (event: React.PointerEvent, commit: boolean) => {
+    const drag = dragRef.current
+    if (!drag || event.pointerId !== drag.pointerId) return
+    if (commit) updateDrag(event)
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current)
+      frameRef.current = null
     }
-
-    if (dragState.mode === 'resize') {
-      const durationDelta = snapToHalfHour(
-        deltaY / HOUR_HEIGHT,
-      )
-
-      const maxDuration = Math.min(
-        MAX_DURATION,
-        20 - dragState.originalStartHour,
-      )
-
-      const newDuration = Math.min(
-        maxDuration,
-        Math.max(
-          MIN_DURATION,
-          dragState.originalDuration +
-            durationDelta,
-        ),
-      )
-
-      setEvents((current) =>
-        current.map((item) =>
-          item.id === dragState.id
-            ? {
-                ...item,
-                duration: newDuration,
-              }
-            : item,
-        ),
-      )
+    drag.element.style.transform = ''
+    drag.element.style.height = `${Math.max(32, drag.originalDuration * HOUR_HEIGHT - 12)}px`
+    if (commit) {
+      changeEvents(events.map((item) => {
+        if (item.id !== drag.id) return item
+        if (drag.mode === 'move') {
+          return {
+            ...item,
+            day: drag.originalDay + Math.round(drag.deltaX / drag.dayWidth),
+            startHour: drag.originalStartHour + snapToHalfHour(drag.deltaY / HOUR_HEIGHT),
+          }
+        }
+        return {
+          ...item,
+          duration: drag.originalDuration + snapToHalfHour(drag.deltaY / HOUR_HEIGHT),
+        }
+      }))
     }
-  }
-
-  const handlePointerUp = () => {
-    if (!dragState) return
-
-    setDragState(null)
-    document.body.style.userSelect = ''
+    dragRef.current = null
+    setDraggingId(null)
+    if (calendarRef.current?.hasPointerCapture(drag.pointerId)) {
+      calendarRef.current.releasePointerCapture(drag.pointerId)
+    }
   }
 
   const getEventStyle = (
     event: CalendarEvent,
   ) => {
     const top =
-      (event.startHour - START_HOUR) *
+      (event.startHour - startHour) *
       HOUR_HEIGHT
 
     const height =
@@ -253,7 +242,7 @@ export function CalendarBoardRefactored({
             </h2>
 
             <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600">
-              4 days
+              {totalDays ? `${totalDays} ${totalDays === 1 ? 'day' : 'days'}` : 'Dates not set'}
             </span>
           </div>
 
@@ -262,6 +251,7 @@ export function CalendarBoardRefactored({
           </p>
         </div>
 
+        {actions}
         {/* Navigation */}
         <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white p-1 shadow-sm">
           <button
@@ -270,7 +260,7 @@ export function CalendarBoardRefactored({
             disabled={offset === 0}
             onClick={() =>
               setOffset((value) =>
-                Math.max(0, value - 4),
+                Math.max(0, value - DAY_COUNT),
               )
             }
             className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-30"
@@ -284,8 +274,9 @@ export function CalendarBoardRefactored({
           <button
             type="button"
             aria-label="Next calendar days"
+            disabled={offset + DAY_COUNT >= totalDays}
             onClick={() =>
-              setOffset((value) => value + 4)
+              setOffset((value) => value + DAY_COUNT)
             }
             className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
           >
@@ -299,21 +290,14 @@ export function CalendarBoardRefactored({
 
       {/* Calendar */}
       <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-        <div className="overflow-x-auto">
+        <div ref={scrollRef} className={value ? 'max-h-[65vh] overflow-auto' : 'overflow-x-auto'}>
           <div
             ref={calendarRef}
             className="min-w-[820px]"
             onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onPointerLeave={(event) => {
-              if (
-                dragState &&
-                event.buttons === 0
-              ) {
-                handlePointerUp()
-              }
-            }}
+            onPointerUp={(event) => finishDrag(event, true)}
+            onPointerCancel={(event) => finishDrag(event, false)}
+            onLostPointerCapture={(event) => finishDrag(event, false)}
           >
             {/* Day Header */}
             <div className="grid grid-cols-[82px_repeat(4,minmax(184px,1fr))]">
@@ -324,7 +308,7 @@ export function CalendarBoardRefactored({
                 </span>
               </div>
 
-              {days.map((day) => (
+              {days.map((day) => totalDays && day + offset >= totalDays ? <div key={day} className="border-b border-r border-neutral-200 bg-white p-4" /> : (
                 <div
                   key={day}
                   className="border-b border-r border-neutral-200 bg-white p-4"
@@ -332,33 +316,20 @@ export function CalendarBoardRefactored({
                   <div className="flex items-start justify-between">
                     <div>
                       <p className="text-sm font-semibold text-neutral-900">
-                        Day {day + 1 + offset}
+                        {totalDays ? `Day ${day + 1 + offset}` : 'Unscheduled'}
                       </p>
-
-                      <p className="mt-0.5 text-xs text-neutral-500">
-                        December {12 + day + offset}
-                      </p>
+                      {startDate && <time className="sr-only">
+                        {new Date(Date.parse(startDate) + (day + offset) * 86400000)
+                          .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}
+                      </time>}
                     </div>
 
-                    {day === 0 &&
+                    {totalDays > 0 && day === 0 &&
                       offset === 0 && (
                         <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-medium text-white">
                           Start
                         </span>
                       )}
-                  </div>
-
-                  {/* Hotel */}
-                  <div className="mt-3 flex items-center gap-2 rounded-lg border border-sky-100 bg-sky-50 px-2.5 py-2">
-                    <MapPin
-                      size={13}
-                      className="shrink-0 text-sky-600"
-                      strokeWidth={2}
-                    />
-
-                    <span className="truncate text-xs font-medium text-sky-900">
-                      D House Dalat
-                    </span>
                   </div>
                 </div>
               ))}
@@ -393,31 +364,27 @@ export function CalendarBoardRefactored({
 
               {/* Events */}
               <div className="pointer-events-none absolute inset-0">
-                {visibleEvents.map((event) => {
+                {events.filter((event) => event.day >= offset && event.day < offset + DAY_COUNT).map((event) => {
                   const style =
                     getEventStyle(event)
 
-                  const left =
-                    82 +
-                    event.day * DAY_WIDTH +
-                    6
-
-                  const width =
-                    DAY_WIDTH - 12
-
-                  const isDragging =
-                    dragState?.id === event.id
+                  const left = `calc(${TIME_COLUMN_WIDTH + 6}px + (100% - ${TIME_COLUMN_WIDTH}px) * ${(event.day - offset) / visibleDays})`
+                  const width = `calc((100% - ${TIME_COLUMN_WIDTH}px) / ${visibleDays} - 12px)`
+                  const isDragging = draggingId === event.id
 
                   return (
                     <div
                       key={event.id}
-                      className="pointer-events-auto absolute"
+                      data-calendar-event={event.id}
+                      title={event.title}
+                      className={`pointer-events-auto absolute select-none ${editable ? 'touch-none' : ''}`}
                       style={{
                         top: style.top + 6,
                         left,
                         width,
                         height: style.height,
                         zIndex: isDragging ? 20 : 10,
+                        willChange: isDragging ? 'transform, height' : undefined,
                       }}
                     >
                       {/* Event */}
@@ -429,9 +396,9 @@ export function CalendarBoardRefactored({
                             'move',
                           )
                         }
-                        className={`group relative h-full cursor-grab overflow-hidden rounded-xl border bg-emerald-50/95 p-2.5 shadow-sm transition ${
+                        className={`group relative h-full ${editable ? 'cursor-grab' : 'cursor-default'} overflow-hidden rounded-xl border bg-emerald-50/95 p-2.5 shadow-sm transition-[border-color,box-shadow] ${
                           isDragging
-                            ? 'scale-[1.02] border-emerald-300 shadow-lg'
+                            ? 'cursor-grabbing border-emerald-300 shadow-lg'
                             : 'border-emerald-100 hover:border-emerald-200 hover:shadow-md'
                         } active:cursor-grabbing`}
                       >
@@ -476,6 +443,8 @@ export function CalendarBoardRefactored({
 
                         {/* Resize handle */}
                         <div
+                          hidden={!editable}
+                          aria-label={`Resize ${event.title}`}
                           onPointerDown={(e) =>
                             handlePointerDown(
                               e,
@@ -510,7 +479,7 @@ export function CalendarBoardRefactored({
         </div>
 
         <span className="text-neutral-400">
-          Drag to move · Drag bottom edge to resize
+          {editable ? 'Drag to move · Drag bottom edge to resize' : 'Click Edit to change your schedule'}
         </span>
       </div>
     </section>

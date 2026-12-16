@@ -1,0 +1,58 @@
+import type { FeatureCollection, LineString, Point } from 'geojson'
+import type { MapDay, MapPlace, MapPlaceCategory } from './types'
+
+export const DAY_COLORS = ['#087f8c', '#a855d0', '#db6b27', '#2563eb', '#be365e', '#518223']
+export const CATEGORY_META: Record<MapPlaceCategory, { label: string; icon: string; color: string }> = {
+  restaurant: { label: 'Nhà hàng', icon: '🍴', color: '#db6b27' },
+  cafe: { label: 'Quán cà phê', icon: '☕', color: '#a16207' },
+  hotel: { label: 'Khách sạn', icon: '🛏', color: '#7552b9' },
+  attraction: { label: 'Tham quan', icon: '◆', color: '#087f8c' },
+  other: { label: 'Địa điểm', icon: '●', color: '#526477' },
+}
+export function hasCoordinates(place: Pick<MapPlace, 'latitude' | 'longitude'>): boolean {
+  return typeof place.latitude === 'number' && Number.isFinite(place.latitude) && Math.abs(place.latitude) <= 90
+    && typeof place.longitude === 'number' && Number.isFinite(place.longitude) && Math.abs(place.longitude) <= 180
+}
+export function categoryFromTypes(types: readonly string[]): MapPlaceCategory {
+  if (types.some((type) => ['cafe', 'scenic_cafe', 'coffee_shop'].includes(type))) return 'cafe'
+  if (types.some((type) => ['hotel', 'lodging'].includes(type))) return 'hotel'
+  if (types.some((type) => ['restaurant', 'food', 'local_food', 'seafood_dining', 'street_food'].includes(type))) return 'restaurant'
+  return types.length ? 'attraction' : 'other'
+}
+export function normalizeMapSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim()
+}
+
+export function buildMapModel(places: readonly MapPlace[], days: readonly MapDay[], activeDay: string | null,
+  filters: { query?: string; category?: MapPlaceCategory | 'all' } = {}) {
+  const seen = new Set<string>()
+  const valid = places.filter((place) => {
+    if (typeof place.id !== 'string' || !place.id.trim() || seen.has(place.id) || !hasCoordinates(place)) return false
+    seen.add(place.id)
+    return true
+  })
+  const byId = new Map(valid.map((place) => [place.id, place]))
+  const visibleDays = days.map((day, index) => ({ ...day, color: DAY_COLORS[index % DAY_COLORS.length] }))
+    .filter((day) => activeDay === null || day.id === activeDay)
+  const query = normalizeMapSearch(filters.query ?? '')
+  // One list row per place in first-visit order. Badges retain every visit.
+  const ordered = activeDay === null ? valid : [...new Set(visibleDays.flatMap((day) => day.placeIds))]
+    .map((id) => byId.get(id)).filter((place): place is MapPlace => place !== undefined)
+  const visible = ordered.filter((place) => (!query || normalizeMapSearch(place.name).includes(query))
+    && (!filters.category || filters.category === 'all' || (place.category ?? 'other') === filters.category))
+  const visibleIds = new Set(visible.map((place) => place.id))
+  const points: FeatureCollection<Point> = { type: 'FeatureCollection', features: visible.map((place) => ({
+    type: 'Feature', geometry: { type: 'Point', coordinates: [place.longitude!, place.latitude!] }, properties: { placeId: place.id, name: place.name },
+  })) }
+  const lines: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
+  for (const day of visibleDays) day.placeIds.forEach((id, index) => {
+    // A missing stop breaks the line: never invent a connection across it.
+    const from = byId.get(id), to = byId.get(day.placeIds[index + 1])
+    if (from && to && visibleIds.has(from.id) && visibleIds.has(to.id)) lines.features.push({ type: 'Feature', properties: { color: day.color },
+      geometry: { type: 'LineString', coordinates: [[from.longitude!, from.latitude!], [to.longitude!, to.latitude!]] } })
+  })
+  const visits = (id: string) => visibleDays.flatMap((day) => day.placeIds.flatMap((placeId, index) =>
+    placeId === id ? [{ label: day.label, order: index + 1, color: day.color }] : []))
+  const unknownStops = days.reduce((count, day) => count + day.placeIds.filter((id) => !byId.has(id)).length, 0)
+  return { visible, visibleIds, valid, byId, points, lines, visits, omitted: places.length - valid.length, unknownStops }
+}

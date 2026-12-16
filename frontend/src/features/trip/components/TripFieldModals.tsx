@@ -9,6 +9,7 @@ type Props = {
   field: TripField | null
   destination: string
   when: string
+  currency?: string
   budget: string
   travelerCount: number
   onClose: () => void
@@ -20,6 +21,7 @@ export function TripFieldModals({
   destination,
   when,
   budget,
+  currency,
   travelerCount,
   onClose,
   onSave,
@@ -28,10 +30,10 @@ export function TripFieldModals({
 
   return (
     <Modal open onClose={onClose} className={field === 'When' ? 'sm:max-w-4xl sm:p-7' : field === 'Where' ? 'sm:max-w-2xl sm:p-7' : ''}>
-      {field === 'Where' && <TripWhereFields destination={destination} onClose={onClose} onSave={(value) => onSave({ destination: value })} />}
+      {field === 'Where' && <TripWhereFields key={destination} destination={destination} onClose={onClose} onSave={(value) => onSave({ destination: value })} />}
       {field === 'When' && <TripWhenFields when={when} onClose={onClose} onSave={(value) => onSave({ when: value })} />}
-      {field === 'Who' && <TripTravelerFields travelerCount={travelerCount} onClose={onClose} onSave={(value) => onSave({ travelers: value })} />}
-      {field === 'Budget' && <TripBudgetFields budget={budget} onClose={onClose} onSave={(value) => onSave({ budget: value })} />}
+      {field === 'Who' && <TripTravelerFields key={travelerCount} travelerCount={travelerCount} onClose={onClose} onSave={(value) => onSave({ travelers: value })} />}
+      {field === 'Budget' && <TripBudgetFields currency={currency} budget={budget} onClose={onClose} onSave={(value) => onSave({ budget: value })} />}
     </Modal>
   )
 }

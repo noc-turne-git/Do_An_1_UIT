@@ -11,7 +11,7 @@ type AuthState = {
   profileError: string
   recovery: boolean
   login: (email: string, password: string) => Promise<void>
-  loginWithGoogle: () => Promise<void>
+  loginWithGoogle: (returnTo?: string) => Promise<void>
   register: (email: string, password: string) => Promise<boolean>
   resetPassword: (email: string) => Promise<void>
   savePreferences: (preferences: Preferences) => Promise<void>
@@ -29,8 +29,10 @@ function sessionUser(session: Session): User {
 }
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null, preferences: {}, ready: !supabase, profileError: '', recovery: false,
-  loginWithGoogle: async () => {
+  loginWithGoogle: async (returnTo) => {
     await requireGoogleProvider()
+    sessionStorage.removeItem('travelio.authReturnTo')
+    if (returnTo) sessionStorage.setItem('travelio.authReturnTo', returnTo)
     const { error } = await requireSupabase().auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -38,7 +40,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         queryParams: { prompt: 'select_account' },
       },
     })
-    if (error) throw error
+    if (error) {
+      sessionStorage.removeItem('travelio.authReturnTo')
+      throw error
+    }
   },
   login: async (email, password) => {
     const { data, error } = await requireSupabase().auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
@@ -58,7 +63,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   savePreferences: async (changes) => {
     const user = get().user
-    if (!user) throw new Error('Please log in before saving your preferences.')
+    if (!user) throw new Error('Vui lòng đăng nhập trước khi lưu sở thích.')
     const client = requireSupabase()
     const { data: current, error: readError } = await client.from('profiles').select('preferences, first_name, last_name').eq('id', user.id).single()
     if (readError) throw readError
@@ -72,7 +77,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { data: saved, error } = await client.from('profiles').update({ preferences, first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}`.trim() })
       .eq('id', user.id).select('preferences, first_name, last_name').single()
     if (error) throw error
-    if (!saved) throw new Error('Your profile could not be saved. Please try again.')
+    if (!saved) throw new Error('Không thể lưu hồ sơ. Vui lòng thử lại.')
     const savedPreferences: Preferences = { ...saved.preferences }
     delete savedPreferences.firstName
     delete savedPreferences.lastName

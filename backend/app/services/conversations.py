@@ -50,12 +50,27 @@ class ConversationRepository(OwnedRepository):
             raise ApplicationError('not_found', 'Conversation not found')
         return row
 
-    def create(self):
+    def list(self, trip_id, limit, offset):
+        query = select(ConversationRecord).where(self._owner_clause())
+        if trip_id is not None:
+            if not self.principal.is_authenticated:
+                raise ApplicationError('not_found', 'Trip not found')
+            self.trip(trip_id)
+            query = query.where(ConversationRecord.trip_id == trip_id)
+        return self.session.scalars(query.order_by(ConversationRecord.updated_at.desc(),
+            ConversationRecord.conversation_id).offset(offset).limit(limit)).all()
+
+    def create(self, *, trip_id=None, title=None):
         # Validate a guest capability before it can own a new conversation.
         if not self.principal.is_authenticated:
             self._owner_clause()
+            if trip_id is not None:
+                raise ApplicationError('not_found', 'Trip not found')
+        if trip_id is not None:
+            self.trip(trip_id)
         row = ConversationRecord(conversation_id=uuid4(), user_id=self.principal.user_id,
-            anonymous_session_id=self.principal.anonymous_session_id, revision=0)
+            anonymous_session_id=self.principal.anonymous_session_id, revision=0,
+            title=title, trip_id=trip_id)
         self.session.add(row)
         self.session.flush()
         return row
@@ -66,11 +81,14 @@ class ConversationRepository(OwnedRepository):
         conversation = self.get(conversation_id, lock=True)
         request = require_ready(value)
         payload = request.model_dump(mode='json')
-        if conversation.trip_id is not None:
-            if conversation.trip_request != payload or conversation.request_id is None:
+        if conversation.request_id is not None:
+            if conversation.trip_request != payload:
                 raise ApplicationError('conversation_already_linked', 'Conversation already has a different trip')
             return conversation
-        trip = TripRepository(self.session, self.user_id).create(title=request.destination.city)
+        trip = (self.trip(conversation.trip_id) if conversation.trip_id else
+                TripRepository(self.session, self.user_id).create(title=request.destination.city,
+                    destination=request.destination.city, start_date=request.trip.start_date,
+                    end_date=request.trip.end_date, budget=request.budget.amount, currency=request.budget.currency))
         workflow = RequestRepository(self.session, self.user_id).create(trip.trip_id,
                                                                       schema_version=request.schema_version)
         ArtifactRepository(self.session, self.user_id).add(workflow.request_id, 'trip_request', request)

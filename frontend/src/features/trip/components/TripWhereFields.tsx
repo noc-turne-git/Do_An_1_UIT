@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { usePlaceAreas } from '../../place/hooks/usePlaces'
+import { normalizeMapSearch } from '../../map/model'
 import { MapPin } from 'lucide-react'
 import { actionClass, fieldClass } from './tripFieldModalTypes'
 
@@ -8,72 +10,18 @@ type Props = {
   onSave: (destination: string) => void
 }
 
-type LocationInfo = {
-  name: string
-  description: string
-  image: string
-}
-
-const LOCATION_DATA: Record<string, LocationInfo> = {
-  'Nha Trang': {
-    name: 'Nha Trang',
-    description: 'Khanh Hoa Province, Vietnam',
-    image:
-      'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=160&q=80',
-  },
-  'Hhohbo District': {
-    name: 'Hhohbo District',
-    description: 'Eswatini (Swaziland)',
-    image:
-      'https://images.unsplash.com/photo-1489392191049-fc10c97e64b6?auto=format&fit=crop&w=160&q=80',
-  },
-}
-
-const SUGGESTIONS: LocationInfo[] = [
-  LOCATION_DATA['Hhohbo District'],
-]
-
-function getLocationInfo(location: string): LocationInfo {
-  const key = location.split(',')[0].trim()
-
-  if (LOCATION_DATA[key]) {
-    return LOCATION_DATA[key]
-  }
-
-  const parts = location.split(',')
-
-  return {
-    name: parts[0]?.trim() || location,
-    description:
-      parts.slice(1).join(',').trim() || 'Destination',
-    image:
-      'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=160&q=80',
-  }
-}
-
 export function TripWhereFields({
   destination,
   onClose,
   onSave,
 }: Props) {
-  const [locations, setLocations] = useState<string[]>([])
+  const { data: areas = [] } = usePlaceAreas()
+  const [locations, setLocations] = useState<string[]>(() => destination.split(' · ').filter(Boolean))
   const [draft, setDraft] = useState('')
   const [isAdding, setIsAdding] = useState(false)
   const [isRoadTrip, setIsRoadTrip] = useState(false)
 
-  useEffect(() => {
-    setLocations(
-      destination
-        ? destination.split(' · ').filter(Boolean)
-        : [],
-    )
-
-    setDraft('')
-    setIsAdding(false)
-    setIsRoadTrip(false)
-  }, [destination])
-
-  function selectLocation(location: LocationInfo) {
+  function selectLocation(location: { name: string }) {
     if (!locations.includes(location.name)) {
       setLocations((items) => [...items, location.name])
     }
@@ -97,14 +45,9 @@ export function TripWhereFields({
     setIsAdding(false)
   }
 
-  const filteredSuggestions =
-    draft.trim().length > 0
-      ? SUGGESTIONS.filter((location) =>
-          `${location.name} ${location.description}`
-            .toLowerCase()
-            .includes(draft.toLowerCase()),
-        )
-      : []
+  const filteredSuggestions = draft.trim()
+    ? areas.filter((area) => normalizeMapSearch(area.name).includes(normalizeMapSearch(draft.trim())))
+    : []
 
   return (
     <div className="space-y-5">
@@ -127,7 +70,8 @@ export function TripWhereFields({
       {/* Locations */}
       <div className="space-y-3">
         {locations.map((location, index) => {
-          const info = getLocationInfo(location)
+          const [name, ...description] = location.split(',')
+          const info = { name, description: description.join(',').trim() || 'Destination' }
 
           return (
             <div
@@ -135,11 +79,7 @@ export function TripWhereFields({
               className="flex min-h-[68px] items-center justify-between rounded-[13px] border border-neutral-200 bg-white px-2.5 py-2"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <img
-                  src={info.image}
-                  alt=""
-                  className="h-12 w-12 shrink-0 rounded-[9px] object-cover"
-                />
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[9px] bg-neutral-100"><MapPin size={20} /></span>
 
                 <div className="min-w-0">
                   <div className="truncate text-[16px] font-bold leading-5 text-neutral-950">
@@ -206,7 +146,7 @@ export function TripWhereFields({
 
             {/* Suggestions */}
             {filteredSuggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-[60px] z-20 overflow-hidden rounded-[13px] border border-neutral-200 bg-white p-2 shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
+              <div className="absolute left-0 right-0 top-[60px] z-20 max-h-60 overflow-y-auto rounded-[13px] border border-neutral-200 bg-white p-2 shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
                 {filteredSuggestions.map((suggestion) => (
                   <button
                     key={suggestion.name}
@@ -216,15 +156,10 @@ export function TripWhereFields({
                     }
                     className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left transition hover:bg-neutral-100"
                   >
-                    <img
-                      src={suggestion.image}
-                      alt=""
-                      className="h-10 w-10 shrink-0 rounded-[7px] object-cover"
-                    />
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[7px] bg-neutral-100"><MapPin size={16} /></span>
 
                     <span className="min-w-0 truncate text-[15px] font-medium text-neutral-900">
-                      {suggestion.name},{' '}
-                      {suggestion.description}
+                      {suggestion.name}
                     </span>
                   </button>
                 ))}

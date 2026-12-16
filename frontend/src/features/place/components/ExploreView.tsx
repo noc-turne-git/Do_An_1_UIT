@@ -1,60 +1,35 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Check,
   ChevronDown,
-  ChevronLeft,
   MapPin,
   Plus,
   Search,
-  SlidersHorizontal,
+  Map,
+  List,
   X,
 } from 'lucide-react'
 
-import { useExplorePlaces } from '../hooks/usePlaces'
-import { usePlaceCollection } from '../store/usePlaceCollection'
+import { useExplorePlaces, useSavedPlaces, usePlaceAreas, usePlaceSearch } from '../hooks/usePlaces'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import { useTrips } from '../../trip/hooks/useTrips'
+import type { Trip } from '../../trip/types'
+import { addTripIdea } from '../../itinerary/services/workspaceService'
 import { PlaceCard } from './PlaceCard'
+import { ExploreMap } from './ExploreMap'
+import { getDestinationView } from '../../map/destinationViews'
+import { hasCoordinates, normalizeMapSearch } from '../../map/model'
+import type { Place } from '../types'
+import './ExploreView.css'
 
 const categories = [
   'For you',
   'Experiences',
   'Restaurants',
+  'Cafes',
   'Stays',
   'Locations',
-  'Guides',
-]
-
-const markers = [
-  ['Po Nagar Cham Towers', 47, 24],
-  ['Hon Chong', 62, 42],
-  ['Nha Trang Beach', 42, 61],
-  ['Long Son Pagoda', 56, 76],
-]
-
-type Trip = {
-  id: number
-  name: string
-  location: string
-  duration: string
-  image: string
-}
-
-const trips: Trip[] = [
-  {
-    id: 1,
-    name: 'Trip to Da Lat',
-    location: 'Lam Dong Province',
-    duration: '4 days in Dec',
-    image:
-      'https://images.unsplash.com/photo-1557750255-c76072a7aad1?auto=format&fit=crop&w=300&q=80',
-  },
-  {
-    id: 2,
-    name: 'Trip to Nha Trang',
-    location: 'Nha Trang',
-    duration: '3 days',
-    image:
-      'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=300&q=80',
-  },
 ]
 
 type Toast = {
@@ -63,19 +38,20 @@ type Toast = {
 }
 
 export function ExploreView() {
-  const { data = [], isLoading } = useExplorePlaces()
-
   const [category, setCategory] = useState('For you')
   const [query, setQuery] = useState('')
 
-  const [location, setLocation] = useState('Nha Trang')
+  const areas = usePlaceAreas()
+  const [areaId, setAreaId] = useState(() => new URLSearchParams(window.location.search).get('area') ?? '')
+  const area = areas.data?.find((item) => item.id === areaId) ?? areas.data?.[0]
+  const location = area?.name ?? 'Explore'
+  const catalog = useExplorePlaces(area?.id ?? '')
+  const { data = [] } = catalog
+  const { isLoading, isError, error, refetch } = area ? catalog : areas
   const [showLocationPicker, setShowLocationPicker] = useState(false)
 
-  const [showFilters, setShowFilters] = useState(false)
-
-  const [selectedBudget, setSelectedBudget] = useState<string | null>(null)
-  const [distance, setDistance] = useState('')
-  const [distanceUnit, setDistanceUnit] = useState('km')
+  const [mobileMap, setMobileMap] = useState(() => new URLSearchParams(window.location.search).get('view') === 'map')
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
 
   const [savePlace, setSavePlace] = useState<{
     id: string
@@ -83,20 +59,23 @@ export function ExploreView() {
   } | null>(null)
 
   const [toasts, setToasts] = useState<Toast[]>([])
+  const toastId = useRef(0)
 
-  const savedIds = usePlaceCollection((state) => state.savedIds)
-  const toggleSaved = usePlaceCollection((state) => state.toggleSaved)
+  const saved = useSavedPlaces()
+  const savedIds = new Set(saved.data?.map((place) => place.id))
 
+  const kind = { Experiences: 'attraction', Restaurants: 'restaurant', Cafes: 'cafe', Stays: 'hotel', Locations: 'other' }[category]
   const filtered = useMemo(() => {
+    const search = normalizeMapSearch(query)
     return data.filter((place) =>
-      `${place.name} ${place.location}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+      normalizeMapSearch(`${place.name} ${place.location} ${place.category}`).includes(search)
+      && (!kind || place.mapPlace?.category === kind),
     )
-  }, [data, query])
+  }, [data, query, kind])
+  const activePlaceId = filtered.some((place) => place.id === selectedPlaceId) ? selectedPlaceId : null
 
   function showToast(message: string) {
-    const id = Date.now()
+    const id = ++toastId.current
 
     setToasts((current) => [...current, { id, message }])
 
@@ -105,65 +84,51 @@ export function ExploreView() {
     }, 2600)
   }
 
-  function handleSave(place: any) {
-    toggleSaved(place.id)
+  const searchPlaces = usePlaceSearch()
+  const searchVersion = useRef(0)
 
-    const isSaved = savedIds.includes(place.id)
-
-    showToast(
-      isSaved
-        ? `${place.name} removed from saved places`
-        : `${place.name} saved`,
-    )
+  function changeQuery(value: string) {
+    searchVersion.current++
+    setQuery(value)
+    setSelectedPlaceId(null)
   }
 
-  function handleSaveToTrip(trip: Trip) {
-    if (!savePlace) return
+  async function submitSearch() {
+    const search = normalizeMapSearch(query)
+    if (!search) return
+    const version = ++searchVersion.current
+    setShowLocationPicker(false)
+    try {
+      const match = await searchPlaces(search, kind)
+      if (version !== searchVersion.current) return
+      if (!match?.area_id) {
+        showToast('No matching places with coordinates')
+        return
+      }
+      setAreaId(match.area_id)
+      setSelectedPlaceId(match.place_id)
+      setMobileMap(true)
+    } catch {
+      if (version === searchVersion.current) showToast('Could not search places. Please try again.')
+    }
+  }
 
-    showToast(`${savePlace.name} saved to ${trip.name}`)
-    setSavePlace(null)
+  function handleSave(place: Place) {
+    const isSaved = savedIds.has(place.id)
+    saved.setSaved(place.id, !isSaved, () => showToast(
+      isSaved ? `${place.name} removed from saved places` : `${place.name} saved`,
+    ))
   }
 
   return (
-    <div className="relative flex h-screen min-h-[600px] flex-col overflow-hidden bg-white xl:flex-row">
+    <div className={`explore-view relative bg-white ${mobileMap ? 'explore-view--map' : ''}`}>
       {/* =========================================================
           LEFT CONTENT
       ========================================================== */}
 
-      <section className="min-h-0 flex-1 overflow-y-auto">
+      <section className="explore-content min-h-0 min-w-0 overflow-y-auto">
         <div className="mx-auto max-w-[900px] px-6 py-7 sm:px-8">
-          {/* HEADER */}
-          <header className="relative mb-6">
-            <button
-              onClick={() => setShowLocationPicker((value) => !value)}
-              className="group flex items-center gap-1.5 text-left"
-            >
-              <h1 className="text-[25px] font-semibold tracking-[-0.02em] text-neutral-950">
-                {location}
-              </h1>
-
-              <ChevronDown
-                size={19}
-                strokeWidth={2.2}
-                className={`mt-1 transition-transform ${
-                  showLocationPicker ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            {/* LOCATION PICKER */}
-            {showLocationPicker && (
-              <LocationPicker
-                value={location}
-                onSelect={(value) => {
-                  setLocation(value)
-                  setShowLocationPicker(false)
-                }}
-              />
-            )}
-          </header>
-
-          {/* SEARCH + FILTER */}
+          {/* SEARCH */}
           <div className="mb-5 flex gap-3">
             <div className="relative min-w-0 flex-1">
               <Search
@@ -173,34 +138,24 @@ export function ExploreView() {
 
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => changeQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) void submitSearch()
+                }}
+                aria-label="Search places"
                 placeholder="Search places"
                 className="h-[52px] w-full rounded-full border border-neutral-200 bg-neutral-50 pl-12 pr-5 text-[15px] outline-none transition focus:border-neutral-400 focus:bg-white"
               />
 
               {query && (
                 <button
-                  onClick={() => setQuery('')}
+                  onClick={() => changeQuery('')}
                   className="absolute right-3 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-neutral-200 text-neutral-600 transition hover:bg-neutral-300"
                 >
                   <X size={15} />
                 </button>
               )}
             </div>
-
-            <button
-              onClick={() => setShowFilters(true)}
-              className="flex h-[52px] shrink-0 items-center gap-2 rounded-full border border-neutral-200 bg-white px-5 text-[15px] font-medium transition hover:bg-neutral-50"
-            >
-              <SlidersHorizontal size={18} strokeWidth={2} />
-              <span>Filters</span>
-
-              {(selectedBudget || distance) && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-black px-1.5 text-[11px] font-semibold text-white">
-                  {(selectedBudget ? 1 : 0) + (distance ? 1 : 0)}
-                </span>
-              )}
-            </button>
           </div>
 
           {/* CATEGORY */}
@@ -208,7 +163,7 @@ export function ExploreView() {
             {categories.map((item) => (
               <button
                 key={item}
-                onClick={() => setCategory(item)}
+                onClick={() => { searchVersion.current++; setCategory(item) }}
                 className={`relative shrink-0 px-4 py-3 text-[14px] font-medium transition ${
                   category === item
                     ? 'text-black'
@@ -228,7 +183,7 @@ export function ExploreView() {
           <div className="mb-5 flex items-end justify-between">
             <div>
               <h2 className="text-[21px] font-semibold tracking-[-0.02em]">
-                {category === 'For you' ? 'Experiences' : category}
+                {category === 'For you' ? 'Places to explore' : category}
               </h2>
 
               <p className="mt-1 text-sm text-neutral-500">
@@ -238,8 +193,15 @@ export function ExploreView() {
 
           </div>
 
+          {saved.isError && <p role="alert">Could not load saved places. <button onClick={() => void saved.refetch()}>Retry</button></p>}
+          {saved.saveFailed && <p role="alert">Could not update saved places. Please try again.</p>}
           {/* PLACES */}
-          {isLoading ? (
+          {isError ? (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+              <p>{error instanceof Error ? error.message : 'Không tải được địa điểm.'}</p>
+              <button type="button" className="mt-2 cursor-pointer font-medium underline" onClick={() => { void refetch() }}>Thử lại</button>
+            </div>
+          ) : isLoading ? (
             <div className="grid gap-5 sm:grid-cols-2">
               {[1, 2, 3, 4].map((item) => (
                 <div
@@ -254,14 +216,17 @@ export function ExploreView() {
                 <PlaceCard
                   key={place.id}
                   place={place}
-                  saved={savedIds.includes(place.id)}
-                  onToggleSaved={() => handleSave(place)}
-                  onAddToTrip={() =>
+                  saved={savedIds.has(place.id)}
+                  saving={saved.saving || !saved.isSuccess}
+                  onToggleSaved={saved.userId ? () => handleSave(place) : undefined}
+                  onAddToTrip={saved.userId ? () =>
                     setSavePlace({
                       id: place.id,
                       name: place.name,
-                    })
+                    }) : undefined
                   }
+                  onSelect={place.mapPlace && hasCoordinates(place.mapPlace) ? () => { setSelectedPlaceId(place.id); setMobileMap(true) } : undefined}
+                  selected={activePlaceId === place.id}
                 />
               ))}
             </div>
@@ -287,38 +252,59 @@ export function ExploreView() {
           MAP
       ========================================================== */}
 
-      <ExploreMap />
+      {area && <ExploreMap location={location} places={filtered} selectedPlaceId={activePlaceId}
+        onSelectPlace={setSelectedPlaceId}
+        destinationControl={
+          <div className="relative">
+            <button
+              aria-expanded={showLocationPicker}
+              onClick={() => setShowLocationPicker((value) => !value)}
+              className="group flex items-center gap-1.5 text-left"
+            >
+              <span className="text-[25px] font-semibold tracking-[-0.02em] text-neutral-950">
+                {location}
+              </span>
 
-      {/* =========================================================
-          FILTER MODAL
-      ========================================================== */}
+              <ChevronDown
+                size={19}
+                strokeWidth={2.2}
+                className={`mt-1 transition-transform ${
+                  showLocationPicker ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
 
-      {showFilters && (
-        <FilterModal
-          budget={selectedBudget}
-          distance={distance}
-          distanceUnit={distanceUnit}
-          onBudgetChange={setSelectedBudget}
-          onDistanceChange={setDistance}
-          onDistanceUnitChange={setDistanceUnit}
-          onClose={() => setShowFilters(false)}
-          onApply={() => {
-            setShowFilters(false)
-            showToast('Filters applied')
-          }}
-        />
-      )}
+            {/* LOCATION PICKER */}
+            {showLocationPicker && (
+              <LocationPicker
+                areas={areas.data ?? []}
+                value={area?.id}
+                onSelect={(value) => {
+                  changeQuery('')
+                  setAreaId(value)
+                  setShowLocationPicker(false)
+                }}
+              />
+            )}
+                    </div>
+        }
+      />}
+      <button type="button" className="explore-mobile-toggle" onClick={() => setMobileMap((value) => !value)}>
+        {mobileMap ? <List size={17} /> : <Map size={17} />}{mobileMap ? 'Show places' : 'Show map'}
+      </button>
 
       {/* =========================================================
           SAVE TO TRIP MODAL
       ========================================================== */}
 
-      {savePlace && (
+      {savePlace && saved.userId && (
         <SaveToTripModal
-          placeName={savePlace.name}
-          trips={trips}
+          place={savePlace}
           onClose={() => setSavePlace(null)}
-          onSave={handleSaveToTrip}
+          onSave={(trip) => {
+            showToast(`${savePlace.name} saved to ${trip.name}`)
+            setSavePlace(null)
+          }}
         />
       )}
 
@@ -348,64 +334,50 @@ export function ExploreView() {
    LOCATION PICKER
 ================================================================ */
 
-function LocationPicker({
-  value,
-  onSelect,
-}: {
-  value: string
-  onSelect: (value: string) => void
+function LocationPicker({ areas, value, onSelect }: {
+  areas: { id: string; name: string }[]
+  value?: string
+  onSelect: (id: string) => void
 }) {
-  const recentLocations = [
-    {
-      name: 'Nha Trang',
-      subtitle: 'Khanh Hoa Province, Vietnam',
-      image:
-        'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=120&q=80',
-    },
-    {
-      name: 'Da Lat',
-      subtitle: 'Lam Dong Province, Vietnam',
-      image:
-        'https://images.unsplash.com/photo-1557750255-c76072a7aad1?auto=format&fit=crop&w=120&q=80',
-    },
-    {
-      name: 'Lam Dong Province',
-      subtitle: 'Vietnam',
-      image:
-        'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=120&q=80',
-    },
-    {
-      name: 'Binh Tien',
-      subtitle: 'Ho Chi Minh City, Vietnam',
-      image:
-        'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=120&q=80',
-    },
-    {
-      name: 'Ho Chi Minh City',
-      subtitle: 'Vietnam',
-      image:
-        'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=120&q=80',
-    },
-  ]
+  const [search, setSearch] = useState('')
+  const [error, setError] = useState('')
+  const selected = areas.find((area) => area.id === value)
+  const matches = areas.filter((area) => normalizeMapSearch(area.name).includes(normalizeMapSearch(search.trim())))
+  function locate() {
+    const failed = () => setError('Could not determine your location. Select an area below.')
+    if (!navigator.geolocation) return failed()
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const nearest = areas.flatMap((area) => {
+        const view = getDestinationView(area.name)
+        if (!view) return []
+        const [lon, lat] = view.center
+        return [{ area, distance: Math.hypot(lat - coords.latitude, (lon - coords.longitude) * Math.cos(coords.latitude * Math.PI / 180)) }]
+      }).sort((a, b) => a.distance - b.distance)[0]
+      if (nearest) onSelect(nearest.area.id)
+      else failed()
+    }, failed)
+  }
 
   return (
-    <div className="absolute left-0 top-[48px] z-50 w-[460px] overflow-hidden rounded-2xl border border-neutral-200 bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)]">
+    <div className="absolute left-0 top-[48px] z-50 w-[460px] max-w-[calc(100cqw-44px)] max-h-[min(65vh,calc(100dvh-200px))] overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)]">
       {/* INPUT */}
       <div className="relative mb-4">
         <input
           autoFocus
-          value={`${value}, Vietnam`}
-          readOnly
+          value={search}
+          placeholder={selected?.name}
+          aria-label="Search locations"
+          onChange={(event) => setSearch(event.target.value)}
           className="h-[44px] w-full rounded-full border border-neutral-900 px-4 pr-11 text-[15px] font-medium outline-none"
         />
 
-        <button className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-neutral-200 text-neutral-500">
+        <button aria-label="Clear location search" onClick={() => setSearch('')} className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-neutral-200 text-neutral-500">
           <X size={15} />
         </button>
       </div>
 
       {/* CURRENT LOCATION */}
-      <button className="mb-4 flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-neutral-50">
+      <button onClick={locate} className="mb-4 flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-neutral-50">
         <span className="grid h-11 w-11 place-items-center rounded-xl bg-neutral-100">
           <MapPin size={20} />
         </span>
@@ -416,31 +388,24 @@ function LocationPicker({
       </button>
 
       <p className="mb-2 px-2 text-xs font-medium text-neutral-400">
-        Recent locations
+        Locations
       </p>
 
+      {error && <p role="alert">{error}</p>}
       <div className="space-y-1">
-        {recentLocations.map((item) => (
+        {matches.map((item) => (
           <button
-            key={item.name}
-            onClick={() => onSelect(item.name)}
+            key={item.id}
+            onClick={() => onSelect(item.id)}
             className={`flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-neutral-50 ${
-              item.name === value ? 'bg-neutral-50' : ''
+              item.id === value ? 'bg-neutral-50' : ''
             }`}
           >
-            <img
-              src={item.image}
-              alt=""
-              className="h-11 w-11 rounded-xl object-cover"
-            />
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-neutral-100"><MapPin size={20} /></span>
 
             <span className="min-w-0">
               <span className="block truncate text-[15px] font-semibold text-neutral-900">
                 {item.name}
-              </span>
-
-              <span className="block truncate text-sm text-neutral-500">
-                {item.subtitle}
               </span>
             </span>
           </button>
@@ -451,159 +416,30 @@ function LocationPicker({
 }
 
 /* ===============================================================
-   FILTER MODAL
-================================================================ */
-
-function FilterModal({
-  budget,
-  distance,
-  distanceUnit,
-  onBudgetChange,
-  onDistanceChange,
-  onDistanceUnitChange,
-  onClose,
-  onApply,
-}: {
-  budget: string | null
-  distance: string
-  distanceUnit: string
-  onBudgetChange: (value: string | null) => void
-  onDistanceChange: (value: string) => void
-  onDistanceUnitChange: (value: string) => void
-  onClose: () => void
-  onApply: () => void
-}) {
-  const budgets = ['$', '$$', '$$$', '$$$$']
-
-  return (
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/35 p-5 backdrop-blur-[2px]"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose()
-        }
-      }}
-    >
-      <div className="w-full max-w-[540px] overflow-hidden rounded-[28px] bg-white shadow-2xl">
-        {/* HEADER */}
-        <div className="relative flex h-[76px] items-center justify-center border-b border-neutral-100">
-          <button
-            onClick={onClose}
-            className="absolute left-5 grid h-10 w-10 place-items-center rounded-full bg-neutral-100 transition hover:bg-neutral-200"
-          >
-            <X size={21} />
-          </button>
-
-          <h2 className="text-[22px] font-semibold">Filters</h2>
-        </div>
-
-        <div className="px-7 py-7">
-          {/* BUDGET */}
-          <section>
-            <h3 className="mb-4 text-[17px] font-semibold">Budget</h3>
-
-            <div className="flex gap-2">
-              {budgets.map((item) => {
-                const active = budget === item
-
-                return (
-                  <button
-                    key={item}
-                    onClick={() =>
-                      onBudgetChange(active ? null : item)
-                    }
-                    className={`rounded-full border px-5 py-2.5 text-[15px] font-medium transition ${
-                      active
-                        ? 'border-black bg-black text-white'
-                        : 'border-neutral-200 bg-white hover:border-neutral-400'
-                    }`}
-                  >
-                    {item}
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          <div className="my-7 h-px bg-neutral-100" />
-
-          {/* DISTANCE */}
-          <section>
-            <h3 className="mb-4 text-[17px] font-semibold">Distance</h3>
-
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <input
-                  type="number"
-                  min="0"
-                  value={distance}
-                  onChange={(event) =>
-                    onDistanceChange(event.target.value)
-                  }
-                  placeholder="Any distance"
-                  className="h-[52px] w-full rounded-xl border border-neutral-200 px-4 pr-3 text-[15px] outline-none transition focus:border-black"
-                />
-              </div>
-
-              <select
-                value={distanceUnit}
-                onChange={(event) =>
-                  onDistanceUnitChange(event.target.value)
-                }
-                className="h-[52px] rounded-xl border border-neutral-200 bg-white px-4 text-[15px] outline-none"
-              >
-                <option value="km">km</option>
-                <option value="mi">mi</option>
-              </select>
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              {['1.5', '5', '15', '50'].map((item) => (
-                <button
-                  key={item}
-                  onClick={() => onDistanceChange(item)}
-                  className={`rounded-full border px-4 py-2 text-sm transition ${
-                    distance === item
-                      ? 'border-black bg-black text-white'
-                      : 'border-neutral-200 hover:border-neutral-400'
-                  }`}
-                >
-                  {item} km
-                </button>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        {/* FOOTER */}
-        <div className="flex justify-end border-t border-neutral-100 px-7 py-5">
-          <button
-            onClick={onApply}
-            className="rounded-full bg-black px-7 py-3.5 text-[15px] font-semibold text-white transition hover:bg-neutral-800"
-          >
-            Show places
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ===============================================================
    SAVE TO TRIP MODAL
 ================================================================ */
 
 function SaveToTripModal({
-  placeName,
-  trips,
+  place,
   onClose,
   onSave,
 }: {
-  placeName: string
-  trips: Trip[]
+  place: { id: string; name: string }
   onClose: () => void
   onSave: (trip: Trip) => void
 }) {
+  const navigate = useNavigate()
+  const client = useQueryClient()
+  const { data: trips = [], isLoading, isError } = useTrips()
+  const save = useMutation({
+    mutationFn: (trip: Trip) => addTripIdea(trip.id, place),
+    onSuccess: (_, trip) => {
+      for (const key of ['trip-workspace', 'saved-trip', 'trip-map']) {
+        void client.invalidateQueries({ queryKey: [key, trip.id] })
+      }
+      onSave(trip)
+    },
+  })
   return (
     <div
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-5 backdrop-blur-[2px]"
@@ -628,22 +464,22 @@ function SaveToTripModal({
 
         <div className="px-6 py-6">
           <p className="mb-4 text-sm text-neutral-500">
-            Save <span className="font-semibold text-neutral-900">{placeName}</span>{' '}
+            Save <span className="font-semibold text-neutral-900">{place.name}</span>{' '}
             to one of your trips
           </p>
 
-          <div className="space-y-2">
+          {isLoading && <p>Loading trips…</p>}
+          {isError && <p role="alert">Could not load trips.</p>}
+          {save.isError && <p role="alert">Could not save this place. Please try again.</p>}
+          <div className="max-h-[45vh] space-y-2 overflow-y-auto">
             {trips.map((trip) => (
               <button
                 key={trip.id}
-                onClick={() => onSave(trip)}
+                disabled={save.isPending}
+                onClick={() => save.mutate(trip)}
                 className="group flex w-full items-center gap-4 rounded-2xl p-3 text-left transition hover:bg-neutral-50"
               >
-                <img
-                  src={trip.image}
-                  alt=""
-                  className="h-[68px] w-[68px] shrink-0 rounded-xl object-cover"
-                />
+                {trip.cover && <img src={trip.cover} alt="" className="h-[68px] w-[68px] shrink-0 rounded-xl object-cover" />}
 
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[16px] font-semibold text-neutral-900">
@@ -651,9 +487,7 @@ function SaveToTripModal({
                   </span>
 
                   <span className="mt-1 block truncate text-sm text-neutral-500">
-                    {trip.location}
-                    <span className="mx-1.5">·</span>
-                    {trip.duration}
+                    {[trip.destination, trip.duration].filter(Boolean).join(' · ')}
                   </span>
                 </span>
 
@@ -668,10 +502,7 @@ function SaveToTripModal({
           <button
             onClick={() => {
               onClose()
-              window.setTimeout(() => {
-                // Replace this with your NewTripModal navigation/action.
-                window.dispatchEvent(new CustomEvent('create-trip'))
-              }, 100)
+              navigate('/chats?newTrip=1')
             }}
             className="mt-5 flex w-full items-center gap-4 rounded-2xl p-3 text-left transition hover:bg-neutral-50"
           >
@@ -686,85 +517,5 @@ function SaveToTripModal({
         </div>
       </div>
     </div>
-  )
-}
-
-/* ===============================================================
-   MAP
-================================================================ */
-
-function ExploreMap() {
-  const [selected, setSelected] = useState('Hon Chong')
-  const [zoom, setZoom] = useState(1)
-
-  return (
-    <section
-      aria-label="Nha Trang map"
-      className="relative min-h-[360px] flex-1 overflow-hidden bg-[#edf0e9] xl:min-h-0"
-    >
-      <div className="absolute left-[3%] top-[20%] h-48 w-60 rounded-[50%] bg-[#dce8d4]" />
-
-      <div className="absolute bottom-[10%] right-[12%] h-32 w-48 rounded-[50%] bg-[#d5e5e8]" />
-
-      <div className="absolute left-[-10%] top-[48%] h-4 w-[120%] rotate-[-16deg] border-y-2 border-white/80" />
-
-      <div className="absolute left-[42%] top-[-10%] h-[120%] w-3 rotate-[22deg] border-x-2 border-white/80" />
-
-      <span className="absolute left-1/3 top-1/2 text-xs tracking-widest text-neutral-500">
-        NHA TRANG
-      </span>
-
-      {markers.map(([name, x, y]) => (
-        <button
-          key={name}
-          onClick={() => setSelected(String(name))}
-          style={{
-            left: `${x}%`,
-            top: `${y}%`,
-          }}
-          className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border px-3 py-2 text-xs shadow-md transition ${
-            selected === name
-              ? 'border-neutral-900 bg-neutral-900 text-white'
-              : 'border-white bg-white hover:scale-105'
-          }`}
-        >
-          ● {name}
-        </button>
-      ))}
-
-      {/* MAP CONTROLS */}
-      <div className="absolute right-5 top-5 flex flex-col overflow-hidden rounded-full border border-neutral-200 bg-white shadow-md">
-        <button className="grid h-11 w-11 place-items-center hover:bg-neutral-50">
-          <ChevronLeft size={19} />
-        </button>
-      </div>
-
-      <div className="absolute bottom-5 right-5 grid overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-lg">
-        <button
-          onClick={() => setZoom(zoom + 1)}
-          className="grid h-11 w-11 place-items-center text-xl hover:bg-neutral-50"
-        >
-          +
-        </button>
-
-        <button
-          onClick={() => setZoom(Math.max(1, zoom - 1))}
-          className="grid h-11 w-11 place-items-center border-t text-xl hover:bg-neutral-50"
-        >
-          −
-        </button>
-      </div>
-
-      <button
-        aria-label="Show my location"
-        className="absolute bottom-5 left-5 grid h-11 w-11 place-items-center rounded-xl border border-neutral-200 bg-white shadow-lg transition hover:bg-neutral-50"
-      >
-        <MapPin size={19} />
-      </button>
-
-      <span className="absolute bottom-2 right-24 text-[10px] text-neutral-500">
-        Map data © OpenStreetMap · zoom {zoom}
-      </span>
-    </section>
   )
 }

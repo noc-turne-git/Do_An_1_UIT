@@ -7,9 +7,14 @@ import {
   Trash2,
 } from 'lucide-react'
 
+import { useDeleteTrip, useUpdateTrip } from '../hooks/useTrips'
+import { encodeCover } from '../services/cover'
 import type { Trip } from '../types'
 
 export function TripCard({ trip }: { trip: Trip }) {
+  const remove = useDeleteTrip()
+  const update = useUpdateTrip()
+  const [encoding, setEncoding] = useState(false)
   const [menu, setMenu] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -43,22 +48,23 @@ export function TripCard({ trip }: { trip: Trip }) {
     fileInputRef.current?.click()
   }
 
-  const handlePhotoSelected = (
+  const handlePhotoSelected = async (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0]
 
     if (!file) return
 
-    // Temporary preview.
-    // Replace this with your upload/update API later.
-    const previewUrl = URL.createObjectURL(file)
-
-    console.log('Selected trip photo:', file)
-    console.log('Preview URL:', previewUrl)
-
-    // Reset input so selecting the same file again still triggers onChange.
     event.target.value = ''
+    setEncoding(true)
+    try {
+      const cover = await encodeCover(file)
+      await update.mutateAsync({ id: trip.id, changes: { cover } })
+    } catch {
+      alert('Could not save photo. Try a PNG, JPEG or WebP image.')
+    } finally {
+      setEncoding(false)
+    }
   }
 
   const handleDelete = () => {
@@ -70,8 +76,7 @@ export function TripCard({ trip }: { trip: Trip }) {
 
     if (!confirmed) return
 
-    // Connect your delete-trip mutation here.
-    console.log('Delete trip:', trip.id)
+    remove.mutate(trip.id, { onError: () => alert('Could not delete this trip. Please try again.') })
   }
 
   return (
@@ -82,11 +87,11 @@ export function TripCard({ trip }: { trip: Trip }) {
         className="absolute inset-0"
         aria-label={`Open ${trip.name}`}
       >
-        <img
+        {trip.cover && <img
           src={trip.cover}
           alt=""
           className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.025]"
-        />
+        />}
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/15" />
       </Link>
@@ -94,6 +99,7 @@ export function TripCard({ trip }: { trip: Trip }) {
       {/* Options */}
       <button
         type="button"
+        disabled={encoding || remove.isPending}
         onClick={() => setMenu((value) => !value)}
         aria-label="Trip options"
         aria-expanded={menu}
@@ -205,7 +211,7 @@ export function TripCard({ trip }: { trip: Trip }) {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/png,image/jpeg,image/webp"
         className="hidden"
         onChange={handlePhotoSelected}
       />

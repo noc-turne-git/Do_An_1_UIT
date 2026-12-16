@@ -141,12 +141,10 @@ def test_id_mismatch_rejected():
     assert result.errors[-1].message.startswith("[planning_input_inconsistent]")
 
 
-def test_demo_api_and_invalid_body():
+def test_mock_routes_not_exposed():
     with TestClient(create_app(Settings(_env_file=None))) as client:
         response = client.post("/api/v1/dev/workflows/mock-run", json=fixture("trip_request"))
-        assert response.status_code == 200
-        assert response.json()["mode"] == "development_mock"
-        assert response.json()["state"]["status"] == "completed"
-        assert client.post("/api/v1/dev/workflows/mock-run", json={}).status_code == 422
+        assert response.status_code == 404
         schema = client.get("/openapi.json").json()
-        assert schema["paths"]["/api/v1/dev/workflows/mock-run"]["post"]["tags"] == ["Development/Mock"]
+        assert all('mock' not in path for path in schema['paths'])
+        assert 'post' in schema['paths']['/api/v1/requests/{request_id}/run']

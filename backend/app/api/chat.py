@@ -1,4 +1,5 @@
 """Chat persistence for signed-in accounts and bounded anonymous sessions."""
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.auth import ChatPrincipal, get_chat_principal
 from app.db.models import AnonymousSessionRecord, MessageRecord, ConversationTurnRecord, WorkflowRequestRecord
 from app.db.session import get_session
+from app.models.workspace import Input, Label
 from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence
 from shared.contracts import TripRequest, AnswerHistory, PendingQuestion, SelectionPolicy
 from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
@@ -51,6 +53,7 @@ class MessageView(BaseModel):
 
 class ChatTurnView(MessageView):
     assistant: MessageView
+    trip_id: UUID | None = None
     trip_summary: MessageView | None = None
     parser_status: str
     missing_fields: list[str]
@@ -130,9 +133,10 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     previous_run = None
     if persistence is not None and conversation.request_id:
         row = persistence.request(conversation.request_id, lock=True)
-        if row.graph_snapshot is None:
+        if row.graph_snapshot is None and row.status != 'parsing':
             raise StaleTurn('Legacy conversation has no resumable graph; history remains available')
-        previous_run = persistence.load_graph(conversation.request_id)
+        if row.graph_snapshot is not None:
+            previous_run = persistence.load_graph(conversation.request_id)
     elif not principal.is_authenticated and conversation.guest_graph_snapshot:
         previous_run = GraphRun.model_validate(conversation.guest_graph_snapshot)
     check_reference(previous_run, workflow_id=body.workflow_id, episode_id=body.episode_id,
@@ -156,6 +160,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                           'conversation_revision': conversation.revision, 'input_id': body.input_id})
     receipt.message_id = message.message_id
     session.add(receipt)
+    if not conversation.title:
+        conversation.title = body.content[:80]
     conversation.revision = (conversation.revision or 0) + 1
     session.flush()
     session.info['chat_message_id'] = str(message.message_id)
@@ -163,8 +169,13 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                 conversation.conversation_id, message.message_id, len(body.content))
     previous = (TripRequest.model_validate(conversation.trip_request)
                 if conversation.trip_request else empty_request())
+    # Keep form context out of stored messages and immutable graph checkpoints.
+    if conversation.trip_details:
+        history.append(dict(role='user', content='Trip form: ' + json.dumps(
+            conversation.trip_details, ensure_ascii=False)))
     graph.persistence = persistence
     turn = await run_turn(request.app.state.settings, graph=graph, previous=previous_run,
+        trip_id=conversation.trip_id, request_id=conversation.request_id,
         seed=previous, content=body.content, history=history,
         correlation_id=request.state.request_id, conversation_id=str(conversation.conversation_id),
         current_date=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date(),
@@ -201,6 +212,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     run = turn.run
     episode = run.state.destination_episode if run else None
     response = ChatTurnView(**MessageView.model_validate(message).model_dump(),
+        trip_id=conversation.trip_id,
         assistant=MessageView.model_validate(assistant), parser_status='error' if error else (parsed.meta.parser_status or 'clarifying'),
         trip_summary=MessageView.model_validate(summary) if summary is not None else None,
         missing_fields=parsed.missing_fields, error_code=error, input_id=body.input_id,
@@ -229,16 +241,26 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
 
 @router.get('/conversations/{conversation_id}/messages', response_model=list[MessageView])
 def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, le=100),
+                  offset: int = Query(default=0, ge=0),
                   principal: ChatPrincipal = Depends(get_chat_principal), session: Session = Depends(get_session)):
     ConversationRepository(session, principal).get(conversation_id)
     rows = list(session.scalars(select(MessageRecord).where(MessageRecord.conversation_id == conversation_id)
-        .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).limit(limit)))
+        .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).offset(offset).limit(limit)))
     return list(reversed(rows))
 
 
+class ChatTripDetails(Input):
+    destination: Label | None = None
+    when: Label | None = None
+    travelers: int | None = Field(default=None, strict=True, ge=1, le=100)
+    budget: Label | None = None
+
+
 class ConversationView(BaseModel):
+    trip_details: dict = Field(default_factory=dict)
     model_config = ConfigDict(from_attributes=True)
     conversation_id: UUID
+    title: str | None = None
     trip_id: UUID | None
     request_id: UUID | None
     trip_request: dict | None
@@ -260,11 +282,15 @@ class ConversationView(BaseModel):
 def list_workflows(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
                    session: Session = Depends(get_session)):
     conversation = ConversationRepository(session, principal).get(conversation_id)
-    if conversation.trip_id is None:
+    if conversation.trip_id is None or not principal.is_authenticated:
         return []
+    history = select(ConversationTurnRecord.request_id).where(
+        ConversationTurnRecord.conversation_id == conversation_id)
     return [dict(workflow_id=row.request_id, episode_id=row.active_episode_id, status=row.status)
             for row in session.scalars(select(WorkflowRequestRecord).where(
-                WorkflowRequestRecord.trip_id == conversation.trip_id).order_by(WorkflowRequestRecord.created_at))]
+                WorkflowRequestRecord.trip_id == conversation.trip_id,
+                (WorkflowRequestRecord.request_id == conversation.request_id) |
+                WorkflowRequestRecord.request_id.in_(history)).order_by(WorkflowRequestRecord.created_at))]
 
 
 class PrepareTrip(BaseModel):
@@ -287,9 +313,68 @@ def create_anonymous_session(session: Session = Depends(get_session)):
     return row
 
 
+class NewConversation(Input):
+    trip_details: ChatTripDetails | None = None
+    trip_id: UUID | None = None
+    title: Label | None = None
+
+
+class RenameConversation(Input):
+    title: Label
+
+
+class ConversationSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    conversation_id: UUID
+    trip_id: UUID | None
+    request_id: UUID | None
+    title: str | None
+    revision: int
+    updated_at: datetime
+
+
+@router.get('/conversations', response_model=list[ConversationSummary])
+def list_conversations(trip_id: UUID | None = None, limit: int = Query(default=50, ge=1, le=100),
+                       offset: int = Query(default=0, ge=0), principal: ChatPrincipal = Depends(get_chat_principal),
+                       session: Session = Depends(get_session)):
+    return ConversationRepository(session, principal).list(trip_id, limit, offset)
+
+
 @router.post('/conversations', response_model=ConversationView, status_code=201)
-def create_conversation(principal: ChatPrincipal = Depends(get_chat_principal), session: Session = Depends(get_session)):
-    return ConversationRepository(session, principal).create()
+def create_conversation(body: NewConversation | None = None, principal: ChatPrincipal = Depends(get_chat_principal),
+                        session: Session = Depends(get_session)):
+    data = body or NewConversation()
+    row = ConversationRepository(session, principal).create(trip_id=data.trip_id, title=data.title)
+    if data.trip_details:
+        row.trip_details = data.trip_details.model_dump(exclude_none=True)
+        session.flush()
+    return row
+
+
+@router.post('/conversations/{conversation_id}/trip-details', response_model=ConversationView)
+def save_trip_details(conversation_id: UUID, body: ChatTripDetails,
+                      principal: ChatPrincipal = Depends(get_chat_principal), session: Session = Depends(get_session)):
+    row = ConversationRepository(session, principal).get(conversation_id, lock=True)
+    row.trip_details = row.trip_details | body.model_dump(exclude_none=True)
+    session.flush()
+    return row
+
+
+@router.patch('/conversations/{conversation_id}', response_model=ConversationSummary)
+def rename_conversation(conversation_id: UUID, body: RenameConversation,
+                        principal: ChatPrincipal = Depends(get_chat_principal), session: Session = Depends(get_session)):
+    row = ConversationRepository(session, principal).get(conversation_id, lock=True)
+    row.title = body.title
+    session.flush()
+    return row
+
+
+@router.delete('/conversations/{conversation_id}', status_code=204)
+def delete_conversation(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
+                        session: Session = Depends(get_session)):
+    row = ConversationRepository(session, principal).get(conversation_id, lock=True)
+    session.delete(row)
+    session.flush()
 
 
 @router.get('/conversations/{conversation_id}', response_model=ConversationView)

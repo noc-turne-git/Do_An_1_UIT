@@ -44,6 +44,18 @@ class TripRecord(Base):
     trip_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, nullable=False, server_default=sa.text('gen_random_uuid()'))
     user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('profiles.id', ondelete="CASCADE"), nullable=False)
     title: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    destination: Mapped[str | None] = mapped_column(sa.Text)
+    start_date: Mapped[date | None] = mapped_column(sa.Date)
+    end_date: Mapped[date | None] = mapped_column(sa.Date)
+    budget: Mapped[int | None] = mapped_column(sa.BigInteger)
+    currency: Mapped[str] = mapped_column(sa.Text, server_default=sa.text("'VND'"))
+    travelers: Mapped[list[str]] = mapped_column(ARRAY(sa.Text), server_default=sa.text("'{}'"))
+    cover_url: Mapped[str | None] = mapped_column(sa.Text)
+    archived_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now(),
+                                               server_onupdate=sa.FetchedValue())
+    workspace: Mapped[dict] = mapped_column(JSONB, server_default=sa.text("'{}'"))
+    workspace_revision: Mapped[int] = mapped_column(sa.Integer, server_default=sa.text('0'))
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()'))
     __table_args__ = (
         sa.Index('trips_user_idx', 'user_id'),
@@ -53,12 +65,54 @@ class TripRecord(Base):
     requests: Mapped[list["WorkflowRequestRecord"]] = relationship(viewonly=True)
     messages: Mapped[list["MessageRecord"]] = relationship(viewonly=True)
 
+class SavedPlaceRecord(Base):
+    __tablename__ = 'saved_places'
+    user_id: Mapped[UUID] = mapped_column(sa.ForeignKey('profiles.id', ondelete='CASCADE'), primary_key=True)
+    place_id: Mapped[str] = mapped_column(sa.ForeignKey('places.place_id', ondelete='CASCADE'), primary_key=True)
+    saved_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    __table_args__ = (sa.Index('saved_places_recent_idx', 'user_id', 'saved_at'),)
+
+
+class TripLinkRecord(Base):
+    __tablename__ = 'trip_links'
+    link_id: Mapped[UUID] = mapped_column(primary_key=True, server_default=sa.text('gen_random_uuid()'))
+    trip_id: Mapped[UUID] = mapped_column(sa.ForeignKey('trips.trip_id', ondelete='CASCADE'))
+    token_hash: Mapped[str] = mapped_column(sa.Text, unique=True)
+    kind: Mapped[str] = mapped_column(sa.Text)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    expires_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True))
+    __table_args__ = (sa.Index('trip_links_trip_idx', 'trip_id'),)
+
+
+class TripMemberRecord(Base):
+    __tablename__ = 'trip_members'
+    trip_id: Mapped[UUID] = mapped_column(sa.ForeignKey('trips.trip_id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(sa.ForeignKey('profiles.id', ondelete='CASCADE'), primary_key=True)
+    joined_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    __table_args__ = (sa.Index('trip_members_user_idx', 'user_id'),)
+
+
+class NotificationRecord(Base):
+    __tablename__ = 'notifications'
+    notification_id: Mapped[UUID] = mapped_column(primary_key=True, server_default=sa.text('gen_random_uuid()'))
+    user_id: Mapped[UUID] = mapped_column(sa.ForeignKey('profiles.id', ondelete='CASCADE'))
+    trip_id: Mapped[UUID] = mapped_column(sa.ForeignKey('trips.trip_id', ondelete='CASCADE'))
+    message: Mapped[str] = mapped_column(sa.Text)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    read_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    __table_args__ = (sa.Index('notifications_recent_idx', 'user_id', 'created_at'),)
+
+
 class ConversationRecord(Base):
+    trip_details: Mapped[dict] = mapped_column(JSONB, server_default=sa.text("'{}'"))
     __tablename__ = 'conversations'
     conversation_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, server_default=sa.text('gen_random_uuid()'))
     user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('profiles.id', ondelete='CASCADE'), nullable=True)
     anonymous_session_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('anonymous_sessions.anonymous_session_id', ondelete='CASCADE'), nullable=True)
-    trip_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('trips.trip_id', ondelete='SET NULL'), nullable=True, unique=True)
+    trip_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('trips.trip_id', ondelete='SET NULL'), nullable=True)
+    title: Mapped[str | None] = mapped_column(sa.Text)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now(),
+                                               server_onupdate=sa.FetchedValue())
     request_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('workflow_requests.request_id', ondelete='SET NULL'), nullable=True)
     trip_request: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     guest_graph_snapshot: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
@@ -66,6 +120,7 @@ class ConversationRecord(Base):
     revision: Mapped[int] = mapped_column(sa.Integer, nullable=False, server_default=sa.text('0'))
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False)
     __table_args__ = (sa.Index('conversations_user_idx', 'user_id'),
+        sa.Index('conversations_trip_idx', 'trip_id'),
         sa.Index('conversations_anonymous_session_idx', 'anonymous_session_id'),
         sa.CheckConstraint('(user_id IS NOT NULL) <> (anonymous_session_id IS NOT NULL)',
                            name='conversations_owner_check'),
@@ -78,7 +133,7 @@ class ConversationRecord(Base):
 
 class AnonymousSessionRecord(Base):
     __tablename__ = 'anonymous_sessions'
-    anonymous_session_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    anonymous_session_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, server_default=sa.text('gen_random_uuid()'))
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False,
         server_default=sa.text('now()'))
     expires_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False)
@@ -456,6 +511,10 @@ class PlaceRecord(Base):
     place_id: Mapped[str] = mapped_column(sa.Text, primary_key=True, nullable=False)
     google_place_id: Mapped[str | None] = mapped_column(sa.Text, unique=True, nullable=True)
     name: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(sa.Text)
+    area_id: Mapped[str | None] = mapped_column(sa.Text)
+    primary_taxonomy: Mapped[str | None] = mapped_column(sa.Text)
+    taxonomy_tags: Mapped[list[str] | None] = mapped_column(ARRAY(sa.Text))
     category: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     types: Mapped[list[str] | None] = mapped_column(ARRAY(sa.Text), nullable=True)
     google_maps_url: Mapped[str | None] = mapped_column(sa.Text, nullable=True)

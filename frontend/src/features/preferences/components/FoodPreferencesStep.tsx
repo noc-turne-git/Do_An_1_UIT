@@ -1,3 +1,4 @@
+import { preferenceLabel } from './preferenceLabels'
 import { useEffect, useRef } from 'react'
 import { Beer, Coffee, Croissant, Globe, Leaf, Signpost, Sparkles, Store, Utensils, Users } from 'lucide-react'
 
@@ -36,26 +37,26 @@ export function FoodPreferencesStep({ value, onChange }: { value: FoodPreference
 
   return <div className="personality-content next-trip-content accommodation-content food-preferences-content">
     <div className="onboarding-logo" aria-hidden="true"><Sparkles size={30} fill="currentColor" /></div>
-    <h1 id="onboarding-title" tabIndex={-1} ref={headingRef}>Share a bit about your food preferences</h1>
+    <h1 id="onboarding-title" tabIndex={-1} ref={headingRef}>Chia sẻ sở thích ăn uống của bạn</h1>
     <fieldset className="travel-style-group">
-      <legend>What kinds of restaurants do you like?</legend>
+      <legend>Bạn thích những loại nhà hàng, quán ăn nào?</legend>
       <div className="travel-style-options food-restaurant-options">
         {restaurants.map(({ label, icon: Icon }) => <label className="travel-style-option" key={label}>
           <input type="checkbox" checked={value.restaurants.includes(label)} onChange={() => toggle('restaurants', label)} />
-          <span>{Icon && <Icon size={17} aria-hidden="true" />}{label}</span>
+          <span>{Icon && <Icon size={17} aria-hidden="true" />}{preferenceLabel(label)}</span>
         </label>)}
       </div>
-      {value.restaurants.includes('Other') && <input className="travel-style-other" aria-label="Other restaurant preferences" placeholder="Tell us more" maxLength={500} value={value.restaurantOther} onChange={(event) => onChange({ ...value, restaurantOther: event.target.value })} />}
+      {value.restaurants.includes('Other') && <input className="travel-style-other" aria-label="Sở thích ăn uống khác" placeholder="Chia sẻ thêm" maxLength={500} value={value.restaurantOther} onChange={(event) => onChange({ ...value, restaurantOther: event.target.value })} />}
     </fieldset>
     <fieldset className="travel-style-group">
-      <legend>Do you have any dietary restrictions I should know about?</legend>
+      <legend>Bạn có yêu cầu gì về chế độ ăn uống?</legend>
       <div className="travel-style-options food-dietary-options">
         {restrictions.map((restriction) => <label className="travel-style-option" key={restriction}>
           <input type="checkbox" checked={value.dietaryRestrictions.includes(restriction)} onChange={() => toggle('dietaryRestrictions', restriction)} />
-          <span>{restriction}</span>
+          <span>{preferenceLabel(restriction)}</span>
         </label>)}
       </div>
-      {value.dietaryRestrictions.includes('Other') && <input className="travel-style-other" aria-label="Other dietary restrictions" placeholder="Tell us more" maxLength={500} value={value.dietaryOther} onChange={(event) => onChange({ ...value, dietaryOther: event.target.value })} />}
+      {value.dietaryRestrictions.includes('Other') && <input className="travel-style-other" aria-label="Yêu cầu ăn uống khác" placeholder="Chia sẻ thêm" maxLength={500} value={value.dietaryOther} onChange={(event) => onChange({ ...value, dietaryOther: event.target.value })} />}
     </fieldset>
   </div>
 }

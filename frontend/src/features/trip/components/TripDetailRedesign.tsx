@@ -1,202 +1,112 @@
-import { useRef, useState, type CSSProperties } from 'react'
-import {
-  ArrowLeft,
-  MoreHorizontal,
-  Send,
-  Sparkles,
-  Pencil,
-  Star,
-  Trash2,
-} from 'lucide-react'
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from 'react-router-dom'
-import { useAddTripChat, useTrip, useUpdateTrip } from '../hooks/useTrips'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTripResize } from '../hooks/useTripResize'
+import { ArrowLeft, MoreHorizontal, Send, Sparkles, Pencil, Star, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useUpdateTrip } from '../hooks/useTrips'
+import { useTripConversations } from '../hooks/useTripConversations'
+import { toTrip } from '../services/tripService'
+import type { SavedTrip } from '../../itinerary/services/itineraryService'
+import { workspaceRequest, type Workspace } from '../../itinerary/services/workspaceService'
 import { TripWorkspace } from './TripWorkspace'
 import { TripFieldModals } from './TripFieldModals'
+import type { TripField } from './tripFieldModalTypes'
+import type { ChatMessage } from '../../chat/services/chatApi'
 
-const MIN_SIDEBAR_WIDTH = 28
-const DEFAULT_SIDEBAR_WIDTH = 33.33
-const MAX_SIDEBAR_WIDTH = 55
+type Props = { trip: SavedTrip; tripId: string; userId: string; workspace: Workspace }
 
-export function TripDetailRedesign() {
-  const { tripId = '' } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const navigate = useNavigate()
+const TripWorkspacePanel = memo(TripWorkspace)
 
-  const { data: trip, isLoading } = useTrip(tripId)
-  const updateTrip = useUpdateTrip()
-  const addTripChat = useAddTripChat()
-  const layoutRef = useRef<HTMLDivElement>(null)
-  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH)
-  const [resizing, setResizing] = useState(false)
+const TripChatMessages = memo(function TripChatMessages({ chatId, messages, pending }: {
+  chatId: string
+  messages?: ChatMessage[]
+  pending: ChatMessage | null
+}) {
+  const listRef = useRef<HTMLDivElement>(null)
+  const lastMessageId = pending?.message_id ?? messages?.at(-1)?.message_id
 
-  function resizeSidebar(width: number) {
-    setSidebarWidth(Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width)))
-  }
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [chatId, lastMessageId])
 
-  const [chatOverride, setChatOverride] = useState<
-    string | null | undefined
-  >(undefined)
-
-  const [editing, setEditing] = useState<
-    'Where' | 'When' | 'Who' | 'Budget' | null
-  >(null)
-
-  const [draft, setDraft] = useState('')
-  const [sent, setSent] = useState<string[]>([])
-
-  // Chat menu state
-  const [openChatMenu, setOpenChatMenu] = useState<string | null>(null)
-
-  const chatId =
-    chatOverride === undefined
-      ? searchParams.get('chatId')
-      : chatOverride
-
-  if (isLoading) {
-    return <p className="p-8 text-slate-500">Loading trip...</p>
-  }
-
-  if (!trip) {
-    return (
-      <div className="p-8">
-        <p>This trip could not be found.</p>
-
-        <Link
-          className="mt-3 inline-block underline"
-          to="/trips"
-        >
-          Back to trips
-        </Link>
-      </div>
-    )
-  }
-
-  const selected = trip.chats.find(
-    (chat) => chat.id === chatId,
+  return (
+    <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
+      {[...(messages ?? []), ...(pending ? [pending] : [])].map((message) => (
+        <div key={message.message_id} className={`max-w-[92%] rounded-2xl p-3 text-sm ${
+          message.role === 'user' ? 'ml-auto bg-slate-900 text-white' : 'bg-slate-100 text-slate-800'
+        }`}>
+          {message.content}
+        </div>
+      ))}
+    </div>
   )
+})
 
-  const mainChat =
-    trip.chats.find((chat) => chat.main) ??
-    trip.chats[0]
-
+export function TripDetailRedesign({ trip: record, tripId, userId, workspace }: Props) {
+  const navigate = useNavigate()
+  const trip = useMemo(() => toTrip({ ...record, trip_id: tripId }), [record, tripId])
+  const canManage = record.user_id === userId
+  const updateTrip = useUpdateTrip()
+  const { sidebar, separator, resizing } = useTripResize()
+  const [editing, setEditing] = useState<TripField | null>(null)
+  const [openChatMenu, setOpenChatMenu] = useState<string | null>(null)
+  const { chats, setMainChat, selected, chatId, messages, pending, draft, setDraft, openChat, submit, canSubmit, change, sending, loading, error } =
+    useTripConversations(tripId, userId, canManage)
   const back = () => {
-    if (!chatId) {
-      navigate('/trips')
-      return
-    }
-
-    setChatOverride(null)
+    if (chatId) openChat()
+    else navigate('/trips')
     setOpenChatMenu(null)
-
-    const next = new URLSearchParams(searchParams)
-    next.delete('chatId')
-
-    setSearchParams(next, { replace: true })
   }
-
-  const submit = async (
-    event: React.FormEvent<HTMLFormElement>,
-  ) => {
-    event.preventDefault()
-
-    if (!draft.trim()) return
-
-    const text = draft.trim()
-    setDraft('')
-
-    if (!chatId) {
-      const updatedTrip = await addTripChat.mutateAsync({
-        tripId: trip.id,
-        firstMessage: text,
-      })
-      setChatOverride(updatedTrip.chats.at(-1)?.id ?? null)
-      return
-    }
-
-    setSent((items) => [...items, text])
-  }
-
+  const days = record.start_date && record.end_date
+    ? 1 + (Date.parse(record.end_date) - Date.parse(record.start_date)) / 86400000 : undefined
+  // Trip creation also stores flexible dates and budget ranges as notes.
+  // Keep confirmed dates and numeric budgets separate from these preferences.
+  const notes = workspace.notes ?? []
+  const flexible = notes.findLast((note) => /^\d+ days, /.test(note.text))?.text
+  const range = notes.findLast((note) => note.text.startsWith('Budget: '))?.text.slice(8)
+  const client = useQueryClient()
+  const preference = useMutation({
+    mutationFn: (text: string) => workspaceRequest<Workspace>('/trips/' + tripId + '/workspace', {
+      method: 'PATCH', body: JSON.stringify({
+        expected_revision: workspace.revision, notes: [...notes, { id: crypto.randomUUID(), text }],
+      }),
+    }),
+    onSuccess: (result) => {
+      client.setQueryData(['trip-workspace', tripId, userId], result)
+      setEditing(null)
+    },
+    onError: () => { void client.invalidateQueries({ queryKey: ['trip-workspace', tripId, userId] }) },
+  })
+  const count = trip.travelers.length
   const summary = [
     ['Where', trip.destination.split(',')[0]],
-    ['When', trip.duration],
-    [
-      'Who',
-      `${trip.travelers.length} traveler${
-        trip.travelers.length === 1
-          ? ''
-          : 's'
-      }`,
-    ],
-    ['Budget', trip.budget],
+    ['When', days ? days + (days === 1 ? ' day' : ' days') : trip.when || flexible || ''],
+    ['Who', count ? count + (count === 1 ? ' traveler' : ' travelers') : ''],
+    ['Budget', trip.budget || range || ''],
   ] as const
+  const plannedDays = new Set(workspace.activities.map((item) => item.day)).size
+  const total = workspace.activities.length
+  const insight = total
+    ? `${total} ${total === 1 ? 'activity' : 'activities'} · ${plannedDays} ${plannedDays === 1 ? 'day' : 'days'} planned`
+    : 'No activities planned yet.'
 
-  /*
-   * ------------------------------------------------------------
-   * CHAT ACTIONS
-   * ------------------------------------------------------------
-   *
-   * Các action bên dưới hiện chỉ đóng menu.
-   *
-   * Khi bạn có hook/API cho chat:
-   *
-   * - Rename chat
-   * - Set as main chat
-   * - Delete chat
-   *
-   * chỉ cần gọi mutation tương ứng trong các handler này.
-   */
-
-  const handleRenameChat = (
-    _chatId: string,
-  ) => {
+  const handleRenameChat = (id: string) => {
     setOpenChatMenu(null)
-
-    // TODO:
-    // Mở Edit Chat Name modal hiện tại của bạn.
-    //
-    // Ví dụ:
-    // setEditingChatId(chatId)
+    const title = window.prompt('Rename chat', chats.find((item) => item.id === id)?.name)?.trim()
+    if (title) change.mutate({ id, title })
   }
-
-  const handleSetMainChat = (
-    _chatId: string,
-  ) => {
+  const handleSetMainChat = (id: string) => {
     setOpenChatMenu(null)
-
-    // TODO:
-    // Gọi API để set chat này làm main chat.
-    //
-    // Ví dụ:
-    // setMainChatMutation.mutate({
-    //   tripId: trip.id,
-    //   chatId,
-    // })
+    void setMainChat(id)
   }
-
-  const handleDeleteChat = (
-    _chatId: string,
-  ) => {
+  const handleDeleteChat = (id: string) => {
     setOpenChatMenu(null)
-
-    // TODO:
-    // Gọi API delete chat.
-    //
-    // Ví dụ:
-    // deleteChatMutation.mutate({
-    //   tripId: trip.id,
-    //   chatId,
-    // })
+    if (window.confirm('Delete this conversation and all of its messages?')) change.mutate({ id })
   }
 
   return (
     <div
-      ref={layoutRef}
-      style={{ '--trip-sidebar-width': `${sidebarWidth}%` } as CSSProperties}
       className={`trip-layout flex h-screen min-h-0 flex-col overflow-hidden lg:flex-row ${resizing ? 'cursor-col-resize select-none' : ''}`}
     >
 
@@ -205,6 +115,7 @@ export function TripDetailRedesign() {
       ========================================================== */}
 
       <section
+        {...sidebar}
         className="
           trip-sidebar
           flex
@@ -232,6 +143,7 @@ export function TripDetailRedesign() {
             <button
               type="button"
               onClick={back}
+              disabled={sending}
               aria-label="Go back"
               className="
                 grid
@@ -296,10 +208,12 @@ export function TripDetailRedesign() {
                 <button
                   type="button"
                   key={label}
+                  disabled={!canManage}
                   onClick={() =>
                     setEditing(label)
                   }
-                  title={`${label}: ${value}`}
+                  aria-label={`${label}: ${value || "Not set"}`}
+                  title={`${label}: ${label === "When" ? trip.when : value}`}
                   className="
                     min-w-0
                     truncate
@@ -310,7 +224,7 @@ export function TripDetailRedesign() {
                     hover:text-slate-950
                   "
                 >
-                  {value}
+                  {value || label}
                 </button>
               ),
             )}
@@ -320,6 +234,10 @@ export function TripDetailRedesign() {
               ALL CHATS VIEW
           ====================================================== */}
 
+          {(updateTrip.isError || preference.isError) && <p role="alert">Could not update this trip.</p>}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {canManage && loading && <p role="status" className="text-xs text-slate-500">Loading chats…</p>}
+          {sending && <p role="status" className="text-xs text-slate-500">Sending…</p>}
           {!chatId ? (
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto">
               {/* =================================================
@@ -361,7 +279,7 @@ export function TripDetailRedesign() {
                 </span>
 
                 <p className="text-[13px] leading-relaxed text-slate-700">
-                  {mainChat?.messages[0]?.text}
+                  {insight}
                 </p>
               </div>
 
@@ -369,7 +287,7 @@ export function TripDetailRedesign() {
                   ASK ANYTHING INPUT
               ================================================== */}
 
-              <form
+              {canManage && <form
                 onSubmit={submit}
                 className="
                   flex
@@ -389,7 +307,8 @@ export function TripDetailRedesign() {
                 "
               >
                 <input
-                  value={draft}
+                  value={draft ?? ''}
+                  maxLength={10000}
                   onChange={(event) =>
                     setDraft(event.target.value)
                   }
@@ -414,6 +333,7 @@ export function TripDetailRedesign() {
                 <button
                   type="submit"
                   aria-label="Send"
+                  disabled={!canSubmit}
                   className="
                     flex
                     h-9
@@ -430,7 +350,7 @@ export function TripDetailRedesign() {
                 >
                   <Send className="h-4 w-4" />
                 </button>
-              </form>
+              </form>}
 
               {/* =================================================
                   SENT MESSAGES
@@ -440,7 +360,7 @@ export function TripDetailRedesign() {
                   TRIP CHATS
               ================================================== */}
 
-              <div className="space-y-3 pt-1">
+              {canManage && <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between">
                   <h2
                     className="
@@ -455,12 +375,8 @@ export function TripDetailRedesign() {
                   </h2>
                 </div>
 
-                {trip.chats.map((chat) => (
-                  /*
-                   * Dùng div thay vì button ở ngoài.
-                   * Điều này tránh nested <button>
-                   * vì bên trong có button "..."
-                   */
+                {!loading && !chats.length && <p className="text-sm text-slate-500">No chats for this trip yet.</p>}
+                {chats.map((chat) => (
                   <div
                     key={chat.id}
                     className="relative"
@@ -469,10 +385,10 @@ export function TripDetailRedesign() {
 
                     <button
                       type="button"
+                      disabled={sending}
+                      aria-label={chat.name}
                       onClick={() => {
-                        setChatOverride(
-                          chat.id,
-                        )
+                        openChat(chat.id)
                         setOpenChatMenu(null)
                       }}
                       className={`
@@ -486,10 +402,9 @@ export function TripDetailRedesign() {
                         p-3
                         text-left
                         transition
-                        ${
-                          chat.main
-                            ? 'border-slate-200/90 bg-slate-50/70'
-                            : 'border-transparent hover:border-slate-200/70 hover:bg-slate-50/80'
+                        ${chat.main
+                          ? 'border-slate-200/90 bg-slate-50/70'
+                          : 'border-transparent hover:border-slate-200/70 hover:bg-slate-50/80'
                         }
                       `}
                     >
@@ -702,7 +617,7 @@ export function TripDetailRedesign() {
                     )}
                   </div>
                 ))}
-              </div>
+              </div>}
             </div>
           ) : (
             /* =====================================================
@@ -729,6 +644,7 @@ export function TripDetailRedesign() {
 
                 <button
                   type="button"
+                  disabled={sending}
                   onClick={back}
                   className="
                     text-xs
@@ -743,47 +659,7 @@ export function TripDetailRedesign() {
 
               {/* Messages */}
 
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
-                {(selected?.messages ?? []).map(
-                  (message, index) => (
-                    <div
-                      key={index}
-                      className={`
-                        max-w-[92%]
-                        rounded-2xl
-                        p-3
-                        text-sm
-                        ${
-                          message.from === 'You'
-                            ? 'ml-auto bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-800'
-                        }
-                      `}
-                    >
-                      {message.text}
-                    </div>
-                  ),
-                )}
-
-                {sent.map(
-                  (message, index) => (
-                    <div
-                      key={`sent-${index}`}
-                      className="
-                        ml-auto
-                        max-w-[92%]
-                        rounded-2xl
-                        bg-slate-900
-                        p-3
-                        text-sm
-                        text-white
-                      "
-                    >
-                      {message}
-                    </div>
-                  ),
-                )}
-              </div>
+              <TripChatMessages chatId={chatId} messages={messages} pending={pending} />
 
               {/* Chat input */}
 
@@ -811,7 +687,9 @@ export function TripDetailRedesign() {
                 "
               >
                 <input
-                  value={draft}
+                  value={draft ?? ''}
+                  maxLength={10000}
+                  autoFocus={sending}
                   onChange={(event) =>
                     setDraft(event.target.value)
                   }
@@ -835,6 +713,7 @@ export function TripDetailRedesign() {
                 <button
                   type="submit"
                   aria-label="Send"
+                  disabled={!canSubmit}
                   className="
                     flex
                     h-8
@@ -863,37 +742,7 @@ export function TripDetailRedesign() {
         aria-label="Resize trip details"
         aria-orientation="vertical"
         aria-controls="trip-sidebar"
-        aria-valuemin={MIN_SIDEBAR_WIDTH}
-        aria-valuemax={MAX_SIDEBAR_WIDTH}
-        aria-valuenow={Math.round(sidebarWidth)}
-        onPointerDown={(event) => {
-          if (event.button !== 0 || !event.isPrimary) return
-          event.preventDefault()
-          event.currentTarget.focus()
-          event.currentTarget.setPointerCapture(event.pointerId)
-          setResizing(true)
-        }}
-        onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-          const bounds = layoutRef.current?.getBoundingClientRect()
-          if (bounds?.width) {
-            const handleOffset = event.currentTarget.offsetWidth / 2
-            resizeSidebar((event.clientX - bounds.left - handleOffset) / bounds.width * 100)
-          }
-        }}
-        onLostPointerCapture={() => setResizing(false)}
-        onDoubleClick={() => resizeSidebar(DEFAULT_SIDEBAR_WIDTH)}
-        onKeyDown={(event) => {
-          const widths = {
-            ArrowLeft: sidebarWidth - 2,
-            ArrowRight: sidebarWidth + 2,
-            Home: MIN_SIDEBAR_WIDTH,
-            End: MAX_SIDEBAR_WIDTH,
-          }
-          if (!Object.hasOwn(widths, event.key)) return
-          event.preventDefault()
-          resizeSidebar(widths[event.key as keyof typeof widths])
-        }}
+        {...separator}
         className={`group z-10 hidden w-2.5 shrink-0 touch-none cursor-col-resize items-center justify-center border-x border-slate-200 bg-slate-50 outline-none hover:bg-slate-200 focus-visible:bg-slate-200 lg:flex ${resizing ? 'bg-slate-200' : ''}`}
       >
         <span aria-hidden="true" className="h-10 w-0.5 rounded-full bg-slate-400 group-hover:bg-slate-600 group-focus-visible:bg-slate-600" />
@@ -906,66 +755,41 @@ export function TripDetailRedesign() {
       <TripFieldModals
         field={editing}
         destination={trip.destination}
-        when={trip.when}
-        budget={trip.budget}
+        when={trip.when || flexible || ''}
+        currency={record.currency ?? 'VND'}
+        budget={record.budget == null ? range ?? '' : String(record.budget)}
         travelerCount={
           trip.travelers.length
         }
         onClose={() =>
           setEditing(null)
         }
-        onSave={(changes) =>
+        onSave={(changes) => {
+          if (updateTrip.isPending || preference.isPending) return
+          if (changes.when && /^\d+ days, /.test(changes.when)) {
+            preference.mutate(changes.when)
+            return
+          }
+          if (changes.budget && !/^\d+$/.test(changes.budget)) {
+            if (changes.budget === 'Any budget' && record.budget != null) changes.budget = ''
+            else {
+              preference.mutate('Budget: ' + changes.budget)
+              return
+            }
+          }
+          const { travelers, ...fields } = changes
           updateTrip.mutate({
-            id: trip.id,
+            id: tripId,
             changes: {
-              ...(changes.destination
-                ? {
-                    destination:
-                      changes.destination,
-                  }
-                : {}),
-
-              ...(changes.when
-                ? {
-                    when: changes.when,
-                  }
-                : {}),
-
-              ...(changes.budget
-                ? {
-                    budget:
-                      changes.budget,
-                  }
-                : {}),
-
-              ...(changes.travelers
-                ? {
-                    travelers:
-                      Array.from(
-                        {
-                          length:
-                            changes.travelers,
-                        },
-                        (_, index) =>
-                          trip.travelers[
-                            index
-                          ] ??
-                          `T${
-                            index + 1
-                          }`,
-                      ),
-                  }
-                : {}),
+              ...fields,
+              ...(travelers === undefined ? {} : {
+                travelers: Array.from({ length: travelers }, (_, i) => trip.travelers[i] ?? 'T' + (i + 1)),
+              }),
             },
-          })
-        }
+          }, { onSuccess: () => setEditing(null) })
+        }}
       />
-
-      {/* =========================================================
-          MAIN WORKSPACE
-      ========================================================== */}
-
-      <TripWorkspace trip={trip} />
+      <TripWorkspacePanel trip={trip} generated={record.saved} duration={days} canManage={canManage}/>
     </div>
   )
 }

@@ -4,16 +4,21 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { workspaceRequest, type TripIdea } from '../services/workspaceService'
 import { imageUrl, suggestions, type PlaceSuggestion } from '../data'
 
 type Tab = 'Search' | 'Ideas' | 'Saved' | 'Custom'
 
 type Props = {
+  sampleData?: boolean
+  activityPlaces?: TripIdea[]
+  destination?: string
+  error?: string
   day: number | null
   savedPlaces: string[]
   onClose: () => void
-  onAddPlace: (name: string, image?: string, time?: string) => void
+  onAddPlace: (name: string, image?: string, time?: string, placeId?: string | null) => void
 }
 
 type FilterState = {
@@ -28,20 +33,24 @@ type FilterState = {
 function PlaceCard({
   place,
   index,
+  sampleData,
+  destination,
   onAdd,
 }: {
   place: PlaceSuggestion
   index: number
+  sampleData: boolean
+  destination?: string
   onAdd: () => void
 }) {
   return (
     <article className="min-w-0">
       <div className="relative mb-4 overflow-hidden rounded-[20px]">
-        <img
+        {place.image ? <img
           src={imageUrl(place.image)}
           alt=""
           className="h-56 w-full object-cover"
-        />
+        /> : <div className="h-56 w-full bg-neutral-100" />}
 
         <button
           onClick={onAdd}
@@ -56,13 +65,13 @@ function PlaceCard({
           {place.name}
         </h5>
 
-        <span className="shrink-0 text-sm">
+        {sampleData && <span className="shrink-0 text-sm">
           ★ {['4.4', '4.2', '4.5'][index % 3]}
-        </span>
+        </span>}
       </div>
 
       <p className="mt-1 text-sm text-neutral-500">
-        {place.type} · Da Lat, Lâm Đồng
+        {place.type}{destination ? ` \u00b7 ${destination}` : sampleData ? ' \u00b7 Da Lat, L\u00e2m \u0110\u1ed3ng' : ''}
       </p>
     </article>
   )
@@ -74,10 +83,16 @@ function PlaceCard({
 
 export function AddPlaceModal({
   day,
+  sampleData = true,
+  activityPlaces = [],
+  destination,
   savedPlaces,
+  error,
   onClose,
   onAddPlace,
 }: Props) {
+  const [catalog, setCatalog] = useState<PlaceSuggestion[]>([])
+  const [catalogError, setCatalogError] = useState('')
   const [tab, setTab] = useState<Tab>('Search')
   const [search, setSearch] = useState('')
 
@@ -126,8 +141,20 @@ export function AddPlaceModal({
 
   const startTimeInputRef = useRef<HTMLInputElement>(null)
 
+  useEffect(() => {
+    if (sampleData || day === null || tab === 'Custom' || tab === 'Ideas') return
+    const abort = new AbortController()
+    const timer = setTimeout(() => {
+      setCatalogError('')
+      workspaceRequest<{ place_id: string; name: string; category?: string }[]>(tab === 'Saved' ? '/saved-places?limit=100' : `/places?limit=100&q=${encodeURIComponent(search)}`, { signal: abort.signal })
+        .then((rows) => { if (!abort.signal.aborted) setCatalog(rows.map((row) => ({ place_id: row.place_id, name: row.name, type: row.category ?? '', image: '' }))) })
+        .catch(() => { if (!abort.signal.aborted) { setCatalog([]); setCatalogError('Could not load places. Please try again or add a custom place.') } })
+    }, 250)
+    return () => { clearTimeout(timer); abort.abort() }
+  }, [sampleData, day, tab, search])
+
   const places = useMemo(() => {
-    const source =
+    const source = !sampleData ? tab === 'Ideas' ? activityPlaces.map((item) => ({ place_id: item.place_id, name: item.name, type: item.category ?? '', image: item.image ?? '' })) : catalog :
       tab === 'Ideas'
         ? suggestions.slice(0, 4)
         : tab === 'Saved'
@@ -139,7 +166,7 @@ export function AddPlaceModal({
     return source.filter((place) =>
       place.name.toLowerCase().includes(search.toLowerCase()),
     )
-  }, [savedPlaces, search, tab])
+  }, [sampleData, activityPlaces, catalog, savedPlaces, search, tab])
 
   if (day === null) return null
 
@@ -166,7 +193,7 @@ export function AddPlaceModal({
   }
 
   function addPlace(place: PlaceSuggestion) {
-    onAddPlace(place.name, place.image, startTime)
+    onAddPlace(place.name, place.image, startTime, place.place_id)
   }
 
   function addCustomPlace() {
@@ -251,6 +278,8 @@ export function AddPlaceModal({
         ====================================================== */}
 
         <div className="min-h-0 flex-1 overflow-y-auto px-[30px] pb-8 pt-7">
+          {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+          {catalogError && <p role="alert" className="mb-4 text-sm text-red-700">{catalogError}</p>}
           {tab === 'Custom' ? (
             <CustomPlaceForm
               customName={customName}
@@ -333,6 +362,8 @@ export function AddPlaceModal({
                       key={place.name}
                       place={place}
                       index={index}
+                      sampleData={sampleData}
+                      destination={destination}
                       onAdd={() => addPlace(place)}
                     />
                   ))}

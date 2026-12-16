@@ -12,7 +12,8 @@ from starlette.exceptions import HTTPException
 
 from app.api.health import router
 from app.api.chat import router as chat_router
-from app.api.dev_workflows import router as dev_workflows_router
+from app.api.catalog import router as catalog_router
+from app.api.workspace import router as workspace_router
 from app.api.workflows import router as workflows_router
 from app.core.config import Settings, get_settings
 from shared.errors import ApplicationError
@@ -42,7 +43,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                        expose_headers=['X-Request-ID', 'X-Trace-Run-ID'])
     app.include_router(router)
     app.include_router(chat_router)
-    app.include_router(dev_workflows_router)
+    app.include_router(catalog_router)
+    app.include_router(workspace_router)
     app.include_router(workflows_router)
     app.add_middleware(RuntimeTraceMiddleware)
 

@@ -1,0 +1,98 @@
+"""Exercise the real optimizer, validator, graph continuation and storage offline."""
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ai.agents.budget.contracts import BudgetEvaluation, TripBudget
+from ai.agents.recommendation.agent import RecommendationResult
+from ai.orchestration.mock_workflow import fixture, mock_components
+from ai.planning.engine import CPSATPlanningEngine
+from ai.planning.validator import ItineraryValidator
+from app.api.auth import get_current_user_id
+from app.core.config import Settings
+from app.db.session import get_session
+from app.main import create_app
+from app.services.workflow_factory import CatalogGraph, get_graph_orchestrator, AcceptedSummary, StructuredInput
+from shared.contracts import RecommendationReport
+from support import confirmed_trip_request
+from test_database import seed
+from test_planning_handoff import candidate, evaluated
+
+
+def graph():
+    components = mock_components()
+    components.request_parser = StructuredInput()
+    places = [candidate('park-a', must=True), candidate('park-b', .9)]
+    report = RecommendationReport(exhausted=False, request_count=1, request_limit=2, pool_size=2,
+                                  quotas={'park': 2}, exhausted_groups=[], warnings=[])
+    components.place_agent.find = AsyncMock(return_value=RecommendationResult(places, report))
+    components.planning_engine = CPSATPlanningEngine()
+    components.validator = ItineraryValidator()
+    components.explainer = AcceptedSummary()
+
+    async def evaluate(data):
+        prices = [evaluated(place, {'visit': 80}, group='SIGHTSEEING') for place in data.places]
+        for price in prices:
+            price.price_unit = 'VND_PER_PERSON_VISIT'
+        return BudgetEvaluation(metadata_version='test', recommendation_report=data.recommendation_report,
+            places=prices, trip_budget=TripBudget(party_size=2, amount_basis='GROUP', total_per_person=1500000,
+                included_groups=['SIGHTSEEING'], group_budgets={'SIGHTSEEING': 1500000}, unallocated_per_person=0,
+                transport_reserve_per_person=0, accommodation_nights=0, demand_counts={'visit': 1},
+                known_must_visit_min_per_person=10, preference={'priorities': [], 'days': [], 'lodging_nights': 0,
+                    'special_needs': []}, spending_strategy={'weights': []}, references=[], warnings=[]), llm_calls={})
+
+    return CatalogGraph(components, defaults=fixture('planner_defaults'),
+                        budget_agent=SimpleNamespace(evaluate=evaluate))
+
+
+@pytest.mark.postgres
+def test_handoff_to_solver_and_manual_schedule(database):
+    user, trip, request_id = seed(database)
+    app = create_app(Settings(_env_file=None))
+    app.dependency_overrides[get_current_user_id] = lambda: user
+    app.dependency_overrides[get_graph_orchestrator] = graph
+    app.dependency_overrides[get_session] = database.session
+    path = f'/api/v1/requests/{request_id}'
+    trip_path = f'/api/v1/trips/{trip}'
+    with TestClient(app) as client:
+        request = confirmed_trip_request()
+        request['trip'].update(duration_days=1, end_date=request['trip']['start_date'])
+        request['daily_preferences'] = []
+        request['meta']['field_sources'] = {k: v for k, v in request['meta']['field_sources'].items()
+                                             if not k.startswith('daily_preferences.')}
+        request['preferences']['interests'] = ['nature']
+        response = client.post(path + '/run', json={'trip_request': request})
+        assert response.status_code == 200, response.text[:400]
+        run = response.json()
+        assert run['state']['status'] == 'planning', run['errors']
+        key = run['state']['artifacts']['planning_input_id']
+        assert key and run['outputs']['planning_input_builder']['readiness'].startswith('READY')
+        common = dict(locations=['park-a', 'park-b', 'station'], mode='motorbike')
+        data = dict(handoff_id=key, place_ids=['park-a', 'park-b'],
+            endpoints=[dict(start_location_id='station', end_location_id='station')],
+            travel_time_matrix=dict(**common, unit='minutes', values=[[0, 10, 10], [10, 0, 10], [10, 10, 0]]),
+            travel_distance_matrix=dict(**common, unit='m', values=[[0, 200, 300], [200, 0, 400], [300, 400, 0]]),
+            travel_cost_per_km=0)
+        assert client.post(path + '/solve', json=data | {'handoff_id': str(uuid4())}).status_code == 409
+        assert client.post(path + '/solve', json=data | {'place_ids': ['park-b']}).status_code == 422
+        response = client.post(path + '/solve', json=data)
+        assert response.status_code == 200, response.text[:400]
+        solved = response.json()
+        assert solved['state']['status'] == 'completed', solved['errors']
+        assert solved['outputs']['validator']['is_valid']
+        assert client.post(path + '/solve', json=data).status_code == 409
+        original = client.get(path + '/result').json()
+        workspace = client.get(trip_path + '/workspace').json()
+        assert workspace['activities']
+        assert workspace['revision'] == 1
+        assert 'park-a' in client.get(trip_path + '/map').json()['places']
+        assert client.patch(trip_path + '/workspace', json={
+            'expected_revision': workspace['revision'], 'activities': []}).json()['activities'] == []
+        assert client.get(trip_path + '/itinerary').json()['itinerary'] == original
+        assert client.patch(trip_path + '/workspace', json={
+            'expected_revision': 2, 'reset_activities': True}).json()['activities'] == workspace['activities']
+        assert client.delete(trip_path).status_code == 204
+        assert client.get(path + '/result').status_code == 404

@@ -46,6 +46,11 @@ class ArtifactRepository(OwnedRepository):
         return self.session.scalar(select(ArtifactRecord)
             .join(WorkflowRequestRecord, ArtifactRecord.request_id == WorkflowRequestRecord.request_id)
             .where(WorkflowRequestRecord.trip_id == trip_id,
+                   # Never publish an unsuccessful solver attempt. Historical
+                   # imported itineraries have no GraphRun snapshot.
+                   (WorkflowRequestRecord.graph_snapshot.is_(None) |
+                    (WorkflowRequestRecord.status == 'completed')),
+                   ArtifactRecord.payload['status'].astext == 'feasible',
                    ArtifactRecord.artifact_type == 'itinerary', ArtifactRecord.is_latest.is_(True))
             .order_by(ArtifactRecord.created_at.desc(), ArtifactRecord.artifact_id.desc())
             .limit(1))

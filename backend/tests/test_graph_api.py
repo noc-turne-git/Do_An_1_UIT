@@ -13,7 +13,7 @@ from ai.orchestration.clarification_questions import attach_identity
 from ai.orchestration.graph_workflow import GraphRun, LangGraphOrchestrator
 from ai.orchestration.mock_workflow import fixture, mock_components
 from app.services.persistence import WorkflowPersistence
-from app.services.workflow_factory import get_mock_graph_orchestrator
+from app.services.workflow_factory import get_graph_orchestrator
 from support import confirmed_trip_request
 
 
@@ -71,19 +71,19 @@ def test_api_graph_dependency_and_persisted_result(monkeypatch):
     monkeypatch.setattr(WorkflowPersistence, "load_graph", lambda *a: GraphRun.model_validate_json(stored["snapshot"]))
     application.dependency_overrides[get_current_user_id] = uuid4
     application.dependency_overrides[get_session] = lambda: session
-    application.dependency_overrides[get_mock_graph_orchestrator] = graph
+    application.dependency_overrides[get_graph_orchestrator] = graph
     with TestClient(application) as client:
         body = unselected_request()
         url = f"/api/v1/requests/{identifier}"
-        waiting = client.post(url + "/mock-run", json={"trip_request": body})
+        waiting = client.post(url + "/run", json={"trip_request": body})
         assert waiting.status_code == 200, waiting.text
         assert waiting.json()["state"]["status"] == "clarifying"
         assert client.get(url + "/result").status_code == 409
-        assert client.post(url + "/mock-run", json={"trip_request": confirmed_trip_request()}).status_code == 422
-        assert client.post(url + "/mock-run", json={"trip_request": confirmed_trip_request(),
+        assert client.post(url + "/run", json={"trip_request": confirmed_trip_request()}).status_code == 422
+        assert client.post(url + "/run", json={"trip_request": confirmed_trip_request(),
             "answer_raw": "Da Lat", "expected_transitions": 0}).status_code == 409
         question = waiting.json()['pending_questions'][0]
-        complete = client.post(url + "/mock-run", json={"trip_request": confirmed_trip_request(),
+        complete = client.post(url + "/run", json={"trip_request": confirmed_trip_request(),
             "answer_raw": "Da Lat", "expected_transitions": waiting.json()["transitions"],
             "episode_id": question['episode_id'], "question_id": question['question_id']})
         assert complete.status_code == 200, complete.text
@@ -91,4 +91,4 @@ def test_api_graph_dependency_and_persisted_result(monkeypatch):
         assert complete.json()["state"]["status"] == "completed"
         assert client.get(url + "/run").json()["history"] == complete.json()["history"]
         assert client.get(url + "/result").json() == complete.json()["final_result"]
-        assert client.post(url + "/mock-run", json={"trip_request": confirmed_trip_request()}).status_code == 409
+        assert client.post(url + "/run", json={"trip_request": confirmed_trip_request()}).status_code == 409

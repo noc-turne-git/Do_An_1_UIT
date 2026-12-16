@@ -1,0 +1,57 @@
+# Travel Planning
+
+Ứng dụng lập kế hoạch du lịch dùng React/TypeScript, FastAPI, LangGraph, PostgreSQL/Supabase và CP-SAT.
+
+Đọc [Architecture](docs/architecture/Architecture.md) để hiểu luồng hệ thống,
+[Database](docs/architecture/Database.md) để hiểu dữ liệu, hoặc [mục lục docs](docs/README.md) để chọn phần cần đọc.
+
+## Cài đặt
+
+Chạy các lệnh dưới đây từ thư mục gốc với Python 3.11+ và Node/npm:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ./shared -e './ai[planning,test]' -e './backend[test]'
+npm --prefix frontend install
+```
+
+Nếu chưa có cấu hình, sao chép `.env.example` thành `.env.local` ở gốc và
+`backend/.env.example` thành `backend/.env`. Giữ cấu hình hiện có nếu các file đã tồn tại.
+
+| Nơi cấu hình | Biến cần dùng |
+| --- | --- |
+| `.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`; để trống `VITE_API_BASE_URL` khi dùng proxy local. |
+| `backend/.env` | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`. |
+| AI trong `backend/.env` | `LLM_PROVIDER=openai`, `OPENAI_MODEL`, `OPENAI_API_KEY`; catalog, embedding và nhà cung cấp giá theo các biến trong file mẫu. |
+
+Database phát triển cần schema phù hợp [Database.md](docs/architecture/Database.md),
+Supabase Auth và extension `vector`. Schema được mô tả là phiên bản trong code,
+**chưa được đưa lên Supabase chính**. Cấu hình biến môi trường không tự đồng bộ schema.
+
+Publishable/anon key dùng xác minh token qua Supabase Auth. `DATABASE_URL` là kết nối
+SQL phía server. Service role key không được đưa vào frontend hoặc dùng thay key xác minh token.
+
+## Chạy dự án
+
+Khởi động cả frontend và backend:
+
+```powershell
+npm run dev:all
+```
+
+Hoặc mở hai terminal tại thư mục gốc:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8001
+```
+
+```powershell
+npm run dev
+```
+
+Frontend dùng URL Vite in ra, thường là `http://localhost:5173`. Proxy `/api` trỏ tới
+backend cổng **8001**. Swagger ở `http://127.0.0.1:8001/docs`; health ở `/api/v1/health`.
+Khi chạy khác origin, cấu hình `VITE_API_BASE_URL` và CORS của backend.
+
+Backend yêu cầu cấu hình provider và PostgreSQL catalog để chạy AI; các endpoint mock
+đã được gỡ. Cách chạy fixture, test và lịch trình mẫu nằm trong [testing.md](docs/testing.md).

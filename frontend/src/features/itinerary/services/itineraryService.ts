@@ -1,4 +1,5 @@
 import { requireSupabase } from '../../../lib/supabase'
+import type { StoredTrip } from '../../trip/services/tripService'
 import { apiRequest } from '../../../services/api/client'
 
 export type SavedItinerary = {
@@ -27,10 +28,14 @@ export async function getSavedTrip(tripId: string, userId: string, signal: Abort
 
   const path = `/api/v1/trips/${tripId}`
   const init = { signal, headers: { Authorization: `Bearer ${data.session.access_token}` } }
-  const trip = await apiRequest<{ title: string | null }>(path, init)
-  const saved = await apiRequest<SavedItinerary>(`${path}/itinerary`, init).catch((error: unknown) => {
-    if (error && typeof error === 'object' && 'status' in error && error.status === 404) return null
-    throw error
-  })
-  return { title: trip.title, saved }
+  const [trip, saved] = await Promise.all([
+    apiRequest<StoredTrip & { user_id: string }>(path, init),
+    apiRequest<SavedItinerary>(`${path}/itinerary`, init).catch((error: unknown) => {
+      if (error && typeof error === 'object' && 'status' in error && error.status === 404) return null
+      throw error
+    }),
+  ])
+  return { ...trip, saved }
 }
+
+export type SavedTrip = Awaited<ReturnType<typeof getSavedTrip>>

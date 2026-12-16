@@ -9,8 +9,9 @@ import { ChatsPage } from '../pages/ChatsPage'
 import { LandingPage } from '../pages/LandingPage'
 import { ResetPasswordPage } from '../pages/ResetPasswordPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
+import { SharedTripPage } from '../pages/SharedTripPage'
 
-export const router = createBrowserRouter([{ path: '/', element: <LandingPage /> }, { path: '/auth/callback', element: <AuthCallbackPage /> }, { path: '/reset-password', element: <ResetPasswordPage /> }, {
+export const router = createBrowserRouter([{ path: '/', element: <LandingPage /> }, { path: '/auth/callback', element: <AuthCallbackPage /> }, { path: '/reset-password', element: <ResetPasswordPage /> }, { path: '/shared-trips/:token', element: <SharedTripPage /> }, {
   element: <AppShell />,
   children: [
     { path: '/home', element: <HomePage /> },

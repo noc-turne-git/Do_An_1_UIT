@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react'
 import { Sparkles } from 'lucide-react'
 
 const personalities = [
-  { value: 'casual', label: 'Casual', description: 'Playful, treats planning as fun.' },
-  { value: 'neutral', label: 'Neutral', description: 'Clear, organized, helpful. Opinionated when asked, skips flattery.' },
-  { value: 'professional', label: 'Professional', description: 'Competent and efficient. Warm but not familiar.' },
+  { value: 'casual', label: 'Thoải mái', description: 'Vui vẻ, biến việc lên kế hoạch thành trải nghiệm thú vị.' },
+  { value: 'neutral', label: 'Trung tính', description: 'Rõ ràng, có tổ chức và hữu ích. Đưa ra nhận định khi được hỏi.' },
+  { value: 'professional', label: 'Chuyên nghiệp', description: 'Chuyên nghiệp, hiệu quả và lịch sự.' },
 ] as const
 
 export type Personality = typeof personalities[number]['value']
@@ -16,9 +16,9 @@ export function PersonalityStep({ value, onChange }: { value: Personality; onCha
   return (
     <div className="personality-content">
       <div className="onboarding-logo" aria-hidden="true"><Sparkles size={30} fill="currentColor" /></div>
-      <h1 id="onboarding-title" ref={headingRef} tabIndex={-1}>Before we dive in, how would you like our conversations to sound?</h1>
+      <h1 id="onboarding-title" ref={headingRef} tabIndex={-1}>Bạn muốn trợ lý trò chuyện theo phong cách nào?</h1>
       <fieldset className="personality-options">
-        <legend>Personality</legend>
+        <legend>Phong cách trò chuyện</legend>
         {personalities.map((personality) => (
           <label key={personality.value} className="personality-option">
             <input type="radio" name="personality" value={personality.value} checked={value === personality.value} onChange={() => onChange(personality.value)} />

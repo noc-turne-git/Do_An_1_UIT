@@ -123,8 +123,11 @@ def test_workflow_artifacts_roundtrip_and_snapshot_independence():
 
 @pytest.mark.parametrize("body,status", [({}, 422)])
 def test_api_invalid_request_envelope(body, status):
-    with TestClient(create_app(Settings(_env_file=None, database_url=None))) as client:
-        response = client.post("/api/v1/dev/workflows/mock-run", json=body)
+    from app.db.session import get_session
+    application = create_app(Settings(_env_file=None, database_url=None))
+    application.dependency_overrides[get_session] = lambda: MagicMock()
+    with TestClient(application) as client:
+        response = client.post("/api/v1/shared-trips/view", json=body)
         assert response.status_code == status
         assert response.json()["error"]["code"] == "invalid_request"
 

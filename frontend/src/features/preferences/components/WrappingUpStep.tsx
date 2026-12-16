@@ -1,3 +1,4 @@
+import { preferenceLabel } from './preferenceLabels'
 import { useEffect, useRef } from 'react'
 import { Sparkles } from 'lucide-react'
 
@@ -19,19 +20,19 @@ export function WrappingUpStep({ value, onChange }: { value: WrappingUpPreferenc
 
   return <div className="personality-content next-trip-content accommodation-content wrapping-up-content">
     <div className="onboarding-logo" aria-hidden="true"><Sparkles size={30} fill="currentColor" /></div>
-    <h1 id="onboarding-title" tabIndex={-1} ref={headingRef}>Wrapping up</h1>
+    <h1 id="onboarding-title" tabIndex={-1} ref={headingRef}>Thông tin thêm</h1>
     <fieldset className="travel-style-group">
-      <legend>How do you like to have fun on the weekends?</legend>
+      <legend>Bạn thích làm gì vào cuối tuần?</legend>
       <div className="travel-style-options wrapping-up-options">
         {activities.map((activity) => <label className="travel-style-option" key={activity}>
           <input type="checkbox" checked={value.activities.includes(activity)} onChange={() => toggle(activity)} />
-          <span>{activity}</span>
+          <span>{preferenceLabel(activity)}</span>
         </label>)}
       </div>
-      {value.activities.includes('Other') && <input className="travel-style-other" aria-label="Other weekend activities" placeholder="Tell us more" maxLength={500} value={value.other} onChange={(event) => onChange({ ...value, other: event.target.value })} />}
+      {value.activities.includes('Other') && <input className="travel-style-other" aria-label="Hoạt động cuối tuần khác" placeholder="Chia sẻ thêm" maxLength={500} value={value.other} onChange={(event) => onChange({ ...value, other: event.target.value })} />}
     </fieldset>
     <label className="wrapping-up-notes" htmlFor="wrapping-up-notes">
-      Anything to clarify or final things I should know as your personal travel assistant?
+      Bạn muốn bổ sung điều gì để trợ lý du lịch hiểu bạn hơn?
       <textarea id="wrapping-up-notes" rows={4} maxLength={2000} value={value.notes} onChange={(event) => onChange({ ...value, notes: event.target.value })} />
     </label>
   </div>

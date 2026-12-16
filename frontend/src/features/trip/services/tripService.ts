@@ -1,46 +1,71 @@
 import type { Trip } from '../types'
+import { chatApi } from '../../chat/services/chatApi'
+import { supabase } from '../../../lib/supabase'
+import { workspaceRequest } from '../../itinerary/services/workspaceService'
 
-const trips: Trip[] = [
-  { id: 'dalat', name: 'Da Lat Adventure', destination: 'Da Lat, Vietnam', duration: '4 days in Dec', when: 'Dec 12 – 16', budget: '$1,200', cover: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&q=85', travelers: ['AL', 'MK', 'JT', 'RS'], chats: [
-    { id: 'main', name: 'Da Lat trip planning', updated: 'Updated today', main: true, messages: [{ from: 'AI', text: 'Your itinerary has lots of stops but no transport booked between Da Lat and TP.HCM on Day 4. Want help lining up a ride back and timing it with your last activities?' }] },
-    { id: 'food', name: 'Food and coffee spots', updated: 'Updated yesterday', messages: [{ from: 'You', text: 'Let’s find a few local coffee shops.' }, { from: 'AI', text: 'I’ve gathered a few well-loved cafés around the city center.' }] },
-    { id: 'packing', name: 'Packing ideas', updated: 'Updated Sep 18', messages: [{ from: 'You', text: 'What should we bring for the weather?' }, { from: 'AI', text: 'Bring a light jacket for the cool evenings.' }] },
-  ] },
-  { id: 'kyoto', name: 'Kyoto in Spring', destination: 'Kyoto, Japan', duration: '6 days in Apr', when: 'Apr 4 – 10', budget: '$2,400', cover: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=1200&q=85', travelers: ['AL', 'MK'], chats: [{ id: 'main', name: 'Kyoto planning', updated: 'Updated Sep 20', main: true, messages: [{ from: 'AI', text: 'Your trip plan is coming together. You can review your ideas in the workspace.' }] }] },
-  { id: 'lisbon', name: 'Lisbon Long Weekend', destination: 'Lisbon, Portugal', duration: '3 days in Jun', when: 'Jun 14 – 17', budget: '$1,600', cover: 'https://images.unsplash.com/photo-1555881400-74d7acaacd8b?w=1200&q=85', travelers: ['AL', 'MK', 'JT'], chats: [{ id: 'main', name: 'Lisbon trip', updated: 'Updated Sep 16', main: true, messages: [{ from: 'AI', text: 'Your Lisbon plans are ready to explore.' }] }] },
-]
+export type StoredTrip = {
+  trip_id: string; title: string | null; destination: string | null
+  start_date: string | null; end_date: string | null; cover_url: string | null
+  budget: number | null; currency: string; travelers: string[]
+}
+
+export function toTrip(item: StoredTrip): Trip {
+  const when = [item.start_date, item.end_date].filter(Boolean).join(' – ')
+  return {
+    id: item.trip_id, name: item.title ?? 'Trip', destination: item.destination ?? '',
+    startDate: item.start_date, endDate: item.end_date,
+    when, duration: when, budget: item.budget == null ? '' : `${item.budget.toLocaleString()} ${item.currency}`,
+    travelers: item.travelers ?? [], cover: item.cover_url ?? '', chats: [],
+  }
+}
 
 export const tripService = {
-  async list() { return trips },
-  async get(id: string) { return trips.find((trip) => trip.id === id) },
-  async update(id: string, changes: Partial<Pick<Trip, 'destination' | 'when' | 'budget' | 'travelers'>>) {
-    const index = trips.findIndex((trip) => trip.id === id)
-    if (index < 0) throw new Error('Trip not found')
-    trips[index] = { ...trips[index], ...changes }
-    if (changes.when !== undefined) trips[index].duration = changes.when
-    return trips[index]
+  async list(): Promise<Trip[]> {
+    const session = supabase ? await supabase.auth.getSession() : null
+    if (!session?.data.session) return []
+    const stored: StoredTrip[] = []
+    for (let offset = 0; ; offset += 100) {
+      const page = await workspaceRequest<StoredTrip[]>(`/trips?limit=100&offset=${offset}`)
+      stored.push(...page)
+      if (page.length < 100) break
+    }
+    return stored.map(toTrip)
+  },
+  remove: (id: string) => workspaceRequest<void>('/trips/' + id, { method: 'DELETE' }),
+  async get(id: string) { return toTrip(await workspaceRequest<StoredTrip>(`/trips/${id}`)) },
+  async update(id: string, changes: Partial<Pick<Trip, 'destination' | 'when' | 'budget' | 'travelers' | 'cover'>>) {
+    const dates = changes.when?.match(/\d{4}-\d{2}-\d{2}/g) ?? []
+    if (changes.budget && !/^\d+$/.test(changes.budget)) throw new Error('Enter a numeric budget.')
+    if (changes.when && !dates.length) throw new Error('Select exact dates to update this trip.')
+    return toTrip(await workspaceRequest<StoredTrip>(`/trips/${id}`, {
+      method: 'PATCH', body: JSON.stringify({
+        ...(changes.cover === undefined ? {} : { cover_url: changes.cover || null }),
+        ...(changes.destination === undefined ? {} : { destination: changes.destination || null }),
+        ...(changes.when === undefined ? {} : { start_date: dates[0] ?? null, end_date: dates[1] ?? dates[0] ?? null }),
+        ...(changes.budget === undefined ? {} : { budget: changes.budget === '' ? null : Number(changes.budget) }),
+        ...(changes.travelers === undefined ? {} : { travelers: changes.travelers }),
+      }),
+    }))
   },
   async addChat(id: string, firstMessage = '') {
-    const trip = trips.find((item) => item.id === id)
-    if (!trip) throw new Error('Trip not found')
-    const text = firstMessage.trim()
-    const chat = {
-      id: `chat-${Date.now()}`,
-      name: text ? text.slice(0, 36) : 'New chat',
-      updated: 'Updated just now',
-      messages: text
-        ? [{ from: 'You' as const, text }, { from: 'AI' as const, text: 'Let�s plan something great. I can help you with that.' }]
-        : [{ from: 'AI' as const, text: 'Let�s plan something great. What would you like to explore?' }],
-    }
-    trip.chats.push(chat)
-    return trip
+    await chatApi.create(id, firstMessage.trim() || 'New chat')
+    return tripService.get(id)
   },
   async create(input: Pick<Trip, 'name' | 'destination' | 'when'> & { budget?: string; travelers?: number; prompt?: string }) {
-    const trip: Trip = { id: `trip-${Date.now()}`, ...input, duration: input.when || 'Dates to be decided', budget: 'Any budget', cover: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&q=85', travelers: ['AL'], chats: [{ id: 'main', name: `${input.name} planning`, updated: 'Updated just now', main: true, messages: [{ from: 'AI', text: 'Let’s start planning your trip. What would you like to do first?' }] }] }
-    trip.budget = input.budget ?? trip.budget
-    trip.travelers = Array.from({ length: Math.max(1, Math.min(20, input.travelers ?? 1)) }, (_, index) => index === 0 ? 'AL' : `T${index + 1}`)
-    if (input.prompt?.trim()) trip.chats[0].messages[0] = { from: 'You', text: input.prompt.trim() }
-    trips.unshift(trip)
+    const dates = input.when.match(/\d{4}-\d{2}-\d{2}/g) ?? []
+    const trip = toTrip(await workspaceRequest<StoredTrip>('/trips', {
+      method: 'POST', body: JSON.stringify({
+        title: input.name, destination: input.destination || null,
+        start_date: dates[0] ?? null, end_date: dates[1] ?? dates[0] ?? null,
+        travelers: Array.from({ length: input.travelers ?? 0 }, (_, index) => `T${index + 1}`),
+      }),
+    }))
+    const notes = [input.prompt?.trim(), !dates.length ? input.when : '', input.budget && input.budget !== 'Any budget' ? `Budget: ${input.budget}` : ''].filter(Boolean)
+    if (notes.length) await workspaceRequest(`/trips/${trip.id}/workspace`, {
+      method: 'PATCH', body: JSON.stringify({ expected_revision: 0,
+        notes: notes.map((text) => ({ id: crypto.randomUUID(), text })),
+      }),
+    })
     return trip
   },
 }
