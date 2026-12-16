@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from ai.agents.destination.agent import DestinationAgent, ExplicitDestinationAgent
+from ai.agents.destination.agent import CatalogDestinationAgent, DestinationAgent, ExplicitDestinationAgent
 from ai.agents.recommendation.agent import GoogleRecommendationAgent, RecommendationResult
 from ai.config import AISettings
 from ai.interface import build_orchestrator
@@ -52,8 +52,10 @@ def test_recommendation_report_survives_snapshot_and_refreshes_on_edit(monkeypat
         pool_size=0, quotas={}, exhausted_groups=[], warnings=[])
     find = AsyncMock(side_effect=lambda *args, **kwargs: RecommendationResult(places, report))
     monkeypatch.setattr(GoogleRecommendationAgent, 'find', find)
-    graph = build_orchestrator(settings, place_catalog=object())
-    assert isinstance(graph.components.destination_agent.unresolved, DestinationAgent)
+    catalog = AsyncMock()
+    catalog.list_areas.return_value = ['da_lat']
+    graph = build_orchestrator(settings, place_catalog=catalog)
+    assert isinstance(graph.components.destination_agent, CatalogDestinationAgent)
     request = TripRequest.model_validate(confirmed_trip_request())
     result = asyncio.run(graph.run(request, current_date=date(2026, 11, 4)))
     assert result.recommendation_report == report

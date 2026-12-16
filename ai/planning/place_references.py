@@ -10,6 +10,10 @@ def place_key(value):
 def resolve_places(references, places):
     places = sorted(places, key=lambda place: place.place_id)
     identifiers = {place.place_id: place.place_id for place in places}
+    for place in places:
+        external_id = getattr(place, "google_place_id", None)
+        if external_id:
+            identifiers.setdefault(external_id, place.place_id)
     names = {}
     for place in places:
         names.setdefault(place_key(place.name), place.place_id)

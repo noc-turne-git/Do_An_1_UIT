@@ -88,6 +88,105 @@ def test_required_closed_place_stays_scored_and_has_a_warning():
     assert "must_visit_unavailable" in candidate.recommendation.warnings
 
 
+def test_special_closure_overrides_regular_and_overnight_hours():
+    from dataclasses import replace
+    from shared.contracts import SpecialHours
+
+    place = _place([
+        {"open": {"day": 0, "hour": 23}, "close": {"day": 1, "hour": 10}},
+        {"open": {"day": 1, "hour": 10}, "close": {"day": 1, "hour": 17}},
+    ])
+    monday = date(2026, 11, 16)
+    special = SpecialHours(date=monday, open=None, close=None, is_closed=True)
+    place = replace(place, opening_hours=place.opening_hours.model_copy(update={"special_hours": [special]}))
+    assert availability(place, [_day(monday, "08:00", "14:00")], 60) == 0
+
+
+@pytest.mark.parametrize("detected_by", ["text", "catalog_identity"])
+def test_conflicting_required_and_avoided_place_is_rejected(detected_by):
+    from dataclasses import replace
+    from shared.errors import ApplicationError
+
+    class Catalog:
+        async def embedding_status(self, city, model):
+            return True, None
+
+        async def fetch_references(self, city, timezone, refs):
+            return [replace(_place(), name="Đồi Thông", google_place_id="google_id", primary_type="museum")]
+
+    data = fixture("trip_request")
+    data["destination"].update(must_visit=["Đồi Thông"],
+        avoid_places=["Doi Thong" if detected_by == "text" else "google_id"])
+    request = TripRequest.model_validate(data)
+    agent = GoogleRecommendationAgent(AISettings(), catalog=Catalog())
+    with pytest.raises(ApplicationError) as caught:
+        if detected_by == "text":
+            asyncio.run(agent._find(None, None, request, request.destination, [], 20, set()))
+        else:
+            asyncio.run(agent._collect_catalog("Đà Lạt", request, [], [], {}, set(), []))
+    assert caught.value.code == "place_reference_conflict"
+
+
+@pytest.mark.parametrize("failure", ["invalid_classification", "violated", "unverified", "banned_type",
+                                    "excluded_id", "closed_status", "short_opening"])
+def test_required_and_optional_places_must_both_pass_hard_filters(monkeypatch, failure):
+    from dataclasses import replace
+    from ai.agents.recommendation import agent as recommendation
+    from shared.errors import ApplicationError
+
+    dates = [_day(date(2026, 11, 16), "08:00", "14:00")]
+    if failure == "short_opening":
+        dates = [_day(date(2026, 11, 16), "08:00", "08:25")]
+        base = _place([{"open": {"day": 1, "hour": 8}, "close": {"day": 1, "hour": 9}}])
+    else:
+        base = _place()
+    dates[0].activity_window = ActivityWindow(
+        start={"value": dates[0].activity_window.start.value, "is_hard": True},
+        end={"value": dates[0].activity_window.end.value, "is_hard": True})
+    base = replace(base, primary_type="museum",
+                   business_status="CLOSED_TEMPORARILY" if failure == "closed_status" else None)
+    must = replace(base, place_id="required", name="Required")
+    optional = replace(base, place_id="optional")
+    excluded = {"required", "optional"} if failure == "excluded_id" else set()
+    data = fixture("trip_request")
+    data["destination"]["must_visit"] = ["Required"]
+    if failure in {"invalid_classification", "violated", "unverified"}:
+        data["additional_constraints"] = [{"type": "accessibility", "description": "Step-free access", "is_hard": True}]
+    if failure == "banned_type":
+        data["additional_constraints"] = [{"type": "avoid_place_type", "description": "museum", "is_hard": True}]
+    request = TripRequest.model_validate(data)
+
+    class Catalog:
+        async def embedding_status(self, city, model):
+            return True, None
+
+        async def fetch_references(self, city, timezone, refs):
+            return [must]
+
+        async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, **params):
+            return [optional]
+
+    async def structured(llm, prompt, data, schema, validate):
+        if schema is recommendation.QueryPlan:
+            return validate({"groups": [_semantic_group("local_food", "default", .5),
+                                        _semantic_group("museum", "explicit", .9)]})
+        if failure == "invalid_classification":
+            raise ApplicationError("place_llm_output_invalid", "Invalid classification")
+        return validate({"places": [{
+            "place_id": place["place_id"], "estimated_duration_minutes": 60, "indoor_outdoor": "indoor",
+            "suitable_time_slots": [], "group_suitability": [], "relevance_score": .8, "confidence": .9,
+            "violated_constraints": ["Step-free access"] if failure == "violated" else [],
+            "unverified_constraints": ["Step-free access"] if failure == "unverified" else [],
+        } for place in data["places"]]})
+
+    monkeypatch.setattr(recommendation, "structured", structured)
+    agent = GoogleRecommendationAgent(AISettings(), catalog=Catalog())
+    result = asyncio.run(agent._find(None, None, request, request.destination, dates, 20, excluded))
+    assert result == []
+    assert result.report.exhausted
+    assert any(warning.startswith("blocked_must_visit: Required") for warning in result.report.warnings)
+
+
 def test_selection_transfers_shortage_within_demand_and_breaks_score_ties_by_id():
     def place(identifier, taxonomy, value, required=False):
         return SimpleNamespace(place_id=identifier, category=taxonomy,

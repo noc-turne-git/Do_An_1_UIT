@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
+from ai.orchestration.score_aggregation import ScoreWeights
 from ai.orchestration.clarification_policy import (
     ApprovedPreferenceDefaults, ClarificationPolicy, TripRequestDefaults,
 )
@@ -20,6 +21,7 @@ class AISettings(BaseSettings):
     graph_max_retries: int = Field(default=3, ge=0)
     graph_max_transitions: int = Field(default=80, ge=1)
     graph_max_candidates: int = Field(default=400, ge=100)
+    score_aggregation_weights: ScoreWeights = Field(default_factory=ScoreWeights)
     llm_provider: str = "mock"
     agent_runtime_enabled: bool = False
     llm_model: str = "mock-model"

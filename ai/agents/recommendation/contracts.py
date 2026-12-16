@@ -56,6 +56,7 @@ class Classification(BaseModel):
     relevance_score: StrictFloat = Field(ge=0, le=1)
     confidence: StrictFloat = Field(ge=0, le=1)
     violated_constraints: list[str] = Field(default_factory=list)
+    unverified_constraints: list[str] = Field(default_factory=list)
 
 
 class Classifications(BaseModel):

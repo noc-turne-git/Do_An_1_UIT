@@ -230,7 +230,8 @@ class ClarificationRepository(OwnedRepository):
         request.graph_snapshot = snapshot
         self.session.flush()
 
-    def new_workflow_after_failed(self, request_id, destination: Destination, *, raw_prompt: str):
+    def new_workflow_after_failed(self, request_id, destination: Destination, *, raw_prompt: str,
+                                  updated_request: TripRequest | None = None):
         from app.repositories.artifacts import ArtifactRepository
         destination = Destination.model_validate(destination.model_dump())
         if destination.selection_intent != 'EXPLICIT' or destination.selection_authority != 'USER' or destination.selection_mode != 'explicit' or not destination.city or not destination.city.strip():
@@ -244,7 +245,9 @@ class ClarificationRepository(OwnedRepository):
             if seed is None:
                 conflict('No validated TripRequest available to seed the new workflow')
             from ai.orchestration.turns import seed_after_failed
-            value = seed_after_failed(TripRequest.model_validate(seed.payload), destination, raw_prompt)
+            baseline = (TripRequest.model_validate(seed.payload) if updated_request is None
+                        else TripRequest.model_validate(updated_request.model_dump()))
+            value = seed_after_failed(baseline, destination, raw_prompt)
             new = RequestRepository(self.session, self.user_id).create(old.trip_id, schema_version=value.schema_version)
             policy = SelectionPolicy.model_validate(destination.model_dump(include=set(SelectionPolicy.model_fields)))
             episode = self.start_episode(new.request_id, policy)

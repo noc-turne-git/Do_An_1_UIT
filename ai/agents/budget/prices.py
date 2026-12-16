@@ -1,0 +1,245 @@
+﻿"""Use versioned snapshots to interpret current catalog prices."""
+import csv
+import json
+from collections import defaultdict
+from functools import lru_cache
+from pathlib import Path
+
+from ai.agents.recommendation.contracts import DINING
+from ai.planning.place_references import place_key
+
+from .contracts import Group, Price, PriceSelection, PriceStatus, Unit
+
+MEALS = ("breakfast", "lunch", "dinner")
+FOOD_ROLES = (*MEALS, "snack", "cafe")
+ADMISSION_SCOPES = {
+    "admission", "public_beach", "public_walk", "market_browse", "show_seat",
+    "water_park_day_pass", "theme_park_day_pass", "theme_park_admission", "safari_standard_entry",
+}
+MEAL_SCOPES = {"main_dish_meal", "assembled_shared_dish_meal", "buffet_meal"}
+CAFE_TYPES = {"cafe", "coffee_shop", "scenic_cafe", "tea_house"}
+SNACK_TYPES = {"dessert_shop", "ice_cream_shop", "juice_shop"}
+ACCOMMODATION_TYPES = {"lodging", "hotel", "hostel", "resort_hotel", "guest_house", "homestay", "motel", "accommodation"}
+TRANSPORT_TYPES = {"transport", "transportation", "taxi", "bus_station", "train_station", "airport"}
+FOOD_TYPES = set(DINING) | {"food", "meal_takeaway", "fast_food_restaurant", "food_court"}
+JSON_COLUMNS = {
+    "normalized_conditions_json": list, "normalized_source_urls_json": list, "conditional_rates_json": list,
+    "calculation_json": dict, "source_urls_for_review_json": list, "same_place_sample_conditions_json": list,
+}
+ROUTES = {
+    "DIRECT", "LLM_ESTIMATE_IF_NEEDED", "MATCH_PRODUCT", "MATCH_SOURCE_TARIFF",
+    "CALCULATE_WITH_INPUTS", "RESOLVE_PARENT_PASS", "VERIFY_TARIFF",
+}
+
+
+def is_cafe(tags, name, metadata):
+    normalized_name = place_key(name)
+    return ((metadata and metadata["agent_c_role"] == "Cà phê") or tags & CAFE_TYPES
+            or any(mark in f" {normalized_name} " for mark in (" ca phe ", " cafe ", " coffee ", " tea house ")))
+
+
+def profile(category, types, name, metadata=None):
+    tags = {category, *types}
+    if is_cafe(tags, name, metadata):
+        return Group.FOOD, "cafe", Unit.VISIT
+    if category in ACCOMMODATION_TYPES or (category not in FOOD_TYPES and tags & ACCOMMODATION_TYPES):
+        return Group.ACCOMMODATION, "night", Unit.NIGHT
+    if tags & SNACK_TYPES and category != "restaurant":
+        return Group.FOOD, "snack", Unit.MEAL
+    if tags & FOOD_TYPES:
+        return Group.FOOD, "meal", Unit.MEAL
+    if tags & TRANSPORT_TYPES:
+        return Group.TRANSPORT, "transport", Unit.VISIT
+    return Group.SIGHTSEEING, category or "sightseeing", Unit.VISIT
+
+
+def optional_int(value):
+    return None if value == "" or value is None else int(value)
+
+
+class PriceMetadata:
+    def __init__(self, path: Path, version: str):
+        self.version = version
+        self.rows = {}
+        direct_ids = defaultdict(list)
+        pass_areas = defaultdict(set)
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            for row in csv.DictReader(stream):
+                place_id = row["place_id"]
+                if (not place_id or place_id in self.rows or row["normalization_version"] != version
+                        or row["agent_c_price_route"] not in ROUTES):
+                    raise ValueError("Invalid price snapshot identity, version or route")
+                for key, kind in JSON_COLUMNS.items():
+                    row[key] = json.loads(row[key])
+                    if not isinstance(row[key], kind):
+                        raise ValueError(f"Invalid snapshot JSON column {key}")
+                for key in ("price_min_vnd", "price_max_vnd", "normalized_min_vnd", "normalized_max_vnd"):
+                    row[key] = optional_int(row[key])
+                self.rows[place_id] = row
+                if row["agent_c_price_route"] == "DIRECT":
+                    direct_ids[row["primary_taxonomy"]].append(place_id)
+                if row["shared_cost_key_candidate"]:
+                    pass_areas[row["shared_cost_key_candidate"]].add(row["area_id"])
+        if not self.rows:
+            raise ValueError("Empty price snapshot")
+        self.direct_ids = {key: tuple(sorted(ids)) for key, ids in direct_ids.items()}
+        self.pass_areas = dict(pass_areas)
+
+
+@lru_cache(maxsize=4)
+def load_metadata(path: Path, version: str) -> PriceMetadata:
+    return PriceMetadata(path, version)
+
+
+def snapshot_matches(raw, metadata):
+    return (raw.get("min"), raw.get("max"), raw.get("currency"), raw.get("price_status")) == (
+        metadata["price_min_vnd"], metadata["price_max_vnd"], metadata["currency_db"], metadata["price_status_db"],
+    )
+
+
+def valid_bounds(lo, hi):
+    return type(lo) is int and type(hi) is int and 0 <= lo <= hi <= 2**63 - 1
+
+
+def known_price(lo, hi, unit, status, *, sources=(), conditions=(), **details):
+    if not valid_bounds(lo, hi):
+        return Price(warnings=["invalid_price_range"], **details)
+    if status == PriceStatus.VERIFIED_FREE:
+        if (lo, hi) != (0, 0):
+            return Price(warnings=["invalid_free_price"], **details)
+        confidence = 1
+    elif status not in {PriceStatus.VERIFIED, PriceStatus.ESTIMATED, PriceStatus.UNVERIFIED} or hi == 0:
+        return Price(warnings=["unverified_free_or_unknown_price"], **details)
+    else:
+        confidence = {PriceStatus.VERIFIED: 1, PriceStatus.ESTIMATED: .7, PriceStatus.UNVERIFIED: .5}[status]
+    return Price(price_min=lo, price_max=hi, price_unit=unit, price_status=status, confidence=confidence,
+                 source_urls=list(sources), conditions=list(conditions), **details)
+
+
+def catalog_status(status, sources):
+    if status == "VERIFIED_FREE" and sources:
+        return PriceStatus.VERIFIED_FREE
+    if status == "VERIFIED" and sources:
+        return PriceStatus.VERIFIED
+    if status == "ESTIMATED" and sources:
+        return PriceStatus.ESTIMATED
+    return PriceStatus.UNVERIFIED
+
+
+def scope_matches(scope, role):
+    if role == "meal":
+        return scope in MEAL_SCOPES
+    if role == "cafe":
+        return scope == "cafe_visit"
+    if role == "snack":
+        return scope == "snack_serving"
+    if role == "night":
+        return scope == "lodging_night"
+    return scope in ADMISSION_SCOPES
+
+
+def calculate(rule, selection, party_size, unit):
+    inputs = selection.calculation_inputs
+    if (not selection.conditions_confirmed or unit != rule.get("output_unit")
+            or not set(rule["required_inputs"]) <= inputs.keys()
+            or any(inputs[key] in ("", None) for key in rule["required_inputs"])):
+        return Price(warnings=["calculation_inputs_required"])
+    operation = rule["operation"]
+    divisor = inputs.get(rule.get("divisor_input"))
+    if operation == "MULTIPLY":
+        count = inputs.get(rule["quantity_input"])
+        if (type(count) is int and count > 0 and inputs["ticket_kind"] == "single_monument"
+                and inputs["eligible_audience"] is True and inputs["tariff_confirmed"] is True):
+            amount = count * rule["rate_vnd"]
+            return known_price(amount, amount, unit, PriceStatus.ESTIMATED,
+                               sources=rule["source_urls"], conditions=rule["guards"])
+    if type(divisor) is not int or not party_size or not 0 < divisor <= party_size:
+        return Price(warnings=["invalid_rider_count"])
+    total = None
+    if operation == "DIVIDE":
+        capacity = inputs.get("boat_capacity")
+        boats = inputs.get("boat_count", 1)
+        if (type(capacity) is int and capacity > 0 and type(boats) is int and boats > 0
+                and divisor <= capacity * boats
+                and all(isinstance(inputs[key], str) and inputs[key].strip() for key in ("route", "pier"))):
+            total = inputs.get(rule["amount_input"])
+    elif (operation == "DIVIDE_TIER_AMOUNT" and inputs["service_kind"] == "hand_rowed_boat"
+          and inputs["tariff_confirmed"] is True):
+        total = next((tier["boat_total_vnd"] for tier in rule["tiers"]
+                      if tier["min_riders"] <= divisor <= tier["max_riders"]), None)
+    if type(total) is not int or not 0 < total <= 2**63 - 1:
+        return Price(warnings=["valid_group_booking_required"])
+    return Price(price_min=total / divisor, price_max=total / divisor, price_unit=unit,
+                 price_status=PriceStatus.ESTIMATED, confidence=.7, booking_total_vnd=total,
+                 source_urls=rule["source_urls"], conditions=rule["guards"])
+
+
+def normalize_price(record, metadata, role, unit, *, selection=None, children=None, party_size=None,
+                    shared_scope_in_area=False):
+    selection = selection or PriceSelection()
+    raw = record.price or {} if record else {}
+    if not record:
+        return Price(warnings=["catalog_price_missing"])
+    if not metadata:
+        # A producer may attach a scoped monetary observation, but price_level is ordinal.
+        if (raw.get("currency") == "VND" and (children == 0 or selection.conditions_confirmed)
+                and not selection.outside_standard_scope and scope_matches(raw.get("scope"), role)):
+            lo, hi = raw.get("min"), raw.get("max")
+            if raw.get("unit") == unit:
+                return known_price(lo, hi, unit, PriceStatus.UNVERIFIED)
+            rooms = selection.calculation_inputs.get("rooms")
+            if (unit == Unit.NIGHT and raw.get("unit") == "VND_PER_ROOM_NIGHT" and selection.conditions_confirmed
+                    and type(rooms) is int and party_size and 0 < rooms <= party_size
+                    and valid_bounds(lo, hi) and hi > 0):
+                return Price(price_min=lo * rooms / party_size, price_max=hi * rooms / party_size,
+                             price_unit=unit, price_status=PriceStatus.UNVERIFIED, confidence=.5,
+                             conditions=["Confirmed room allocation for the whole party"])
+        return Price(warnings=["price_metadata_missing"])
+    if not snapshot_matches(raw, metadata):
+        return Price(warnings=["price_snapshot_changed"])
+    route = metadata["agent_c_price_route"]
+    shared = metadata["shared_cost_key_candidate"]
+    purchase = selection.pass_purchase
+    matches_pass = selection.service_scope == shared if shared else shared_scope_in_area
+    if (purchase and matches_pass and selection.conditions_confirmed and record.place_id in purchase.covered_place_ids
+            and unit == Unit.VISIT and role != "cafe" and not selection.outside_standard_scope):
+        return known_price(purchase.min, purchase.max, unit,
+                           PriceStatus.VERIFIED_FREE if purchase.max == 0 else PriceStatus.VERIFIED,
+                           sources=[purchase.source], shared_cost_key=purchase.product_key)
+    if route in {"RESOLVE_PARENT_PASS", "VERIFY_TARIFF"}:
+        return Price(warnings=["shared_tariff_confirmation_required"])
+    if route == "CALCULATE_WITH_INPUTS":
+        if selection.outside_standard_scope:
+            return Price(warnings=["price_scope_or_unit_mismatch"])
+        return calculate(metadata["calculation_json"], selection, party_size, unit)
+    if route in {"MATCH_PRODUCT", "MATCH_SOURCE_TARIFF"}:
+        if shared:
+            return Price(warnings=["shared_tariff_confirmation_required"])
+        rates = metadata["conditional_rates_json"]
+        index = selection.rate_index
+        if (not selection.conditions_confirmed or not selection.service_scope or index is None
+                or index >= len(rates)):
+            return Price(warnings=["conditional_service_or_tariff_required"])
+        matches_scope = (selection.service_scope == metadata["phase2_reported_scope"] if route == "MATCH_PRODUCT"
+                         else scope_matches(selection.service_scope, role))
+        rate = rates[index]
+        if (not matches_scope or rate["unit"] != unit or rate["currency"] != "VND"
+                or selection.outside_standard_scope):
+            return Price(warnings=["price_scope_or_unit_mismatch"])
+        sources = rate["source_urls"]
+        return known_price(rate["min_vnd"], rate["max_vnd"], unit, catalog_status(rate["price_status"], sources),
+                           sources=sources, conditions=rate["conditions"])
+    if route == "DIRECT":
+        status = metadata["normalized_price_status"]
+        declared = metadata["normalized_unit"]
+        scope = metadata["normalized_scope"]
+        if (metadata["normalized_currency"] != "VND" or (declared != unit and declared != "VND_FREE")
+                or not scope_matches(scope, role) or selection.outside_standard_scope
+                or (selection.service_scope and selection.service_scope != scope)
+                or (status != "VERIFIED_FREE" and children != 0 and not selection.conditions_confirmed)):
+            return Price(warnings=["price_scope_or_unit_mismatch"])
+        sources = metadata["normalized_source_urls_json"]
+        return known_price(metadata["normalized_min_vnd"], metadata["normalized_max_vnd"], unit,
+                           catalog_status(status, sources), sources=sources,
+                           conditions=metadata["normalized_conditions_json"])
+    return Price(warnings=["price_unit_or_scope_unknown"])

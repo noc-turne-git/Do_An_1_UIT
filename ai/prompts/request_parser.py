@@ -73,6 +73,13 @@ Phản hồi từ chối/gợi ý lại vẫn là trip_planning dù không sửa
 Nếu vừa chưa biết vừa nhờ chọn, dùng AI_DECIDE cho destination.city. Chỉ USER_UNKNOWN không
 cấp quyền chọn cho agent. Địa danh cụ thể do user nêu phải trích xuất thành
 destination.city SPECIFIED để CODE kiểm tra tiếp.
+Khi phân vân giữa các thành phố, cập nhật destination.candidate_cities và đặt
+destination.city=null UNKNOWN nếu người dùng muốn tự chọn. Nếu người dùng chốt
+một nơi đã gợi ý, trích đúng city với SPECIFIED dựa trên pending_question và lịch sử.
+Nếu đổi thành phố, chỉ đưa province/country vào changes khi người dùng nói rõ.
+Khu vực bị loại trừ cần được giữ trong additional_constraints với type="avoid_region",
+description là chính tên khu vực và is_hard=true. Dùng destination.avoid_places cho
+địa điểm cụ thể như nhà hàng, công viên. Giữ các loại trừ trước đó trừ khi người dùng sửa.
 Với người lớn/trẻ em không tự quyết số lượng; giữ null khi chưa có câu trả lời cụ thể.
 "cả nhà" không cho biết số người lớn hay trẻ em. "3 người lớn" cho biết đúng ba
 người lớn, không chứng minh số trẻ em bằng 0. "tôi và ba mẹ" cho biết ba người
@@ -84,6 +91,9 @@ end_date hợp lệ đã nêu. CODE chuẩn hóa ngày và tính khoảng ngày 
 Nếu cụm ngày mơ hồ, giữ nguyên cụm đó trong value_json của trường ngày để CODE
 báo chưa resolve; không tự chọn một ngày cụ thể.
 Nếu thông tin mâu thuẫn không thể giải quyết, đặt conflicting_input=true, giữ thông tin cũ.
+Nếu người dùng chỉ định cùng một địa điểm vừa bắt buộc ghé vừa cần tránh,
+giữ cả hai mục trong destination.must_visit và destination.avoid_places để CODE
+báo xung đột theo danh mục; riêng tình huống này giữ conflicting_input=false.
 Sửa đổi rõ ràng của người dùng thay thế dữ liệu cũ không phải là mâu thuẫn.
 Không ghi dữ liệu cá nhân, thông tin liên hệ, mật khẩu, access token, API key vào changes hoặc summary.
 Chỉ dùng default kỹ thuật trong previous_request, không suy diễn chúng là ý muốn người dùng.

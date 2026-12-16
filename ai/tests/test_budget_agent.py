@@ -1,0 +1,173 @@
+﻿import asyncio
+from copy import deepcopy
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from ai.agents.budget.agent import BudgetAgent
+from ai.agents.budget.contracts import BudgetEvaluation, BudgetInput
+from ai.agents.budget.demand import day_limits
+from ai.agents.budget.scoring import fit_score
+from ai.agents.llm import MockLLMAdapter
+from ai.config import AISettings
+from ai.orchestration.mock_workflow import fixture
+from test_budget_prices import record, snapshot
+
+
+class UnitCatalog:
+    def __init__(self, rows):
+        self.rows = rows
+        self.queries = []
+
+    async def fetch_prices(self, place_ids, *, taxonomies=None):
+        self.queries.append((set(place_ids), taxonomies))
+        return [row for row in self.rows if row.place_id in place_ids]
+
+
+def make_input(places):
+    return BudgetInput(request=fixture("trip_request"), destination=fixture("destination_result"),
+                       time_constraints=fixture("time_constraints"), places=places)
+
+
+# The helper is shared only among tests.
+make_input.__test__ = False
+
+
+def test_score_full_partial_fixed_free_and_risk():
+    assert fit_score(100, 200, 500, 1) == fit_score(50, 70, 80, 1) == 100
+    assert fit_score(100, 200, 150, .7) == pytest.approx(77)
+    assert fit_score(100, 200, 100, .5) == 55
+    assert fit_score(100, 100, 100, 1) == 100
+    assert fit_score(100, 100, 50, 1) == 30
+    assert fit_score(0, 0, 0, 1) == 100
+    assert fit_score(100, 100, 0, .7) == 0
+
+
+def test_arrival_departure_clip_meals_across_days():
+    data = make_input([])
+    data.request.trip.arrival.datetime = datetime.fromisoformat("2026-11-14T12:30:00+07:00")
+    data.request.trip.departure.datetime = datetime.fromisoformat("2026-11-16T11:00:00+07:00")
+    first, _, last = day_limits(data)
+    assert first.start == 750 and "breakfast" not in first.meal_windows
+    assert last.end == 660 and "lunch" not in last.meal_windows and "dinner" not in last.meal_windows
+
+
+def test_agent_preserves_must_visit_and_ranks_with_fallback(snapshot):
+    museum = [r for r in snapshot.rows.values() if r["primary_taxonomy"] == "museum"
+              and r["agent_c_price_route"] == "DIRECT" and 0 < r["normalized_min_vnd"]][:2]
+    all_ids = [r["place_id"] for r in museum] + ["missing-museum", "optional-missing"]
+    source = fixture("place_candidates")[0]
+    ranking_scores = [1.018, .95314, 1.03, .75]
+    candidates = []
+    for index, key in enumerate(all_ids):
+        candidate = deepcopy(source)
+        candidate.update(place_id=key, name=f"Museum {index}", category="museum", types=["museum"],
+                         source={"type": "user_requested" if index in (0, 1, 2) else "agent_suggested"},
+                         recommendation={"score": {"quality": .8, "popularity": .8, "relevance": .8,
+                             "availability": .8, "base_score": .8, "bonus": 0, "place_score": ranking_scores[index]},
+                             "indoor_outdoor": "indoor", "suitable_time_slots": [],
+                             "group_suitability": [], "confidence": 1})
+        candidates.append(candidate)
+    data = make_input(candidates)
+    data.request.budget.amount = 10
+    data.request.budget.includes = ["tickets"]
+    catalog = UnitCatalog([record(row) for row in museum])
+    # Force both the provider-timeout and invalid structured-output paths.
+    llm = MockLLMAdapter([TimeoutError(), {"kind": "final", "output": {"weights": None}}])
+    agent = BudgetAgent(AISettings(), catalog, snapshot, llm=llm)
+    output = asyncio.run(agent.evaluate(data))
+    assert BudgetEvaluation.model_validate_json(output.model_dump_json()) == output
+    assert catalog.queries[0] == (set(all_ids), None)
+    assert output.llm_calls == {"budget_preferences": 1, "price_estimation": 0, "spending_strategy": 1}
+    assert "budget_preferences:LLM_TIMEOUT" in output.trip_budget.warnings
+    assert "spending_strategy:INVALID_AGENT_OUTPUT" in output.trip_budget.warnings
+    assert "must_visit_minimum_above_total_budget" in output.trip_budget.warnings
+    indexed = {item.place_id: item for item in output.places}
+    for index, key in enumerate(all_ids):
+        assert indexed[key].candidate == data.places[index]
+        assert indexed[key].place_score == ranking_scores[index]
+    for key in all_ids[:2]:
+        assert indexed[key].must_visit
+        assert indexed[key].budget_score is not None
+        assert "must_visit_above_total_budget" in indexed[key].warnings
+        assert "must_visit_above_reference" in indexed[key].warnings
+    assert indexed[all_ids[0]].budget_rank == 1
+    assert indexed[all_ids[1]].budget_rank == 2
+    assert indexed["missing-museum"].must_visit
+    assert "must_visit_price_unknown" in indexed["missing-museum"].warnings
+    assert indexed["missing-museum"].budget_score is indexed["missing-museum"].budget_rank is None
+    assert indexed["optional-missing"].budget_score is indexed["optional-missing"].budget_rank is None
+
+
+def test_shared_minimum_deduplicates(snapshot):
+    from types import SimpleNamespace
+    from ai.agents.budget.contracts import Group
+    from ai.agents.budget.scoring import must_visit_total
+
+    context = SimpleNamespace(groups=[Group.SIGHTSEEING], per_person=150, nights=0)
+    child = SimpleNamespace(must_visit=True, group=Group.SIGHTSEEING, price_min=100,
+                            shared_cost_key="pass-1", place_id="child", warnings=[], booking_total_vnd=None)
+    parent = SimpleNamespace(must_visit=True, group=Group.SIGHTSEEING, price_min=100,
+                             shared_cost_key="pass-1", place_id="parent", warnings=[], booking_total_vnd=None)
+    warnings = []
+    assert must_visit_total([child, parent], context, warnings) == 100
+    assert not warnings
+    parent.shared_cost_key = "another-purchase"
+    assert must_visit_total([child, parent], context, warnings) == 200
+    assert "must_visit_minimum_above_total_budget" in warnings
+
+
+
+def test_batched_estimation_keeps_valid_output_and_discards_invalid_evidence(snapshot):
+    from ai.agents.budget.contracts import Group
+
+    direct = [row for row in snapshot.rows.values() if row["primary_taxonomy"] == "museum"
+              and row["normalized_scope"] == "admission" and row["normalized_min_vnd"] and row["normalized_min_vnd"] > 0]
+    targets = [row for row in snapshot.rows.values() if row["primary_taxonomy"] == "museum"
+               and row["agent_c_price_route"] == "LLM_ESTIMATE_IF_NEEDED"][:2]
+    candidates = [dict(fixture("place_candidates")[0], name=f"Target museum {index}", category="museum",
+                       types=["museum"], place_id=row["place_id"]) for index, row in enumerate(targets)]
+    catalog = UnitCatalog([record(row).model_copy(update={"name": f"Museum sample {index}"})
+                           for index, row in enumerate(direct + targets)])
+    data = make_input(candidates)
+    data.request.budget.includes = ["tickets"]
+
+    class StructuredUnitLLM:
+        async def respond(self, request):
+            from ai.agents.llm import LLMResponse
+
+            payload = request.messages[-1]["content"]
+            if "targets" in payload:
+                estimates = []
+                assert len(payload["targets"]) == 2
+                for index, target in enumerate(payload["targets"]):
+                    references = target["references"][:2]
+                    estimates.append({
+                        "place_id": target["place_id"],
+                        "reference_place_ids": [r["place_id"] for r in references] if index == 0 else ["fabricated"],
+                        "estimated_price_min": max(r["price_min"] for r in references),
+                        "estimated_price_max": max(r["price_max"] for r in references),
+                        "price_unit": target["price_unit"], "estimation_status": "ESTIMATED",
+                        "reasoning": "Comparable museum admissions.", "similarity": .7,
+                    })
+                output = {"places": estimates}
+            elif "locked_priorities" in payload:
+                output = {
+                    "priorities": [{"group": group, "level": "NORMAL"} for group in Group],
+                    "days": [{"day": day["day"], "meals": [], "snack": 0, "cafe": 0,
+                              "activities": [{"role": "museum", "count": 1}]} for day in payload["days"]],
+                    "lodging_nights": payload["lodging_nights"], "special_needs": [],
+                }
+            else:
+                output = {"weights": [{"role": "museum", "weight": 1.2, "reasoning": "Admission."}]}
+            return LLMResponse(kind="final", output=output)
+
+    result = asyncio.run(BudgetAgent(AISettings(), catalog, snapshot, llm=StructuredUnitLLM()).evaluate(data))
+    assert len(catalog.queries) == 2
+    assert all(count == 1 for count in result.llm_calls.values())
+    priced, unknown = result.places
+    assert priced.price_estimation_evidence and priced.budget_rank == 1
+    assert priced.price_status == "ESTIMATED" and priced.confidence == .7
+    assert unknown.price_status == "UNKNOWN" and unknown.budget_score is None
+    assert result.trip_budget.warnings == []

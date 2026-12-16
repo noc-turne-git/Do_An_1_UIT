@@ -3,7 +3,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from app.db.models import (ClarificationRoundRecord, PendingItemRecord, SolverAttemptRecord,
     WorkflowErrorRecord, WorkflowArtifactRecord)
-from shared.contracts import PlaceCandidates
+from shared.contracts import BudgetResult, PlaceCandidates
 from app.repositories.workflows import OwnedRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.repositories.results import ResultRepository
@@ -78,7 +78,8 @@ class WorkflowPersistence(OwnedRepository):
     def new_workflow_after_failed(self, previous, request):
         from app.repositories.clarifications import ClarificationRepository
         return ClarificationRepository(self.session, self.user_id).new_workflow_after_failed(
-            previous.state.request_id, request.destination, raw_prompt=request.meta.raw_prompt)
+            previous.state.request_id, request.destination, raw_prompt=request.meta.raw_prompt,
+            updated_request=request)
 
     def supersede_questions(self, run):
         from app.repositories.clarifications import ClarificationRepository
@@ -247,7 +248,7 @@ class WorkflowPersistence(OwnedRepository):
         request_id = run.state.request_id
         if step == 'place_agent':
             PlaceRepository(self.session, self.user_id).save_candidates(request_id, value)
-        if step == 'budget_module':
+        if step == 'budget_module' and isinstance(value, BudgetResult):
             PlaceRepository(self.session, self.user_id).save_costs(request_id, value)
         payload = (PlaceCandidates(places=value, recommendation=run.recommendation_report)
                    if step == 'place_agent' else value)

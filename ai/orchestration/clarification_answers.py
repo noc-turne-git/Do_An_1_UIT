@@ -40,7 +40,7 @@ def write_path(data, path, value):
     node[int(parts[-1]) if isinstance(node, list) else parts[-1]] = deepcopy(value)
 
 
-def option_request(request, question, selected):
+def option_request(request, question, selected, *, previous=None):
     option = next((o for o in question.options if o.option_id == selected), None)
     if option is None:
         raise InvalidAnswer('Option does not belong to the issued snapshot')
@@ -65,7 +65,7 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
     if selected:
         if supplied is None:
             raise InvalidAnswer('Option response requires the exact issued question identity')
-        parsed = option_request(parsed, question, selected)
+        parsed = option_request(parsed, question, selected, previous=previous)
         # The resolver subsequently validates this exact option region.
     before, data = previous.model_dump(mode='json'), parsed.model_dump(mode='json')
     # A direct user edit can refine a suggestion without accepting a proposal

@@ -4,6 +4,7 @@ import unicodedata
 
 from shared.contracts import DestinationResult, TripRequest
 from shared.errors import ApplicationError
+from ai.agents.destination.catalog import area_key
 
 SUGGESTION_INTENTS = frozenset({'DELEGATE_SELECTION', 'ANY_DESTINATION', 'USER_UNKNOWN'})
 
@@ -19,7 +20,7 @@ def normalized_text(value):
 
 def region_key(region):
     # Conversational identity survives optional province/country enrichment.
-    return normalized_text(region.city)
+    return area_key(region.city)
 
 
 def clear_region_fields(payload, fields):
@@ -95,7 +96,10 @@ def authorize_selection(request, result, *, user_choice=False, candidates=(),
     if destination.selection_intent == 'EXPLICIT':
         for field in ('city', 'province', 'country'):
             expected = getattr(destination, field)
-            if expected and getattr(region, field) != expected:
+            actual = getattr(region, field)
+            if field == 'city' and expected and actual and area_key(expected) == area_key(actual):
+                continue
+            if expected and actual != expected:
                 reject('Validated destination differs from the explicit user destination')
         result.selected_candidate_id = None
         result.candidate_regions = []

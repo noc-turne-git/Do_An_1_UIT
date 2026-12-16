@@ -1,0 +1,52 @@
+{
+  "sha256": {
+    "mapping": "ac37a94567dee21f66ec6439c6a192a0c8db1b317743541af9086060d33bf1bd",
+    "changes": "b16c7de58cfefaec092f28c79f1d3871748030b538d60921f9b4f4caec72607f"
+  },
+  "approved": {
+    "curated-ha_noi-0d53d37cdcb6": "https://hanoi.gov.vn/hoat-dong-cua-hdnd-thanh-pho-ha-noi/quy-dinh-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-cong-trinh-van-hoa-tren-dia-ban-thanh-pho-ap-dung-tu-1-1-2024-42861763.htm",
+    "curated-ha_noi-26a952199079": "https://hanoi.gov.vn/hoat-dong-cua-hdnd-thanh-pho-ha-noi/quy-dinh-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-cong-trinh-van-hoa-tren-dia-ban-thanh-pho-ap-dung-tu-1-1-2024-42861763.htm",
+    "curated-ha_noi-6761ddfdfab2": "https://hanoigo.hanoi.gov.vn/place/khu-trung-tam-hoang-thanh-thang-long-ha-noi-izqv4",
+    "curated-ha_noi-7a39938e0d29": "https://hanoi.gov.vn/hoat-dong-cua-hdnd-thanh-pho-ha-noi/quy-dinh-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-cong-trinh-van-hoa-tren-dia-ban-thanh-pho-ap-dung-tu-1-1-2024-42861763.htm",
+    "curated-ha_noi-ea8c442310d7": "https://hanoi.gov.vn/hoat-dong-cua-hdnd-thanh-pho-ha-noi/quy-dinh-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-cong-trinh-van-hoa-tren-dia-ban-thanh-pho-ap-dung-tu-1-1-2024-42861763.htm",
+    "curated-ha_noi-ed00faf0d456": "https://hanoi.gov.vn/hoat-dong-cua-hdnd-thanh-pho-ha-noi/quy-dinh-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-cong-trinh-van-hoa-tren-dia-ban-thanh-pho-ap-dung-tu-1-1-2024-42861763.htm",
+    "curated-ha_noi-ee45208a4f9f": "https://hanoi.gov.vn/hoat-dong-cua-hdnd-thanh-pho-ha-noi/quy-dinh-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-cong-trinh-van-hoa-tren-dia-ban-thanh-pho-ap-dung-tu-1-1-2024-42861763.htm",
+    "gen-ha_noi-d1e2f3a4b515": "https://hanoi.gov.vn/hoat-dong-cua-hdnd-thanh-pho-ha-noi/quy-dinh-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-cong-trinh-van-hoa-tren-dia-ban-thanh-pho-ap-dung-tu-1-1-2024-42861763.htm",
+    "seed-ha_noi-den-ngoc-son": "https://visithanoi.hanoi.gov.vn/hanoi-heritage/ngoc-son-temple-renowned-religious-and-cultural-landmark",
+    "curated-ho_chi_minh-04a7d74f7dca": "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf",
+    "curated-ho_chi_minh-71100a1153e0": "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf",
+    "curated-ho_chi_minh-968ac1d21b47": "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf",
+    "curated-ho_chi_minh-a3270d4bb4e1": "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf",
+    "curated-ho_chi_minh-b8aeec31d7b7": "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf",
+    "curated-ho_chi_minh-f6146ce03998": "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf",
+    "curated-vung_tau-aa3e37670a4d": "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf",
+    "curated-hue-32d981281de4": "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+    "curated-hue-34d1f7428d1c": "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+    "curated-hue-62506f3a1eb9": "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+    "curated-hue-9a0ce5791a2a": "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+    "candidate-hoi_an-ee2941c9c1a5": "https://thanhhaterracotta.com/hoat-dong/",
+    "curated-ha_long-616120fea2a1": "https://baotangthuvienquangninh.vn/vi",
+    "curated-phu_quoc-009f8da8ce16": "https://sungroup.com.vn/tin-tuc/ky-niem-1-nam-cat-canh-sun-phuquoc-airways-tang-khach-sun-world-ma-uu-dai-bay-va-ve-tham-quan-cau-hon-13878"
+  },
+  "excluded": {
+    "candidate-da_nang-272c966bcb55": "Công viên công cộng. Chưa xác định vé riêng tương ứng với giá cũ.",
+    "candidate-hue-4787c3ab5b51": "Ngọ Môn thuộc Đại Nội. Chưa chứng minh có vé riêng tách khỏi tuyến Đại Nội.",
+    "candidate-hue-731353be9d41": "Điện Thái Hòa thuộc Đại Nội. Chưa chứng minh có vé riêng tách khỏi tuyến Đại Nội.",
+    "candidate-hue-ab21b87f5218": "Hiển Lâm Các thuộc Đại Nội. Chưa chứng minh có vé riêng tách khỏi tuyến Đại Nội.",
+    "candidate-hue-f46524e73423": "Thế Miếu thuộc Đại Nội. Chưa chứng minh có vé riêng tách khỏi tuyến Đại Nội.",
+    "candidate-phan_thiet-295ea450e29a": "Mức vé tiêu chuẩn tìm được nằm trên cận trên đề xuất. Chưa xác nhận dịch vụ trong khoảng cũ.",
+    "candidate-phu_quoc-9c9d350b9231": "Chi phí để xem show theo vé biểu diễn. Mẫu dùng vé vào cửa khu vui chơi.",
+    "curated-da_lat-3715d9e40eb5": "Quảng trường công cộng. Chưa có bằng chứng về phí vào cửa riêng, tách khỏi dịch vụ.",
+    "curated-da_lat-8c611c378c17": "Mức vé người lớn tìm được nằm trên cận trên đề xuất.",
+    "curated-da_nang-a29ad7176213": "Giá cũ tương ứng với trải nghiệm khu du lịch có cáp treo. Mẫu loại trừ dịch vụ.",
+    "curated-ha_noi-02873b0ca0d9": "Địa điểm bán vé biểu diễn, cần giá theo suất và hạng ghế. Mẫu là vé vào di tích.",
+    "curated-ho_chi_minh-366d7e2ebf71": "Đi bộ tham quan và mua sách hoặc đồ uống là các khoản khác nhau.",
+    "curated-hoi_an-9df606bf53b5": "Khoảng 0–giá dương sai contract. Chưa chứng minh giá tách riêng khỏi vé phố cổ.",
+    "curated-hoi_an-a302496c853e": "Khoảng 0–giá dương sai contract. Chưa chứng minh giá tách riêng khỏi vé phố cổ.",
+    "curated-hue-11a34f7230be": "Cầu công cộng. Chưa chứng minh thu vé riêng tách khỏi hoạt động ở làng.",
+    "curated-hue-84b650179173": "Chụp ảnh, trải nghiệm làm hương và mua sản phẩm có phạm vi khác với phí vào làng.",
+    "curated-nha_trang-c71fbafc37cf": "Vé tham quan công bố gồm canô hai chiều và dịch vụ trên đảo. Mẫu loại trừ dịch vụ.",
+    "curated-sa_pa-afd40f875b0c": "Khoảng 0–giá dương sai contract. Mẫu cũng không bao gồm cáp treo hoặc trekking.",
+    "est-nha_trang-eb362251f088": "Khoảng 0–giá dương sai contract. Nhà hát có vé theo suất diễn, khác vé vào cửa."
+  }
+}
