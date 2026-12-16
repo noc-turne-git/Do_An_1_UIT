@@ -35,6 +35,22 @@ CANDIDATE_TIES = """
     LIMIT :candidate_limit
 """
 FALLBACK_CANDIDATES = text(f"{CANDIDATE_FILTER} ORDER BY {CANDIDATE_TIES}")
+_PUBLISHED_RATE = "price #> '{agent_c_budget,default_rate}'"
+_PRICE_HINT = f"COALESCE(jsonb_typeof({_PUBLISHED_RATE}) = 'object' AND ({_PUBLISHED_RATE} ->> 'price_status') <> 'UNKNOWN', false)"
+SUPPLEMENTAL_CANDIDATES = text(f"""
+    SELECT hits.*, {_PRICE_HINT} AS price_record_present
+    FROM (
+        {CANDIDATE_FILTER.replace(f'SELECT {PLACE_COLUMNS}', f'SELECT {PLACE_COLUMNS}, price')}
+        AND NOT (COALESCE(google_place_id, '') = ANY(CAST(:excluded AS text[])))
+    ) AS hits
+    ORDER BY
+      CASE WHEN :prefer_price AND ({_PUBLISHED_RATE} ->> 'unit') = :comparison_unit
+           AND jsonb_typeof({_PUBLISHED_RATE} -> 'max_vnd') = 'number'
+           THEN ({_PUBLISHED_RATE} ->> 'max_vnd')::numeric <= :reference_vnd
+           ELSE false END DESC NULLS LAST,
+      CASE WHEN :prefer_price THEN {_PRICE_HINT} ELSE false END DESC,
+      {CANDIDATE_TIES}
+""")
 SEMANTIC_CANDIDATES = {
     schema: text(f"""
         {CANDIDATE_FILTER}
@@ -86,7 +102,7 @@ class PlaceCatalog:
         if not references:
             return []
         rows = await self._query(text(f"""
-            SELECT {PLACE_COLUMNS} FROM public.places WHERE {AREA_FILTER}
+            SELECT {PLACE_COLUMNS}, {_PRICE_HINT} AS price_record_present FROM public.places WHERE {AREA_FILTER}
               AND (place_id = ANY(CAST(:ids AS text[])) OR google_place_id = ANY(CAST(:ids AS text[])) OR
                    btrim(regexp_replace(regexp_replace(
                        lower(translate(normalize(name, NFKD), 'Đđ', 'Dd')),
@@ -108,6 +124,16 @@ class PlaceCatalog:
                 raise ApplicationError("places_db_unavailable", "Unsupported pgvector schema")
             params.update(query_embedding=str(embedding), embedding_model=embedding_model)
         return self._places(await self._query(statement, **params), timezone)
+
+    async def fetch_supplemental_candidates(self, city, timezone, taxonomy, *, limit,
+                                            excluded, banned_types, min_rating, prefer_price,
+                                            reference_vnd, comparison_unit):
+        rows = await self._query(
+            SUPPLEMENTAL_CANDIDATES, area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
+            excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating,
+            prefer_price=prefer_price, reference_vnd=reference_vnd, comparison_unit=comparison_unit,
+        )
+        return self._places(rows, timezone)
 
     async def _query(self, statement, **params):
         return await asyncio.to_thread(self._execute, statement, params)
@@ -149,5 +175,6 @@ class PlaceCatalog:
                 user_rating_count=row["user_rating_count"],
                 opening_hours=hours or OpeningHours(timezone=timezone, weekly_schedule=[], special_hours=[]),
                 hours_known=hours is not None, always_open=False, price_level=None, visit_duration=duration,
+                price_record_present=row.get("price_record_present", False),
             ))
         return places

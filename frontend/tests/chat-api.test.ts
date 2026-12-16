@@ -47,3 +47,22 @@ it('loads history and surfaces API failures without reporting success', async ()
     log.mockRestore()
   }
 })
+
+it('reloads planning checkpoints and submits a typed answer with both revisions', async () => {
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(new Response(JSON.stringify({ workflow_id: 'workflow-1', revision: 8 })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ message_id: 'accepted' })))
+  expect(await chatApi.checkpoint('trip/1')).toMatchObject({ workflow_id: 'workflow-1', revision: 8 })
+  const answer = {
+    question_id: 'question-1', expected_input_revision: 3, option_id: 'decline', action: { kind: 'decline' } as const,
+  }
+  await chatApi.send('Giữ nguyên', 'trip/1', {
+    input_id: 'input-1', workflow_id: 'workflow-1', episode_id: 'episode-1', question_id: 'question-1',
+    expected_revision: 8, expected_transitions: 11, expected_input_revision: 3, planning_answer: answer,
+  })
+  expect(fetch).toHaveBeenNthCalledWith(1, '/api/v1/chat/conversations/trip%2F1/checkpoint', expect.any(Object))
+  expect(JSON.parse(vi.mocked(fetch).mock.calls[1][1]!.body as string)).toMatchObject({
+    input_id: 'input-1', workflow_id: 'workflow-1', episode_id: 'episode-1', question_id: 'question-1',
+    expected_revision: 8, expected_transitions: 11, expected_input_revision: 3, planning_answer: answer,
+  })
+})

@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from ai.orchestration.score_aggregation import ScoreWeights
+from ai.orchestration.search_quota import SearchLimits
 from ai.orchestration.clarification_policy import (
     ApprovedPreferenceDefaults, ClarificationPolicy, TripRequestDefaults,
 )
@@ -12,12 +13,15 @@ class AISettings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore", hide_input_in_errors=True)
     graph_max_clarifications: int = Field(default=3, ge=0)
     max_destination_rounds: int = Field(default=2, ge=2, le=2)
+    max_planning_questions: int = Field(default=3, ge=0, le=3)
     clarification_defaults: TripRequestDefaults = Field(default_factory=TripRequestDefaults)
     clarification_preference_defaults: ApprovedPreferenceDefaults | None = None
     graph_max_revisions: int = Field(default=8, ge=0)
     graph_max_retries: int = Field(default=3, ge=0)
     graph_max_transitions: int = Field(default=80, ge=1)
     graph_max_candidates: int = Field(default=400, ge=100)
+    planning_interactions_enabled: bool = False
+    planning_search_limits: SearchLimits = Field(default_factory=SearchLimits)
     score_aggregation_weights: ScoreWeights = Field(default_factory=ScoreWeights)
     llm_provider: str = "mock"
     agent_runtime_enabled: bool = False
@@ -87,6 +91,7 @@ class AISettings(BaseSettings):
         return ClarificationPolicy.model_validate(dict(
             max_clarification_rounds=self.graph_max_clarifications,
             max_destination_rounds=self.max_destination_rounds,
+            max_planning_questions=self.max_planning_questions,
             trip_request_defaults=self.clarification_defaults.model_dump(by_alias=True),
             preference_defaults=(self.clarification_preference_defaults.model_dump()
                                  if self.clarification_preference_defaults is not None else None)))

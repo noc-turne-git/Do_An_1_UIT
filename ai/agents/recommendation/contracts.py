@@ -81,6 +81,7 @@ class GooglePlace:
     taxonomy_tags: tuple[str, ...] = ()
     visit_duration: VisitDuration | None = None
     google_place_id: str | None = None
+    price_record_present: bool = False
 
 
 @dataclass(frozen=True)

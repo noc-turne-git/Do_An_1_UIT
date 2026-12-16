@@ -13,7 +13,7 @@ import {
 
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { chatService } from '../services/chatService'
-import { chatApi, type ChatMessage, type ChatTurnContext } from '../services/chatApi'
+import { chatApi, type ChatCheckpoint, type ChatMessage, type PlanningAction, type PlanningAnswer } from '../services/chatApi'
 import { useTrips } from '../../trip'
 import { useCreateTrip } from '../../trip/hooks/useTrips'
 import {
@@ -21,6 +21,7 @@ import {
   type NewTripInput,
 } from '../../trip/components/NewTripModal'
 import { TripFieldModals } from '../../trip/components/TripFieldModals'
+import { PlanningFactForm } from './PlanningFactForm'
 
 const photo = (id: string) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&q=80`
@@ -34,6 +35,15 @@ type Suggestion = {
 }
 
 type TripField = 'Where' | 'When' | 'Who' | 'Budget'
+
+const planningStatus: Record<string, string> = {
+  READY: 'Đã chuẩn bị dữ liệu lập lịch.',
+  READY_WITH_WARNINGS: 'Đã chuẩn bị dữ liệu lập lịch. Một số thông tin còn cần kiểm tra.',
+  INSUFFICIENT_DATA: 'Dữ liệu lập lịch còn thiếu.',
+  USER_ACTION_REQUIRED: 'Còn ràng buộc cần bạn điều chỉnh.',
+  WAITING_RECONCILIATION: 'Đang chờ kiểm tra kết quả tìm địa điểm.',
+  BLOCKED_UPSTREAM: 'Chưa thể chuẩn bị dữ liệu lập lịch từ yêu cầu hiện tại.',
+}
 
 export function ChatsHome() {
   const firstName = useAuthStore((state) => state.user?.firstName.trim() || state.user?.lastName.trim() || '')
@@ -52,14 +62,22 @@ export function ChatsHome() {
   const [sending, setSending] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [chatError, setChatError] = useState('')
-  const [turnContext, setTurnContext] = useState<Omit<ChatTurnContext, 'input_id'> | null>(null)
-  const [retryTurn, setRetryTurn] = useState<{ input_id: string; content: string } | null>(null)
+  const [retryTurn, setRetryTurn] = useState<{ input_id: string; signature: string } | null>(null)
+  const [budgetAmount, setBudgetAmount] = useState('')
   const history = useQuery({
     queryKey: ['chat', 'messages', authUserId, conversationId],
     queryFn: () => chatApi.history(conversationId!),
     enabled: !!conversationId,
     retry: false,
   })
+  const checkpoint = useQuery({
+    queryKey: ['chat', 'checkpoint', authUserId, conversationId],
+    queryFn: () => chatApi.checkpoint(conversationId!),
+    enabled: !!conversationId && authUserId !== 'anonymous',
+    retry: false,
+  })
+  const openQuestion = checkpoint.data?.questions.find((question) => question.status === 'open')
+  const interaction = openQuestion?.interaction
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -101,11 +119,10 @@ export function ChatsHome() {
     })),
   ].slice(0, 5)
 
-  const submitPrompt = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!prompt.trim() || sending || history.isFetching) return
-    const content = prompt.trim()
-    const inputId = retryTurn?.content === content ? retryTurn.input_id : crypto.randomUUID()
+  const sendTurn = async (content: string, planningAnswer?: PlanningAnswer) => {
+    if (!content || sending || history.isFetching || checkpoint.isFetching) return
+    const signature = JSON.stringify([conversationId, content, planningAnswer])
+    const inputId = retryTurn?.signature === signature ? retryTurn.input_id : crypto.randomUUID()
     setPendingMessage({
       message_id: `pending-${crypto.randomUUID()}`,
       conversation_id: conversationId ?? '',
@@ -117,9 +134,16 @@ export function ChatsHome() {
     setSending(true)
     setChatError('')
     try {
+      const active = checkpoint.data
       const message = await chatApi.send(content, conversationId, {
         input_id: inputId,
-        ...(turnContext ?? {}),
+        workflow_id: active?.workflow_id ?? undefined,
+        episode_id: active?.episode_id ?? undefined,
+        question_id: planningAnswer?.question_id ?? (interaction ? undefined : openQuestion?.question_id ?? undefined),
+        expected_revision: active?.revision,
+        expected_transitions: active?.transitions ?? undefined,
+        expected_input_revision: active?.input_revision ?? undefined,
+        planning_answer: planningAnswer,
       })
       queryClient.setQueryData<ChatMessage[]>(
         ['chat', 'messages', authUserId, message.conversation_id],
@@ -132,14 +156,8 @@ export function ChatsHome() {
       )
       setPendingMessage(null)
       setRetryTurn(null)
-      const openQuestion = message.questions.find((question) => question.status === 'open')
-      setTurnContext(message.workflow_id ? {
-        workflow_id: message.workflow_id,
-        ...(message.episode_id ? { episode_id: message.episode_id } : {}),
-        ...(openQuestion?.question_id ? { question_id: openQuestion.question_id } : {}),
-        expected_revision: message.revision,
-        ...(message.transitions === null ? {} : { expected_transitions: message.transitions }),
-      } : null)
+      queryClient.setQueryData<ChatCheckpoint>(['chat', 'checkpoint', authUserId, message.conversation_id], message)
+      setBudgetAmount('')
       if (!conversationId) {
         const next = new URLSearchParams(searchParams)
         next.delete('chatTrip')
@@ -148,12 +166,28 @@ export function ChatsHome() {
       }
     } catch (error) {
       setPendingMessage(null)
-      setRetryTurn({ input_id: inputId, content })
-      setPrompt(content)
+      setRetryTurn({ input_id: inputId, signature })
+      if (!planningAnswer) setPrompt(content)
       setChatError(error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
+      if (conversationId && authUserId !== 'anonymous') void checkpoint.refetch()
     } finally {
       setSending(false)
     }
+  }
+
+  const submitPrompt = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void sendTurn(prompt.trim())
+  }
+
+  const sendPlanningAnswer = (label: string, action: PlanningAction, optionId?: string) => {
+    if (!interaction) return
+    void sendTurn(label, {
+      question_id: interaction.question_id,
+      expected_input_revision: interaction.input_revision,
+      option_id: optionId,
+      action,
+    })
   }
 
   const saveTrip = (input: NewTripInput) => {
@@ -223,6 +257,44 @@ export function ChatsHome() {
                     </article>
                   )
                 })}
+                {interaction && (
+                  <section aria-label="Trả lời câu hỏi lập kế hoạch" className="flex flex-col gap-2 pl-11">
+                    <div className="flex flex-wrap gap-2">
+                      {interaction.options.map((option) => (
+                        <button key={option.option_id} type="button" disabled={sending}
+                          className="rounded-full border border-[#ddd] px-3 py-1.5 text-sm"
+                          onClick={() => sendPlanningAnswer(option.label, option.action, option.option_id)}>
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                    {interaction.issue === 'BUDGET_CONFLICT' && interaction.fields.includes('budget.amount') && (
+                      <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
+                        event.preventDefault()
+                        if (!budgetAmount || !Number.isSafeInteger(Number(budgetAmount))) return
+                        sendPlanningAnswer(`Đổi ngân sách thành ${budgetAmount} VND`, {
+                          kind: 'confirm_request_patch',
+                          changes: [{ field: 'budget.amount', previous: interaction.current_values['budget.amount'],
+                            value: Number(budgetAmount) }],
+                        })
+                      }}>
+                        <input type="number" min={0} step={1} required aria-label="Ngân sách mới (VND)"
+                          placeholder="Ngân sách mới (VND)" value={budgetAmount}
+                          onChange={(event) => setBudgetAmount(event.target.value)}
+                          className="rounded-lg border border-[#ddd] px-3 py-1.5 text-sm" />
+                        <button type="submit" disabled={sending} className="rounded-lg bg-black px-3 py-1.5 text-sm text-white">
+                          Xác nhận ngân sách
+                        </button>
+                      </form>
+                    )}
+                    <PlanningFactForm question={interaction} disabled={sending} submit={sendPlanningAnswer} />
+                  </section>
+                )}
+                {planningStatus[checkpoint.data?.readiness ?? checkpoint.data?.phase ?? ''] && (
+                  <p role="status" className="pl-11 text-sm text-[#555]">
+                    {planningStatus[checkpoint.data?.readiness ?? checkpoint.data?.phase ?? '']}
+                  </p>
+                )}
                 {sending && (
                   <div role="status" aria-label="Travelio đang nhập" className="flex items-center gap-3">
                     <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#e8e8e8] bg-white text-[#171717]">

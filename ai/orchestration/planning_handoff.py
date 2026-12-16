@@ -4,14 +4,32 @@ from fractions import Fraction
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_serializer, model_validator
 
 from ai.agents.budget.contracts import BudgetDiagnostic, BudgetEvaluation, BudgetInput, PriceStatus, RequiredCostAssessment
 from ai.agents.budget.demand import normalize_input
 from ai.orchestration.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
+from ai.orchestration.interaction_contracts import RouteReason
+from ai.orchestration.interaction_policy import confirmed_overrun
 from ai.planning.place_references import resolve_budget_must_visits, resolve_places
-from shared.contracts import Contract, DestinationResult, TimeConstraints, TripRequest
+from shared.contracts import ArtifactReferences, Contract, DestinationResult, Minutes, Model, TimeConstraints, TripRequest
 from shared.errors import ApplicationError
+
+
+class HandoffLineage(Model):
+    workflow_id: UUID
+    input_revision: Minutes
+    refs: ArtifactReferences
+    stop_reason: RouteReason
+
+    @model_validator(mode="after")
+    def upstream_refs(self):
+        if not all((self.refs.trip_request_id, self.refs.destination_result_id, self.refs.time_constraints_id,
+                    self.refs.candidates_id, self.refs.costed_candidates_id)):
+            raise ValueError("handoff requires request, destination, time, pool and evaluation refs")
+        if self.refs.planning_input_id or self.refs.itinerary_id or self.refs.validation_result_id:
+            raise ValueError("handoff lineage may only reference upstream artifacts")
+        return self
 
 
 class PlanningHandoff(Contract):
@@ -35,10 +53,18 @@ class PlanningHandoff(Contract):
     must_visit_resolutions: dict[str, str | None] = Field(default_factory=dict)
     diagnostics: list[BudgetDiagnostic] = Field(default_factory=list)
     required_cost: RequiredCostAssessment | None = None
+    lineage: HandoffLineage | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        data = handler(self)
+        if self.lineage is None:
+            data.pop("lineage", None)
+        return data
 
 
 def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetEvaluation,
-                             ceiling: float, weights: ScoreWeights) -> PlanningHandoff:
+                             ceiling: float, weights: ScoreWeights, *, lineage=None) -> PlanningHandoff:
     request, places = upstream.request, upstream.places
     evaluated = {item.place_id: item for item in evaluation.places}
     if (len(evaluation.places) != len(places) or evaluated.keys() != {place.place_id for place in places}
@@ -74,7 +100,7 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         blockers.append("time_demand_constraints_unmet")
     diagnostics = evaluation.diagnostics
     cost = evaluation.required_cost
-    if cost is not None and cost.status == "ABOVE_ALLOWED_BUDGET":
+    if cost is not None and (confirmed_overrun(cost) if lineage else cost.status == "ABOVE_ALLOWED_BUDGET"):
         conflicts.append("must_visit_minimum_above_allowed_budget")
     elif cost is None and budget.total_per_person is not None:
         # Old checkpoints carry the known minimum only in per-person VND.
@@ -136,10 +162,11 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         engine_blockers.append("unresolved_day_endpoints")
     amount = normalize_input(upstream).total_group if budget.total_per_person is not None else None
     return PlanningHandoff(
+        schema_version="1.1" if lineage else "1.0",
         trip_id=trip_id, request=request, destination=upstream.destination, time_constraints=upstream.time_constraints,
         budget_evaluation=evaluation, total_group_budget_vnd=amount, must_visit_place_ids=sorted(must),
         avoid_place_ids=sorted(avoid), place_score_ceiling=ceiling, score_weights=weights, scores=scores,
         readiness=readiness, warnings=list(dict.fromkeys(warnings)), blockers=list(dict.fromkeys(blockers)),
         conflicts=conflicts, engine_blockers=engine_blockers, unresolved_must_visit=unresolved,
-        must_visit_resolutions=required, diagnostics=diagnostics, required_cost=cost,
+        must_visit_resolutions=required, diagnostics=diagnostics, required_cost=cost, lineage=lineage,
     )

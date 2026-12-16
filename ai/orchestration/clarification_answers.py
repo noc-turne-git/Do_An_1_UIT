@@ -1,5 +1,6 @@
 """Bind parser-confirmed answers to the issued question and preserve constraints."""
 from copy import deepcopy
+import re
 from uuid import uuid4
 
 from shared.contracts import AnswerHistory, TripRequest
@@ -42,7 +43,7 @@ def option_request(request, question, selected, *, previous=None):
     return TripRequest.model_validate(data)
 
 
-def accept_answer(previous, parsed, question, raw, supplied=None):
+def accept_answer(previous, parsed, question, raw, supplied=None, *, allow_asked_time_edit=False):
     question.require_actionable()
     selected = supplied.selected_option_id if supplied else (
         raw.strip() if question.kind == 'destination_choice'
@@ -53,6 +54,11 @@ def accept_answer(previous, parsed, question, raw, supplied=None):
         parsed = option_request(parsed, question, selected, previous=previous)
         # The resolver subsequently validates this exact option region.
     before, data = previous.model_dump(mode='json'), parsed.model_dump(mode='json')
+    time_edits = []
+    if allow_asked_time_edit and question.kind == "trip_request":
+        daily_field = r"daily_preferences\.\d+\.(?:activity_start|activity_end|return_by|rest_minutes)"
+        time_edits = [path for path in question.fields if data["meta"]["field_sources"].get(path) == "user"
+                      and (path in {"trip.arrival.datetime", "trip.departure.datetime"} or re.fullmatch(daily_field, path))]
     proposal = question.constraint_proposal
     confirmed = supplied.constraint_confirmed if supplied else None
     if proposal:
@@ -75,6 +81,12 @@ def accept_answer(previous, parsed, question, raw, supplied=None):
         'budget.flexibility', 'budget.max_overrun_percent']
     for path in protected:
         old = read_path(before, path)
+        if time_edits and path in {"trip.arrival", "trip.departure", "daily_preferences"}:
+            allowed = deepcopy(before)
+            for field in time_edits:
+                if field.startswith(path + "."):
+                    write_path(allowed, field, read_path(data, field))
+            old = read_path(allowed, path)
         if old is not None and old != read_path(data, path) and not (
                 proposal and confirmed and path in proposal.fields):
             raise InvalidAnswer('Changing an existing constraint requires the specific confirmed proposal')

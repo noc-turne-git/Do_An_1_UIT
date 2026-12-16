@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from langgraph.errors import NodeCancelledError
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator, model_serializer, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 from ai.logging import (current_diagnostic_identity, diagnostic_scope, log_execution,
                         update_diagnostic_identity, traced, log_transformation, trace_span)
@@ -23,9 +23,10 @@ from ai.agents.runtime.context import execution_identity
 from shared.contracts import (AnswerHistory, Attempt, Model, TripRequest, WorkflowState,
                               DestinationResult, DestinationEpisode, SelectionPolicy, PendingQuestion,
                               QuestionOption, RecommendationReport)
-from ai.planning.constraint_planner import ConstraintPlanningError
+from ai.planning.constraint_planner import ConstraintPlanningError, actionable_time_fields
+from ai.planning.time_boundaries import clip_time_constraints
 from ai.planning.place_references import resolve_places
-from ai.orchestration.workflow_state import OUTPUTS, REFS, STEPS, StateMachine, WorkflowRun
+from ai.orchestration.workflow_state import InteractionState, OUTPUTS, REFS, STEPS, StateMachine, WorkflowRun
 from ai.orchestration.clarification_policy import ClarificationPolicy
 from ai.orchestration.clarification_questions import QuestionSpec
 from ai.orchestration.trip_request_defaults import apply_trip_defaults
@@ -36,7 +37,23 @@ from ai.agents.destination.catalog import area_key
 from ai.orchestration.destination_timezone import apply_destination_timezone
 from ai.agents.budget.contracts import BudgetEvaluation, BudgetInput
 from ai.orchestration.planning_handoff import PlanningHandoff, prepare_planning_handoff
+from ai.orchestration.planning_handoff import HandoffLineage
 from ai.orchestration.score_aggregation import ScoreWeights
+from ai.orchestration.budget_interactions import apply_budget_answer, discard_stale_price_facts, effective_budget_facts
+from ai.orchestration.candidate_pool import merge_candidates
+from ai.orchestration.dependency_invalidation import (
+    budget_projection, destination_projection, fingerprint, handoff_projection,
+    planner_projection, recommendation_projection, semantic_request,
+)
+from ai.orchestration.interaction_contracts import (
+    ApproveScope, InitialRecommendationResult, InteractionQuestion, RecommendationIssue, ReferenceEvidence,
+    RouteAction, RouteDecision, RouteReason, ScopeEvidence, SearchPurpose,
+    SupplementalSearchRequest, SupplementalSearchResult,
+)
+from ai.orchestration.interaction_runtime import collect_interactions
+from ai.orchestration.search_quota import SearchLimits, reserve_search
+from ai.orchestration.search_progress import assess_progress, target_metrics
+from ai.orchestration.workflow_state import ArtifactLineage, PendingProgress
 
 
 class DataRequirement(Exception):
@@ -85,6 +102,7 @@ class GraphRun(WorkflowRun):
     awaiting_final_resolve: bool = False
     selection_question: PendingQuestion | None = None
     recommendation_report: RecommendationReport | None = None
+    interaction: InteractionState | None = None
 
     @field_validator("outputs", mode="before")
     @classmethod
@@ -92,6 +110,49 @@ class GraphRun(WorkflowRun):
         return {step: TypeAdapter(OUTPUTS[STEPS.index(step)]).validate_python(output)
                 for step, output in value.items()}
 
+    @model_serializer(mode="wrap")
+    def serialize_interaction(self, handler):
+        data = handler(self)
+        if self.interaction is None:
+            data.pop("interaction", None)
+        return data
+
+    @model_validator(mode="after")
+    def validate_interaction(self):
+        if self.interaction is None:
+            return self
+        if self.interaction.workflow_id != self.state.request_id:
+            raise ValueError("interaction snapshot belongs to another workflow")
+        if not self.interaction.lineage.keys() <= self.artifacts.keys():
+            raise ValueError("snapshot is missing an artifact referenced by lineage")
+        if set(self.outputs).intersection({"planning_engine", "validator", "explainer"}):
+            raise ValueError("interaction snapshots end at PlanningHandoff")
+        for step, field in zip(STEPS, REFS):
+            identifier = getattr(self.state.artifacts, field) if field else None
+            if identifier is None:
+                continue
+            entry = self.interaction.lineage.get(identifier)
+            if entry is None or step not in self.outputs:
+                raise ValueError("active reference has no corresponding lineage and output")
+            dumped = TypeAdapter(OUTPUTS[STEPS.index(step)]).dump_python(self.outputs[step], mode="json")
+            if entry.signature != fingerprint(dumped) or dumped != self.artifacts[identifier]:
+                raise ValueError("active artifact differs from its signed snapshot")
+        pending = [question for question in self.pending_questions if question.status == "open"]
+        if len(pending) > 1:
+            raise ValueError("only one question can be open in an interaction snapshot")
+        if self.interaction.pending_search is not None:
+            claim = self.interaction.pending_search
+            if (claim.workflow_id != self.state.request_id or claim.input_revision != self.interaction.input_revision
+                or claim.pool_artifact_id != self.state.artifacts.candidates_id):
+                raise ValueError("pending search refers to a different input revision or pool")
+        handoff = self.outputs.get("planning_input_builder")
+        if isinstance(handoff, PlanningHandoff):
+            if handoff.lineage is None or handoff.lineage.workflow_id != self.state.request_id:
+                raise ValueError("handoff has no lineage for the active workflow")
+            refs = self.state.artifacts.model_copy(update={"planning_input_id": None})
+            if handoff.lineage.refs != refs or handoff.lineage.input_revision != self.interaction.input_revision:
+                raise ValueError("handoff refers to different input artifacts")
+        return self
 
 
 class GraphState(TypedDict):
@@ -103,13 +164,15 @@ class GraphState(TypedDict):
     answer: AnswerHistory | None
     parsed_input: bool
     question_drafts: list[dict]
+    resume_pending: bool
 
 
 class LangGraphOrchestrator:
     def __init__(self, components, *, defaults, configuration=None, limits=None,
                  clarification_defaults=None, clarification_policy=None, persistence=None,
                  require_destination_timezone=False, stop_after=None, budget_agent=None,
-                 place_score_ceiling=1.1, score_weights=None):
+                 place_score_ceiling=1.1, score_weights=None, interactions_enabled=False,
+                 interactions_account_only=False, search_limits=None):
         self.persistence = persistence
         self.require_destination_timezone = require_destination_timezone
         if stop_after is not None and stop_after not in STEPS:
@@ -117,6 +180,9 @@ class LangGraphOrchestrator:
         self.stop_after = stop_after
         self.components = components
         self.budget_agent = budget_agent
+        self.interactions_enabled = interactions_enabled
+        self.interactions_account_only = interactions_account_only
+        self.search_limits = search_limits or SearchLimits()
         if not isfinite(place_score_ceiling) or place_score_ceiling <= 0:
             raise ValueError('Place score ceiling must be finite and positive')
         self.place_score_ceiling = place_score_ceiling
@@ -131,14 +197,17 @@ class LangGraphOrchestrator:
         # Retained for old callers; arbitrary maps are never applied as policy.
         self.clarification_defaults = deepcopy(clarification_defaults or {})
         builder = StateGraph(GraphState)
+        routes = {name: name for name in (*STEPS, "halt", "interaction_question", "supplemental_search", END)}
         for step in STEPS:
             builder.add_node(step, self._node(step))
-            builder.add_conditional_edges(step, self._route,
-                                          {name: name for name in (*STEPS, "halt", END)})
+            builder.add_conditional_edges(step, self._route, routes)
+        builder.add_node("interaction_question", self._interaction_question)
+        builder.add_node("supplemental_search", self._supplemental_search)
+        builder.add_conditional_edges("interaction_question", self._route, routes)
+        builder.add_conditional_edges("supplemental_search", self._route, routes)
         builder.add_node("halt", self._halt)
         builder.add_edge("halt", END)
-        builder.add_conditional_edges(START, self._route,
-                                      {name: name for name in (*STEPS, "halt", END)})
+        builder.add_conditional_edges(START, self._route, routes)
         self.graph = builder.compile()
 
     def _route(self, state):
@@ -151,6 +220,7 @@ class LangGraphOrchestrator:
                     'status': r.state.status, 'transitions': r.transitions,
                     'completed_steps': r.state.completed_steps, 'route_provider': r.route_provider,
                     'current_node': r.state.current_step,
+                    'interaction_decision': r.interaction.decision if r.interaction else None,
                     'missing_fields': r.outputs['request_parser'].missing_fields if 'request_parser' in r.outputs else [],
                     'pending_questions': r.pending_questions,
                     'evaluated': {'awaiting_final_resolve': r.awaiting_final_resolve,
@@ -160,9 +230,15 @@ class LangGraphOrchestrator:
                         'validator_action': r.outputs['validator'].suggested_action if 'validator' in r.outputs else None}})
             return target
         if r.awaiting_final_resolve:
+            if r.interaction:
+                r.interaction.phase = "WAITING_RECONCILIATION"
             return route(END, 'awaiting_final_resolve')
         if r.state.status in {"completed", "failed", "clarifying", "awaiting_relaxation"}:
+            if r.interaction:
+                r.interaction.phase = "WAITING_USER" if r.state.status == "clarifying" else "BLOCKED_UPSTREAM"
             return route(END, 'terminal_or_waiting_state')
+        if r.interaction:
+            return self._route_interactions(r, route, resume_pending=state.get("resume_pending", False))
         if not r.route_provider and isinstance(r.outputs.get('planning_input_builder'), PlanningHandoff):
             return route(END, 'planning_handoff_checkpoint')
         if self.stop_after in r.outputs and (not r.route_provider or
@@ -198,6 +274,203 @@ class LangGraphOrchestrator:
         next_step = next((s for s in STEPS[:STEPS.index(target)] if s not in r.outputs), target)
         return route(next_step, r.route_reason or ('refresh_prerequisite' if next_step != target else 'next_step'))
 
+    def _interaction_inputs(self, run):
+        keys = ("request_parser", "destination_agent", "constraint_planner", "place_agent")
+        data = self._budget_input(run, run.outputs) if all(key in run.outputs for key in keys) else None
+        return collect_interactions(run, data, self.components.place_agent, run.interaction.search_limits)
+
+    def _route_interactions(self, run, log_route, *, resume_pending=False):
+        interaction = run.interaction
+        if self.budget_agent is None:
+            interaction.phase = "BLOCKED_UPSTREAM"
+            return log_route(END, "budget_agent_unavailable")
+        if run.route_provider == "request_parser" or "request_parser" not in run.outputs:
+            return log_route("request_parser", "input_revision")
+        if self.stop_after in run.outputs and not run.route_provider:
+            interaction.decision = RouteDecision(
+                input_revision=interaction.input_revision, dependency_refs=run.state.artifacts,
+                action=RouteAction.STOP, reason_code=RouteReason.REQUESTED_CHECKPOINT,
+            )
+            return log_route(END, "requested_checkpoint")
+        if interaction.pending_search and resume_pending and self.persistence is not None:
+            return log_route("supplemental_search", "resume_reserved_search")
+        handoff = run.outputs.get("planning_input_builder")
+        if isinstance(handoff, PlanningHandoff):
+            interaction.phase = ("HANDOFF_READY" if handoff.readiness in {"READY", "READY_WITH_WARNINGS"}
+                                 else "HANDOFF_BLOCKED")
+            return log_route(END, "planning_handoff_checkpoint")
+        if run.transitions >= self.limits.max_transitions:
+            interaction.phase = "BLOCKED_UPSTREAM"
+            return log_route(END, "transition_limit")
+        decision, _, _, scope, _ = self._interaction_inputs(run)
+        route_map = {
+            RouteAction.RUN_A: "destination_agent", RouteAction.RUN_CONSTRAINTS: "constraint_planner",
+            RouteAction.RUN_B: "place_agent", RouteAction.RUN_C: "budget_module",
+            RouteAction.ASK_USER: "interaction_question", RouteAction.SEARCH_B: "supplemental_search",
+            RouteAction.BUILD_HANDOFF: "planning_input_builder",
+        }
+        target = route_map.get(decision.action, END)
+        interactive_action = target in {"supplemental_search", "interaction_question"}
+        if interactive_action and self.limits.max_transitions - run.transitions <= 2:
+            interaction.search_stop = RouteReason.QUOTA_EXHAUSTED
+            if "budget_module" in run.outputs and self.limits.max_transitions - run.transitions > 0:
+                target = "planning_input_builder"
+                decision = decision.model_copy(update={"action": RouteAction.BUILD_HANDOFF,
+                                                       "reason_code": RouteReason.QUOTA_EXHAUSTED,
+                                                       "target_ids": [], "diagnostic_keys": []})
+            else:
+                target = "budget_module" if "place_agent" in run.outputs else END
+        if target != END and run.visits.get(target) and run.revisions >= self.limits.max_revisions:
+            target = END
+            run.stop_reason = "revision_limit"
+            interaction.phase = "BLOCKED_UPSTREAM"
+        if decision.reason_code == RouteReason.SCOPE_REVALIDATION and target == "destination_agent":
+            interaction.scope_checks.add(scope)
+            run.route_reason = decision.reason_code.value
+        interaction.decision = decision
+        if target == END and decision.action == RouteAction.PAUSE_BLOCKED:
+            interaction.phase = ("WAITING_RECONCILIATION" if interaction.pending_search else "BLOCKED_UPSTREAM")
+        return log_route(target, decision.reason_code.value)
+
+    async def _interaction_question(self, state):
+        run = state["run"].model_copy(deep=True)
+        _, drafts, _, _, _ = self._interaction_inputs(run)
+        interaction = run.interaction
+        selected = next(item for item in drafts if item.opportunity.basis == interaction.decision.diagnostic_keys[0])
+        episode = run.state.destination_episode
+        question = PendingQuestion(
+            question=selected.prompt, fields=selected.question.fields, kind="planning_interaction",
+            question_id=selected.question.question_id, episode_id=episode.episode_id,
+            round=interaction.planning_question_round + 1, status="open",
+            intent_snapshot=episode.selection_intent, interaction=selected.question.model_dump(mode="json"),
+        )
+        if self.persistence:
+            question = self.persistence.issue_planning_question(run, question)
+        run.transitions += 1
+        interaction.planning_question_round = question.round
+        interaction.phase = "WAITING_USER"
+        interaction.decision = interaction.decision.model_copy(update={"question_id": question.question_id})
+        StateMachine(run).update(status="clarifying", pending_fields=question.fields, pending_questions=[question])
+        return {"run": run}
+
+    async def _supplemental_search(self, state):
+        run = state["run"].model_copy(deep=True)
+        interaction = run.interaction
+        if interaction.pending_search is not None:
+            batch = self.persistence.resume_supplemental_search(interaction.pending_search)
+            if batch is None:
+                return {"run": run, "resume_pending": False}
+            return await self._dispatch_supplemental(run, batch)
+        _, _, opportunities, _, capability = self._interaction_inputs(run)
+        indexed = {item.target.target_id: item.target for item in opportunities}
+        targets = [indexed[key] for key in interaction.decision.target_ids]
+        refs = run.state.artifacts
+        charge = reserve_search(interaction.search_limits, interaction.search_charges,
+                                interaction.input_revision, targets, capability=capability)
+        run.transitions += 1
+        if charge is None:
+            interaction.search_stop = RouteReason.QUOTA_EXHAUSTED
+            interaction.closed_work_keys.update(target.target_id for target in targets)
+            return {"run": run}
+        batch = SupplementalSearchRequest(
+            operation_id=uuid4(), workflow_id=run.state.request_id, input_revision=interaction.input_revision,
+            pool_artifact_id=refs.candidates_id, time_constraints_artifact_id=refs.time_constraints_id,
+            request=run.outputs["request_parser"], destination=run.outputs["destination_agent"],
+            time_constraints=run.outputs["constraint_planner"], targets=targets, quota=charge.allowance,
+            trip_id=run.state.trip_id,
+            provider_trip_limit=((run.recommendation_report.request_limit if run.recommendation_report else 0)
+                                 + interaction.search_limits.provider_attempts_per_workflow)
+            if charge.allowance.provider_attempts_remaining else None,
+        )
+        interaction.pending_search = batch
+        interaction.phase = "WAITING_RECONCILIATION"
+        interaction.search_charges.append(charge.model_copy(update={"operation_id": batch.operation_id}))
+        interaction.decision = interaction.decision.model_copy(update={"operation_id": batch.operation_id})
+        if self.persistence:
+            batch = self.persistence.begin_supplemental_search(run, batch, interaction.search_limits, capability)
+            if batch is None:
+                return {"run": run}
+        return await self._dispatch_supplemental(run, batch)
+
+    async def _dispatch_supplemental(self, run, batch):
+        try:
+            raw = await self.components.place_agent.search_supplemental(batch)
+            result = SupplementalSearchResult.model_validate(raw).validate_for(batch)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log_execution(workflow_id=run.state.request_id, step="supplemental_search",
+                          event_type="workflow.search", phase="ambiguous", error=exc,
+                          result={"operation_id": batch.operation_id})
+            if self.persistence:
+                self.persistence.mark_supplemental_ambiguous(run, batch)
+            return {"run": run, "resume_pending": False}
+        if self.persistence:
+            run = self.persistence.finish_supplemental_search(
+                run, result, lambda active, delta: self._merge_supplemental(run, active, delta))
+        else:
+            self._merge_supplemental(run, batch, result)
+        return {"run": run, "resume_pending": False}
+
+    def _merge_supplemental(self, run, batch, result):
+        interaction = run.interaction
+        outputs = run.outputs
+        prior = outputs.get("budget_module")
+        mandatory = set(interaction.budget_facts.must_visit_place_ids)
+        mandatory.update(place.place_id for place in [*outputs["place_agent"], *result.candidates]
+                         if place.source.type == "user_requested")
+        coverage_ids = ({place.place_id for place in prior.places if place.ratings and place.price_min is not None}
+                        if prior else set())
+        merge = merge_candidates(
+            outputs["place_agent"], result.candidates, max_pool=self.limits.max_candidates,
+            max_new=batch.quota.max_new_candidates, must_ids=mandatory,
+            avoid_refs=batch.request.destination.avoid_places, aliases=interaction.aliases,
+            coverage_ids=coverage_ids,
+        )
+        interaction.aliases = merge.aliases
+        interaction.pending_search = None
+        interaction.phase = "RUNNING"
+        for index, charge in enumerate(interaction.search_charges):
+            if charge.operation_id == batch.operation_id:
+                interaction.search_charges[index] = charge.model_copy(update={
+                    "state": "committed", "usage": result.usage,
+                })
+                break
+        outcomes = {outcome.target_id: outcome for outcome in result.outcomes}
+        refreshed_prices = set()
+        for target in batch.targets:
+            outcome = outcomes[target.target_id]
+            # The catalog adapter currently offers one page per target.
+            interaction.closed_work_keys.add(target.target_id)
+            if target.purpose == SearchPurpose.RESOLVE_MUST_VISIT and len(outcome.place_ids) > 1:
+                interaction.recommendation_issues.append(RecommendationIssue(
+                    code="UNRESOLVED_MUST_VISIT", reference=target.must_visit_reference, place_ids=outcome.place_ids,
+                    evidence=ReferenceEvidence(reference=target.must_visit_reference, match_ids=outcome.place_ids),
+                ))
+            if (target.purpose == SearchPurpose.RECHECK_SAME_PLACE
+                and outcome.price_evidence.get(target.same_place_id) == "CATALOG_RECORD_PRESENT"):
+                refreshed_prices.add(target.same_place_id)
+            accepted = set(merge.added_ids) | refreshed_prices
+            if accepted.intersection(outcome.place_ids):
+                interaction.pending_progress.append(PendingProgress(
+                    target=target, outcome=outcome, accepted_ids=sorted(accepted),
+                    before=target_metrics(target, prior, batch.time_constraints),
+                ))
+            else:
+                stop = assess_progress(target, outcome, [], None, None)
+                interaction.search_stop = RouteReason(stop)
+        if merge.candidates != outputs["place_agent"]:
+            self._invalidate(run, "budget_module")
+            self._save(run, "place_agent", merge.candidates)
+        elif refreshed_prices:
+            self._invalidate(run, "budget_module")
+        run.history.append({
+            "event": "supplemental_search", "operation_id": str(batch.operation_id),
+            "added": merge.added_ids, "duplicate": merge.duplicate_count, "rejected": merge.rejected_ids,
+            "reviewed_prices": sorted(refreshed_prices), "evicted": merge.evicted_ids,
+            "usage": result.usage.model_dump(mode="json"),
+        })
+
     async def _halt(self, state):
         r = state["run"].model_copy(deep=True)
         reason = r.stop_reason or ("transition_limit" if r.transitions >= self.limits.max_transitions
@@ -217,6 +490,9 @@ class LangGraphOrchestrator:
         index = STEPS.index(step)
         if index <= STEPS.index('place_agent'):
             r.recommendation_report = None
+            if r.interaction:
+                r.interaction.recommendation_issues = []
+                r.interaction.aliases = {}
         removed = [s for s in STEPS[index:] if s in r.outputs]
         for s in STEPS[index:]:
             r.outputs.pop(s, None)
@@ -230,6 +506,28 @@ class LangGraphOrchestrator:
         r.explanation = None
         return removed
 
+    def _stage_projection(self, run, step):
+        outputs = run.outputs
+        request = outputs["request_parser"]
+        destination = outputs.get("destination_agent")
+        times = outputs.get("constraint_planner")
+        if step == "request_parser":
+            return request
+        if step == "destination_agent":
+            return destination_projection(request, destination)
+        if step == "constraint_planner":
+            return planner_projection(request, destination, self.defaults)
+        if step == "place_agent":
+            return recommendation_projection(request, destination, times, run.interaction.approved_subarea_ids)
+        places = outputs["place_agent"]
+        if step == "budget_module":
+            data = self._budget_input(run, outputs)
+            facts = data.model_dump(include={"must_visit_place_ids", "must_visit_resolutions",
+                                             "accommodation_nights", "price_selections"}, mode="json")
+            return budget_projection(request, destination, times, places, facts)
+        return handoff_projection(request, destination, times, places, outputs["budget_module"],
+                                  self.score_weights, self.place_score_ceiling)
+
     def _save(self, r, step, value):
         r.outputs[step] = deepcopy(value)
         ref = REFS[STEPS.index(step)]
@@ -237,11 +535,22 @@ class LangGraphOrchestrator:
             artifact_id = uuid4()
             r.artifacts[artifact_id] = TypeAdapter(OUTPUTS[STEPS.index(step)]).dump_python(value, mode="json")
             refs = r.state.artifacts.model_dump()
+            if r.interaction:
+                # Record the producer's current upstream refs. The new output has its own ID.
+                inputs = {name: refs[name] for name in REFS[:STEPS.index(step)] if name}
+                r.interaction.lineage[artifact_id] = ArtifactLineage(
+                    workflow_id=r.state.request_id, artifact_id=artifact_id, input_revision=r.interaction.input_revision,
+                    signature=fingerprint(r.artifacts[artifact_id]), dependencies=inputs,
+                    dependency_signature=fingerprint(self._stage_projection(r, step)),
+                )
             refs[ref] = artifact_id
             StateMachine(r).update(artifacts=refs)
             if self.persistence:
                 self.persistence.save(r, step, value, artifact_id)
-        StateMachine(r).update(completed_steps=[*r.state.completed_steps, step])
+        completed = [*r.state.completed_steps, step]
+        if r.interaction:
+            completed = [name for name in STEPS if name in completed]
+        StateMachine(r).update(completed_steps=completed)
         log_execution(workflow_id=r.state.request_id, trip_id=r.state.trip_id,
             step=step, event_type='artifact.saved', phase='completed', result={
                 'component': step, 'source': 'code: LangGraphOrchestrator._save',
@@ -268,7 +577,7 @@ class LangGraphOrchestrator:
             reason = r.route_reason
             r.route_provider = r.route_reason = None
             refs_before = r.state.artifacts.model_dump(mode="json")
-            removed = self._invalidate(r, step)
+            removed = [] if r.interaction and step == "request_parser" else self._invalidate(r, step)
             sm.update(current_step=step, status="parsing" if step == "request_parser" else
                       "validating" if step in {"validator", "explainer"} else "planning")
             event = dict(event="node", step=step, visit=r.visits[step], reason=reason,
@@ -298,6 +607,14 @@ class LangGraphOrchestrator:
                     raw = await self._call(step, r, state)
                 finally:
                     execution_identity.reset(token)
+                if step == "place_agent" and r.interaction:
+                    from ai.agents.recommendation.agent import initial_recommendation
+
+                    result = (InitialRecommendationResult.model_validate(raw) if isinstance(raw, (dict, BaseModel))
+                              else initial_recommendation(raw))
+                    r.interaction.recommendation_issues = result.issues
+                    r.recommendation_report = result.report
+                    raw = result.places
                 if step == "place_agent" and hasattr(raw, "report"):
                     r.recommendation_report = raw.report
                     if getattr(self.components.place_agent, 'catalog', None) is not None:
@@ -330,7 +647,7 @@ class LangGraphOrchestrator:
                     question = next((q for q in r.pending_questions if q.status == 'open'), None)
                     if question is not None:
                         value, answer = accept_answer(state['previous_request'], value, question,
-                            state['answer_raw'], state.get('answer'))
+                            state['answer_raw'], state.get('answer'), allow_asked_time_edit=r.interaction is not None)
                         if self.persistence:
                             self.persistence.answer_question(r, answer)
                         r.answers_history.append(answer)
@@ -348,9 +665,24 @@ class LangGraphOrchestrator:
                             question_open=any(q.status == 'open' for q in r.pending_questions))
                 if step == 'destination_agent':
                     value = self._destination_selection(r, value)
+                if step == "constraint_planner" and r.interaction:
+                    value = clip_time_constraints(r.outputs["request_parser"], value)
+                if step == "budget_module" and r.interaction:
+                    facts = r.interaction.budget_facts
+                    active = self._budget_input(r, r.outputs).price_selections
+                    stale = discard_stale_price_facts(facts, value, active) if active else []
+                    if stale:
+                        r.interaction.input_revision += 1
+                        r.interaction.decision = None
+                        r.history.append({"event": "price_facts_expired", "places": stale})
+                        return {"run": r}
                 log_transformation(raw, value, component=step,
                     source='code: output validation and node processing')
-                self._save(r, step, value)
+                if step == "request_parser" and r.interaction and step in r.outputs:
+                    self._apply_request_edit(r, value)
+                    value = r.outputs[step]
+                else:
+                    self._save(r, step, value)
                 self._outcome(r, step, value,
                               question_drafts=state.get('question_drafts', ()) if step == 'request_parser' else ())
                 event["refs_after"] = r.state.artifacts.model_dump(mode="json")
@@ -392,7 +724,10 @@ class LangGraphOrchestrator:
                     input={'node': step, 'state': r.state}, error=exc,
                     result={'code': exc.code, 'message': exc.message,
                             'pending_fields': exc.pending_fields, 'issues': exc.issues})
-                if exc.pending_fields and all(i.code == "missing_required_field" for i in exc.issues):
+                fields = actionable_time_fields(r.outputs["request_parser"], exc.issues) if r.interaction else []
+                if fields:
+                    self._ask_planner(r, fields, issues=exc.issues)
+                elif exc.pending_fields and all(i.code == "missing_required_field" for i in exc.issues):
                     StateMachine(r, self.persistence).clarify(
                         exc.pending_fields, request=r.outputs.get('request_parser'))
                 else:
@@ -416,6 +751,41 @@ class LangGraphOrchestrator:
                 error='workflow_failed' if r.state.status == 'failed' else None)
             return {"run": r}
         return invoke
+
+    def _edit_dependency(self, run, request):
+        outputs = run.outputs
+        prior = outputs["request_parser"]
+        destination = outputs.get("destination_agent")
+        times = outputs.get("constraint_planner")
+        if destination_projection(prior, destination) != destination_projection(request, destination):
+            return "destination_agent"
+        if planner_projection(prior, destination, self.defaults) != planner_projection(request, destination, self.defaults):
+            return "constraint_planner"
+        if recommendation_projection(prior, destination, times) != recommendation_projection(request, destination, times):
+            return "place_agent"
+        pool = outputs.get("place_agent")
+        facts = run.interaction.budget_facts
+        if budget_projection(prior, destination, times, pool, facts) != budget_projection(request, destination, times, pool, facts):
+            return "budget_module"
+        return "planning_input_builder"
+
+    def _apply_request_edit(self, run, proposed):
+        prior = run.outputs["request_parser"]
+        request = semantic_request(prior, proposed, retain_prompt=True)
+        if prior == request:
+            return
+        invalidate = self._edit_dependency(run, request)
+        interaction = run.interaction
+        interaction.input_revision += 1
+        interaction.decision = None
+        interaction.search_stop = None
+        interaction.pending_search = None
+        interaction.phase = "RUNNING"
+        if invalidate == "destination_agent":
+            interaction.budget_facts = type(interaction.budget_facts)()
+            interaction.approved_subarea_ids = []
+        self._invalidate(run, invalidate)
+        self._save(run, "request_parser", request)
 
     async def _call(self, step, r, state):
         c, o = self.components, deepcopy(r.outputs)
@@ -451,6 +821,18 @@ class LangGraphOrchestrator:
                 previous_request=state["previous_request"])
         if step == "destination_agent":
             episode = r.state.destination_episode
+            if r.interaction and r.interaction.decision and (
+                r.interaction.decision.reason_code == RouteReason.SCOPE_REVALIDATION
+            ):
+                previous = state["run"].outputs["destination_agent"]
+                current = DestinationResult.model_validate(await c.destination_agent.select(request))
+                binding = previous.selected_region
+                refreshed = current.selected_region
+                if (current.selection_status != "selected" or refreshed is None
+                    or area_key(refreshed.city) != area_key(binding.city)
+                    or (refreshed.country, refreshed.province) != (binding.country, binding.province)):
+                    raise ApplicationError("destination_scope_changed", "Scope revalidation changed the bound destination")
+                return current
             if (request.destination.selection_intent in ANY_INTENTS
                     and request.destination.destination_source is None
                     and r.state.destination_round >= r.state.max_destination_rounds):
@@ -505,7 +887,9 @@ class LangGraphOrchestrator:
             stage_input('place_agent', {'request': request, 'destination': destination,
                 'time_constraints': times, 'max_candidates': r.candidate_limit,
                 'exclude_place_ids': r.exclude_place_ids})
-            return await c.place_agent.find(request, destination, times, max_candidates=r.candidate_limit, exclude_place_ids=list(r.exclude_place_ids))
+            find = (getattr(c.place_agent, "find_initial", None) if r.interaction else None) or c.place_agent.find
+            return await find(request, destination, times, max_candidates=r.candidate_limit,
+                              exclude_place_ids=list(r.exclude_place_ids))
         if step == "budget_module":
             if self.budget_agent is not None:
                 data = self._budget_input(r, o)
@@ -521,8 +905,21 @@ class LangGraphOrchestrator:
                 stage_input('score_aggregation', {'budget_input': data, 'budget_evaluation': o['budget_module'],
                                                    'place_score_ceiling': self.place_score_ceiling,
                                                    'score_weights': self.score_weights})
+                lineage = None
+                if r.interaction:
+                    refs = r.state.artifacts
+                    cost = r.interaction.lineage.get(refs.costed_candidates_id)
+                    if cost is None or (
+                        cost.dependency_signature != fingerprint(self._stage_projection(r, "budget_module"))
+                        or cost.dependencies.destination_result_id != refs.destination_result_id
+                        or cost.dependencies.time_constraints_id != refs.time_constraints_id
+                        or cost.dependencies.candidates_id != refs.candidates_id
+                    ):
+                        raise ApplicationError("planning_input_inconsistent", "Handoff artifacts do not share active lineage")
+                    lineage = HandoffLineage(workflow_id=r.state.request_id, input_revision=r.interaction.input_revision,
+                                             refs=refs, stop_reason=r.interaction.decision.reason_code)
                 return prepare_planning_handoff(r.state.trip_id, data, o['budget_module'],
-                                                self.place_score_ceiling, self.score_weights)
+                                                self.place_score_ceiling, self.score_weights, lineage=lineage)
             stage_input('planning_input_builder', {'trip_id': r.state.trip_id, 'request': request,
                 'destination': destination, 'time_constraints': times, 'places': places,
                 'budget': o['budget_module'], 'configuration': self.configuration})
@@ -539,9 +936,23 @@ class LangGraphOrchestrator:
 
     @staticmethod
     def _budget_input(run, outputs):
+        options = {}
+        if getattr(run, "interaction", None):
+            options = effective_budget_facts(run.interaction.budget_facts, outputs["request_parser"],
+                outputs["constraint_planner"], outputs["destination_agent"], outputs["place_agent"])
         return BudgetInput(request=outputs['request_parser'], destination=outputs['destination_agent'],
                            time_constraints=outputs['constraint_planner'], places=outputs['place_agent'],
-                           recommendation_report=run.recommendation_report)
+                           recommendation_report=run.recommendation_report, **options)
+
+    def _ask_planner(self, run, fields, *, issues=()):
+        draft = None
+        if any(issue.code in {"trip_boundary_conflict", "conflicting_constraints"} for issue in issues):
+            draft = {
+                "question": ("Giờ đến hoặc giờ rời đang xung đột với khung hoạt động. "
+                             "Bạn có thể xác nhận lại giờ địa phương không?"),
+                "fields": fields,
+            }
+        StateMachine(run, self.persistence).clarify(fields, request=run.outputs["request_parser"], draft=draft)
 
     def _update_episode_policy(self, r, request):
         episode = r.state.destination_episode
@@ -633,7 +1044,7 @@ class LangGraphOrchestrator:
 
     def _outcome(self, r, step, value, *, question_drafts=()):
         sm, o = StateMachine(r), r.outputs
-        if step == "request_parser" and any(
+        if step == "request_parser" and not r.interaction and any(
                 not field.startswith('destination.') and field not in r.destination_info_fields
                 for field in value.missing_fields):
             fields = [field for field in value.missing_fields
@@ -688,6 +1099,11 @@ class LangGraphOrchestrator:
                         return
                     reject('destination_choice is not authorized for this intent')
                 self._ask_destination(r, specs[0], request)
+        elif step == "constraint_planner" and r.interaction:
+            request = o["request_parser"]
+            missing = [field for field in request.missing_fields if not field.startswith("destination.")]
+            if missing:
+                self._ask_planner(r, missing)
         elif step == "place_agent":
             if self.budget_agent is not None:
                 return  # Carry shortages and unresolved places into the handoff.
@@ -697,6 +1113,14 @@ class LangGraphOrchestrator:
                 r.candidate_limit = min(r.candidate_limit + 100, self.limits.max_candidates)
         elif step == "budget_module":
             if isinstance(value, BudgetEvaluation):
+                if r.interaction:
+                    for pending in r.interaction.pending_progress:
+                        assessment = assess_progress(pending.target, pending.outcome, pending.accepted_ids,
+                                                     pending.before, target_metrics(
+                                                         pending.target, value, o["constraint_planner"]))
+                        if assessment != "PROGRESSED":
+                            r.interaction.search_stop = RouteReason(assessment)
+                    r.interaction.pending_progress = []
                 return
             request = o["request_parser"]
             must = set(resolve_places(request.destination.must_visit, o["place_agent"]).values())
@@ -769,6 +1193,14 @@ class LangGraphOrchestrator:
         from ai.orchestration.request_parser import empty_request
         question = check_reference(previous, workflow_id=workflow_id, episode_id=episode_id,
             question_id=question_id, answer=answer, expected_transitions=expected_transitions)
+        if question and question.kind == "planning_interaction":
+            from ai.orchestration.turns import StaleTurn
+
+            if answer is None or previous.interaction is None:
+                raise StaleTurn("Planning question requires a typed answer")
+            previous = self._apply_planning_answer(previous, question, answer)
+            request = previous.outputs["request_parser"]
+            content = answer_raw = answer = question = None
         if answer is not None:
             if content is not None and content != answer.answer_raw:
                 raise StaleTurn('Answer text differs from its reference')
@@ -836,10 +1268,18 @@ class LangGraphOrchestrator:
         # An unreferenced input is an edit. It may supersede an open question,
         # but a referenced response was already checked above and cannot escape it.
         if previous and not legacy and question is None and answer_raw is not None:
+            if previous.interaction and old is not None and semantic_request(old, request) is old:
+                retained = previous.model_copy(deep=True)
+                message = '\n\n'.join(item.question for item in retained.pending_questions)
+                return TurnResult(old, message or reply or 'Đã ghi nhận yêu cầu.', run=retained)
             previous = previous.model_copy(deep=True)
             if previous.pending_questions:
                 if any(q.status == 'legacy' for q in previous.pending_questions):
                     raise StaleTurn('Legacy questions are read-only; start a new workflow')
+                planning = next((q for q in previous.pending_questions if q.kind == "planning_interaction"), None)
+                if (planning and previous.interaction
+                    and self._edit_dependency(previous, request) == "planning_input_builder"):
+                    return self._rebind_planning_question(previous, request, planning)
                 if self.persistence:
                     self.persistence.supersede_questions(previous)
                 StateMachine(previous).update(pending_questions=[], pending_fields=[])
@@ -881,6 +1321,67 @@ class LangGraphOrchestrator:
             reply = reply or run.explanation or 'Đã ghi nhận yêu cầu.'
         return TurnResult(value, reply, run=run)
 
+    def _rebind_planning_question(self, run, request, question):
+        from ai.orchestration.turns import TurnResult
+
+        self._apply_request_edit(run, request)
+        revision = run.interaction.input_revision
+        payload = question.interaction
+        if self.persistence:
+            rebound = self.persistence.rebind_planning_question(
+                run, question, payload["dependency_fingerprint"], revision)
+        else:
+            rebound = PendingQuestion.model_validate(
+                question.model_dump() | {"interaction": payload | {"input_revision": revision}})
+        run.interaction.phase = "WAITING_USER"
+        StateMachine(run).update(status="clarifying", pending_questions=[rebound], pending_fields=rebound.fields)
+        if self.persistence:
+            self.persistence.sync(run)
+            self.persistence.save_graph(run)
+        return TurnResult(run.outputs["request_parser"], rebound.question, run=run)
+
+    def _apply_planning_answer(self, previous, question, answer):
+        from ai.orchestration.interaction_contracts import InteractionAnswer
+        from ai.orchestration.turns import StaleTurn
+
+        run = previous.model_copy(deep=True)
+        interaction = run.interaction
+        data = self._budget_input(run, run.outputs)
+        issued = InteractionQuestion.model_validate(question.interaction)
+        submitted = InteractionAnswer.model_validate(answer.interaction)
+        evaluation = run.outputs.get("budget_module")
+        if issued.input_revision != interaction.input_revision:
+            raise StaleTurn("Planning question was issued for different input")
+        try:
+            if isinstance(submitted.action, ApproveScope):
+                submitted.validate_for(issued)
+                evidence = issued.evidence
+                if not isinstance(evidence, ScopeEvidence) or submitted.action.area_ids != evidence.proposed_area_ids:
+                    raise ValueError("scope differs from the exact areas offered")
+                request, facts = data.request, interaction.budget_facts
+                interaction.approved_subarea_ids = sorted(set(
+                    interaction.approved_subarea_ids + submitted.action.area_ids))
+                interaction.input_revision += 1
+            else:
+                request, facts = apply_budget_answer(submitted, issued, data, evaluation,
+                                                    interaction.budget_facts, answer.answer_id)
+        except ValueError as exc:
+            raise StaleTurn(str(exc)) from exc
+        if self.persistence:
+            self.persistence.answer_question(run, answer)
+        interaction.closed_question_bases.add(issued.dependency_fingerprint)
+        if facts != interaction.budget_facts:
+            interaction.budget_facts = facts
+            interaction.input_revision += 1
+            self._invalidate(run, "budget_module")
+        if request != data.request:
+            self._apply_request_edit(run, request)
+        interaction.phase = "RUNNING"
+        interaction.decision = None
+        run.answers_history.append(answer)
+        StateMachine(run).update(status="planning", pending_questions=[], pending_fields=[])
+        return run
+
     async def run(self, request: TripRequest, **kwargs):
         """Compatibility adapter; all scheduling remains in run_turn."""
         return (await self.run_turn(request, legacy=True, **kwargs)).run
@@ -908,6 +1409,12 @@ class LangGraphOrchestrator:
             max_clarification_rounds=self.clarification_policy.max_clarification_rounds,
             max_destination_rounds=self.clarification_policy.max_destination_rounds,
             pending_fields=[], retry_count=0))
+        if (previous is None and canonical and self.interactions_enabled and self.budget_agent is not None
+            and (self.persistence is not None or not self.interactions_account_only)):
+            r.interaction = InteractionState(
+                workflow_id=r.state.request_id, search_limits=self.search_limits,
+                planning_question_limit=self.clarification_policy.limit_for("planning_interaction"),
+            )
         update_diagnostic_identity(workflow_id=r.state.request_id, trip_id=r.state.trip_id)
         if previous and previous.limits:
             self.limits = previous.limits.model_copy(deep=True)
@@ -987,7 +1494,9 @@ class LangGraphOrchestrator:
         try:
             state = await self.graph.ainvoke(dict(run=r, request=request.model_copy(deep=True),
                 current_date=current_date, answer_raw=answer_raw, answer=answer, previous_request=deepcopy(old),
-                parsed_input=parsed_input, question_drafts=list(question_drafts or ())),
+                parsed_input=parsed_input, question_drafts=list(question_drafts or ()),
+                resume_pending=bool(previous and previous.interaction and previous.interaction.pending_search
+                                    and answer_raw is None)),
                 config={"recursion_limit": self.limits.max_transitions + 3})
         except NodeCancelledError as exc:
             # LangGraph must treat node-raised cancellation as a failure internally.

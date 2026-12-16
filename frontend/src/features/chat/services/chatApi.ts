@@ -12,23 +12,62 @@ export type ChatMessage = {
   created_at: string
 }
 
-export type ChatTurn = ChatMessage & {
+export type PlanningAction =
+  | { kind: 'decline' | 'unknown' }
+  | { kind: 'confirm_identity'; reference: string; place_id: string }
+  | { kind: 'approve_scope'; area_ids: string[] }
+  | { kind: 'confirm_price_facts'; place_id: string; tariff_fingerprint: string; selection: Record<string, unknown> }
+  | { kind: 'confirm_accommodation_nights'; nights: number }
+  | { kind: 'confirm_request_patch'; changes: Array<{ field: string; previous: unknown; value: unknown }> }
+
+export type PlanningAnswer = {
+  question_id: string
+  expected_input_revision: number
+  option_id?: string
+  action: PlanningAction
+}
+
+export type ChatQuestion = {
+  question_id: string | null
+  episode_id: string | null
+  status: string
+  question: string
+  fields: string[]
+  options: unknown[]
+  interaction?: {
+    question_id: string
+    input_revision: number
+    issue: string
+    fields: string[]
+    evidence: Record<string, unknown>
+    current_values: Record<string, unknown>
+    options: Array<{ option_id: string; label: string; action: PlanningAction }>
+  } | null
+}
+
+export type ChatCheckpoint = {
+  revision: number
+  workflow_id: string | null
+  episode_id: string | null
+  transitions: number | null
+  questions: ChatQuestion[]
+  input_revision?: number | null
+  phase?: string | null
+  readiness?: string | null
+}
+
+export type ChatTurn = ChatMessage & ChatCheckpoint & {
   assistant: ChatMessage
   trip_summary: ChatMessage | null
   parser_status: 'clarifying' | 'ready' | 'error'
   missing_fields: string[]
   error_code: string | null
   input_id: string
-  revision: number
-  workflow_id: string | null
-  episode_id: string | null
   workflow_status: 'parsing' | 'clarifying' | 'planning' | 'validating' | 'awaiting_relaxation' | 'completed' | 'failed' | null
-  questions: Array<{ question_id: string | null; episode_id: string | null; status: string; question: string; fields: string[]; options: unknown[] }>
   clarification_round: number
   destination_round: number
   remaining_destination_rounds: number
   selection_policy: Record<string, unknown> | null
-  transitions: number | null
 }
 
 export type ChatTurnContext = {
@@ -38,6 +77,8 @@ export type ChatTurnContext = {
   question_id?: string
   expected_revision?: number
   expected_transitions?: number
+  expected_input_revision?: number
+  planning_answer?: PlanningAnswer
 }
 
 function storedAnonymousSessionId(): string | null {
@@ -95,6 +136,10 @@ export const chatApi = {
     question_id: context?.question_id,
     expected_revision: context?.expected_revision,
     expected_transitions: context?.expected_transitions,
+    expected_input_revision: context?.expected_input_revision,
+    planning_answer: context?.planning_answer,
   }),
   history: (conversationId: string) => request<ChatMessage[]>(`/conversations/${encodeURIComponent(conversationId)}/messages`),
+  checkpoint: (conversationId: string) => request<ChatCheckpoint>(
+    `/conversations/${encodeURIComponent(conversationId)}/checkpoint`),
 }

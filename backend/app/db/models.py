@@ -123,6 +123,7 @@ class WorkflowRequestRecord(Base):
     current_step: Mapped[str] = mapped_column(workflow_step_enum, nullable=False, server_default=sa.text("'request_parser'"))
     clarification_round: Mapped[int] = mapped_column(sa.Integer, nullable=False, server_default=sa.text('0'))
     max_clarification_rounds: Mapped[int] = mapped_column(sa.Integer, nullable=False, server_default=sa.text('3'))
+    planning_question_round: Mapped[int] = mapped_column(sa.Integer, nullable=False, server_default=sa.text('0'))
     destination_round: Mapped[int] = mapped_column(sa.Integer, nullable=False, server_default=sa.text('0'))
     max_destination_rounds: Mapped[int] = mapped_column(sa.Integer, nullable=False, server_default=sa.text('2'))
     retry_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, server_default=sa.text('0'))
@@ -141,6 +142,27 @@ class WorkflowRequestRecord(Base):
     trip: Mapped["TripRecord"] = relationship(foreign_keys=[trip_id])
 
     artifacts: Mapped[list["WorkflowArtifactRecord"]] = relationship(foreign_keys="WorkflowArtifactRecord.request_id", viewonly=True)
+
+class SupplementalOperationRecord(Base):
+    __tablename__ = "supplemental_operations"
+    operation_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    request_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), sa.ForeignKey("workflow_requests.request_id", ondelete="CASCADE"), nullable=False)
+    input_revision: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    pool_artifact_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    signature: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    status: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB(none_as_null=True), nullable=False)
+    charge: Mapped[dict] = mapped_column(JSONB(none_as_null=True), nullable=False)
+    result: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    __table_args__ = (
+        sa.UniqueConstraint("request_id", "input_revision", "pool_artifact_id", "signature",
+                            name="supplemental_operation_key"),
+        sa.CheckConstraint("input_revision >= 0", name="supplemental_operation_revision"),
+        sa.CheckConstraint("status IN ('reserved','sending','reconciling','committed','stale')",
+                           name="supplemental_operation_status"),
+    )
+
 
 class DestinationEpisodeRecord(Base):
     __tablename__ = 'destination_episodes'

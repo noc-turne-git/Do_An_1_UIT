@@ -35,30 +35,8 @@ def database():
     url = os.getenv('TEST_DATABASE_URL')
     if not url:
         pytest.skip('Set TEST_DATABASE_URL to a dedicated empty LOCAL disposable database')
-    parsed = make_url(url)
-    assert parsed.host in {'localhost', '127.0.0.1', '::1'}, 'Refusing non-local test database'
-    assert parsed.database and 'test' in parsed.database.lower(), 'Database name must contain test'
-    db = Database(Settings(_env_file=None, database_url=url))
-    with db.engine.begin() as connection:
-        assert not inspect(connection).get_table_names(schema='public'), 'Refusing nonempty database'
-        assert not inspect(connection).has_schema('auth'), 'Refusing database with existing auth schema'
-        # Minimal Supabase platform scaffold, only in an empty local disposable DB.
-        connection.execute(text("""DO $$ BEGIN
-          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
-        END $$"""))
-        connection.execute(text('CREATE SCHEMA auth'))
-        connection.execute(text("CREATE TABLE auth.users(id uuid PRIMARY KEY, raw_user_meta_data jsonb NOT NULL DEFAULT '{}')"))
-        connection.execute(text("""CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
-          SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$"""))
-        connection.execute(text('GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role'))
-    # The canonical Alembic branch executes the immutable Supabase baseline and
-    # then its sequential structural migrations; no create_all.
+    db, config = bootstrap_database(url)
     from alembic import command
-    from alembic.config import Config
-    config = Config(str(ROOT / 'alembic.ini'))
-    config.attributes['database_url'] = parsed.render_as_string(hide_password=False)
     command.upgrade(config, '20261105_canonical_baseline')
     legacy_user, legacy_trip, legacy_request = uuid4(), uuid4(), uuid4()
     with db.engine.begin() as connection:
@@ -85,6 +63,33 @@ def database():
     yield db
     db.dispose()
     # Intentionally no destructive teardown. Recreate disposable DB before next run.
+
+
+def bootstrap_database(url):
+    parsed = make_url(url)
+    assert parsed.host in {'localhost', '127.0.0.1', '::1'}, 'Refusing non-local test database'
+    assert parsed.database and 'test' in parsed.database.lower(), 'Database name must contain test'
+    db = Database(Settings(_env_file=None, database_url=url))
+    with db.engine.begin() as connection:
+        assert not inspect(connection).get_table_names(schema='public'), 'Refusing nonempty database'
+        assert not inspect(connection).has_schema('auth'), 'Refusing database with existing auth schema'
+        # Minimal Supabase platform scaffold, only in an empty local disposable DB.
+        connection.execute(text("""DO $$ BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
+        END $$"""))
+        connection.execute(text('CREATE SCHEMA auth'))
+        connection.execute(text("CREATE TABLE auth.users(id uuid PRIMARY KEY, raw_user_meta_data jsonb NOT NULL DEFAULT '{}')"))
+        connection.execute(text("""CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+          SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$"""))
+        connection.execute(text('GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role'))
+    # The canonical Alembic branch executes the immutable Supabase baseline and
+    # then its sequential structural migrations; no create_all.
+    from alembic.config import Config
+    config = Config(str(ROOT / 'alembic.ini'))
+    config.attributes['database_url'] = parsed.render_as_string(hide_password=False)
+    return db, config
 
 
 def seed(db):

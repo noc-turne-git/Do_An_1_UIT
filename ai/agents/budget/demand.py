@@ -1,7 +1,7 @@
 ﻿"""Interpret budget scope and constrain daily demand to the existing time plan."""
 from collections import Counter
 from dataclasses import dataclass
-from zoneinfo import ZoneInfo
+from ai.planning.time_boundaries import effective_minutes, local_boundaries
 
 from shared.budget_scope import budget_category, budget_label, canonical_budget_scope
 from shared.contracts import clock_minutes
@@ -104,24 +104,10 @@ def day_limits(data):
     days = data.time_constraints.days
     trip = data.request.trip
     timezone = trip.timezone or (days and data.places and data.places[0].opening_hours.timezone) or "UTC"
-    zone = ZoneInfo(timezone)
-    boundaries = [bound.datetime.astimezone(zone) if bound.datetime else None
-                  for bound in (trip.arrival, trip.departure)]
+    boundaries = local_boundaries(trip, timezone)
     result = []
     for day in days:
-        window = day.activity_window
-        start, end = clock_minutes(window.start.value), clock_minutes(window.end.value)
-        arrival, departure = boundaries
-        if arrival:
-            if day.date < arrival.date():
-                start = 1440
-            elif day.date == arrival.date():
-                start = max(start, arrival.hour * 60 + arrival.minute + bool(arrival.second or arrival.microsecond))
-        if departure:
-            if day.date > departure.date():
-                end = 0
-            elif day.date == departure.date():
-                end = min(end, departure.hour * 60 + departure.minute)
+        start, end = effective_minutes(day, *boundaries)
         meal_options = {}
         required = set()
         for meal in day.meal_windows:

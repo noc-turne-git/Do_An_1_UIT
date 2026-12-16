@@ -162,6 +162,72 @@ class WorkflowPersistence(OwnedRepository):
             self.session.refresh(request)
             return issued, episode, request.clarification_round
 
+    def issue_planning_question(self, run, question):
+        from app.repositories.clarifications import ClarificationRepository
+
+        return ClarificationRepository(self.session, self.user_id).issue(run.state.request_id, question)
+
+    def rebind_planning_question(self, run, question, fingerprint, revision):
+        from app.repositories.clarifications import ClarificationRepository
+
+        return ClarificationRepository(self.session, self.user_id).rebind_planning_question(
+            run.state.request_id, question.question_id, fingerprint=fingerprint, input_revision=revision)
+
+    def begin_supplemental_search(self, run, draft, limits, capability):
+        from ai.orchestration.interaction_contracts import RouteReason, SupplementalSearchRequest
+        from app.repositories.supplemental_operations import SupplementalOperationRepository
+
+        repo = SupplementalOperationRepository(self.session, self.user_id)
+        self.sync(run)
+        self.save_graph(run)
+        row, claimed = repo.claim(draft, limits, capability=capability)
+        if row is None:
+            run.interaction.pending_search = None
+            run.interaction.phase = "RUNNING"
+            run.interaction.search_charges.pop()
+            run.interaction.closed_work_keys.update(target.target_id for target in draft.targets)
+            run.interaction.search_stop = RouteReason.QUOTA_EXHAUSTED
+            return None
+        batch = SupplementalSearchRequest.model_validate(row.payload)
+        run.interaction.pending_search = batch
+        run.interaction.decision = run.interaction.decision.model_copy(update={"operation_id": batch.operation_id})
+        self.save_graph(run)
+        dispatchable = claimed or row.status == "reserved"
+        self.session.commit()  # Release the conversation and workflow locks before dispatch.
+        return self.resume_supplemental_search(batch) if dispatchable else None
+
+    def resume_supplemental_search(self, batch):
+        from app.repositories.supplemental_operations import SupplementalOperationRepository
+
+        repo = SupplementalOperationRepository(self.session, self.user_id)
+        active = repo.start(batch.workflow_id, batch.operation_id)
+        self.session.commit()
+        return active
+
+    def mark_supplemental_ambiguous(self, run, batch):
+        from app.repositories.supplemental_operations import SupplementalOperationRepository
+
+        repo = SupplementalOperationRepository(self.session, self.user_id)
+        repo.mark_ambiguous(batch.workflow_id, batch.operation_id)
+        self.session.commit()
+
+    def finish_supplemental_search(self, run, result, activate):
+        from app.repositories.supplemental_operations import SupplementalOperationRepository
+
+        def persist(batch, delta):
+            activate(batch, delta)
+            self.sync(run)
+            self.save_graph(run)
+
+        repo = SupplementalOperationRepository(self.session, self.user_id)
+        status = repo.finish(run.state.request_id, result, activate=persist)
+        self.session.commit()
+        if status == "stale":
+            from ai.orchestration.turns import StaleTurn
+
+            raise StaleTurn("Supplemental result belongs to an older workflow revision")
+        return run
+
     def save_graph(self, run):
         row = self.request(run.state.request_id, lock=True)
         if row.trip_id != run.state.trip_id or row.status != run.state.status:
@@ -169,6 +235,8 @@ class WorkflowPersistence(OwnedRepository):
             raise ApplicationError('planning_input_inconsistent', 'Snapshot and persisted workflow differ; failed is terminal')
         if row.active_episode_id:
             self._validate_canonical(run)
+        if run.interaction:
+            self._validate_active_graph_refs(run)
         row.graph_snapshot = run.model_dump(mode="json")
         self.session.flush()
         log_execution(run_id=run.state.request_id, trip_id=run.state.trip_id, step='persistence.save_graph',
@@ -187,11 +255,35 @@ class WorkflowPersistence(OwnedRepository):
             raise ApplicationError("planning_input_inconsistent", "Graph snapshot and request differ")
         if row.active_episode_id:
             self._validate_canonical(run)
+        if run.interaction:
+            self._validate_active_graph_refs(run)
+            from app.repositories.supplemental_operations import SupplementalOperationRepository
+
+            charges = SupplementalOperationRepository(self.session, self.user_id).charges(request_id)
+            ledger = {item.operation_id: item for item in charges}
+            ordered = [ledger.pop(item.operation_id) for item in run.interaction.search_charges
+                       if item.operation_id in ledger]
+            run.interaction.search_charges = [*ordered, *ledger.values()]
         log_execution(run_id=request_id, trip_id=row.trip_id, step='persistence.load_graph',
             event_type='database.read', phase='completed', result={'operation': 'graph_snapshot',
                 'workflow_id': request_id, 'status': row.status, 'has_active_episode': bool(row.active_episode_id),
                 'graph_snapshot': row.graph_snapshot, 'run': run})
         return run
+
+    def _validate_active_graph_refs(self, run):
+        from ai.orchestration.workflow_state import REFS, STEPS
+        from shared.errors import ApplicationError
+
+        refs = {identifier: TYPES[step] for step, field in zip(STEPS, REFS, strict=True)
+                if field and (identifier := getattr(run.state.artifacts, field))}
+        if not refs:
+            return
+        rows = self.session.execute(select(WorkflowArtifactRecord.artifact_id, WorkflowArtifactRecord.artifact_type)
+            .where(WorkflowArtifactRecord.request_id == run.state.request_id,
+                   WorkflowArtifactRecord.artifact_id.in_(refs)))
+        actual = {identifier: kind for identifier, kind in rows}
+        if refs != actual:
+            raise ApplicationError("planning_input_inconsistent", "Active graph artifact is outside its workflow or type")
 
     def _validate_canonical(self, run):
         from app.repositories.clarifications import ClarificationRepository, conflict
@@ -200,6 +292,8 @@ class WorkflowPersistence(OwnedRepository):
         episode = repo.contract(repo.episode(request.request_id))
         if run.state.destination_episode != episode or run.state.clarification_round != request.clarification_round:
             conflict('Snapshot differs from persisted canonical budget/episode')
+        if run.interaction and run.interaction.planning_question_round != request.planning_question_round:
+            conflict('Snapshot differs from persisted planning question budget')
         if run.pending_questions != repo.questions(request.request_id, open_only=True):
             conflict('Snapshot differs from issued question snapshot')
         fields = list(dict.fromkeys(f for q in run.pending_questions for f in q.fields))
@@ -226,7 +320,7 @@ class WorkflowPersistence(OwnedRepository):
 
     def _save(self, run, step, value, artifact_id):
         request_id = run.state.request_id
-        if step == 'place_agent':
+        if step == 'place_agent' and getattr(run, 'interaction', None) is None:
             PlaceRepository(self.session, self.user_id).save_candidates(request_id, value)
         if step == 'budget_module' and isinstance(value, BudgetResult):
             PlaceRepository(self.session, self.user_id).save_costs(request_id, value)

@@ -106,3 +106,13 @@ class ConversationWorkflowPersistence(WorkflowPersistence):
             conversation.trip_request = run.outputs['request_parser'].model_dump(mode='json')
         self.receipt.request_id = run.state.request_id
         self.session.flush()
+
+    def finish_supplemental_search(self, run, result, activate):
+        result_run = super().finish_supplemental_search(run, result, activate)
+        self.session.scalar(select(ConversationRecord).where(
+            ConversationRecord.conversation_id == self.conversation.conversation_id,
+        ).with_for_update().execution_options(populate_existing=True))
+        self.session.refresh(self.receipt)
+        if self.receipt.response_payload is not None:
+            return self.load_graph(run.state.request_id)
+        return result_run

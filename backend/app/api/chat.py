@@ -16,6 +16,8 @@ from ai.interface import empty_request, run_turn, StaleTurn
 from ai.logging import log_execution, update_diagnostic_identity
 from app.services.workflow_factory import get_graph_orchestrator
 from ai.orchestration.turns import check_reference
+from ai.orchestration.interaction_contracts import InteractionAnswer, InteractionQuestion
+from ai.orchestration.planning_handoff import PlanningHandoff
 from app.core.logging import log_parser_turn
 
 logger = logging.getLogger(__name__)
@@ -31,8 +33,10 @@ class SendMessage(BaseModel):
     episode_id: UUID | None = None
     question_id: UUID | None = None
     answer: AnswerHistory | None = None
+    planning_answer: InteractionAnswer | None = None
     expected_revision: int | None = Field(default=None, ge=0)
     expected_transitions: int | None = Field(default=None, ge=0)
+    expected_input_revision: int | None = Field(default=None, ge=0)
 
     @field_validator('content')
     @classmethod
@@ -67,6 +71,44 @@ class ChatTurnView(MessageView):
     remaining_destination_rounds: int = 0
     selection_policy: SelectionPolicy | None = None
     transitions: int | None = None
+    input_revision: int | None = None
+    phase: str | None = None
+    readiness: str | None = None
+
+
+def _planning_projection(run):
+    if run is None or run.interaction is None:
+        return {}
+    handoff = run.outputs.get("planning_input_builder")
+    return {
+        "input_revision": run.interaction.input_revision,
+        "phase": run.interaction.phase,
+        "readiness": handoff.readiness if isinstance(handoff, PlanningHandoff) else None,
+    }
+
+
+def _planning_answer(body, run, question):
+    typed = body.planning_answer
+    if typed is None:
+        if body.answer is not None and body.answer.kind == "planning_interaction":
+            raise StaleTurn("Use the typed planning answer envelope")
+        return body.answer
+    if (body.answer is not None or body.expected_revision is None or body.workflow_id is None
+        or body.episode_id is None or body.question_id != typed.question_id
+        or run is None or run.interaction is None or question is None or question.kind != "planning_interaction"):
+        raise StaleTurn("Planning response requires the active workflow, episode, question and conversation revision")
+    if typed.expected_input_revision != run.interaction.input_revision:
+        raise StaleTurn("Planning response uses an old input revision")
+    try:
+        typed.validate_for(InteractionQuestion.model_validate(question.interaction))
+    except ValueError as exc:
+        raise StaleTurn(str(exc)) from exc
+    return AnswerHistory(
+        answer_id=body.input_id, episode_id=question.episode_id, question_id=question.question_id,
+        round=question.round, kind=question.kind, asked_fields=question.fields,
+        question=question.question, answer_raw=body.content, resolved_fields=[], declared_unknown_fields=[],
+        interaction=typed.model_dump(mode="json"),
+    )
 
 
 @router.post('/messages', response_model=ChatTurnView, status_code=201)
@@ -85,16 +127,24 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         session.execute(text('SELECT pg_advisory_xact_lock(:key)'),
                         {'key': body.input_id.int % (2**63)})
     receipt = session.get(ConversationTurnRecord, body.input_id)
-    payload = body.model_dump(mode='json')
-    if receipt is not None:
-        conversations.get(receipt.conversation_id, lock=True)
+    resuming = receipt is not None
+    payload = body.model_dump(mode='json', exclude={name for name in ('planning_answer', 'expected_input_revision')
+                                                   if getattr(body, name) is None})
+    if resuming:
+        conversation = conversations.get(receipt.conversation_id, lock=True)
+        if postgres:
+            session.refresh(receipt)
         if receipt.input_payload != payload:
             raise StaleTurn('Input identity was already used with different content')
         if receipt.response_payload is not None:
             return ChatTurnView.model_validate(receipt.response_payload)
-        raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
-    is_new_conversation = body.conversation_id is None
-    conversation = conversations.get(body.conversation_id, lock=True) if body.conversation_id else conversations.create()
+        if not (principal.is_authenticated and receipt.request_id == conversation.request_id and receipt.message_id):
+            raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
+    else:
+        conversation = conversations.get(body.conversation_id, lock=True) if body.conversation_id else conversations.create()
+        receipt = ConversationTurnRecord(input_id=body.input_id,
+            conversation_id=conversation.conversation_id, input_payload=payload)
+    is_new_conversation = not resuming and body.conversation_id is None
     update_diagnostic_identity(conversation_id=conversation.conversation_id,
                                workflow_id=conversation.request_id, trip_id=conversation.trip_id)
     session.info['diagnostic_identity'] = dict(
@@ -117,15 +167,13 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
             'trip_request': conversation.trip_request}}, result={'input_id': body.input_id, 'conversation_revision': conversation.revision,
                 'previous_workflow_id': conversation.request_id, 'previous_trip_id': conversation.trip_id,
                 'user_input': body.content, 'is_authenticated': principal.is_authenticated})
-    if body.expected_revision is not None and body.expected_revision != (conversation.revision or 0):
+    if not resuming and body.expected_revision is not None and body.expected_revision != (conversation.revision or 0):
         raise StaleTurn('Conversation changed; reload before submitting')
     pending = (session.scalar(select(ConversationTurnRecord).where(
         ConversationTurnRecord.conversation_id == conversation.conversation_id,
         ConversationTurnRecord.response_payload.is_(None))) if postgres else None)
-    if pending is not None:
+    if not resuming and pending is not None:
         raise StaleTurn('A previous turn is still being reconciled')
-    receipt = ConversationTurnRecord(input_id=body.input_id,
-        conversation_id=conversation.conversation_id, input_payload=payload)
     persistence = (ConversationWorkflowPersistence(session, principal.user_id, conversation, receipt)
                    if principal.is_authenticated else None)
     previous_run = None
@@ -134,8 +182,18 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         if row.graph_snapshot is None:
             raise StaleTurn('Legacy conversation has no resumable graph; history remains available')
         previous_run = persistence.load_graph(conversation.request_id)
-    check_reference(previous_run, workflow_id=body.workflow_id, episode_id=body.episode_id,
-        question_id=body.question_id, answer=body.answer, expected_transitions=body.expected_transitions)
+    if resuming and (previous_run is None or previous_run.interaction is None):
+        raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
+    if not resuming and previous_run and previous_run.interaction:
+        if body.expected_revision is None or (
+            body.planning_answer is None and body.expected_input_revision != previous_run.interaction.input_revision
+        ):
+            raise StaleTurn("Planning workflow has changed; reload its current revisions")
+    accepted_answer = None
+    if not resuming:
+        active_question = check_reference(previous_run, workflow_id=body.workflow_id, episode_id=body.episode_id,
+            question_id=body.question_id, answer=body.answer, expected_transitions=body.expected_transitions)
+        accepted_answer = _planning_answer(body, previous_run, active_question)
     rows = list(session.scalars(select(MessageRecord).where(
         MessageRecord.conversation_id == conversation.conversation_id)
         .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).limit(12)))
@@ -144,31 +202,42 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                   input={'operation': 'recent_messages', 'conversation_id': conversation.conversation_id,
                          'limit': 12}, result={'operation': 'recent_messages', 'count': len(rows),
                           'messages': history, 'message_ids': [row.message_id for row in rows]})
-    message = MessageRecord(message_id=uuid4(), conversation_id=conversation.conversation_id,
-                            role='user', content=body.content, created_at=datetime.now(timezone.utc))
-    session.add(message)
-    session.flush()
+    if resuming:
+        message = session.get(MessageRecord, receipt.message_id)
+    else:
+        message = MessageRecord(message_id=uuid4(), conversation_id=conversation.conversation_id,
+                                role='user', content=body.content, created_at=datetime.now(timezone.utc))
+        session.add(message)
+        session.flush()
+        receipt.message_id = message.message_id
+        session.add(receipt)
+        conversation.revision = (conversation.revision or 0) + 1
+        session.flush()
     log_execution(event_type='database.write', phase='flushed', step='chat.user_message',
                   input={'operation': 'stage_user_message', 'message': {'message_id': message.message_id,
                          'conversation_id': message.conversation_id, 'role': message.role,
                          'content': message.content, 'created_at': message.created_at}}, result={'operation': 'stage_user_message', 'message_id': message.message_id,
                           'conversation_revision': conversation.revision, 'input_id': body.input_id})
-    receipt.message_id = message.message_id
-    session.add(receipt)
-    conversation.revision = (conversation.revision or 0) + 1
-    session.flush()
     session.info['chat_message_id'] = str(message.message_id)
     logger.info('chat.message_staged conversation_id=%s message_id=%s characters=%s',
                 conversation.conversation_id, message.message_id, len(body.content))
     previous = (TripRequest.model_validate(conversation.trip_request)
                 if conversation.trip_request else empty_request())
     graph.persistence = persistence
+    turn_input = ({"request": previous_run.outputs['request_parser']} if resuming else {
+        "content": body.content, "workflow_id": body.workflow_id, "episode_id": body.episode_id,
+        "question_id": body.question_id, "answer": accepted_answer, "expected_transitions": body.expected_transitions,
+    })
     turn = await run_turn(request.app.state.settings, graph=graph, previous=previous_run,
-        seed=previous, content=body.content, history=history,
+        seed=previous, history=history,
         correlation_id=request.state.request_id, conversation_id=str(conversation.conversation_id),
-        current_date=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date(),
-        workflow_id=body.workflow_id, episode_id=body.episode_id, question_id=body.question_id,
-        answer=body.answer, expected_transitions=body.expected_transitions)
+        current_date=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date(), **turn_input)
+    if resuming and turn.run.interaction.pending_search is not None:
+        raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
+    if postgres and turn.run is not None and turn.run.interaction is not None:
+        session.refresh(receipt)
+        if receipt.response_payload is not None:
+            return ChatTurnView.model_validate(receipt.response_payload)
     update_diagnostic_identity(workflow_id=turn.run.state.request_id if turn.run else None,
                                trip_id=turn.run.state.trip_id if turn.run else None)
     # The SQLAlchemy dependency commits after this handler returns. Preserve
@@ -216,7 +285,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         clarification_round=run.state.clarification_round if run else 0,
         destination_round=episode.destination_round if episode else 0,
         remaining_destination_rounds=max(0, episode.max_destination_rounds - episode.destination_round) if episode else 0,
-        selection_policy=SelectionPolicy.model_validate(episode.model_dump(include=set(SelectionPolicy.model_fields))) if episode else None)
+        selection_policy=SelectionPolicy.model_validate(episode.model_dump(include=set(SelectionPolicy.model_fields))) if episode else None,
+        **_planning_projection(run))
     receipt.response_payload = response.model_dump(mode='json')
     session.flush()
     log_execution(event_type='chat.turn', phase='response_staged', step='chat.send_message', result={
@@ -255,6 +325,36 @@ class ConversationView(BaseModel):
     @classmethod
     def default_revision(cls, value):
         return value or 0
+
+
+class ChatCheckpointView(BaseModel):
+    revision: int
+    workflow_id: UUID | None = None
+    episode_id: UUID | None = None
+    transitions: int | None = None
+    questions: list[PendingQuestion] = Field(default_factory=list)
+    input_revision: int | None = None
+    phase: str | None = None
+    readiness: str | None = None
+
+
+@router.get('/conversations/{conversation_id}/checkpoint', response_model=ChatCheckpointView)
+def current_checkpoint(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
+                       session: Session = Depends(get_session)):
+    conversation = ConversationRepository(session, principal).get(conversation_id)
+    if not principal.is_authenticated or conversation.request_id is None:
+        return ChatCheckpointView(revision=conversation.revision)
+    from app.services.persistence import WorkflowPersistence
+
+    persistence = WorkflowPersistence(session, principal.user_id)
+    if persistence.request(conversation.request_id).graph_snapshot is None:
+        return ChatCheckpointView(revision=conversation.revision)
+    run = persistence.load_graph(conversation.request_id)
+    return ChatCheckpointView(
+        revision=conversation.revision, workflow_id=run.state.request_id,
+        episode_id=conversation.active_episode_id, transitions=run.transitions,
+        questions=run.pending_questions, **_planning_projection(run),
+    )
 
 
 @router.get('/conversations/{conversation_id}/workflows')

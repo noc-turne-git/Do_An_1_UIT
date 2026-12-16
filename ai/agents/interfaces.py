@@ -8,7 +8,12 @@ Cancellation propagates; timeouts/network failures are translated by adapters.
 """
 from datetime import date
 from uuid import UUID
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from ai.orchestration.interaction_contracts import (
+        InitialRecommendationResult, SupplementalSearchRequest, SupplementalSearchResult,
+    )
 
 from shared.contracts import (
     BudgetResult, DestinationResult, Itinerary, PlaceCandidate, PlanningInput,
@@ -34,6 +39,14 @@ class PlaceAgent(Protocol):
     async def find(self, request: TripRequest, destination: DestinationResult,
                    time_constraints: TimeConstraints, *, max_candidates: int,
                    exclude_place_ids: list[str]) -> list[PlaceCandidate]: ...
+
+
+class InteractionPlaceAgent(PlaceAgent, Protocol):
+    async def find_initial(self, request: TripRequest, destination: DestinationResult,
+                           time_constraints: TimeConstraints, *, max_candidates: int,
+                           exclude_place_ids: list[str]) -> "InitialRecommendationResult": ...
+
+    async def search_supplemental(self, request: "SupplementalSearchRequest") -> "SupplementalSearchResult": ...
 
 
 class BudgetModule(Protocol):

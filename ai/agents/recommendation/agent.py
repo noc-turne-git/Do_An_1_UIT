@@ -7,11 +7,15 @@ import logging
 import httpx
 
 from ai.agents.destination.agent import excluded_areas
-from ai.agents.destination.catalog import area_key
+from ai.agents.destination.catalog import AREA_CITIES, area_key
 from ai.agents.llm import LLMRequest, ProviderError, TransientLLMError
 from ai.agents.llm.openai import OpenAILLMAdapter
 from ai.agents.runtime.context import execution_identity
-from ai.planning.place_references import place_key, resolve_places
+from ai.orchestration.interaction_contracts import (
+    InitialRecommendationResult, PoolEvidence, ProviderUsageEvidence, RecommendationCode,
+    RecommendationIssue, ReferenceEvidence, ScopeEvidence, SearchUsage,
+)
+from ai.planning.place_references import match_place_references, place_key, resolve_places
 from shared.contracts import PlaceCandidate, RecommendationReport
 from shared.errors import ApplicationError
 from .availability import availability
@@ -54,16 +58,72 @@ def place_filter(request, days, excluded):
     return keep, banned_types
 
 
-def check_resolved_conflict(required, avoided, places):
-    if set(required.values()).intersection(resolve_places(avoided, places).values()) - {None}:
-        raise reference_conflict()
+def check_resolved_conflict(required, avoided, places, issues=None):
+    if issues is None:
+        if set(required.values()).intersection(resolve_places(avoided, places).values()) - {None}:
+            raise reference_conflict()
+        return
+    matches = match_place_references(avoided, places)
+    for reference, identifier in required.items():
+        conflicts = [ref for ref, ids in matches.items() if identifier in ids]
+        if conflicts:
+            evidence = ReferenceEvidence(reference=reference, match_ids=[identifier], avoid_references=conflicts)
+            issue = RecommendationIssue(code=RecommendationCode.MUST_VISIT_AVOID_CONFLICT, reference=reference,
+                                        place_ids=[identifier], evidence=evidence)
+            if issue not in issues:
+                issues.append(issue)
+            required[reference] = None
 
 
 class RecommendationResult(list[PlaceCandidate]):
     """List contract with diagnostics available even when the pool is empty."""
-    def __init__(self, places: list[PlaceCandidate], report: RecommendationReport):
+    def __init__(self, places: list[PlaceCandidate], report: RecommendationReport, issues=()):
         super().__init__(places)
         self.report = report
+        self.issues = list(issues)
+
+
+def initial_recommendation(places, *, issues=()):
+    """Adapt legacy ports using only evidence available in their typed output."""
+    report = getattr(places, "report", None)
+    signals = [*getattr(places, "issues", ()), *issues]
+    if not places and not any(item.code in (
+        RecommendationCode.SCOPE_METADATA_INVALID, RecommendationCode.SCOPE_EXTENSION_REQUIRED,
+    ) for item in signals):
+        signals.append(RecommendationIssue(code=RecommendationCode.EMPTY_POOL,
+                                           evidence=PoolEvidence(candidate_count=0)))
+    if report is not None:
+        counts = Counter(place.category for place in places if place.source.type != "user_requested")
+        for group in sorted(report.exhausted_groups):
+            signals.append(RecommendationIssue(
+                code=RecommendationCode.TAXONOMY_SHORTAGE, group_or_taxonomy=group,
+                evidence=PoolEvidence(candidate_count=counts[group], group_or_taxonomy=group),
+            ))
+        if report.request_limit and report.request_count >= report.request_limit:
+            signals.append(RecommendationIssue(
+                code=RecommendationCode.PROVIDER_QUOTA,
+                evidence=ProviderUsageEvidence(provider="google_places",
+                                               usage=SearchUsage(provider_attempts=report.request_count)),
+            ))
+    return InitialRecommendationResult(places=list(places), report=report, issues=signals)
+
+
+def reference_issue(issues, code, ref, identifiers=()):
+    if issues is not None:
+        signals = RecommendationIssue(code=code, reference=ref, place_ids=list(identifiers),
+                                      evidence=ReferenceEvidence(reference=ref, match_ids=list(identifiers)))
+        if signals not in issues:
+            issues.append(signals)
+
+
+def resolve_for_recommendation(refs, places, issues):
+    if issues is None:
+        return resolve_places(refs, places)
+    matches = match_place_references(refs, places)
+    for ref, identifiers in matches.items():
+        if len(identifiers) > 1:
+            reference_issue(issues, RecommendationCode.UNRESOLVED_MUST_VISIT, ref, identifiers)
+    return {ref: ids[0] if len(ids) == 1 else None for ref, ids in matches.items()}
 
 
 async def structured(llm, prompt, data, schema, validate):
@@ -132,6 +192,55 @@ class GoogleRecommendationAgent:
         self.catalog = catalog
 
     async def find(self, request, destination, time_constraints, *, max_candidates, exclude_place_ids):
+        return await self._recommend(request, destination, time_constraints,
+                                     max_candidates, exclude_place_ids)
+
+    async def find_initial(self, request, destination, time_constraints, *, max_candidates, exclude_place_ids):
+        region = destination.selected_region
+        if destination.selection_status != "selected" or not region or not request.trip.timezone:
+            return initial_recommendation([], issues=[RecommendationIssue(
+                code=RecommendationCode.SCOPE_METADATA_INVALID,
+                evidence=ScopeEvidence(current_area_id=area_key(region.city) if region else None),
+            )])
+        try:
+            places = await self._recommend(request, destination, time_constraints,
+                                           max_candidates, exclude_place_ids, typed=True)
+        except ApplicationError as exc:
+            if exc.code != "place_reference_conflict":
+                raise
+            avoids = {place_key(ref) for ref in request.destination.avoid_places}
+            conflicts = [ref for ref in request.destination.must_visit if place_key(ref) in avoids]
+            if not conflicts:
+                raise
+            return initial_recommendation([], issues=[RecommendationIssue(
+                code=RecommendationCode.MUST_VISIT_AVOID_CONFLICT, reference=ref,
+                evidence=ReferenceEvidence(reference=ref),
+            ) for ref in conflicts])
+        current = area_key(region.city)
+        proposals = sorted({area_key(name) for name in request.destination.preferred_areas} & AREA_CITIES.keys()
+                           - ({current} | excluded_areas(request)))
+        issues = [RecommendationIssue(
+            code=RecommendationCode.SCOPE_EXTENSION_REQUIRED, area_id=current,
+            evidence=ScopeEvidence(current_area_id=current, proposed_area_ids=proposals),
+        )] if proposals else []
+        return initial_recommendation(places, issues=issues)
+
+    def supplemental_capabilities(self):
+        from .supplemental import supplemental_capabilities
+
+        return supplemental_capabilities(self)
+
+    def supplemental_usage(self, target_count):
+        if self.catalog is None:
+            return SearchUsage(provider_attempts=target_count)
+        return SearchUsage(catalog_queries=target_count)
+
+    async def search_supplemental(self, request):
+        from .supplemental import search_supplemental
+
+        return await search_supplemental(self, request)
+
+    async def _recommend(self, request, destination, time_constraints, max_candidates, exclude_place_ids, *, typed=False):
         settings = self.settings
         check_reference_conflict(request.destination)
         if self.catalog is None and self.limiter.counter is None:
@@ -152,17 +261,18 @@ class GoogleRecommendationAgent:
         llm = OpenAILLMAdapter(model=model, api_key=key.get_secret_value(), base_url=settings.openai_base_url,
                                timeout=settings.llm_timeout_seconds,
                                include_encrypted_reasoning=settings.openai_include_encrypted_reasoning)
+        options = {"issues": []} if typed else {}
         try:
             if self.catalog is not None:
                 return await self._find(llm, None, request, region, time_constraints.days, max_candidates,
-                                        set(exclude_place_ids))
+                                        set(exclude_place_ids), **options)
             async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds, trust_env=True) as client:
                 return await self._find(llm, client, request, region, time_constraints.days, max_candidates,
-                                        set(exclude_place_ids))
+                                        set(exclude_place_ids), **options)
         finally:
             await llm.aclose()
 
-    async def _find(self, llm, client, request, region, days, limit, excluded):
+    async def _find(self, llm, client, request, region, days, limit, excluded, *, issues=None):
         check_reference_conflict(request.destination)
         settings = self.settings
         dining, others = demand(days, settings.place_pool_alpha, settings.place_pool_single_day_alpha)
@@ -189,9 +299,10 @@ class GoogleRecommendationAgent:
         quotas = allocate_demand(plan, dining, others)
         groups = sorted((g for g in plan if quotas[g.taxonomy]), key=priority_order)
         warnings = []
+        options = {"issues": issues} if issues is not None else {}
         if self.catalog is not None:
             allowance = TripAllowance(0)
-            matches = await self._collect_catalog(region.city, request, days, groups, quotas, excluded, warnings)
+            matches = await self._collect_catalog(region.city, request, days, groups, quotas, excluded, warnings, **options)
         else:
             identity = execution_identity.get() or {}
             allowance = TripAllowance(2 * len(plan), trip_id=identity.get("trip_id"))
@@ -199,7 +310,7 @@ class GoogleRecommendationAgent:
                                             request.trip.timezone, settings.place_min_rating)
             area = ", ".join(dict.fromkeys(part for part in (region.city, region.province, region.country) if part))
             matches = await self._collect(provider, settings.places_destination_viewport, request,
-                                          region.city, area, days, groups, quotas, excluded, warnings)
+                                          region.city, area, days, groups, quotas, excluded, warnings, **options)
         classified = {}
         values = list(matches.values())
         hard_constraints = {c.description for c in request.additional_constraints
@@ -225,6 +336,8 @@ class GoogleRecommendationAgent:
             if hard_constraints and (item is None or item.unverified_constraints or item.violated_constraints):
                 if match.must_visit:
                     warnings.append(f"blocked_must_visit: {match.must_visit} (hard_constraint)")
+                    reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT,
+                                    match.must_visit, [match.place.place_id])
                 continue
             place = match.place
             duration = place.visit_duration.typical_minutes if place.visit_duration else (
@@ -232,15 +345,19 @@ class GoogleRecommendationAgent:
             if availability(place, days, duration) == 0:
                 if match.must_visit:
                     warnings.append(f"blocked_must_visit: {match.must_visit} (unavailable)")
+                    reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT,
+                                    match.must_visit, [match.place.place_id])
                 continue
             eligible.append(match)
         cap = pool_cap((m.place.user_rating_count for m in eligible), cap_floor=settings.place_score_v_cap_floor,
                        percentile=settings.place_score_percentile)
         scored = [self._export(m, classified.get(m.place.place_id), cap, days) for m in eligible]
         chosen, quotas = select(scored, groups, quotas, limit)
-        return self._result(chosen, quotas, allowance, warnings)
+        result = self._result(chosen, quotas, allowance, warnings)
+        result.issues = issues or []
+        return result
 
-    async def _collect_catalog(self, city, request, days, groups, quotas, excluded, warnings):
+    async def _collect_catalog(self, city, request, days, groups, quotas, excluded, warnings, *, issues=None):
         settings = self.settings
         timezone = request.trip.timezone
         has_places, vector_schema = await self.catalog.embedding_status(city, settings.place_embedding_model)
@@ -251,11 +368,16 @@ class GoogleRecommendationAgent:
         refs = request.destination.must_visit
         avoid_refs = request.destination.avoid_places
         places = await self.catalog.fetch_references(city, timezone, [*refs, *avoid_refs])
-        required = resolve_places(refs, places)
-        check_resolved_conflict(required, avoid_refs, places)
+        required = resolve_for_recommendation(refs, places, issues)
+        check_resolved_conflict(required, avoid_refs, places, issues)
         mandatory = {identifier: ref for ref, identifier in required.items() if identifier}
         warnings.extend(f"unresolved_must_visit: {ref}" for ref, identifier in required.items() if not identifier)
-        avoided_ids = {identifier for identifier in resolve_places(avoid_refs, places).values() if identifier}
+        for ref, identifier in required.items():
+            if not identifier and not any(issue.reference == ref for issue in issues or ()):
+                reference_issue(issues, RecommendationCode.UNRESOLVED_MUST_VISIT, ref)
+        avoided_ids = ({identifier for identifier in resolve_places(avoid_refs, places).values() if identifier}
+                       if issues is None else {identifier for keys in match_place_references(avoid_refs, places).values()
+                                               for identifier in keys})
         keep, banned_types = place_filter(request, days, excluded | avoided_ids)
         pool = {}
         for place in places:
@@ -264,6 +386,7 @@ class GoogleRecommendationAgent:
                 pool[place.place_id] = Match(place, Taxonomy(place.primary_type), 0, ref)
             elif ref:
                 warnings.append(f"blocked_must_visit: {ref} (candidate_filter)")
+                reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT, ref, [place.place_id])
         embeddings = [None] * len(groups)
         if vector_schema is not None and groups:
             try:
@@ -290,7 +413,7 @@ class GoogleRecommendationAgent:
                     pool[place.place_id] = Match(place, group.taxonomy, rank)
         return pool
 
-    async def _collect(self, provider, viewport, request, city, area, days, groups, quotas, excluded, warnings):
+    async def _collect(self, provider, viewport, request, city, area, days, groups, quotas, excluded, warnings, *, issues=None):
         required = request.destination.must_visit
         avoid_refs = request.destination.avoid_places
         passes_constraints, _ = place_filter(request, days, excluded)
@@ -329,8 +452,8 @@ class GoogleRecommendationAgent:
             enqueue_page(group.taxonomy, group.queries[0], token)
 
         initial_places = [p for _, places in initial for p in places]
-        found = resolve_places(required, initial_places)
-        check_resolved_conflict(found, avoid_refs, initial_places)
+        found = resolve_for_recommendation(required, initial_places, issues)
+        check_resolved_conflict(found, avoid_refs, initial_places, issues)
         mandatory = {identifier: name for name, identifier in found.items() if identifier}
         merge_round(pool, initial, mandatory, query_groups, keep)
         unresolved = []
@@ -338,16 +461,23 @@ class GoogleRecommendationAgent:
             if identifier:
                 if identifier not in pool:
                     warnings.append(f"blocked_must_visit: {ref} (candidate_filter)")
+                    reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT, ref, [identifier])
+                continue
+            if issues and any(issue.reference == ref and issue.place_ids for issue in issues):
                 continue
             places = await provider.resolve_required(ref, city, area, viewport)
-            exact = resolve_places([ref], places)[ref]
+            exact = resolve_for_recommendation([ref], places, issues)[ref]
             if not exact:
                 unresolved.append(ref)
                 continue
-            check_resolved_conflict({ref: exact}, avoid_refs, places)
+            identity = {ref: exact}
+            check_resolved_conflict(identity, avoid_refs, places, issues)
+            if identity[ref] is None:
+                continue
             place = next(p for p in places if p.place_id == exact)
             if not passes_constraints(place):
                 warnings.append(f"blocked_must_visit: {ref} (candidate_filter)")
+                reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT, ref, [exact])
                 continue
             previous = pool.get(exact)
             if previous:
@@ -372,14 +502,17 @@ class GoogleRecommendationAgent:
                     results.append((group, places))
                     enqueue_page(group.taxonomy, query, next_token)
             backup_places = [p for _, places in results for p in places]
-            found_in_backups = resolve_places(unresolved, backup_places)
-            check_resolved_conflict(found_in_backups, avoid_refs, backup_places)
+            found_in_backups = resolve_for_recommendation(unresolved, backup_places, issues)
+            check_resolved_conflict(found_in_backups, avoid_refs, backup_places, issues)
             unresolved = [ref for ref, identifier in found_in_backups.items() if not identifier]
             mandatory.update((identifier, ref) for ref, identifier in found_in_backups.items() if identifier)
             merge_round(pool, results, mandatory, query_groups, keep, round_index=round_index)
             warnings.extend(f"blocked_must_visit: {ref} (candidate_filter)"
                             for ref, identifier in found_in_backups.items() if identifier and identifier not in pool)
         warnings.extend(f"unresolved_must_visit: {ref}" for ref in unresolved)
+        for ref in unresolved:
+            if not any(issue.reference == ref for issue in issues or ()):
+                reference_issue(issues, RecommendationCode.UNRESOLVED_MUST_VISIT, ref)
         return trim_pool(pool, groups, quotas)
 
     def _export(self, match, classification, cap, days):

@@ -1,0 +1,119 @@
+import type { ChatQuestion, PlanningAction } from '../services/chatApi'
+
+type Props = {
+  question: NonNullable<ChatQuestion['interaction']>
+  disabled: boolean
+  submit: (label: string, action: PlanningAction) => void
+}
+
+const calculationFields: Record<string, { label: string; type: 'number' | 'text' | 'boolean' }> = {
+  actual_riders: { label: 'Số khách trên thuyền', type: 'number' },
+  actual_riders_on_boat: { label: 'Số khách thực tế trên thuyền', type: 'number' },
+  boat_capacity: { label: 'Sức chứa mỗi thuyền', type: 'number' },
+  boat_count: { label: 'Số thuyền', type: 'number' },
+  selected_paid_monuments: { label: 'Số di tích mua vé riêng', type: 'number' },
+  booking_total_vnd: { label: 'Tổng chi phí đặt dịch vụ', type: 'number' },
+  eligible_audience: { label: 'Đủ điều kiện đối tượng', type: 'boolean' },
+  tariff_confirmed: { label: 'Đã xác nhận biểu phí', type: 'boolean' },
+  ticket_kind: { label: 'Loại vé', type: 'text' },
+  service_kind: { label: 'Loại dịch vụ', type: 'text' },
+  route: { label: 'Tuyến dịch vụ', type: 'text' },
+  pier: { label: 'Bến', type: 'text' },
+}
+
+export function PlanningFactForm({ question, disabled, submit }: Props) {
+  const { evidence, fields, issue } = question
+  const nights = issue === 'REQUIRED_AVAILABILITY' && fields.includes('accommodation_nights')
+  const price = issue === 'PRICE_FACTS'
+  if (!nights && !price) return null
+
+  const scopes = Array.isArray(evidence.service_scopes) ? evidence.service_scopes as string[] : []
+  const rates = Array.isArray(evidence.rate_indexes) ? evidence.rate_indexes as number[] : []
+  const roomField = fields.includes('room_occupancies')
+  const attendeesField = fields.includes('actual_attendees')
+  const scopeField = fields.includes('service_scope') && scopes.length > 0
+  const rateField = fields.includes('rate_index') && rates.length > 0
+  const agesField = fields.includes('travelers.children_ages')
+  const calculations = fields.filter((field) => field in calculationFields)
+  const inputClass = 'rounded-lg border border-[#ddd] px-3 py-1.5 text-sm'
+  if (price && !roomField && !attendeesField && !scopeField && !rateField && !agesField && !calculations.length) return null
+
+  return (
+    <form key={question.question_id} className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+      event.preventDefault()
+      const values = new FormData(event.currentTarget)
+      if (nights) {
+        const count = Number(values.get('nights'))
+        submit(`Xác nhận ${count} đêm lưu trú`, { kind: 'confirm_accommodation_nights', nights: count })
+        return
+      }
+      const selection: Record<string, unknown> = {}
+      const ages = String(values.get('children_ages') ?? '').trim()
+      if (ages) {
+        submit('Xác nhận tuổi của các trẻ trong đoàn', {
+          kind: 'confirm_request_patch',
+          changes: [{ field: 'travelers.children_ages', previous: question.current_values['travelers.children_ages'],
+            value: ages.split(/[ ,]+/).map(Number) }],
+        })
+        return
+      }
+      const scope = values.get('service_scope')
+      const rate = values.get('rate_index')
+      const room = values.get('room_occupancies')?.toString().trim()
+      const attendees = values.get('actual_attendees')
+      if (scope) selection.service_scope = scope
+      if (rate) selection.rate_index = Number(rate)
+      if (room) selection.room_occupancies = room.split(/[ ,]+/).map(Number)
+      const inputs: Record<string, unknown> = {}
+      if (attendees) inputs.actual_attendees = Number(attendees)
+      for (const field of calculations) {
+        const value = String(values.get(field) ?? '').trim()
+        if (!value) continue
+        const type = calculationFields[field].type
+        inputs[field] = type === 'number' ? Number(value) : type === 'boolean' ? value === 'yes' : value
+      }
+      if (Object.keys(inputs).length) selection.calculation_inputs = inputs
+      if (!Object.keys(selection).length || typeof evidence.place_id !== 'string'
+        || typeof evidence.tariff_fingerprint !== 'string') return
+      submit('Xác nhận thông tin áp dụng biểu giá', {
+        kind: 'confirm_price_facts', place_id: evidence.place_id,
+        tariff_fingerprint: evidence.tariff_fingerprint, selection,
+      })
+    }}>
+      {nights && <input name="nights" aria-label="Số đêm lưu trú" placeholder="Số đêm lưu trú"
+        type="number" min={0} step={1} required className={inputClass} />}
+      {scopeField && <select name="service_scope" aria-label="Dịch vụ" className={inputClass}>
+        <option value="">Chọn dịch vụ</option>
+        {scopes.map((value) => <option key={value} value={value}>{value}</option>)}
+      </select>}
+      {rateField && <select name="rate_index" aria-label="Mức giá" className={inputClass}>
+        <option value="">Chọn mức giá</option>
+        {rates.map((index) => <option key={index} value={index}>{`Mức ${index + 1}`}</option>)}
+      </select>}
+      {roomField && <input name="room_occupancies" aria-label="Số khách mỗi phòng"
+        placeholder="Số khách mỗi phòng, ví dụ 2, 1" pattern="[1-9][0-9]*([ ,]+[1-9][0-9]*)*"
+        className={inputClass} />}
+      {attendeesField && <input name="actual_attendees" aria-label="Số khách sử dụng dịch vụ"
+        placeholder="Số khách sử dụng dịch vụ" type="number" min={1} step={1}
+        max={typeof evidence.party_size === 'number' ? evidence.party_size : undefined}
+        className={inputClass} />}
+      {agesField && <input name="children_ages" aria-label="Tuổi của từng trẻ"
+        placeholder="Tuổi của từng trẻ, ví dụ 7, 12" pattern="[0-9]{1,3}([ ,]+[0-9]{1,3})*"
+        className={inputClass} />}
+      {calculations.map((field) => {
+        const { label, type } = calculationFields[field]
+        return type === 'boolean'
+          ? <select key={field} name={field} aria-label={label} className={inputClass}>
+            <option value="">{label}</option>
+            <option value="yes">Có</option>
+            <option value="no">Không</option>
+          </select>
+          : <input key={field} name={field} aria-label={label} placeholder={label}
+            type={type} min={type === 'number' ? 1 : undefined} className={inputClass} />
+      })}
+      <button type="submit" disabled={disabled} className="rounded-lg bg-black px-3 py-1.5 text-sm text-white">
+        Xác nhận
+      </button>
+    </form>
+  )
+}

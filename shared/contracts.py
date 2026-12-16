@@ -31,7 +31,7 @@ SelectionIntent = Literal["EXPLICIT", "USER_UNKNOWN", "ANY_DESTINATION",
                           "DELEGATE_SELECTION", "UNSPECIFIED"]
 SelectionAuthority = Literal["USER", "AGENT", "SYSTEM"] | None
 DestinationSource = Literal["user", "AGENT_DELEGATED", "SYSTEM_DEFAULT"] | None
-QuestionKind = Literal["trip_request", "destination_info", "destination_choice"]
+QuestionKind = Literal["trip_request", "destination_info", "destination_choice", "planning_interaction"]
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
 NonEmpty = Annotated[str, Field(min_length=1, pattern=r"\S")]
 TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'travelers.adults'})
@@ -882,9 +882,28 @@ class PendingQuestion(Model):
     intent_snapshot: SelectionIntent = "UNSPECIFIED"
     round: PositiveInt | None = None
     constraint_proposal: ConstraintProposal | None = None
+    interaction: dict | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        data = handler(self)
+        if self.interaction is None:
+            data.pop("interaction", None)
+        return data
 
     @model_validator(mode="after")
     def unique_option_ids(self):
+        if self.kind == "planning_interaction":
+            from ai.orchestration.interaction_contracts import InteractionQuestion
+
+            if self.interaction is None:
+                raise ValueError("planning question requires typed interaction")
+            interaction = InteractionQuestion.model_validate(self.interaction)
+            if interaction.question_id != self.question_id or interaction.fields != self.fields:
+                raise ValueError("planning question envelope differs from its interaction")
+            self.interaction = interaction.model_dump(mode="json")
+        elif self.interaction is not None:
+            raise ValueError("interaction belongs to a planning question")
         option_ids = [option.option_id for option in self.options]
         if len(option_ids) != len(set(option_ids)):
             raise ValueError("question option_id values must be unique")
@@ -908,6 +927,8 @@ class PendingQuestion(Model):
 
     @property
     def counter_group(self):
+        if self.kind == "planning_interaction":
+            return "planning_interaction"
         return "trip_request" if self.kind == "trip_request" else "destination"
 
     def require_actionable(self):
@@ -933,12 +954,31 @@ class AnswerHistory(Model):
     confirmed_proposal_id: NonEmpty | None = None
     constraint_confirmed: StrictBool | None = None
     destination_update: Destination | None = None
+    interaction: dict | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        data = handler(self)
+        if self.interaction is None:
+            data.pop("interaction", None)
+        return data
 
     @model_validator(mode="after")
     def linked_identity(self):
         ids = (self.answer_id, self.episode_id, self.question_id)
         if any(v is not None for v in ids) and not all(v is not None for v in ids):
             raise ValueError("canonical answer requires answer, episode and question identity")
+        if self.kind == "planning_interaction":
+            from ai.orchestration.interaction_contracts import InteractionAnswer
+
+            if self.interaction is None or self.answer_id is None:
+                raise ValueError("planning answer requires canonical identity and typed action")
+            interaction = InteractionAnswer.model_validate(self.interaction)
+            if interaction.question_id != self.question_id:
+                raise ValueError("planning answer question identity differs")
+            self.interaction = interaction.model_dump(mode="json")
+        elif self.interaction is not None:
+            raise ValueError("interaction belongs to a planning answer")
         if self.selected_option_id and self.kind != "destination_choice":
             raise ValueError("selection requires destination_choice")
         if (self.confirmed_proposal_id is None) != (self.constraint_confirmed is None):
@@ -967,6 +1007,12 @@ class AnswerHistory(Model):
             raise ValueError("answer fields outside question")
         if set(self.resolved_fields) & set(self.declared_unknown_fields):
             raise ValueError("field cannot be resolved and unknown")
+        if question.kind == "planning_interaction":
+            from ai.orchestration.interaction_contracts import InteractionAnswer, InteractionQuestion
+
+            issued = InteractionQuestion.model_validate(question.interaction)
+            submitted = InteractionAnswer.model_validate(self.interaction)
+            submitted.validate_for(issued)
         if question.kind == 'destination_choice':
             if self.selected_option_id is not None:
                 if self.selected_option_id not in {o.option_id for o in question.options}:

@@ -13,6 +13,7 @@ from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.services.persistence import WorkflowPersistence
 from ai.interface import LangGraphOrchestrator, GraphRun
+from ai.orchestration.planning_handoff import PlanningHandoff
 from app.services.workflow_factory import get_mock_graph_orchestrator
 
 router = APIRouter(prefix='/api/v1', tags=['Persistence'])
@@ -135,6 +136,8 @@ def persist_mock_run(request_id: UUID, body: RunInput, user: UUID = Depends(get_
         previous = persistence.load_graph(request_id)
     elif row.status != 'parsing':
         raise HTTPException(409, 'Create a new request for a new run')
+    if previous is not None and previous.interaction is not None:
+        raise HTTPException(409, 'Resume this workflow through its chat conversation')
     graph.persistence = persistence
     return asyncio.run(graph.run_turn(body.trip_request,
             current_date=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date(), previous=previous,
@@ -147,6 +150,16 @@ def persist_mock_run(request_id: UUID, body: RunInput, user: UUID = Depends(get_
 def get_run(request_id: UUID, user: UUID = Depends(get_current_user_id),
             session: Session = Depends(get_session)):
     return WorkflowPersistence(session, user).load_graph(request_id)
+
+
+@router.get('/requests/{request_id}/planning-handoff', response_model=PlanningHandoff)
+def get_planning_handoff(request_id: UUID, user: UUID = Depends(get_current_user_id),
+                         session: Session = Depends(get_session)):
+    run = WorkflowPersistence(session, user).load_graph(request_id)
+    output = run.outputs.get("planning_input_builder")
+    if not isinstance(output, PlanningHandoff) or run.state.artifacts.planning_input_id is None:
+        raise HTTPException(409, 'Workflow has no current PlanningHandoff')
+    return output
 
 
 @router.get('/requests/{request_id}/result')

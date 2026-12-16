@@ -55,6 +55,8 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
         clarification_policy=policy, persistence=persistence,
         require_destination_timezone=settings.place_recommendation_enabled, stop_after=stop_after,
         budget_agent=budget_agent, score_weights=settings.score_aggregation_weights,
+        interactions_enabled=settings.planning_interactions_enabled, interactions_account_only=True,
+        search_limits=settings.planning_search_limits,
         place_score_ceiling=sum(settings.place_score_weights) + settings.place_score_must_visit_bonus,
         limits=GraphLimits(**{name: getattr(settings, 'graph_' + name)
             for name in GraphLimits.model_fields}))

@@ -41,6 +41,10 @@ from verified authentication, never from request bodies. Unknown/foreign IDs ret
   active_episode_id, revision, trip_request }`.
 - GET `/api/v1/chat/conversations/{id}/workflows`: returns current and historical
   workflow identities, active episode identities and statuses for the conversation trip.
+- GET `/api/v1/chat/conversations/{id}/checkpoint` returns the current `revision`,
+  `workflow_id`, `episode_id`, `transitions` and actionable `questions`. The versioned
+  planning workflow also returns `input_revision`, `phase` and the current `readiness`
+  after a handoff has been built. Use this endpoint to reload the current action data.
 - POST `/api/v1/chat/conversations/{id}/prepare-trip`:
   `{ "trip_request": <complete TripRequest object> }`.
   This is a structured handoff/testing endpoint, not an LLM call. Pydantic checks
@@ -51,6 +55,49 @@ from verified authentication, never from request bodies. Unknown/foreign IDs ret
   trip_request artifact, and links them in one transaction. Identical retries reuse
   the same Trip; a different payload on a linked Conversation is rejected (400).
   Locking the Conversation serializes concurrent preparation attempts.
+
+### Planning interaction
+
+Account-owned workflows created with `PLANNING_INTERACTIONS_ENABLED=true` persist their
+policy version and separate input revision. For subsequent turns, send
+`expected_revision` with the conversation revision and `expected_input_revision` with
+the current workflow input revision. The current checkpoint exposes both values.
+`MAX_PLANNING_QUESTIONS` sets the per-workflow question cap from zero to three.
+`PLANNING_SEARCH_LIMITS` accepts the JSON object defined by `SearchLimits`. The
+workflow snapshot retains the configured limits for later turns.
+
+Each `planning_interaction` question has a typed `interaction` object. Submit the
+action and option ID from the issued question together with its identity and revision.
+For an exact budget conflict, the following example retains the current budget.
+
+```json
+{
+  "input_id": "720cc442-aeb8-472d-baf8-4bba8b681106",
+  "conversation_id": "4e3a6673-2d83-4c92-a13d-0afc87ee77ad",
+  "workflow_id": "3cf7436a-b5da-4df2-9d70-ec3de7070af5",
+  "episode_id": "ad6f375e-7ea9-441e-86f3-2c24040e58c7",
+  "question_id": "15120c67-a551-4273-a21b-18d31a205843",
+  "expected_revision": 9,
+  "expected_input_revision": 3,
+  "content": "Giữ nguyên",
+  "planning_answer": {
+    "question_id": "15120c67-a551-4273-a21b-18d31a205843",
+    "expected_input_revision": 3,
+    "option_id": "decline",
+    "action": { "kind": "decline" }
+  }
+}
+```
+
+The server validates options and structured facts against the issued snapshot before
+updating the workflow. Use a regular message with both revisions for an edit beyond
+the question. If the response is lost, retry the identical body with the same
+`input_id`. A conflicting retry returns 409.
+
+GET `/api/v1/requests/{request_id}/planning-handoff` returns the current typed
+`PlanningHandoff` for the authenticated owner. A 409 means the current workflow has
+no handoff checkpoint. Read `readiness` and `lineage` before handing the artifact to a
+future planning consumer. The schema is available in [planning_handoff.json](../../shared/schemas/planning_handoff.json).
 
 Required values: destination.selection_mode; city for explicit destinations;
 start_date/end_date; adults/children with at least one traveler; interests, pace,

@@ -46,6 +46,27 @@ class ConstraintPlanningError(ApplicationError):
                 "issues": [issue.model_dump() for issue in self.issues]}
 
 
+def actionable_time_fields(request, issues):
+    """Return editable TripRequest paths when all planner findings can be answered."""
+    daily = {value.day: (index, value) for index, value in enumerate(request.daily_preferences)}
+    fields = []
+    for issue in issues:
+        if issue.code in {"trip_boundary_conflict", "missing_required_field"} and issue.fields:
+            fields.extend(issue.fields)
+            continue
+        if issue.code != "conflicting_constraints" or issue.day not in daily:
+            return []
+        index, preference = daily[issue.day]
+        names = {"activity_start", "activity_end", "return_by", "rest_minutes"}
+        editable = [f"daily_preferences.{index}.{name}" for name in sorted(names)
+                    if getattr(preference, name) is not None
+                    and request.meta.field_sources.get(f"daily_preferences.{index}.{name}") == "user"]
+        if not editable:
+            return []
+        fields.extend(editable)
+    return list(dict.fromkeys(fields))
+
+
 class DeterministicConstraintPlanner:
     async def build(self, request: TripRequest, destination: DestinationResult,
                     *, defaults: dict[str, object]) -> TimeConstraints:

@@ -110,12 +110,17 @@ class ClarificationRepository(OwnedRepository):
                 return PendingQuestion.model_validate(existing.payload)
             if question.intent_snapshot != episode.selection_policy['selection_intent']:
                 conflict('Question intent snapshot differs from episode')
-            if episode.final_resolve_status != 'not_started':
+            if episode.final_resolve_status != 'not_started' and not (
+                    question.kind == 'planning_interaction' and episode.final_resolve_status == 'completed'):
                 conflict('Final resolve has already been claimed')
             if self.questions(request_id, open_only=True):
                 conflict('An issued question is still open')
-            consumed = episode.destination_round if question.counter_group == 'destination' else request.clarification_round
-            maximum = episode.max_destination_rounds if question.counter_group == 'destination' else request.max_clarification_rounds
+            if question.counter_group == 'planning_interaction':
+                consumed, maximum = request.planning_question_round, 3
+            elif question.counter_group == 'destination':
+                consumed, maximum = episode.destination_round, episode.max_destination_rounds
+            else:
+                consumed, maximum = request.clarification_round, request.max_clarification_rounds
             if question.round != consumed + 1 or question.round > maximum:
                 conflict('Question round is stale or budget exhausted')
             self.session.add(ClarificationQuestionRecord(question_id=question.question_id,
@@ -129,6 +134,21 @@ class ClarificationRepository(OwnedRepository):
             self.session.flush()
             self._snapshot(request)
             return question
+
+    def rebind_planning_question(self, request_id, question_id, *, fingerprint, input_revision):
+        with self.session.begin_nested():
+            request = self.request(request_id, lock=True)
+            row = self.session.get(ClarificationQuestionRecord, question_id, populate_existing=True)
+            if (row is None or row.request_id != request_id or row.episode_id != request.active_episode_id
+                    or row.status != 'open' or row.kind != 'planning_interaction'):
+                conflict('No open planning question for workflow')
+            interaction = row.payload['interaction']
+            if (interaction['dependency_fingerprint'] != fingerprint
+                    or interaction['input_revision'] > input_revision):
+                conflict('Planning question evidence changed')
+            row.payload = row.payload | {'interaction': interaction | {'input_revision': input_revision}}
+            self.session.flush()
+            return PendingQuestion.model_validate(row.payload)
 
     def answer(self, request_id, answer: AnswerHistory):
         answer = AnswerHistory.model_validate(answer.model_dump())

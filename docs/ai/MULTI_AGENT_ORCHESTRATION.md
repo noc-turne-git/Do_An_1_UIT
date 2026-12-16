@@ -1,5 +1,7 @@
 # Thiết kế điều phối Multi-Agent Travelio
 
+[Backlog triển khai, dependency và cổng nghiệm thu](MULTI_AGENT_IMPLEMENTATION_TASKS.md)
+
 Phạm vi từ yêu cầu chuyến đi đến checkpoint `PlanningHandoff`. Tài liệu audit working tree ngày 16/12/2026 và đề xuất thiết kế cho A, B, C qua Orchestrator. Các ngưỡng định lượng bên dưới là cấu hình khởi điểm để kiểm thử. Báo cáo sau sửa ghi nhận 16/16 probe offline, 748/900 hồ sơ có giá và 369 hồ sơ có cả hai điểm. Smoke live sau sửa dừng tại preflight PostgreSQL, nên các số liệu đó chưa xác nhận routing live. [Nghiệm thu sau sửa](../../agent_results/agent_c_fixed_acceptance_2026-12-16.md) · [Audit ban đầu](../../agent_results/agent_c_standalone_acceptance_2026-12-16.md)
 
 ## 1. Audit source hiện tại
@@ -8,6 +10,7 @@ Phạm vi từ yêu cầu chuyến đi đến checkpoint `PlanningHandoff`. Tài
 | --- | --- | --- |
 | LangGraph | `LangGraphOrchestrator` dựng graph theo `STEPS`. `_route` chọn node từ state, `_node` validate output và lưu artifact. `DataRequirement(provider, reason, exclude_place_ids)` định hướng về upstream trong nhánh refresh cũ. Khi đã có `recommendation_report`, route về B có thể dừng ở `place_recommendation_limit`. | Policy riêng cho đường chạy A/B/C với tín hiệu có kiểu. Dùng một node B bổ sung riêng để giữ B gốc và tránh rơi vào guard tìm lại của nhánh cũ. [Graph](../../ai/orchestration/graph_workflow.py) |
 | A và quyền chọn đích | `DestinationAgent.select(TripRequest) → DestinationResult`. Contract hiện có `SelectionPolicy`, `DestinationEpisode`, provenance, `InformationRequest`, `DestinationRecovery`, danh sách lựa chọn và durable final-resolve. Orchestrator kiểm quyền rồi áp dụng đích và timezone. | Tái sử dụng nguyên đường chọn đích. Thêm đường nhận yêu cầu kiểm tra phạm vi từ B với lý do có kiểu và ràng buộc giữ đích đã chọn. [A](../../ai/agents/destination/agent.py) · [Quyền chọn](../../ai/orchestration/destination_resolution.py) |
+| Time Constraint Planner | `normalize_trip_dates` suy ra phần còn thiếu của khoảng ngày khi có đủ căn cứ. Planner xác thực ngày, chính sách mặc định và ràng buộc theo ngày. Graph đã hỏi qua `trip_request` khi toàn bộ lỗi planner là `missing_required_field`. Agent C áp dụng biên đến/rời khi kiểm coverage. | Hoàn thiện đường thu thập/kiểm tra thời gian theo policy, dùng chung ngữ nghĩa biên địa phương cho B, C và handoff. Chỉ hỏi giờ đến/rời khi dữ kiện cụ thể cần cho một hard constraint và không có căn cứ được phép. [Chuẩn hóa ngày](../../ai/orchestration/date_normalization.py) · [Planner](../../ai/planning/constraint_planner.py) · [Coverage của C](../../ai/agents/budget/demand.py) |
 | B và giới hạn tìm | `PlaceAgent.find(request, destination, time_constraints, max_candidates, exclude_place_ids)`. B thực tế trả list có `report`. `PlaceCandidates` là envelope lưu trữ. `RecommendationReport` có quota taxonomy, số request, exhausted groups và warning chuỗi. Catalog tìm theo city/taxonomy, có tra riêng tham chiếu must/avoid. Google có limiter theo lượt gọi. | Output sự cố B có mã, lý do và phạm vi. Thêm cổng tìm bổ sung theo target, thống kê theo target, danh sách nguồn hỗ trợ và hợp nhất pool. `report.exhausted` có thể chỉ là thiếu quota taxonomy, chưa đủ để kết luận hết quota provider hoặc thiếu slot bắt buộc. [Protocol](../../ai/agents/interfaces.py) · [B](../../ai/agents/recommendation/agent.py) · [Catalog](../../backend/app/repositories/place_catalog.py) · [Limiter](../../ai/agents/recommendation/limiter.py) |
 | C và giá | `BudgetInput` hỗ trợ `must_visit_place_ids`, `accommodation_nights`, `price_selections`. Graph hiện chỉ điền request, destination, time constraints, places và report. `BudgetEvaluation` có diagnostics, must-visit resolutions, `required_cost` và `llm_attempts`. `_outcome` trả ngay với `BudgetEvaluation`. | Ánh xạ diagnostics sang target tìm hoặc câu hỏi typed. Bổ sung wiring các xác nhận vào cùng một `BudgetInput` cho C và handoff. [Contracts C](../../ai/agents/budget/contracts.py) · [Coverage](../../ai/agents/budget/coverage.py) · [Graph](../../ai/orchestration/graph_workflow.py) |
 | Lượt chat và checkpoint | `graph_snapshot` là snapshot ứng dụng của `GraphRun`. Graph compile hiện tại dùng `builder.compile()`. Persistence lưu artifacts, đối chiếu episode/câu hỏi/câu trả lời chuẩn. Chat có `input_id`, receipt, khóa conversation, `expected_revision`, `expected_transitions` và tham chiếu workflow/episode/question. Luồng khách thiếu snapshot workflow bền vững. | Version schema snapshot, lưu quyết định route, dependency lineage và operation receipt cho tìm bổ sung. Mở rộng câu hỏi ngoài destination và cấp revision bắt buộc cho action mới. [Persistence](../../backend/app/services/persistence.py) · [Chat](../../backend/app/api/chat.py) · [Turns](../../ai/orchestration/turns.py) |
@@ -45,7 +48,7 @@ Orchestrator sở hữu trạng thái, điều kiện gọi agent, chính sách 
 
 Trong đường chạy mới, sau B và sau C, policy đọc output đã validate rồi ghi một `RouteDecision`. Nhánh tìm thêm gọi một node riêng, merge, rồi gọi C trên pool hiệu lực. `_route` chỉ đọc quyết định hoặc chọn prerequisite còn thiếu. Bản xuất `RecommendationReport` từ lượt B gốc đi cùng pool vào C/handoff, còn outcomes từng lượt lưu ở ledger riêng để giữ đúng ngữ nghĩa quota taxonomy của report cũ.
 
-## 3. Sáu luồng tương tác
+## 3. Bảy luồng tương tác
 
 ### 3.1 A ↔ User xác nhận điểm đến
 
@@ -71,7 +74,29 @@ sequenceDiagram
     O->>O: Nếu đã chọn hợp lệ, cập nhật timezone và dựng TimeConstraints
 ```
 
-### 3.2 B → Orchestrator → A/User xử lý thiếu ứng viên và phạm vi
+### 3.2 Time Constraint Planner ↔ Orchestrator ↔ User
+
+Parser chuẩn hóa ngày đi, ngày về và số ngày theo khoảng ngày bao gồm hai đầu. Orchestrator có thể thu thập dữ kiện bắt buộc từ parser trước khi A chạy. Sau khi đích và timezone được chốt, planner dựng `TimeConstraints` từ request và policy đã kiểm quyền. Giờ đến/rời có xác nhận được đổi sang timezone của đích trước khi đối chiếu theo ngày. Khi thiếu hai mốc giờ, dùng cửa sổ hoạt động đã được policy cho phép với provenance soft nếu đủ căn cứ. Khi constraint thực sự phụ thuộc vào mốc còn thiếu, hỏi đúng field có thể bổ sung. Giá trị không thể cung cấp hoặc xung đột không giải được giữ blocker. Lỗi schema, cấu hình và provenance đi nhánh lỗi kỹ thuật.
+
+Câu trả lời hợp lệ cập nhật `TripRequest` qua luồng `trip_request` hiện có. Sau đó chạy lại planner và các artifact phụ thuộc. Nếu A vẫn đang chọn và input ranking đổi, đánh giá lại quyền và đầu vào của A. B chỉ chạy sau khi có đích và `TimeConstraints` hợp lệ. Backlog TCP-01 quy định kiểm thử đồng nhất biên thời gian với C.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant O as Orchestrator
+    participant T as Time Constraint Planner
+    O->>T: TripRequest, timezone đích và defaults đã cấp
+    T-->>O: TimeConstraints hoặc PlannerIssue
+    opt Thiếu dữ kiện bắt buộc hoặc conflict có thể sửa
+        O-->>U: Câu hỏi gắn revision và field hợp lệ
+        U->>O: Dữ kiện hoặc quyết định giữ nguyên
+        O->>O: Validate patch và kiểm dependency A
+        O->>T: Chạy lại khi đủ điều kiện
+    end
+    O->>O: Chạy B khi constraints hợp lệ hoặc checkpoint chờ/bị chặn
+```
+
+### 3.3 B → Orchestrator → A/User xử lý thiếu ứng viên và phạm vi
 
 **Input/output** B nhận đích đã chọn, request và time constraints. B xuất pool, report và `RecommendationIssue`. Khi metadata scope có lỗi kiểm chứng được, Orchestrator gọi lại A một lần với **cùng** yêu cầu và ràng buộc đích đã chọn. A xác minh đích, Orchestrator đối chiếu mã vùng và quyền. Nếu metadata thay đổi hợp lệ trong cùng đích, làm mới phụ thuộc. Nếu cần đổi đích hoặc rộng ra ngoài vùng đã được phép, hỏi User. Điểm bắt buộc chưa resolve chỉ được tra định danh trong phạm vi cho phép. Nếu còn mơ hồ, hỏi tên, liên kết hoặc ID, giữ nguyên yêu cầu ghé. Với pool mỏng nhưng có thể đánh giá, chuyển C để chọn slot thiếu. Pool trống và B báo còn năng lực tìm trong cùng scope thì cho một lượt bổ sung B do cùng cơ chế quota quản lý, sau đó C đánh giá kể cả khi pool vẫn trống.
 
@@ -100,7 +125,7 @@ sequenceDiagram
     end
 ```
 
-### 3.3 C → Orchestrator → B → C tìm bổ sung
+### 3.4 C → Orchestrator → B → C tìm bổ sung
 
 **Input/output** nhận `BudgetEvaluation` theo pool hiện hành và tạo batch `SupplementalSearchRequest`. Cung cấp role, slot, số lượng thiếu, phạm vi, loại bằng chứng và reference theo đơn vị phù hợp. B dùng giới hạn slot/ngày, địa lý và hard constraints hiện có để lọc. B dùng tình trạng có dữ liệu giá làm tín hiệu truy hồi nếu có capability. C xem giá có áp dụng, so sánh được và phù hợp reference trên pool merge. Giá chưa biết không đồng nghĩa miễn phí. Budget reference là ưu tiên lọc/xếp hạng, vẫn có thể trả ứng viên hợp lệ khác nếu có ích cho coverage. Dừng khi mục tiêu đạt, hết phạm vi/quota, không tiến triển, hoặc có lỗi cần User xử lý. Khi cap xác nhận đã vượt do must-visit, ưu tiên hỏi User thay vì tìm địa điểm thay thế.
 
@@ -127,7 +152,7 @@ sequenceDiagram
     O->>O: Chọn hỏi User hoặc kết thúc ở handoff
 ```
 
-### 3.4 C → Orchestrator → User xác nhận giá và xử lý ngân sách
+### 3.5 C → Orchestrator → User xác nhận giá và xử lý ngân sách
 
 **Input/output** dùng `BudgetDiagnostic` và `RequiredCostAssessment` để lập `InteractionQuestion`. Hỏi điều kiện cụ thể khi có dữ kiện User có thể xác nhận, ví dụ số người thực dùng, độ tuổi trẻ, phương án phòng hoặc suất giá được công bố. Lựa chọn và giá tham chiếu hiển thị gắn với snapshot giá. Orchestrator validate câu trả lời, map theo allowlist sang `PriceSelection` hoặc một edit có xác nhận, rồi chạy lại đúng phụ thuộc. C vẫn xác minh giá áp dụng. Nếu `confirmed_min_vnd > allowed_vnd`, hiển thị cận dưới và trần cùng basis, rồi hỏi User có muốn sửa ngân sách, đổi yêu cầu hoặc dừng. Nếu User giữ nguyên, chốt handoff có xung đột. Nếu User chưa biết dữ kiện và đã hết cách bổ sung hợp lệ, chốt handoff thiếu dữ liệu.
 
@@ -151,7 +176,7 @@ sequenceDiagram
     end
 ```
 
-### 3.5 User chỉnh sửa yêu cầu
+### 3.6 User chỉnh sửa yêu cầu
 
 **Input/output** edit có revision kỳ vọng và dữ liệu được validate. Parser trích xuất draft, Orchestrator tính diff có ngữ nghĩa và xác minh quyền. Edit làm thay đổi căn cứ của câu hỏi sẽ supersede câu hỏi rồi chạy lại phần phụ thuộc. Với edit không đổi căn cứ, giữ câu hỏi bằng cùng identity, rebind ở revision mới nếu cần và tái phát hành view hiện tại. Câu trả lời cũ bị chặn trước parser. Edit không đổi ngữ nghĩa giữ artifact và counters. User có thể edit sau checkpoint cuối. Kết thúc lượt khi có câu hỏi mới, handoff mới hoặc reusable checkpoint.
 
@@ -174,7 +199,7 @@ sequenceDiagram
     O-->>U: Checkpoint hoặc câu hỏi hiện hành
 ```
 
-### 3.6 Kết thúc và tạo PlanningHandoff
+### 3.7 Kết thúc và tạo PlanningHandoff
 
 **Input/output** builder dùng effective `BudgetInput`, `BudgetEvaluation` hiện hành và cấu hình score. Chỉ chạy khi không còn search/action được lên lịch hoặc câu hỏi mở. Dùng `prepare_planning_handoff` và 60/40 theo từng role. Giá UNKNOWN hoặc thiếu thành phần điểm vẫn xử lý theo logic hiện hành. Lưu handoff cùng refs, readiness, lý do dừng, blockers và conflicts. Bằng chứng thiếu do workflow mà handoff hiện chưa chiếu, chẳng hạn scope chưa xác minh, được kiểm tại cổng kết thúc. Nếu còn đích/thời gian hợp lệ để tạo handoff, truyền blocker có kiểu qua đối số tùy chọn và dùng cùng thứ tự readiness. Nếu thiếu prerequisite, trả trạng thái blocked có snapshot và chưa có handoff. Kết thúc tại LangGraph `END`.
 
@@ -202,6 +227,7 @@ Khi đang chờ câu hỏi hoặc reconcile, lượt tự động dừng tại c
 | --- | --- | --- | --- |
 | 0 | Revision cũ, schema sai, timeout hoặc lỗi kỹ thuật | Reject stale trước side effect. Schema lỗi đi nhánh lỗi kỹ thuật. Timeout có retry/reconcile theo operation receipt, không được diễn giải thành thiếu ứng viên. | Có output hợp lệ, đã reconcile hoặc rethrow lỗi kỹ thuật với checkpoint trước đó. |
 | 1 | Đích chưa hợp lệ, A `needs_more_info`, `needs_user_choice`, `no_valid_candidate` | Policy A hiện tại, hỏi theo `InformationRequest`, lựa chọn hoặc recovery có thật. Chỉ áp dụng chọn đích được policy và provenance cho phép. | Có đích hợp lệ hoặc dừng/chờ theo contract A. |
+| 1a | Thiếu `TimeConstraints` hợp lệ hoặc có `PlannerIssue` | Chạy planner nếu chưa có output hợp lệ. Hỏi trường bắt buộc hoặc xung đột có thể sửa, dùng defaults theo policy. Lỗi kỹ thuật và thiếu dữ kiện có mã riêng. | Có `TimeConstraints` hợp lệ, chờ User hoặc bị chặn trước B. |
 | 2 | B `SCOPE_METADATA_INVALID` hoặc `SCOPE_EXTENSION_REQUIRED` | Orchestrator thử A revalidate cùng đích cho lỗi metadata. Hỏi User khi cần mở scope ngoài quyền. Quota một lần revalidate cho mỗi scope revision. | Cùng đích xác thực được, có User edit hoặc handoff bị chặn. |
 | 3 | C `required_cost.status == ABOVE_ALLOWED_BUDGET` | User nhận cận dưới xác nhận và trần hợp lệ. Kiểm `allowed_vnd` tồn tại và phép so chính xác `confirmed_min_vnd > allowed_vnd`. `REQUIRED_COST_ABOVE_ALLOWED_BUDGET` là chẩn đoán hiển thị, căn cứ số học lấy từ `required_cost`. | User xác nhận edit hoặc kết thúc với conflict hiện hành. |
 | 4 | B/C must-visit unresolved, bị chặn, tránh trùng hoặc chắc chắn không khả dụng | Tra định danh một lần trong scope nếu có thể. Hỏi User nếu chưa xác định được điểm, có xung đột hoặc cần đổi ngày/hard constraint. Giữ điểm bắt buộc gốc khi tìm bổ sung. | Định danh đã được xác nhận và ứng viên hợp lệ, có edit, hoặc vẫn giữ blocker/conflict. |
@@ -375,7 +401,7 @@ Agent A dùng `select` hiện hành và kiểm quyền ở Orchestrator. Agent C
 | --- | --- | --- |
 | 1. Contract và policy offline | Chốt enums, state version, dependency projection, giá trị mặc định. Pipe các fixture A/B/C vào pure policy, chưa bật route trong runtime. | Coverage của bảng routing gồm nhiều tín hiệu đồng thời, policy ổn định khi đảo thứ tự diagnostics. Probes C vẫn đạt. |
 | 2. A/B/User và durability | Dùng lại A ↔ User, thêm issues B, kiểm scope và xác minh danh tính. Mở rộng schema hỏi/đáp, operation/snapshot checkpoint, revision và invalidate theo dependency. | Resume và rollback qua repo PostgreSQL test, giữ quyền chọn A, đồng nhất receipt và refs. Phân luồng legacy/feature flag được kiểm. |
-| 3. C/B và C/User | Tìm bổ sung theo capability, merge/stop, xác nhận `PriceSelection`, xử lý exact cap. Gắn builder sau cổng kết thúc. | Qua đủ sáu luồng trên fixture với không gọi thêm LLM điều phối. Chạy parity scoring và replay độc lập. |
+| 3. C/B và C/User | Tìm bổ sung theo capability, merge/stop, xác nhận `PriceSelection`, xử lý exact cap. Gắn builder sau cổng kết thúc. | Qua đủ bảy luồng trên fixture, với routing deterministic. Chạy parity scoring và replay độc lập. |
 | 4. Read-only live có kiểm soát | Kiểm các ca đại diện với đích provider/Supabase và dữ liệu fixture đã được phê duyệt, đối chiếu diagnostics ở chế độ quan sát trước khi bật tự route. | Có outcome, latency, token khi provider cung cấp, usage/quota và readiness cho từng ca. Xác minh preflight, quyền và khả năng dừng/reconcile rồi mới xem xét bật cờ định tuyến live. |
 
 ## 10. Bộ test và tiêu chí nghiệm thu
@@ -383,11 +409,12 @@ Agent A dùng `select` hiện hành và kiểm quyền ở Orchestrator. Agent C
 | Luồng | Fixture bắt buộc | Tiêu chí |
 | --- | --- | --- |
 | 1. A ↔ User | Đích rõ, đích mơ hồ, User chọn option hợp lệ, option/stale episode sai, delegated selection, exhaustion theo policy A. | B/C chưa chạy trước khi đích hợp lệ. Provenance và timezone đúng. Chỉ một câu hỏi mở. Giữ chính sách A hiện hành và số lần final-resolve theo operation. |
-| 2. B → A/User | Pool trống, taxonomy mỏng, provider quota, metadata scope lỗi, hết khả năng trong scope, tham chiếu thiếu hoặc mơ hồ, tránh trùng must-visit. | Một lần revalidate cùng đích cho issue metadata. Hỏi trước khi mở ngoài phạm vi. Giải ID không thay điểm User đã yêu cầu. Không tự đổi đích từ thiếu quota hay warning chuỗi. |
-| 3. C → B → C | Required lunch toàn UNKNOWN, museum đóng theo special hours, một museum cho nhiều slot distinct, thiếu hotel có/không có backend hỗ trợ, above-reference, delta trùng ID/alias, alias conflict, no-progress, batch quá cap. | Target có role, ngày/khung, số thiếu, basis đơn vị, khu vực và excludes đúng. Không cộng dồn mục tiêu ngày/chuyến sai. C chỉ chạy lại khi evidence/pool đổi và luôn nhận toàn pool. Must-visit, avoid, score và ID canonical được giữ. Không retry vô hạn khi toàn trùng, có ID mới nhưng không tăng coverage, hoặc provider hết quota. |
-| 4. C → User | Trần đoàn 100.000 VND/3 người vừa khít và vượt 1 VND, DAY/PERSON, overrun, shared pass, tariff gia đình, tariff malformed, price risk kèm unpriced IDs, User chọn giữ ngân sách. | Quote đúng GROUP/PERSON và cận chính xác. Chỉ verified/documented minimum vượt allowed tạo xung đột chắc chắn. Above-reference không thành xung đột tổng. Price answer áp dụng đúng revision của tariff, điều kiện sai bị reject. Xác nhận dịch vụ hợp lệ chỉ invalidate C/handoff. UNKNOWN/malformed giữ semantics của C. |
-| 5. User edit | No-op, giá dịch vụ, ngân sách, ngày/giờ, đích, must/avoid, edit sau handoff, câu trả lời cũ sau edit, hai edit đồng thời. | Kiểm số lần gọi theo bảng dependency. Chữ ký/refs không đổi ở stage tái sử dụng. Edit thật supersede câu hỏi đã mất căn cứ. Form stale không ghi facts. Cùng input ID trả cùng receipt, hai edit cùng revision chỉ một edit được commit. Không áp late result vào pool mới. |
-| 6. Handoff | READY, warnings, blocker, conflict, chờ câu hỏi, quota/no-progress, mixed artifact refs, validate legacy checkpoint, `stop_after` B/C. | Cùng bộ request/destination/times/pool/C. Điểm 60/40 theo role giữ đúng công thức và tie-break và giữ giá trị null. Chờ User hoặc upstream blocked hiển thị đúng phase. Handoff nhất quán rồi END và không gọi Planning Engine. |
+| 2. Time Planner ↔ User | Thiếu ngày, ngày suy ra được, mốc đến/rời khác offset với đích, constraint bắt buộc thiếu mốc, hard window xung đột. | Chỉ hỏi field cần thiết. Soft default có căn cứ. B, C và handoff nhất quán về ngày/giờ. Đích đã chốt giữ binding khi điều kiện đủ tư cách còn nguyên. |
+| 3. B → A/User | Pool trống, taxonomy mỏng, provider quota, metadata scope lỗi, hết khả năng trong scope, tham chiếu thiếu hoặc mơ hồ, tránh trùng must-visit. | Một lần revalidate cùng đích cho issue metadata. Hỏi trước khi mở ngoài phạm vi. Giải ID không thay điểm User đã yêu cầu. Không tự đổi đích từ thiếu quota hay warning chuỗi. |
+| 4. C → B → C | Required lunch toàn UNKNOWN, museum đóng theo special hours, một museum cho nhiều slot distinct, thiếu hotel có/không có backend hỗ trợ, above-reference, delta trùng ID/alias, alias conflict, no-progress, batch quá cap. | Target có role, ngày/khung, số thiếu, basis đơn vị, khu vực và excludes đúng. Không cộng dồn mục tiêu ngày/chuyến sai. C chỉ chạy lại khi evidence/pool đổi và luôn nhận toàn pool. Must-visit, avoid, score và ID canonical được giữ. Không retry vô hạn khi toàn trùng, có ID mới nhưng không tăng coverage, hoặc provider hết quota. |
+| 5. C → User | Trần đoàn 100.000 VND/3 người vừa khít và vượt 1 VND, DAY/PERSON, overrun, shared pass, tariff gia đình, tariff malformed, price risk kèm unpriced IDs, User chọn giữ ngân sách. | Quote đúng GROUP/PERSON và cận chính xác. Chỉ verified/documented minimum vượt allowed tạo xung đột chắc chắn. Above-reference không thành xung đột tổng. Price answer áp dụng đúng revision của tariff, điều kiện sai bị reject. Xác nhận dịch vụ hợp lệ chỉ invalidate C/handoff. UNKNOWN/malformed giữ semantics của C. |
+| 6. User edit | No-op, giá dịch vụ, ngân sách, ngày/giờ, đích, must/avoid, edit sau handoff, câu trả lời cũ sau edit, hai edit đồng thời. | Kiểm số lần gọi theo bảng dependency. Chữ ký/refs không đổi ở stage tái sử dụng. Edit thật supersede câu hỏi đã mất căn cứ. Form stale không ghi facts. Cùng input ID trả cùng receipt, hai edit cùng revision chỉ một edit được commit. Không áp late result vào pool mới. |
+| 7. Handoff | READY, warnings, blocker, conflict, chờ câu hỏi, quota/no-progress, mixed artifact refs, validate legacy checkpoint, `stop_after` B/C. | Cùng bộ request/destination/times/pool/C. Điểm 60/40 theo role giữ đúng công thức và tie-break và giữ giá trị null. Chờ User hoặc upstream blocked hiển thị đúng phase. Handoff nhất quán rồi END và không gọi Planning Engine. |
 | Xuyên luồng | Crash trước/sau claim, sau outbound và trước commit, sau commit và trước response, resume nhiều lần, feature flag tắt, guest, catalog read-only. | Không nhân đôi question, receipt, claims hoặc quota. Provider attempt mơ hồ được reconcile. Không ghi dữ liệu giá. Policy cùng input cho cùng quyết định. API/FE tương thích với destination questions cũ. |
 
 Mốc parity dùng focused tests hiện có của graph, clarification, recommendation, budget và handoff, cùng bộ test PostgreSQL ở backend. Chạy lại 16 probe độc lập và replay cùng snapshot, fixture, demand và score config để đối chiếu từng ID, giữ **748/900** hồ sơ có giá và **369** hồ sơ có Budget Score + Final Score cho fixture không có tìm bổ sung. Với fixture có merge, so sánh cùng effective pool trước khi đối chiếu công thức và kết quả từng ID. So lỗi full regression theo ID/loại lỗi với baseline nghiệm thu (19 lỗi tồn tại, không có lỗi mới ở bản sau sửa), kiểm thêm frontend và các ca live Huế, gia đình, lưu trú nhiều ngày, trần thấp, thiếu giá và thiếu ứng viên khi đủ điều kiện môi trường. [Bằng chứng nghiệm thu C](../../agent_results/agent_c_fixed_acceptance_2026-12-16.md)

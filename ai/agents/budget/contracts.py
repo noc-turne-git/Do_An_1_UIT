@@ -183,6 +183,7 @@ class BudgetInput(Model):
     must_visit_place_ids: list[str] = Field(default_factory=list)
     price_selections: dict[str, PriceSelection] = Field(default_factory=dict)
     accommodation_nights: Count | None = None
+    must_visit_resolutions: dict[str, str | None] | None = None
 
     def context_for_prices(
         self, activity_windows: tuple[tuple[int, int], ...], *, party_size: int | None, nights: int,
@@ -201,6 +202,11 @@ class BudgetInput(Model):
         ids = {p.place_id for p in self.places}
         if len(ids) != len(self.places) or not self.price_selections.keys() <= ids:
             raise ValueError("Duplicate place or selection for an absent place")
+        if self.must_visit_resolutions is not None and (
+            not self.must_visit_resolutions.keys() <= set(self.request.destination.must_visit)
+            or set(self.must_visit_resolutions.values()) - {None} - ids
+        ):
+            raise ValueError("Must-visit resolutions must link a requested reference to an active place")
         days = self.time_constraints.days
         trip = self.request.trip
         if ((trip.start_date and trip.start_date != days[0].date)

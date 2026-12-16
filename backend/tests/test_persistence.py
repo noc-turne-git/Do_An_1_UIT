@@ -16,13 +16,15 @@ from ai.orchestration.mock_workflow import fixture
 
 def test_core_mapping():
     configure_mappers()
-    assert len(Base.metadata.tables) == 25
+    assert len(Base.metadata.tables) == 26
+    assert 'supplemental_operations' in Base.metadata.tables
     assert 'state' not in WorkflowRequestRecord.__table__.c
     assert 'revision' not in WorkflowRequestRecord.__table__.c
     for cls, key in [(TripRecord, 'trip_id'), (WorkflowRequestRecord, 'request_id'),
                      (WorkflowArtifactRecord, 'artifact_id')]:
         assert cls.__table__.c[key].type.as_uuid
     assert WorkflowRequestRecord.__table__.c.max_destination_rounds.server_default.arg.text == '2'
+    assert WorkflowRequestRecord.__table__.c.planning_question_round.server_default.arg.text == '0'
     assert ClarificationRoundRecord.__table__.c.kind.server_default.arg.text == "'trip_request'"
     assert any(set(constraint.columns.keys()) == {'request_id', 'kind', 'round'}
                for constraint in ClarificationRoundRecord.__table__.constraints
