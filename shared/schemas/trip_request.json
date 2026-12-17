@@ -763,6 +763,44 @@
         },
         "departure": {
           "$ref": "#/$defs/TripBoundary"
+        },
+        "lodging_required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Required"
+        },
+        "lodging_nights": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Nights"
+        },
+        "lodging_preferences": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Preferences"
         }
       },
       "required": [

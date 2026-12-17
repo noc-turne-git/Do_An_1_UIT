@@ -230,6 +230,39 @@
       "title": "CurrencyCostRange",
       "type": "object"
     },
+    "EstimatedRoutingProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "ESTIMATED",
+          "default": "ESTIMATED",
+          "title": "Status",
+          "type": "string"
+        },
+        "method": {
+          "const": "HAVERSINE",
+          "default": "HAVERSINE",
+          "title": "Method",
+          "type": "string"
+        },
+        "road_distance_factor": {
+          "minimum": 1,
+          "title": "Road Distance Factor",
+          "type": "number"
+        },
+        "speed_kmh": {
+          "exclusiveMinimum": 0,
+          "title": "Speed Kmh",
+          "type": "number"
+        }
+      },
+      "required": [
+        "road_distance_factor",
+        "speed_kmh"
+      ],
+      "title": "EstimatedRoutingProvenance",
+      "type": "object"
+    },
     "MealWindow": {
       "additionalProperties": false,
       "properties": {
@@ -332,7 +365,7 @@
     },
     "PlanningHotel": {
       "additionalProperties": false,
-      "description": "Standalone hotel data; not an Agent B/C output.",
+      "description": "One option in the solver, with a fixed nightly cost for the entire modeled party.",
       "properties": {
         "place_id": {
           "title": "Place Id",
@@ -679,6 +712,7 @@
             }
           ],
           "default": null,
+          "description": "Explicit start; null delegates to the planning endpoint policy.",
           "title": "Start Location Id"
         },
         "end_location_id": {
@@ -691,6 +725,7 @@
             }
           ],
           "default": null,
+          "description": "Explicit end; null delegates to the planning endpoint policy.",
           "title": "End Location Id"
         }
       },
@@ -712,6 +747,7 @@
       "additionalProperties": false,
       "properties": {
         "locations": {
+          "description": "Canonical locations and optional reserved open boundaries. Open boundary rows and columns use model zeros.",
           "items": {
             "type": "string"
           },
@@ -741,6 +777,17 @@
           },
           "title": "Values",
           "type": "array"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EstimatedRoutingProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

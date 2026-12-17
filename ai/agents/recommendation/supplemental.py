@@ -22,7 +22,7 @@ _ROLE_TAXONOMY = {
     "cafe": Taxonomy.cafe,
     "snack": Taxonomy.street_food,
     "activities": Taxonomy.culture_history,
-    **{tag.value: tag for tag in Taxonomy},
+    **{tag.value: tag for tag in Taxonomy if tag != Taxonomy.hotel},
 }
 
 
@@ -36,6 +36,8 @@ def supplemental_capabilities(agent):
     capabilities.add((SearchPurpose.RESOLVE_MUST_VISIT, "must_visit"))
     if agent.catalog is not None:
         capabilities.add((SearchPurpose.RECHECK_SAME_PLACE, "must_visit"))
+    if hasattr(agent.catalog, "fetch_hotel_offers"):
+        capabilities.update({(SearchPurpose.COVERAGE, "night"), (SearchPurpose.PRICED_ALTERNATIVE, "night")})
     return capabilities
 
 
@@ -71,7 +73,7 @@ async def _search(agent, request, *, provider=None, allowance=None):
     outcomes = []
     queries = 0
     capabilities = supplemental_capabilities(agent)
-    unverified_constraints = any(c.is_hard and c.type not in DETERMINISTIC_CONSTRAINTS
+    unverified_constraints = any(c.is_hard and c.type not in DETERMINISTIC_CONSTRAINTS | {"lodging_requirement"}
                                  for c in request.request.additional_constraints)
     for target in request.targets:
         if (target.purpose, target.role) not in capabilities or unverified_constraints:
@@ -102,7 +104,12 @@ async def _search(agent, request, *, provider=None, allowance=None):
         excluded = set(target.excluded_place_ids)
         keep, banned = place_filter(request.request, days, excluded)
         reference = target.same_place_id or target.must_visit_reference
-        if provider is not None:
+        if target.role == "night":
+            queries += 1
+            rows = await agent._hotel_rows(city, request.request, request.time_constraints.days, excluded)
+            rows = [row for row in rows if keep(row) and (
+                target.purpose == SearchPurpose.COVERAGE or row.price_record_present)]
+        elif provider is not None:
             viewport = agent.settings.places_destination_viewport
             area = ", ".join(dict.fromkeys(part for part in (city, target.area.region.province,
                                                              target.area.region.country) if part))
@@ -121,7 +128,9 @@ async def _search(agent, request, *, provider=None, allowance=None):
                 rows = [row for row in rows if row.place_id in matches]
         elif reference:
             queries += 1
-            rows = await agent.catalog.fetch_references(city, timezone, [reference])
+            hotel_scope = {"include_hotels": True} if hasattr(agent.catalog, "fetch_hotel_offers") and (
+                agent._needs_hotel(request.request, request.time_constraints.days)) else {}
+            rows = await agent.catalog.fetch_references(city, timezone, [reference], **hotel_scope)
             matches = match_place_references([reference], rows)[reference]
             rows = [row for row in rows if row.place_id in matches]
         else:
@@ -137,10 +146,21 @@ async def _search(agent, request, *, provider=None, allowance=None):
             else:
                 rows = await agent.catalog.fetch_candidates_by_taxonomy(city, timezone, taxonomy.value, **filters)
         rows = list({row.place_id: row for row in rows if keep(row) and row.google_place_id not in excluded}.values())
-        rows = rows[:remaining]
+        hotel_rows = {row.place_id: row for row in rows if row.primary_type == "hotel"}
+        hotel_matches = [Match(row, Taxonomy.hotel, index,
+                               target.must_visit_reference if reference and len(matches) == 1 else None)
+                         for index, row in enumerate(hotel_rows.values())]
+        hotels = agent._hotel_exports(hotel_matches, request.request) if hotel_matches else []
+        hotels = hotels[:min(remaining, target.requested_count)]
+        rows = [row for row in rows if row.place_id not in hotel_rows][:remaining - len(hotels)]
         cap = pool_cap((row.user_rating_count for row in rows), cap_floor=agent.settings.place_score_v_cap_floor,
                        percentile=agent.settings.place_score_percentile)
         ids, price_evidence = [], {}
+        for place in hotels:
+            candidates.setdefault(place.place_id, place)
+            ids.append(place.place_id)
+            price_evidence[place.place_id] = (
+                "CATALOG_RECORD_PRESENT" if hotel_rows[place.place_id].price_record_present else "NOT_OBSERVED")
         for index, row in enumerate(rows):
             taxonomy = (_ROLE_TAXONOMY.get(row.primary_type) if reference else _ROLE_TAXONOMY[target.role])
             if taxonomy is None and provider:

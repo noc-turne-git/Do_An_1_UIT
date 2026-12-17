@@ -60,6 +60,10 @@ class RequestRepository(OwnedRepository):
             raise ApplicationError("planning_input_inconsistent", "Trip and request differ")
         if row.status == 'failed' and state.status != 'failed':
             raise ApplicationError('planning_input_inconsistent', 'Failed workflow is terminal')
+        if state.status == 'failed' and row.status != 'failed':
+            # The former checkpoint describes a resumable state. The database
+            # allows the first terminal snapshot to be written after this update.
+            row.graph_snapshot = None
         if row.active_episode_id:
             from app.repositories.clarifications import ClarificationRepository
             repo = ClarificationRepository(self.session, self.user_id)

@@ -32,6 +32,90 @@
       "title": "DataQuality",
       "type": "object"
     },
+    "HotelStayEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "check_in": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Check In",
+          "type": "string"
+        },
+        "check_out": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Check Out",
+          "type": "string"
+        },
+        "check_in_policy": {
+          "title": "Check In Policy",
+          "type": "string"
+        },
+        "schedule_basis": {
+          "title": "Schedule Basis",
+          "type": "string"
+        },
+        "check_in_source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Source Url"
+        },
+        "breakfast_included": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Breakfast Included"
+        },
+        "breakfast_start": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Breakfast Start",
+          "type": "string"
+        },
+        "breakfast_end": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Breakfast End",
+          "type": "string"
+        },
+        "breakfast_duration_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Breakfast Duration Minutes",
+          "type": "integer"
+        },
+        "service_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Service Minutes",
+          "type": "integer"
+        },
+        "service_minutes_source": {
+          "title": "Service Minutes Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check_in",
+        "check_out",
+        "check_in_policy",
+        "schedule_basis",
+        "breakfast_start",
+        "breakfast_end",
+        "breakfast_duration_minutes",
+        "service_minutes",
+        "service_minutes_source"
+      ],
+      "title": "HotelStayEvidence",
+      "type": "object"
+    },
     "Location": {
       "additionalProperties": false,
       "properties": {
@@ -149,8 +233,15 @@
       "additionalProperties": false,
       "properties": {
         "reservation_required": {
-          "title": "Reservation Required",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reservation Required"
         },
         "accessibility_notes": {
           "items": {
@@ -677,6 +768,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/PlaceRecommendation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "hotel_stay": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HotelStayEvidence"
         },
         {
           "type": "null"

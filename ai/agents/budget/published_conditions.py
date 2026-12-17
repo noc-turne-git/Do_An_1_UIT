@@ -132,13 +132,17 @@ def citadel_child_fare(published, trip):
     return None
 
 
+def uses_reviewed_child_age_tariff(published, place_id):
+    return published.dataset_sha256 == REVIEWED_DATASET and place_id == "curated-ha_long-616120fea2a1"
+
+
 def tariff_counts(published, place_id, selection):
     """Return applicable tariff index/count pairs for the reviewed published rules."""
     trip = selection.trip
     if published.dataset_sha256 != REVIEWED_DATASET or not trip or not trip.party_size:
         return None
     rates = published.resolution.conditional_rates
-    if place_id == "curated-ha_long-616120fea2a1":
+    if uses_reviewed_child_age_tariff(published, place_id):
         if len(trip.children_ages) != trip.children or not all(7 <= age <= 16 for age in trip.children_ages):
             return None
         return match_tariff_audiences(rates, {"Vé người lớn": trip.adults,

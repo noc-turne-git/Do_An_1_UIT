@@ -1,5 +1,6 @@
 from datetime import date
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 
@@ -7,9 +8,12 @@ from ai.agents.budget.contracts import PriceSelection, PriceTripContext, Publish
 from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.prices import resolve_published_price
 from ai.agents.budget.published_conditions import REVIEWED_DATASET
+from ai.orchestration.budget_interactions import apply_budget_answer, budget_questions
 from ai.orchestration.graph_workflow import LangGraphOrchestrator
+from ai.orchestration.interaction_contracts import ConfirmedBudgetFacts, InteractionAnswer
+from test_budget_acceptance import input_for, place, price_row, run
 from test_budget_agent import make_input
-from test_budget_prices import published_payload
+from test_budget_prices import published_payload, snapshot
 
 
 def reviewed(**rate):
@@ -57,7 +61,7 @@ def test_seafood_cost_requires_catalog_party_size():
     assert resolve(payload, role="meal", unit=Unit.MEAL, context=trip(adults=3, party_size=3)).price_min == 40000
 
 
-def test_tariff_uses_child_age_and_preserves_sources():
+def ha_long_tariff():
     payload = reviewed(unit=Unit.VISIT, service_scope="admission", requires_conditions=True, confidence="MEDIUM")
     payload["resolution"].update(route="MATCH_SOURCE_TARIFF", conditional_rates=[
         {"min_vnd": value, "max_vnd": value, "price_status": "ESTIMATED", "currency": "VND",
@@ -65,6 +69,11 @@ def test_tariff_uses_child_age_and_preserves_sources():
         for value, condition in [(10000, "Vé trẻ 7–16 tuổi hoặc học sinh phổ thông theo biểu phí"),
                                  (20000, "Vé sinh viên"), (40000, "Vé người lớn")]
     ])
+    return payload
+
+
+def test_tariff_uses_child_age_and_preserves_sources():
+    payload = ha_long_tariff()
     args = {"place": "curated-ha_long-616120fea2a1"}
     family = trip(children=1, children_ages=(10,), party_size=3)
     price = resolve(payload, context=family, **args)
@@ -72,6 +81,32 @@ def test_tariff_uses_child_age_and_preserves_sources():
     assert price.conditions == ["Vé người lớn", "Vé trẻ 7–16 tuổi hoặc học sinh phổ thông theo biểu phí"]
     assert resolve(payload, context=trip(children=1, party_size=3), **args).price_min is None
     assert resolve(payload, context=trip(children=1, children_ages=(5,), party_size=3), **args).price_min is None
+
+
+def test_reviewed_tariff_question_requests_ages_and_preserves_price_evidence(snapshot):
+    museum = place("curated-ha_long-616120fea2a1", must=True)
+    data = input_for(museum, adults=2, amount=500_000)
+    data.request.travelers.children = 1
+    row = price_row(museum)
+    row.price["agent_c_budget"] = ha_long_tariff()
+    before, _ = run(snapshot, data, [row])
+    assert before.places[0].price_min is None
+    question, = [draft.question for draft in budget_questions(uuid4(), 0, before, data)
+                 if draft.question.issue == "PRICE_FACTS"]
+    assert question.fields == ["travelers.children_ages"]
+    assert not any(option.action.kind == "confirm_price_facts" for option in question.options)
+    answer = InteractionAnswer(question_id=question.question_id, expected_input_revision=0, action={
+        "kind": "confirm_request_patch",
+        "changes": [{"field": "travelers.children_ages", "previous": data.request.travelers.children_ages, "value": [10]}],
+    })
+    request, facts = apply_budget_answer(answer, question, data, before, ConfirmedBudgetFacts(), uuid4())
+    assert not facts.price_selections
+    assert request.meta.field_sources["travelers.children_ages"] == "user"
+    after, handoff = run(snapshot, data.model_copy(update={"request": request}), [row])
+    fare, = after.places
+    assert (fare.price_min, fare.booking_total_vnd, fare.confidence) == (30_000, 90_000, .7)
+    assert fare.source_urls == ["https://example.com/tariff"]
+    assert handoff.budget_evaluation.places[0] == fare
 
 
 def test_single_day_shared_admission_deduplicates_only_reviewed_product():

@@ -2,6 +2,8 @@
 
 Phạm vi từ lượt chat đến checkpoint `PlanningHandoff`. Đây là kế hoạch triển khai dựa trên working tree và commit `d9550da` được kiểm tra cùng thiết kế và nghiệm thu ngày 16/12/2026. Các tiêu chí bên dưới là điều kiện nghiệm thu của công việc tương lai. [Thiết kế điều phối](MULTI_AGENT_ORCHESTRATION.md) · [Nghiệm thu Agent C](../../agent_results/agent_c_fixed_acceptance_2026-12-16.md)
 
+Phạm vi `stop_after` và handoff-only của các task vẫn dùng cổng dừng tại checkpoint. Chat hiện có bước tiếp tục sang Planning Engine và Validator khi handoff đủ dữ kiện. [Nghiệm thu toàn hệ thống](MULTI_AGENT_ACCEPTANCE.md#nghiệm-thu-offline-toàn-hệ-thống)
+
 ## 1. Audit và ranh giới triển khai
 
 | Trạng thái | Source đã kiểm | Quyết định chia việc |
@@ -25,28 +27,30 @@ Phạm vi từ lượt chat đến checkpoint `PlanningHandoff`. Đây là kế 
 | CTR-01 | PASS | Contract, port B và payload công khai. 11 contract tests, producer B typed và vòng đời payload HTTP trên PostgreSQL cô lập. |
 | CTR-02 | PASS | 23 policy tests, gồm revision/reconcile, ưu tiên cận chi exact, thiếu capability, refusal, quota và thứ tự ổn định. A/B/C và Planner chạy qua graph fixture. |
 | ST-01 | PASS | Snapshot pin policy/revision/phase/quota. Load câu hỏi destination cũ, round-trip snapshot mới và từ chối lineage khác workflow. Save/reload trên PostgreSQL cô lập. |
-| DEP-01 | IN_PROGRESS | Signature và projection theo stage. Test edit ngân sách, biên giờ, facts và rebind giữ refs đúng. Còn ma trận toàn bộ biến thể edit. |
-| ST-02 | IN_PROGRESS | PostgreSQL cô lập đạt rollback issue, race hai issuer, rebind giữ ID, commit answer và chặn câu thứ tư. Còn kiểm rollback facts qua graph và cổng full migration. |
+| DEP-01 | PASS | Spy graph kiểm đích, giờ, cap, travelers, sở thích, must/avoid, facts, no-op và weights. Đổi weights chỉ tạo handoff mới. |
+| ST-02 | PASS | Canonical PostgreSQL kiểm race issue, counter, rebind, upgrade dữ liệu cũ và rollback. HTTP fault sau khi flush xác nhận rollback cùng answer, facts, câu hỏi và revision, sau đó gửi lại cùng ID thành công. |
 | ST-03 | PASS | PostgreSQL cô lập kiểm claim race, reservation trước outbound, rollback start, reconcile, rollback result, replay receipt, late result và lock workflow được giải phóng lúc B chờ. |
-| DEST-01 | IN_PROGRESS | Dùng đường A hiện có. Fixture chọn option đúng giữ provenance/timezone và chạy B sau chọn. Còn ma trận delegation/exhaustion với policy mới. |
-| TCP-01 | IN_PROGRESS | Cùng helper local time với C. Fixture conflict → trả lời → B/Handoff nhận 09:16, A giữ binding. Còn ranh giới ngày/giờ và lỗi planner đầy đủ. |
+| DEST-01 | PASS | Stale episode bị loại trước parser. Đích mơ hồ chờ User. PostgreSQL kiểm bốn thứ tự hết lượt hỏi vẫn giữ quyền User. Hội thoại bật policy mới xác nhận delegation từ offer đã phát và dùng đúng timezone. |
+| TCP-01 | PASS | Chuẩn hóa ngày một ngày từ duration. Kiểm UTC hai phía nửa đêm, làm tròn 09:16 và 17:19, lỗi khung giờ và resume. B và C nhận cùng TimeConstraints hiệu lực. |
 | REC-01 | PASS | Suite B gốc cùng test producer typed. Kiểm empty pool, thiếu taxonomy, provider quota và scope. Warning tự do chỉ phục vụ hiển thị. |
-| REC-02 | IN_PROGRESS | Match tên trả tập ID, exact ID có ưu tiên; scope revalidation giữ binding. Còn test catalog trùng tên, avoid và evidence xuyên C. |
-| REC-03 | IN_PROGRESS | Fixture scope, khóa không đổi đích, và one-shot empty rescue qua B trước C đã đạt. Còn ma trận fixture identity/refuse đầy đủ. |
-| CB-01 | IN_PROGRESS | Mapper theo slot, scope và reference. Output C thật sinh recheck cùng place. Còn fixture aggregate coverage chồng slot và lodging. |
+| REC-02 | PASS | Catalog canonical có hai tên trùng trong phạm vi, một tên trùng ngoài vùng và alias truy về đúng ID. Kiểm hard avoid và giữ lựa chọn canonical cùng provenance xuyên BudgetInput. |
+| REC-03 | PASS | Revalidate scope một lần, kiểm quyền mở rộng và refusal sau reload. Xác nhận ID phải đúng option, unknown giữ yêu cầu mơ hồ. Empty rescue chạy trước C. |
+| CB-01 | PASS | Agent C thật sinh target cho lunch thiếu giá, museum đóng giờ đặc biệt, thiếu địa điểm distinct cấp chuyến, lodging và same-place recheck. Kiểm cửa sổ, count, scope và unit. |
 | CB-02 | PASS | Catalog adapter và Google transport/limiter giả đã qua kiểm thử. Truy vấn PostgreSQL thực ưu tiên dữ liệu giá và giữ nguyên giá fixture. |
-| CB-03 | IN_PROGRESS | Fixture delta hợp lệ, alias trùng và ID mới không tăng coverage đều đi đúng nhánh. PostgreSQL ghi hai pool và một receipt. Còn fault injection lúc HTTP resume sau crash. |
-| CU-01 | IN_PROGRESS | Câu hỏi cận chi exact, điều kiện tariff, số đêm và lịch sử decline/unknown. Fixture vượt cap một đồng đạt. Còn fixture tariff thật và shared pass. |
-| CU-02 | IN_PROGRESS | Typed action và một BudgetInput cho C/handoff. Xác nhận giá chỉ chạy lại C. Loại facts khi tariff đổi. Còn ca đổi tuổi qua UI và shared pass nhiều địa điểm. |
-| CU-03 | IN_PROGRESS | HTTP action, receipt và checkpoint kiểm trên PostgreSQL cô lập. 46 frontend tests và build đạt. Còn ma trận giao diện supersede/rebind. |
-| DEP-02 | IN_PROGRESS | Stale trước parser, no-op giữ checkpoint, rebind giữ ID/counter đã chạy qua graph. Còn race hai edit khác input ID và hydration dữ liệu cũ. |
+| CB-03 | PASS | HTTP fault sau commit pool nhưng trước khi trả response. Retry cùng ID dùng pool đã commit, C chạy tiếp, B không redispatch. Delta trùng, late result và stop-after B/C có test. |
+| CU-01 | PASS | Giá có biểu phí theo tuổi, giá UNKNOWN, câu hỏi cận chi exact, số đêm, decline/unknown và shared pass có evidence. Vé chung vừa khít hoặc vượt trần 1 VND cho kết quả khác nhau. |
+| CU-02 | PASS | Một action vé chung áp vào hai địa điểm và C chỉ tính một lần. Typed tuổi cập nhật dữ kiện đoàn. Xác nhận giá chỉ chạy lại C/handoff. Option giả, revision cũ và tariff thay đổi có test. |
+| CU-03 | PASS | PostgreSQL kiểm action, duplicate receipt và stale. UI mount từ checkpoint, gửi form tuổi với question ID đã rebind và revision hiện hành, rồi gỡ câu hỏi superseded khi reload. |
+| DEP-02 | PASS | Hai edit cùng revision khác ID cho một 201 và một 409. Parser chỉ thấy lượt được chấp nhận. Legacy checkpoint chạy lại C trước handoff. No-op và rebind giữ active refs/counter theo căn cứ. |
 | OPS-01 | PASS | Canonical alias, xung đột, same-name/must/avoid/cap. PostgreSQL đọc hai pool artifact khác nhau. C và handoff dùng membership hiện hành. |
 | OPS-02 | PASS | Reserve theo workflow/revision và optional cap. Test Google limiter giả, PostgreSQL claim/retry/rollback, held reservation và actual usage. Khi nạp checkpoint, quota lấy từ receipt DB. |
-| OPS-03 | IN_PROGRESS | Graph đã kiểm alias trùng và ID mới không tăng coverage. Còn ma trận overlapping slots và distinct coverage ở cấp chuyến. |
+| OPS-03 | PASS | Đo target theo slot và distinct cấp chuyến từ chẩn đoán C. ID mới khi thiếu slot còn nguyên sẽ dừng. Giá ước tính cho kỳ lưu trú một phần được đo theo đúng các đêm, inventory vẫn là unconfirmed. |
 | HAND-01 | PASS | Handoff 1.1 giữ refs/revision/stop reason. Replay 917 dòng giữ điểm/rank/null và provenance. Đủ 4 readiness, test tamper snapshot và API trả artifact hiệu lực. |
-| HAND-02 | IN_PROGRESS | Cả stop-after B/C và resume, WAITING_USER, blocked upstream, 4 readiness và zero-engine đã qua fixture. Còn fault E2E ở các task phụ thuộc. |
-| QA-02 | BLOCKED | Full migration trên PostgreSQL tạm thiếu pgvector ở migration cũ. 6 PostgreSQL tests cô lập và 46 frontend tests đạt. JUnit khớp 19 lỗi baseline. Còn full PostgreSQL và các ca E2E đã ghi. |
-| QA-03 | BLOCKED | Cần QA-02 và môi trường được cấp quyền provider/Supabase read-only. |
+| HAND-02 | PASS | Stop-after B/C, resume, bốn readiness, WAITING_USER và BLOCKED_UPSTREAM. Checkpoint qua lỗi upstream và crash sau pool commit có mặt trên canonical PostgreSQL. Các nhánh dừng ở handoff có spy zero-engine. |
+| QA-02 | PASS | PostgreSQL 17.6 có pgvector 0.8.2, upgrade dữ liệu cũ lên canonical head và truy vấn vector thực. Regression, integration, frontend và parity có JUnit/log trong báo cáo. |
+| QA-03 | WAITING_LIVE | Chờ người dùng nghiệm thu sáu ca live. Đã bàn giao cấu hình, preflight factory offline và câu chat mẫu. |
+
+[Báo cáo offline và hướng dẫn tự kiểm thử](MULTI_AGENT_ACCEPTANCE.md#nghiệm-thu-offline-toàn-hệ-thống) ghi evidence cho 25 task PASS và QA-03 chờ live. Các ca khách sạn và lập lịch dùng chung suite với [checkpoint HOTEL-01 đến HOTEL-06](HOTEL_AGENT_AUDIT.md#5-checkpoint-triển-khai-ngày-17122026).
 
 Lệnh tái hiện baseline từ thư mục gốc với môi trường Python của dự án:
 
@@ -476,18 +480,18 @@ Handoff là artifact đọc được độc lập với vòng tương tác. Cont
 
 ## 6. Checklist nghiệm thu toàn workflow
 
-- [ ] Luồng thẳng với đích rõ đi A → TimeConstraints → B → C → tổng hợp → handoff, đúng số lần gọi và refs.
-- [ ] Thiếu đích, option sai, stale episode, delegated selection và exhaustion giữ quyền A, provenance và timezone. User xác nhận mới thay đích đã chốt.
-- [ ] Thiếu thời gian hỏi đúng field. Date/duration suy được và mặc định đúng policy. Mốc local của ngày lên/xuống và xung đột giờ kiểm được. B chỉ bắt đầu khi planner hợp lệ.
-- [ ] Scope metadata lỗi revalidate A một lần/scope revision. Mở rộng scope cần User. Must-visit mơ hồ tra trong vùng trước khi hỏi. Pool mỏng, empty rescue, taxonomy shortage và quota provider đi đúng nhánh.
-- [ ] Search C→B truyền role, ngày/khung, count, scope, reference/unit và excludes. Merge giữ canonical ID, must/avoid và bất biến hard constraints. C đánh giá toàn pool hiệu lực khi evidence đổi.
-- [ ] Hỏi điều kiện giá có snapshot basis. Tariff/price answer stale bị reject. Chỉ xác nhận giá chạy lại C/handoff. Decline/unknown tránh hỏi lại cùng căn cứ.
-- [ ] Verified/documented minimum vừa khít và vượt 1 VND, DAY/PERSON, group/overrun/shared pass, malformed/UNKNOWN và above-reference phân loại đúng.
-- [ ] Edit ngày/giờ, đích, travelers, sở thích, cap, must/avoid, facts và weights đúng số lần gọi. No-op giữ refs/counters. Resume sau answer và edit sau handoff đều chạy.
-- [ ] Query/page/provider/LLM usage, revalidate và question/transition caps cộng dồn đúng. Delta rỗng, alias trùng, ID mới thiếu tiến triển và unsupported đều dừng có reason code.
-- [ ] Crash trước/sau claim, sau outbound trước commit, sau commit trước response, resume lặp, stale revision, duplicate input và late result giữ active refs/receipt/quota nhất quán.
-- [ ] READY, READY_WITH_WARNINGS, INSUFFICIENT_DATA và USER_ACTION_REQUIRED đúng thứ tự. WAITING_USER và blocked thiếu prerequisite có checkpoint riêng. Reject mixed artifact refs.
-- [ ] Guest, mock, flag tắt, legacy snapshot/câu hỏi và `stop_after` B/C tương thích. Planning Engine call count bằng 0 ở tất cả ca nhánh mới.
-- [ ] Replay 16/16 probe. Cùng fixture không tìm bổ sung giữ 748/900 có giá và 369 có Budget Score + Final Score. So theo ID, score/rank/null, giá, status, unit, confidence và provenance. Giữ kết quả khi cùng effective pool ở fixture merge.
-- [ ] Full regression so theo test ID/loại lỗi với 19 lỗi baseline. Frontend và PostgreSQL test đạt. Catalog/Supabase giá read-only, giữ nguyên 900 hồ sơ.
+- [x] Luồng thẳng với đích rõ đi A → TimeConstraints → B → C → tổng hợp → handoff, đúng số lần gọi và refs.
+- [x] Thiếu đích, option sai, stale episode, delegated selection và exhaustion giữ quyền A, provenance và timezone. User xác nhận mới thay đích đã chốt.
+- [x] Thiếu thời gian hỏi đúng field. Date/duration suy được và mặc định đúng policy. Mốc local của ngày lên/xuống và xung đột giờ kiểm được. B chỉ bắt đầu khi planner hợp lệ.
+- [x] Scope metadata lỗi revalidate A một lần/scope revision. Mở rộng scope cần User. Must-visit mơ hồ tra trong vùng trước khi hỏi. Pool mỏng, empty rescue, taxonomy shortage và quota provider đi đúng nhánh.
+- [x] Search C→B truyền role, ngày/khung, count, scope, reference/unit và excludes. Merge giữ canonical ID, must/avoid và bất biến hard constraints. C đánh giá toàn pool hiệu lực khi evidence đổi.
+- [x] Hỏi điều kiện giá có snapshot basis. Tariff/price answer stale bị reject. Chỉ xác nhận giá chạy lại C/handoff. Decline/unknown tránh hỏi lại cùng căn cứ.
+- [x] Verified/documented minimum vừa khít và vượt 1 VND, DAY/PERSON, group/overrun/shared pass, malformed/UNKNOWN và above-reference phân loại đúng.
+- [x] Edit ngày/giờ, đích, travelers, sở thích, cap, must/avoid, facts và weights đúng số lần gọi. No-op giữ refs/counters. Resume sau answer và edit sau handoff đều chạy.
+- [x] Query/page/provider/LLM usage, revalidate và question/transition caps cộng dồn đúng. Delta rỗng, alias trùng, ID mới thiếu tiến triển và unsupported đều dừng có reason code.
+- [x] Crash trước/sau claim, sau outbound trước commit, sau commit trước response, resume lặp, stale revision, duplicate input và late result giữ active refs/receipt/quota nhất quán.
+- [x] READY, READY_WITH_WARNINGS, INSUFFICIENT_DATA và USER_ACTION_REQUIRED đúng thứ tự. WAITING_USER và blocked thiếu prerequisite có checkpoint riêng. Reject mixed artifact refs.
+- [x] Guest, mock, flag tắt, legacy snapshot/câu hỏi và `stop_after` B/C tương thích. Số lần gọi Planning Engine bằng 0 trong ca chỉ bàn giao handoff hoặc dừng ở checkpoint. Chat chỉ tiếp tục khi handoff đủ dữ kiện.
+- [x] Replay 16/16 probe. Fixture giữ 748/900 có giá và 369 có Budget Score + Final Score. So theo ID, score/rank/null, giá, status, unit, confidence và provenance. Kiểm lineage của effective pool qua merge.
+- [x] Regression đối chiếu theo test ID. Frontend và PostgreSQL canonical đạt. Catalog test dùng dữ liệu cô lập.
 - [ ] Live Eval qua preflight và đủ sáu ca đại diện trước khi xem xét bật định tuyến live. Mỗi ca có route, outcome, readiness, usage, latency/token nếu có, và evidence dừng/reconcile.

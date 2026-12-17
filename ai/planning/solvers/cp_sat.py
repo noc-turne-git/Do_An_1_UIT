@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 from ortools.sat.python import cp_model
 
 from shared.contracts import PlanningInput, clock_minutes
-from ai.planning.constraints import (VIRTUAL_IDS, budget_limit, cost_group, cost_in_scope,
+from shared.planning_endpoints import day_endpoints
+from ai.planning.constraints import (budget_limit, cost_group, cost_in_scope,
                                      is_restaurant, opening_windows)
 from ai.planning.objectives import add_objective
 from ai.planning.utils.travel_matrix import edge_cost
@@ -180,8 +181,8 @@ def build_model(planning_input):
         arcs, circuit, data, gaps = {}, [(1, 0, m.new_constant(1))], {}, []
         end_time = m.new_int_var(earliest, latest, f"return_time[{day.day}]")
         b.end_times.append(end_time)
-        start_is_hotel = bool(b.hotel_vars) and 2 <= day.day <= p.hotel_nights+1
-        end_is_hotel = bool(b.hotel_vars) and day.day <= p.hotel_nights
+        start_id, end_id = day_endpoints(day, p.hotel_nights)
+        start_is_hotel, end_is_hotel = start_id is None, end_id is None
 
         def values(origin, destination):
             return (p.travel_time_matrix.values[ids[origin]][ids[destination]],
@@ -220,8 +221,8 @@ def build_model(planning_input):
                 arc = m.new_bool_var(f"next[{src},{dst},{day.day}]")
                 arcs[i, j] = arc
                 circuit.append((i, j, arc))
-                from_id = day.start_location_id if i == 0 else numbered[i].place_id
-                to_id = day.end_location_id if j == 1 else numbered[j].place_id
+                from_id = start_id if i == 0 else numbered[i].place_id
+                to_id = end_id if j == 1 else numbered[j].place_id
                 dynamic = (i == 0 and start_is_hotel) or (j == 1 and end_is_hotel)
                 if dynamic:
                     tterms, dterms, cterms = [], [], []

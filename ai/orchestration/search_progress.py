@@ -20,6 +20,16 @@ def target_metrics(target, evaluation, times=None):
     if target.purpose == SearchPurpose.RESOLVE_MUST_VISIT:
         return TargetMetrics(identity_resolved=bool(
             evaluation.must_visit_resolutions.get(target.must_visit_reference)))
+    if (times is not None and target.purpose == SearchPurpose.COVERAGE and target.required
+            and target.role == "activities" and target.date is None
+            and (minimum := sum(day.target_activity_count.min.value for day in times.days
+                                if day.target_activity_count.min.is_hard))):
+        # Agent C matches distinct places across all days. Extra IDs can leave
+        # that matching unchanged, even when their opening hours overlap a slot.
+        missing = max((item.missing_slots or 0 for item in evaluation.diagnostics
+                       if item.code == "INSUFFICIENT_CANDIDATE_COVERAGE" and item.required
+                       and item.role == "activities" and item.date is None), default=0)
+        return TargetMetrics(eligible=max(0, minimum - missing))
     eligible, priced, within = set(), set(), set()
     windows = []
     if target.date is not None and target.window_minutes is not None:
@@ -39,12 +49,25 @@ def target_metrics(target, evaluation, times=None):
             rating.role == target.role for rating in place.ratings
         ):
             continue
+        if target.role == "night":
+            stay = evaluation.trip_budget.accommodation_nights
+            if not times or not 0 < stay < len(times.days):
+                continue
+            dates = [day.date for day in times.days[:stay]]
+            if (target.date is not None and target.date not in dates or
+                    any(availability(place.candidate, date, None, 0) == "UNAVAILABLE" for date in dates)):
+                continue
+            # An indicative price can improve the cost basis, while reception hours
+            # and a new ID alone cannot establish inventory coverage.
+            if place.booking_total_vnd is None or place.booking_max_total_vnd is None:
+                continue
         if windows and target.role != "night":
             duration = place.candidate.visit_duration.min_minutes
             if not any(availability(place.candidate, day, window, duration) != "UNAVAILABLE"
                        for day, window in windows):
                 continue
-        eligible.add(place.place_id)
+        if target.role != "night":
+            eligible.add(place.place_id)
         if place.price_status == PriceStatus.UNKNOWN or place.price_min is None or place.price_max is None:
             continue
         unit = place.comparison_unit or place.price_unit

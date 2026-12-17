@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import UUID
 import httpx
+import pytest
 
 from ai.agents.budget.contracts import Group, Unit
 from ai.agents.destination.catalog import area_key
@@ -19,7 +20,7 @@ from ai.orchestration.interaction_contracts import (
     ConfirmedBudgetFacts, InteractionAnswer, SearchArea, SearchPurpose, SearchUsage,
     SupplementalSearchRequest, TargetOutcome,
 )
-from ai.orchestration.search_progress import TargetMetrics, assess_progress
+from ai.orchestration.search_progress import TargetMetrics, assess_progress, target_metrics
 from ai.orchestration.search_quota import SearchLimits, reserve_search
 from ai.orchestration.search_targets import build_search_targets
 from ai.planning.place_references import match_place_references
@@ -27,6 +28,7 @@ from test_budget_acceptance import input_for, place, price_row, run, snapshot
 from test_interaction_contracts import batch_payload
 from shared.contracts import RecommendationReport
 from test_planning_handoff import candidate
+from shared.contracts import MealWindow, SpecialHours
 
 
 ID = UUID(int=1)
@@ -186,3 +188,56 @@ def test_real_c_output_maps_conditional_price_fact_and_target(snapshot):
                       timezone="Asia/Ho_Chi_Minh")
     targets = build_search_targets(evaluation, data, area, 0, {(SearchPurpose.RECHECK_SAME_PLACE, "must_visit")})
     assert any(item.target.group == Group.FOOD and item.target.same_place_id == "must-meal" for item in targets)
+
+
+@pytest.mark.parametrize("amount", [100_000, 99_999])
+def test_verified_shared_pass_updates_both_places_and_counts_once(snapshot, amount):
+    first, second = place("museum-a", must=True), place("museum-b", must=True)
+    data = input_for(first, second, amount=amount, adults=1)
+    rows = [price_row(item, low=100_000, shared_cost_key="museum-pass") for item in (first, second)]
+    before, _ = run(snapshot, data, rows)
+    issued = next(draft.question for draft in budget_questions(ID, 0, before, data)
+                  if any(option.option_id == "confirm_shared_pass" for option in draft.question.options))
+    option = next(option for option in issued.options if option.option_id == "confirm_shared_pass")
+    answer = InteractionAnswer(question_id=issued.question_id, expected_input_revision=0,
+                               action=option.action, option_id=option.option_id)
+    request, facts = apply_budget_answer(answer, issued, data, before, ConfirmedBudgetFacts(), ID)
+    effective = effective_budget_facts(facts, request, data.time_constraints, data.destination, data.places)
+    after, handoff = run(snapshot, type(data).model_validate(data.model_dump() | effective), rows)
+    assert set(effective["price_selections"]) == {"museum-a", "museum-b"}
+    assert [item.shared_cost_key for item in after.places] == ["museum-pass", "museum-pass"]
+    assert after.required_cost.confirmed_min_vnd == 100_000
+    assert ("must_visit_minimum_above_allowed_budget" in handoff.conflicts) is (amount == 99_999)
+
+
+def test_targets_distinguish_unknown_lunch_and_distinct_trip_coverage(snapshot):
+    museum = place("museum")
+    meal = place("meal", "restaurant")
+    data = input_for(museum, meal, includes=("tickets", "food"))
+    for day in data.time_constraints.days[:2]:
+        day.target_activity_count.min.value = 1
+        day.target_activity_count.min.is_hard = True
+    first, second, *_ = data.time_constraints.days
+    first.meal_windows = [MealWindow(type="lunch", start="11:30", end="12:30",
+                                    duration_minutes=30, required=True)]
+    museum.opening_hours.special_hours = [SpecialHours(date=second.date, open=None, close=None, is_closed=True)]
+    before, _ = run(snapshot, data, [price_row(museum)])
+    area = SearchArea(destination_artifact_id=ID, area_id="fixture", region=data.destination.selected_region,
+                      timezone="Asia/Ho_Chi_Minh")
+    capabilities = {(SearchPurpose.COVERAGE, "activities"), (SearchPurpose.PRICED_ALTERNATIVE, "lunch")}
+    targets = [item.target for item in build_search_targets(before, data, area, 0, capabilities) if item.supported]
+    lunch = next(target for target in targets if target.role == "lunch" and target.required)
+    second_day = next(target for target in targets if target.date == second.date and target.role == "activities")
+    whole_trip = next(target for target in targets if target.date is None and target.role == "activities")
+    assert (lunch.date, lunch.window_minutes, lunch.requested_count) == (first.date, (690, 750), 1)
+    assert second_day.requested_count == whole_trip.requested_count == 1
+    assert target_metrics(second_day, before, data.time_constraints).eligible == 0
+    assert target_metrics(whole_trip, before, data.time_constraints).eligible == 1
+    assert target_metrics(whole_trip, before.model_copy(update={
+        "places": [*before.places, before.places[0].model_copy(update={"place_id": "no-new-slot"})],
+    }), data.time_constraints).eligible == 1
+    replacement = place("another-museum")
+    data.places.append(replacement)
+    after, _ = run(snapshot, data, [price_row(museum), price_row(replacement)])
+    assert target_metrics(second_day, after, data.time_constraints).eligible == 1
+    assert target_metrics(whole_trip, after, data.time_constraints).eligible == 2

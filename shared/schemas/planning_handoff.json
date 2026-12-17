@@ -818,6 +818,29 @@
       "title": "Constraint[str]",
       "type": "object"
     },
+    "CostRange": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Min",
+          "type": "integer"
+        },
+        "max": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Max",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "CostRange",
+      "type": "object"
+    },
     "DailyPreference": {
       "additionalProperties": false,
       "properties": {
@@ -1397,6 +1420,41 @@
       "title": "DestinationResult",
       "type": "object"
     },
+    "EndpointLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Longitude",
+          "type": "number"
+        },
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Address"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "title": "EndpointLocation",
+      "type": "object"
+    },
     "EvaluatedPlace": {
       "additionalProperties": false,
       "properties": {
@@ -1777,6 +1835,90 @@
       "title": "HandoffLineage",
       "type": "object"
     },
+    "HotelStayEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "check_in": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Check In",
+          "type": "string"
+        },
+        "check_out": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Check Out",
+          "type": "string"
+        },
+        "check_in_policy": {
+          "title": "Check In Policy",
+          "type": "string"
+        },
+        "schedule_basis": {
+          "title": "Schedule Basis",
+          "type": "string"
+        },
+        "check_in_source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Source Url"
+        },
+        "breakfast_included": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Breakfast Included"
+        },
+        "breakfast_start": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Breakfast Start",
+          "type": "string"
+        },
+        "breakfast_end": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Breakfast End",
+          "type": "string"
+        },
+        "breakfast_duration_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Breakfast Duration Minutes",
+          "type": "integer"
+        },
+        "service_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Service Minutes",
+          "type": "integer"
+        },
+        "service_minutes_source": {
+          "title": "Service Minutes Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check_in",
+        "check_out",
+        "check_in_policy",
+        "schedule_basis",
+        "breakfast_start",
+        "breakfast_end",
+        "breakfast_duration_minutes",
+        "service_minutes",
+        "service_minutes_source"
+      ],
+      "title": "HotelStayEvidence",
+      "type": "object"
+    },
     "InformationRequest": {
       "additionalProperties": false,
       "properties": {
@@ -1933,6 +2075,95 @@
         "address"
       ],
       "title": "Location",
+      "type": "object"
+    },
+    "LodgingHandoff": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "nights": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Nights",
+          "type": "integer"
+        },
+        "check_in_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Check In Date"
+        },
+        "check_out_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Check Out Date"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/LodgingOption"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "inventory_status": {
+          "const": "UNCONFIRMED",
+          "default": "UNCONFIRMED",
+          "title": "Inventory Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nights",
+        "check_in_date",
+        "check_out_date",
+        "options"
+      ],
+      "title": "LodgingHandoff",
+      "type": "object"
+    },
+    "LodgingOption": {
+      "additionalProperties": false,
+      "properties": {
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "room_occupancies": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Room Occupancies",
+          "type": "array"
+        },
+        "group_per_night_vnd": {
+          "$ref": "#/$defs/CostRange"
+        }
+      },
+      "required": [
+        "place_id",
+        "room_occupancies",
+        "group_per_night_vnd"
+      ],
+      "title": "LodgingOption",
       "type": "object"
     },
     "MealWindow": {
@@ -2187,6 +2418,17 @@
             }
           ],
           "default": null
+        },
+        "hotel_stay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotelStayEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2216,8 +2458,15 @@
       "additionalProperties": false,
       "properties": {
         "reservation_required": {
-          "title": "Reservation Required",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reservation Required"
         },
         "accessibility_notes": {
           "items": {
@@ -2670,6 +2919,19 @@
         },
         "resolution": {
           "$ref": "#/$defs/PublishedResolution"
+        },
+        "hotel_reference_occupancy": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hotel Reference Occupancy"
         }
       },
       "required": [
@@ -3708,6 +3970,7 @@
             }
           ],
           "default": null,
+          "description": "Explicit start; null delegates to the planning endpoint policy.",
           "title": "Start Location Id"
         },
         "end_location_id": {
@@ -3720,6 +3983,7 @@
             }
           ],
           "default": null,
+          "description": "Explicit end; null delegates to the planning endpoint policy.",
           "title": "End Location Id"
         }
       },
@@ -3839,6 +4103,44 @@
         },
         "departure": {
           "$ref": "#/$defs/TripBoundary"
+        },
+        "lodging_required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Required"
+        },
+        "lodging_nights": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Nights"
+        },
+        "lodging_preferences": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Preferences"
         }
       },
       "required": [
@@ -4424,6 +4726,29 @@
         }
       ],
       "default": null
+    },
+    "lodging": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LodgingHandoff"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "endpoint_locations": {
+      "patternProperties": {
+        "\\S": {
+          "$ref": "#/$defs/EndpointLocation"
+        }
+      },
+      "propertyNames": {
+        "minLength": 1
+      },
+      "title": "Endpoint Locations",
+      "type": "object"
     }
   },
   "required": [

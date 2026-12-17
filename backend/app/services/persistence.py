@@ -313,7 +313,8 @@ class WorkflowPersistence(OwnedRepository):
         episode = repo.contract(repo.episode(request.request_id))
         if run.state.destination_episode != episode or run.state.clarification_round != request.clarification_round:
             conflict('Snapshot differs from persisted canonical budget/episode')
-        if run.interaction and run.interaction.planning_question_round != request.planning_question_round:
+        interaction = getattr(run, 'interaction', None)
+        if interaction and interaction.planning_question_round != request.planning_question_round:
             conflict('Snapshot differs from persisted planning question budget')
         if run.pending_questions != repo.questions(request.request_id, open_only=True):
             conflict('Snapshot differs from issued question snapshot')
@@ -351,7 +352,15 @@ class WorkflowPersistence(OwnedRepository):
             request_id, TYPES[step], payload, artifact_id=artifact_id)
         results = ResultRepository(self.session, self.user_id)
         if step == 'planning_engine':
-            results.itinerary(request_id, artifact, value, len(run.attempts) + 1)
+            if getattr(run, 'interaction', None) is not None:
+                # Interaction pools live in artifacts. Materialize the place
+                # rows required by the normalized itinerary FKs.
+                ids = {activity.place_id for day in value.days for activity in day.activities}
+                ids.update(place.place_id for place in value.dropped_places)
+                PlaceRepository(self.session, self.user_id).save_places(
+                    (place for place in run.outputs['place_agent'] if place.place_id in ids), preserve_existing=True)
+            results.itinerary(request_id, artifact, value, len(run.attempts) + 1,
+                              project_details=getattr(run, "planning_outcome", None) != "validation_failed")
         if step == 'validator':
             results.validation(request_id, artifact, run.state.artifacts.itinerary_id, value)
 

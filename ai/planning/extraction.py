@@ -1,7 +1,7 @@
 """Extract selected CP-SAT arcs and times; never construct a replacement schedule."""
 from shared.contracts import Activity, Itinerary, ItineraryDay
-from ai.planning.constraints import (VIRTUAL_END, VIRTUAL_START, clock, cost_group,
-                                     cost_in_scope, money_status)
+from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
+from ai.planning.constraints import clock, cost_group, cost_in_scope, money_status
 
 
 def snapshot(built, value):
@@ -14,8 +14,7 @@ def snapshot(built, value):
     for di, day in enumerate(p.time_constraints.days):
         numbered = {index+2: node for index, node in enumerate(built.nodes[di])}
         successor = {i: j for (i, j), var in built.arcs[di].items() if value(var)}
-        start_id = hotel if hotel and 2 <= day.day <= p.hotel_nights+1 else day.start_location_id
-        end_id = hotel if hotel and day.day <= p.hotel_nights else day.end_location_id
+        start_id, end_id = day_endpoints(day, p.hotel_nights, hotel)
         previous_end = built.windows[di][0] if day.activity_window.start.is_hard else 0
         low, high, transport = 0, 0, 0
         activities, route, edges = [], [start_id], []
@@ -35,11 +34,13 @@ def snapshot(built, value):
                 node = numbered[following]
                 start = value(node.start)
                 departure = start+node.duration
-                arrival = previous_end+travel
+                open_start = current == 0 and start_id in VIRTUAL_IDS
+                arrival = start if open_start else previous_end+travel
                 if activities:
                     total_waiting += start-arrival
                 activities.append(Activity(place_id=node.place_id, types=node.types, arrival_time=clock(arrival),
-                    start_time=clock(start), departure_time=clock(departure), travel_minutes_from_previous=travel,
+                    start_time=clock(start), departure_time=clock(departure),
+                    travel_minutes_from_previous=None if open_start else travel,
                     estimated_total_cost=dict(min=node.low, max=node.high), price_status=money_status(node.low, node.high),
                     kind=node.kind, meal_type=node.meal))
                 route.append(node.key)
@@ -59,7 +60,8 @@ def snapshot(built, value):
                     score_places += node.score
                 previous_end = departure
             else:
-                return_travel = travel
+                open_return = end_id in VIRTUAL_IDS or (current == 0 and start_id in VIRTUAL_IDS)
+                return_travel = None if open_return else travel
             current = following
         route.append(end_id)
         if cost_in_scope(p.budget, "transport"):
@@ -69,7 +71,8 @@ def snapshot(built, value):
         breakdown["transport"]["max"] += transport
         days.append(ItineraryDay(day=day.day, date=day.date, activities=activities,
             day_total_cost=dict(min=low, max=high), price_status=money_status(low, high),
-            start_location_id=start_id, end_location_id=end_id, return_time=clock(value(built.end_times[di])),
+            start_location_id=start_id, end_location_id=end_id,
+            return_time=None if return_travel is None else clock(value(built.end_times[di])),
             return_travel_minutes=return_travel))
         total_low += low
         total_high += high
@@ -93,8 +96,8 @@ def snapshot(built, value):
 def extract_itinerary(built, solver, native_status):
     p = built.input
     feasible = native_status in {"OPTIMAL", "FEASIBLE"}
-    warnings = ["Virtual boundary legs are unknown in reality; zero is a mathematical convention."] if any(
-        d.start_location_id == VIRTUAL_START or d.end_location_id == VIRTUAL_END for d in p.time_constraints.days) else []
+    warnings = [OPEN_ROUTE_WARNING] if any(
+        key in VIRTUAL_IDS for day in p.time_constraints.days for key in day_endpoints(day, p.hotel_nights)) else []
     if feasible:
         days, metrics = snapshot(built, solver.value)
         scheduled = {a.place_id for day in days for a in day.activities}

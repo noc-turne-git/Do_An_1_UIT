@@ -75,9 +75,10 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
                 candidate = _opportunity(revision, target, RouteReason.REQUIRED_PRICE_FACTS, capabilities)
                 targets[candidate.work_key] = candidate
             continue
-        day = days.get(diagnostic.date)
-        window = diagnostic.window_minutes
-        if diagnostic.date is not None and not day:
+        date = diagnostic.date if role != "night" else None
+        day = days.get(date)
+        window = diagnostic.window_minutes if role != "night" else None
+        if date is not None and not day:
             continue
         if window is not None:
             if day is None:
@@ -96,7 +97,7 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
             continue
         target = SearchTarget(
             target_id=diagnostic.code, purpose=purpose, role=role, group=diagnostic.group,
-            date=diagnostic.date, window_minutes=window, area=area,
+            date=date, window_minutes=window, area=area,
             requested_count=max(1, diagnostic.missing_slots or 0),
             reference_vnd=reference, comparison_unit=unit,
             excluded_place_ids=excluded, required=diagnostic.required and reason != RouteReason.OPTIONAL_REFERENCE,

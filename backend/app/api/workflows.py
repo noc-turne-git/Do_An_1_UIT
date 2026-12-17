@@ -72,8 +72,14 @@ def get_trip(trip_id: UUID, user: UUID = Depends(get_current_user_id), session: 
 @router.get('/trips/{trip_id}/itinerary', response_model=TripItineraryView)
 def get_trip_itinerary(trip_id: UUID, user: UUID = Depends(get_current_user_id),
                        session: Session = Depends(get_session)):
-    artifact = ArtifactRepository(session, user).latest_itinerary_for_trip(trip_id)
+    repository = ArtifactRepository(session, user)
+    artifact = repository.latest_itinerary_for_trip(trip_id)
     if artifact is None:
+        raise HTTPException(404, 'Itinerary not found')
+    workflow = repository.request(artifact.request_id)
+    snapshot = workflow.graph_snapshot
+    if snapshot is not None and (workflow.status != 'completed' or snapshot.get('final_result') is None
+            or snapshot['state']['artifacts'].get('itinerary_id') != str(artifact.artifact_id)):
         raise HTTPException(404, 'Itinerary not found')
     itinerary = Itinerary.model_validate(artifact.payload)
     place_ids = {activity.place_id for day in itinerary.days for activity in day.activities}

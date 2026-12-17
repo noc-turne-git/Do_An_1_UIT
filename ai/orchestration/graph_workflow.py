@@ -8,7 +8,7 @@ from inspect import signature
 from copy import deepcopy
 from datetime import date
 from math import isfinite
-from typing import TypedDict
+from typing import Literal, TypedDict
 from uuid import uuid4
 
 from langgraph.errors import NodeCancelledError
@@ -25,7 +25,8 @@ from ai.agents.runtime.context import execution_identity
 from shared.contracts import (AnswerHistory, Attempt, Model, TripRequest, WorkflowState,
                               DestinationResult, DestinationEpisode, SelectionPolicy, PendingQuestion,
                               QuestionOption, RecommendationReport, CandidateRegion,
-                              DestinationConversation, TRIP_COLLECTION_FIELDS)
+                              DestinationConversation, Itinerary, PlanningInput, ValidationResult,
+                              TRIP_COLLECTION_FIELDS)
 from ai.planning.constraint_planner import ConstraintPlanningError, actionable_time_fields
 from ai.planning.time_boundaries import clip_time_constraints
 from ai.planning.place_references import resolve_places
@@ -51,7 +52,7 @@ from ai.orchestration.dependency_invalidation import (
     planner_projection, recommendation_projection, semantic_request,
 )
 from ai.orchestration.interaction_contracts import (
-    ApproveScope, InitialRecommendationResult, InteractionQuestion, RecommendationIssue, ReferenceEvidence,
+    ApproveScope, InitialRecommendationResult, InteractionQuestion, RecommendationCode, RecommendationIssue, ReferenceEvidence,
     RouteAction, RouteDecision, RouteReason, ScopeEvidence, SearchPurpose,
     SupplementalSearchRequest, SupplementalSearchResult,
 )
@@ -59,6 +60,9 @@ from ai.orchestration.interaction_runtime import collect_interactions
 from ai.orchestration.search_quota import SearchLimits, reserve_search
 from ai.orchestration.search_progress import assess_progress, target_metrics
 from ai.orchestration.workflow_state import ArtifactLineage, PendingProgress
+from ai.orchestration.planning_response import PLANNING_MESSAGES, render_itinerary
+
+PlanningOutcome = Literal["completed", "blocked", "infeasible", "timeout", "validation_failed", "error"]
 
 
 class DataRequirement(Exception):
@@ -111,6 +115,8 @@ class GraphRun(WorkflowRun):
     itinerary_requested: bool = True
     recommendation_report: RecommendationReport | None = None
     interaction: InteractionState | None = None
+    solver_input: PlanningInput | None = None
+    planning_outcome: PlanningOutcome | None = None
 
     @field_validator("outputs", mode="before")
     @classmethod
@@ -123,18 +129,39 @@ class GraphRun(WorkflowRun):
         data = handler(self)
         if self.interaction is None:
             data.pop("interaction", None)
+        if self.solver_input is None:
+            data.pop("solver_input", None)
+        if self.planning_outcome is None:
+            data.pop("planning_outcome", None)
         return data
 
     @model_validator(mode="after")
     def validate_interaction(self):
+        handoff = self.outputs.get("planning_input_builder")
+        itinerary = self.outputs.get("planning_engine")
+        validation = self.outputs.get("validator")
+        if self.planning_outcome is not None or self.solver_input is not None:
+            if not isinstance(handoff, PlanningHandoff) or self.state.artifacts.planning_input_id is None:
+                raise ValueError("runtime planning requires the active handoff")
+        if isinstance(handoff, PlanningHandoff):
+            if self.solver_input is not None and self.solver_input.trip_id != self.state.trip_id:
+                raise ValueError("solver input belongs to another trip")
+            if itinerary is not None and (self.solver_input is None or self.state.artifacts.itinerary_id is None):
+                raise ValueError("runtime itinerary requires its solver input and artifact")
+            if validation is not None and (itinerary is None or self.state.artifacts.validation_result_id is None):
+                raise ValueError("runtime validation requires its itinerary and artifact")
+            if self.final_result is not None or self.planning_outcome == "completed":
+                if (self.state.status != "completed" or self.planning_outcome != "completed"
+                    or self.final_result is None or self.final_result != itinerary or itinerary.status != "feasible"
+                    or validation is None or not validation.is_valid or validation.suggested_action != "accept"
+                    or self.state.artifacts.validation_result_id is None):
+                    raise ValueError("only an accepted itinerary can be the final result")
         if self.interaction is None:
             return self
         if self.interaction.workflow_id != self.state.request_id:
             raise ValueError("interaction snapshot belongs to another workflow")
         if not self.interaction.lineage.keys() <= self.artifacts.keys():
             raise ValueError("snapshot is missing an artifact referenced by lineage")
-        if set(self.outputs).intersection({"planning_engine", "validator", "explainer"}):
-            raise ValueError("interaction snapshots end at PlanningHandoff")
         for step, field in zip(STEPS, REFS):
             identifier = getattr(self.state.artifacts, field) if field else None
             if identifier is None:
@@ -156,13 +183,31 @@ class GraphRun(WorkflowRun):
             if (claim.workflow_id != self.state.request_id or claim.input_revision != self.interaction.input_revision
                 or claim.pool_artifact_id != self.state.artifacts.candidates_id):
                 raise ValueError("pending search refers to a different input revision or pool")
-        handoff = self.outputs.get("planning_input_builder")
         if isinstance(handoff, PlanningHandoff):
             if handoff.lineage is None or handoff.lineage.workflow_id != self.state.request_id:
                 raise ValueError("handoff has no lineage for the active workflow")
-            refs = self.state.artifacts.model_copy(update={"planning_input_id": None})
+            refs = self.state.artifacts.model_copy(update={
+                "planning_input_id": None, "itinerary_id": None, "validation_result_id": None})
             if handoff.lineage.refs != refs or handoff.lineage.input_revision != self.interaction.input_revision:
                 raise ValueError("handoff refers to different input artifacts")
+            if (handoff.request != self.outputs.get("request_parser")
+                    or handoff.destination != self.outputs.get("destination_agent")
+                    or handoff.time_constraints != self.outputs.get("constraint_planner")
+                    or handoff.budget_evaluation != self.outputs.get("budget_module")):
+                raise ValueError("handoff payload differs from the active input artifacts")
+            if itinerary is not None:
+                entry = self.interaction.lineage[self.state.artifacts.itinerary_id]
+                if (entry.dependencies.planning_input_id != self.state.artifacts.planning_input_id
+                    or entry.input_revision != self.interaction.input_revision
+                    or entry.dependency_signature != fingerprint(self.solver_input)):
+                    raise ValueError("itinerary refers to different solver input or handoff")
+            if validation is not None:
+                entry = self.interaction.lineage[self.state.artifacts.validation_result_id]
+                if (entry.dependencies.itinerary_id != self.state.artifacts.itinerary_id
+                    or entry.dependencies.planning_input_id != self.state.artifacts.planning_input_id
+                    or entry.input_revision != self.interaction.input_revision
+                    or entry.dependency_signature != fingerprint((self.solver_input, itinerary))):
+                    raise ValueError("validation refers to a different itinerary or handoff")
         return self
 
 
@@ -187,7 +232,7 @@ class LangGraphOrchestrator:
                  clarification_defaults=None, clarification_policy=None, persistence=None,
                  require_destination_timezone=False, stop_after=None, budget_agent=None,
                  place_score_ceiling=1.1, score_weights=None, interactions_enabled=False,
-                 interactions_account_only=False, search_limits=None):
+                 interactions_account_only=False, search_limits=None, execute_handoff=False):
         self.persistence = persistence
         self.require_destination_timezone = require_destination_timezone
         if stop_after is not None and stop_after not in STEPS:
@@ -195,6 +240,7 @@ class LangGraphOrchestrator:
         self.stop_after = stop_after
         self.components = components
         self.budget_agent = budget_agent
+        self.execute_handoff = execute_handoff
         self.interactions_enabled = interactions_enabled
         self.interactions_account_only = interactions_account_only
         self.search_limits = search_limits or SearchLimits()
@@ -520,10 +566,18 @@ class LangGraphOrchestrator:
                                completed_steps=[s for s in r.state.completed_steps if s not in STEPS[index:]])
         r.final_result = None
         r.explanation = None
+        if index <= STEPS.index("planning_engine"):
+            r.solver_input = None
+        r.planning_outcome = None
         return removed
 
     def _stage_projection(self, run, step):
         outputs = run.outputs
+        if run.solver_input is not None:
+            if step == "planning_engine":
+                return run.solver_input
+            if step == "validator":
+                return run.solver_input, outputs["planning_engine"]
         request = outputs["request_parser"]
         destination = outputs.get("destination_agent")
         times = outputs.get("constraint_planner")
@@ -574,12 +628,88 @@ class LangGraphOrchestrator:
                 'output': value})
 
     def _attempt(self, r, result, violations):
-        p = r.outputs["planning_input_builder"]
+        p = r.solver_input or r.outputs["planning_input_builder"]
         StateMachine(r).update(attempts=[*r.attempts, Attempt(
             attempt=len(r.attempts) + 1, step=r.state.current_step,
             random_seed=p.solver_config.random_seed, time_limit_seconds=p.solver_config.time_limit_seconds,
             result=result, violations=violations, itinerary_id=r.state.artifacts.itinerary_id,
             validation_result_id=r.state.artifacts.validation_result_id)])
+
+    @traced("handoff_planning")
+    async def _finish_handoff(self, run, handoff):
+        """Continue the current checkpoint using one solve and independent validation."""
+        from ai.planning.configuration import default_optimization, default_solver_config, default_weights
+        from ai.planning.engine import CPSATPlanningEngine
+        from ai.planning.handoff_adapter import build_planning_input
+        from ai.planning.validator import ItineraryValidator
+
+        sm = StateMachine(run)
+
+        def stop(outcome):
+            run.planning_outcome = outcome
+            run.explanation = PLANNING_MESSAGES[outcome]
+            sm.update(status="awaiting_relaxation")
+
+        if handoff.readiness not in {"READY", "READY_WITH_WARNINGS"}:
+            stop("blocked")
+            return
+        try:
+            run.solver_input = await asyncio.to_thread(
+                build_planning_input, handoff, weights=default_weights(), optimization=default_optimization(),
+                solver_config=default_solver_config(),
+            )
+        except Exception as exc:
+            log_execution(step="planning_input_builder", event_type="handoff.adaptation", phase="failed", error=exc)
+            stop("blocked" if isinstance(exc, ApplicationError) else "error")
+            return
+        log_execution(step="planning_input_builder", event_type="handoff.adaptation", phase="completed",
+                      input={"handoff_id": run.state.artifacts.planning_input_id}, output=run.solver_input)
+        run.notice = "Chat uses CP-SAT to search and independent validation to accept an itinerary."
+
+        sm.update(current_step="planning_engine", status="planning")
+        try:
+            itinerary = await CPSATPlanningEngine().plan(run.solver_input)
+            itinerary = Itinerary.model_validate(itinerary.model_dump())
+            if itinerary.trip_id != run.state.trip_id:
+                raise ValueError("itinerary trip differs from the current workflow")
+        except Exception as exc:
+            log_execution(step="planning_engine", event_type="handoff.solve", phase="failed", error=exc)
+            self._attempt(run, "error", ["solver_exception"])
+            stop("error")
+            return
+        if itinerary.status != "feasible":
+            self._save(run, "planning_engine", itinerary)
+            result = "infeasible" if itinerary.status == "infeasible" else "error"
+            self._attempt(run, result, itinerary.diagnostics.unsatisfied_constraints)
+            stop("timeout" if itinerary.diagnostics.native_solver_status == "UNKNOWN" else result)
+            return
+
+        sm.update(current_step="validator", status="validating")
+        try:
+            validation = await ItineraryValidator().validate(itinerary, run.solver_input)
+            validation = ValidationResult.model_validate(validation.model_dump())
+            if validation.trip_id != run.state.trip_id:
+                raise ValueError("validation trip differs from the current workflow")
+        except Exception as exc:
+            log_execution(step="validator", event_type="handoff.validation", phase="failed", error=exc)
+            stop("validation_failed")
+            self._save(run, "planning_engine", itinerary)
+            self._attempt(run, "error", ["validator_exception"])
+            return
+        accepted = validation.is_valid and validation.suggested_action == "accept"
+        if not accepted:
+            stop("validation_failed")
+        self._save(run, "planning_engine", itinerary)
+        self._save(run, "validator", validation)
+        if not accepted:
+            self._attempt(run, "hard_violation", [finding.rule for finding in validation.violations])
+            return
+
+        self._attempt(run, "accepted", [])
+        sm.update(current_step="explainer")
+        self._save(run, "explainer", render_itinerary(handoff, run.solver_input, itinerary))
+        self._outcome(run, "explainer", run.outputs["explainer"])
+        run.planning_outcome = "completed"
 
     def _node(self, step):
         @traced(step, metadata=lambda state: {'execution_mode': state['run'].mode})
@@ -694,7 +824,10 @@ class LangGraphOrchestrator:
                                 question_open=any(q.status == 'open' for q in r.pending_questions))
                         except ApplicationError:
                             # Keep the user's latest decisions even if planning cannot proceed.
-                            self._save(r, step, value)
+                            if r.interaction and step in r.outputs:
+                                self._apply_request_edit(r, value)
+                            else:
+                                self._save(r, step, value)
                             raise
                 if step == 'destination_agent':
                     value = self._destination_selection(r, value)
@@ -966,6 +1099,13 @@ class LangGraphOrchestrator:
         if getattr(run, "interaction", None):
             options = effective_budget_facts(run.interaction.budget_facts, outputs["request_parser"],
                 outputs["constraint_planner"], outputs["destination_agent"], outputs["place_agent"])
+            resolved = options["must_visit_resolutions"]
+            facts = run.interaction.budget_facts.must_visit_resolutions
+            for issue in run.interaction.recommendation_issues:
+                if (issue.code == RecommendationCode.UNRESOLVED_MUST_VISIT and len(issue.place_ids) > 1
+                        and issue.reference in resolved and resolved[issue.reference] != facts.get(issue.reference)):
+                    resolved[issue.reference] = None
+            options["must_visit_place_ids"] = sorted({key for key in resolved.values() if key})
         return BudgetInput(request=outputs['request_parser'], destination=outputs['destination_agent'],
                            time_constraints=outputs['constraint_planner'], places=outputs['place_agent'],
                            recommendation_report=run.recommendation_report, **options)
@@ -1476,17 +1616,23 @@ class LangGraphOrchestrator:
             else:
                 request_id, trip_id = uuid4(), previous.state.trip_id
             previous = None
+        # Reuse a completed result for equivalent input. Check this before
+        # prepare_turn resets the persisted status of a completed workflow.
+        if previous and not legacy and question is None and answer_raw is not None:
+            handoff = previous.outputs.get("planning_input_builder")
+            pending_plan = (self.execute_handoff and isinstance(handoff, PlanningHandoff)
+                            and previous.planning_outcome in {None, "timeout"})
+            if ((previous.interaction or previous.planning_outcome) and not pending_plan
+                and old is not None and destination_action == 'none' and semantic_request(old, request) is old):
+                retained = previous.model_copy(deep=True)
+                message = '\n\n'.join(item.question for item in retained.pending_questions)
+                return TurnResult(old, message or retained.explanation or reply or 'Đã ghi nhận yêu cầu.', run=retained)
         if not legacy and self.persistence:
             trip_id, request_id = self.persistence.prepare_turn(request, previous,
                 trip_id=trip_id, request_id=request_id)
         # An unreferenced input is an edit. It may supersede an open question,
         # but a referenced response was already checked above and cannot escape it.
         if previous and not legacy and question is None and answer_raw is not None:
-            if (previous.interaction and old is not None and destination_action == 'none'
-                    and semantic_request(old, request) is old):
-                retained = previous.model_copy(deep=True)
-                message = '\n\n'.join(item.question for item in retained.pending_questions)
-                return TurnResult(old, message or reply or 'Đã ghi nhận yêu cầu.', run=retained)
             previous = previous.model_copy(deep=True)
             if previous.pending_questions:
                 if any(q.status == 'legacy' for q in previous.pending_questions):
@@ -1498,8 +1644,8 @@ class LangGraphOrchestrator:
                 if self.persistence:
                     self.persistence.supersede_questions(previous)
                 StateMachine(previous).update(pending_questions=[], pending_fields=[])
-            if (previous.state.status == 'completed'
-                    and not self._has_resolved_destination(previous, request)):
+            if (previous.state.status == 'completed' and (
+                    previous.planning_outcome == "completed" or not self._has_resolved_destination(previous, request))):
                 if self.persistence:
                     episode = self.persistence.restart_completed_episode(previous, request)
                 else:
@@ -1536,6 +1682,8 @@ class LangGraphOrchestrator:
                     for o in sorted(q.options, key=lambda o: o.rank or 0))
                 messages.append((options + '\n\n' if options else '') + q.question)
             reply = '\n\n'.join(messages)
+        elif run.planning_outcome:
+            reply = run.explanation
         elif (run.state.status in {'failed', 'awaiting_relaxation'} and run.errors
               and '[missing_required_fields]' in run.errors[-1].message):
             reply = ('Chưa thể lập lịch trình vì thiếu dữ liệu bắt buộc và chưa có giá trị '
@@ -1555,7 +1703,7 @@ class LangGraphOrchestrator:
         else:
             reply = reply or run.explanation or 'Đã ghi nhận yêu cầu.'
         if run.destination_confirmation:
-            reply = run.destination_confirmation + ('\n\n' + reply if run.pending_questions
+            reply = run.destination_confirmation + ('\n\n' + reply if run.pending_questions or run.planning_outcome
                 or run.state.status in {'failed', 'awaiting_relaxation'} else '')
         return TurnResult(value, reply,
             'INVALID_ANSWER' if run.state.status == 'clarifying' and run.explanation else None,
@@ -1712,8 +1860,13 @@ class LangGraphOrchestrator:
                 if old is not None and request != old:
                     from ai.orchestration.turns import StaleTurn
                     raise StaleTurn('Changed input requires an explicit edit to the workflow')
-                if 'budget_module' in r.outputs and not isinstance(r.outputs['budget_module'], BudgetEvaluation):
+                evaluation = r.outputs.get("budget_module")
+                legacy_evidence = (r.interaction is None and isinstance(evaluation, BudgetEvaluation)
+                                   and not {"diagnostics", "required_cost"} <= evaluation.model_fields_set)
+                if evaluation is not None and (not isinstance(evaluation, BudgetEvaluation) or legacy_evidence):
                     self._invalidate(r, 'budget_module')
+                    if r.route_provider == "place_agent" and r.route_reason == "missing_costs_or_required_cost_exceeds_budget":
+                        r.route_provider = r.route_reason = None
                 handoff = r.outputs.get('planning_input_builder')
                 if isinstance(handoff, PlanningHandoff):
                     if handoff.place_score_ceiling != self.place_score_ceiling:
@@ -1773,8 +1926,11 @@ class LangGraphOrchestrator:
             if answer_raw is not None:
                 r.route_provider, r.route_reason = "request_parser", "user_update"
                 r.exclude_place_ids = []
-            r.final_result = None
-            r.explanation = None
+            if r.planning_outcome == "timeout" and answer_raw is not None:
+                self._invalidate(r, "planning_engine")
+            if r.planning_outcome is None:
+                r.final_result = None
+                r.explanation = None
             status = ('planning' if self.budget_agent is not None and answer_raw is None
                       and previous.state.status == 'planning' else 'parsing')
             StateMachine(r).update(status=status,
@@ -1797,6 +1953,15 @@ class LangGraphOrchestrator:
                 raise exc.__cause__
             raise
         result = state["run"]
+        handoff = result.outputs.get("planning_input_builder")
+        if (self.execute_handoff and self.stop_after is None and result.itinerary_requested
+            and not result.awaiting_final_resolve and result.state.status in {"parsing", "planning"}
+            and isinstance(handoff, PlanningHandoff)):
+            if result.planning_outcome is None:
+                await self._finish_handoff(result, handoff)
+            else:
+                # Parser normalization can turn an apparent edit into a no-op.
+                StateMachine(result).update(current_step=previous.state.current_step, status=previous.state.status)
         if self.persistence:
             self.persistence.sync(result)
             self.persistence.save_graph(result)

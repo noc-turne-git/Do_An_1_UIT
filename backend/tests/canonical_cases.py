@@ -10,7 +10,9 @@ from ai.orchestration.graph_workflow import GraphRun
 def start(db, seed):
     user, trip, request = seed(db)
     with db.sessions.begin() as session:
-        ep = ClarificationRepository(session, user).start_episode(request, SelectionPolicy(
+        repo = ClarificationRepository(session, user)
+        repo.request(request, lock=True).max_destination_rounds = 2
+        ep = repo.start_episode(request, SelectionPolicy(
             selection_intent='ANY_DESTINATION', selection_authority='USER',
             selection_provenance=dict(source='user', evidence='Choose anywhere')))
         persistence = WorkflowPersistence(session, user)

@@ -6,7 +6,7 @@ from ai.planning.time_boundaries import effective_minutes, local_boundaries
 from shared.budget_scope import budget_category, budget_label, canonical_budget_scope
 from shared.contracts import clock_minutes
 
-from .contracts import ActivityDemand, DayProposal, Group, GroupPriority, PreferenceAnalysis, Priority
+from .contracts import ActivityDemand, DayProposal, Group, GroupPriority, PreferenceAnalysis, Priority, confirmed_lodging_nights
 from .prices import FOOD_ROLES, MEALS
 
 GROUP_BY_CATEGORY = {
@@ -72,7 +72,7 @@ def normalize_input(data):
             per_person = total // size if size else None
         else:
             total_group = total * size if size else None
-    nights = data.accommodation_nights
+    nights = confirmed_lodging_nights(data.request.trip, data.accommodation_nights)
     if nights is None:
         nights = len(data.time_constraints.days) - 1
     locked = {}

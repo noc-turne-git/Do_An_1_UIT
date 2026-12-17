@@ -1,19 +1,28 @@
 """Lossless input for a future adapter to the solver's PlanningInput contract."""
 from collections import defaultdict
+from datetime import date
 from fractions import Fraction
 from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, model_serializer, model_validator
 
-from ai.agents.budget.contracts import BudgetDiagnostic, BudgetEvaluation, BudgetInput, PriceStatus, RequiredCostAssessment
+from ai.agents.budget.contracts import (
+    BudgetDiagnostic, BudgetEvaluation, BudgetInput, Group, PositiveCount, PriceStatus, RequiredCostAssessment,
+)
 from ai.agents.budget.demand import normalize_input
+from ai.agents.budget.coverage import availability
 from ai.orchestration.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
 from ai.orchestration.interaction_contracts import RouteReason
 from ai.orchestration.interaction_policy import confirmed_overrun
+from ai.planning.endpoint_references import resolve_endpoint_days
 from ai.planning.place_references import resolve_budget_must_visits, resolve_places
-from shared.contracts import ArtifactReferences, Contract, DestinationResult, Minutes, Model, TimeConstraints, TripRequest
+from shared.contracts import (
+    ArtifactReferences, Contract, CostRange, DestinationResult, Location, Minutes, Model, NonEmpty, TimeConstraints,
+    TripRequest,
+)
 from shared.errors import ApplicationError
+from shared.planning_endpoints import VIRTUAL_IDS
 
 
 class HandoffLineage(Model):
@@ -30,6 +39,30 @@ class HandoffLineage(Model):
         if self.refs.planning_input_id or self.refs.itinerary_id or self.refs.validation_result_id:
             raise ValueError("handoff lineage may only reference upstream artifacts")
         return self
+
+
+class LodgingOption(Model):
+    place_id: str
+    room_occupancies: tuple[PositiveCount, ...]
+    group_per_night_vnd: CostRange
+
+    @property
+    def model_nightly_cost(self):
+        """Use the upper end of the estimate for the solver's fixed group charge."""
+        return self.group_per_night_vnd.max
+
+
+class LodgingHandoff(Model):
+    schema_version: Literal["1.0"] = "1.0"
+    nights: Minutes
+    check_in_date: date | None
+    check_out_date: date | None
+    options: list[LodgingOption]
+    inventory_status: Literal["UNCONFIRMED"] = "UNCONFIRMED"
+
+
+class EndpointLocation(Location):
+    address: str | None = None
 
 
 class PlanningHandoff(Contract):
@@ -54,13 +87,95 @@ class PlanningHandoff(Contract):
     diagnostics: list[BudgetDiagnostic] = Field(default_factory=list)
     required_cost: RequiredCostAssessment | None = None
     lineage: HandoffLineage | None = None
+    lodging: LodgingHandoff | None = None
+    endpoint_locations: dict[NonEmpty, EndpointLocation] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_lodging(self):
+        if VIRTUAL_IDS & (self.endpoint_locations.keys() | {item.place_id for item in self.budget_evaluation.places}):
+            raise ValueError("Virtual endpoints cannot identify real handoff locations")
+        stay = self.lodging
+        if stay is None:
+            return self
+        evaluated = {item.place_id: item for item in self.budget_evaluation.places}
+        if stay.nights != self.budget_evaluation.trip_budget.accommodation_nights:
+            raise ValueError("Lodging nights differ from the active budget evaluation")
+        dates = [day.date for day in self.time_constraints.days]
+        if stay.options and (not 0 < stay.nights < len(dates) or
+                             (stay.check_in_date, stay.check_out_date) != (dates[0], dates[stay.nights]) or
+                             (dates[stay.nights] - dates[0]).days != stay.nights):
+            raise ValueError("Lodging options require the active consecutive stay dates")
+        ids = [option.place_id for option in stay.options]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Duplicate lodging option")
+        for option in stay.options:
+            item = evaluated.get(option.place_id)
+            if (option.place_id in self.avoid_place_ids or item is None or item.group != Group.ACCOMMODATION
+                    or item.place_id != item.candidate.place_id or item.candidate.hotel_stay is None
+                    or not any(rating.role == "night" for rating in item.ratings)
+                    or sum(option.room_occupancies) != self.budget_evaluation.trip_budget.party_size
+                    or (option.group_per_night_vnd.min, option.group_per_night_vnd.max) !=
+                    (item.booking_total_vnd, item.booking_max_total_vnd)
+                    or item.published_price is None):
+                raise ValueError("Lodging option differs from the active role, price or candidate")
+            rate = item.published_price.default_rate
+            rooms = len(option.room_occupancies)
+            if (rate.unit != "VND_PER_ROOM_NIGHT" or rate.min_vnd is None or rate.max_vnd is None
+                    or (rooms * rate.min_vnd, rooms * rate.max_vnd) !=
+                    (item.booking_total_vnd, item.booking_max_total_vnd)
+                    or (item.published_price.hotel_reference_occupancy is not None
+                        and max(option.room_occupancies) > item.published_price.hotel_reference_occupancy)):
+                raise ValueError("Lodging allocation differs from the evaluated room-night price")
+        if self.scores != aggregate_scores(self.budget_evaluation.places, self.place_score_ceiling, self.score_weights):
+            raise ValueError("Lodging handoff scores differ from the active evaluation")
+        return self
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
         data = handler(self)
         if self.lineage is None:
             data.pop("lineage", None)
+        if self.lodging is None:
+            data.pop("lodging", None)
+        if not self.endpoint_locations:
+            data.pop("endpoint_locations", None)
         return data
+
+
+def project_lodging(upstream, evaluation, must, avoid, blockers):
+    hotels = [item for item in evaluation.places if item.group == Group.ACCOMMODATION
+              and item.candidate.category == "hotel"]
+    trip = upstream.request.trip
+    if not (hotels or trip.lodging_required is True or trip.lodging_nights is not None):
+        return None
+    nights = evaluation.trip_budget.accommodation_nights
+    dates = [day.date for day in upstream.time_constraints.days]
+    if not nights:
+        return LodgingHandoff(nights=0, check_in_date=None, check_out_date=None, options=[])
+    if upstream.confirmed_nights is None:
+        blockers.append("lodging_nights_unconfirmed")
+    elif len({hotel.place_id for hotel in hotels} & must) > 1:
+        blockers.append("multiple_required_hotels")
+    else:
+        options = []
+        for hotel in hotels:
+            selection = upstream.price_selections.get(hotel.place_id)
+            if (hotel.place_id in avoid or hotel.candidate.hotel_stay is None or not selection
+                    or not selection.room_occupancies or hotel.booking_total_vnd is None
+                    or hotel.booking_max_total_vnd is None or (hotel.published_price is None
+                    or hotel.published_price.default_rate.unit != "VND_PER_ROOM_NIGHT")
+                    or any(availability(hotel.candidate, day, None, 0) == "UNAVAILABLE" for day in dates[:nights])):
+                continue
+            options.append(LodgingOption(place_id=hotel.place_id, room_occupancies=selection.room_occupancies,
+                                         group_per_night_vnd=CostRange(min=hotel.booking_total_vnd,
+                                                                      max=hotel.booking_max_total_vnd)))
+        if not options:
+            blockers.append("no_modelable_hotel")
+        elif ({hotel.place_id for hotel in hotels} & must) - {option.place_id for option in options}:
+            blockers.append("required_hotel_unmodelable")
+        return LodgingHandoff(nights=nights, check_in_date=dates[0], check_out_date=dates[nights],
+                              options=sorted(options, key=lambda option: option.place_id))
+    return LodgingHandoff(nights=nights, check_in_date=None, check_out_date=None, options=[])
 
 
 def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetEvaluation,
@@ -156,10 +271,18 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         warnings.append("no_ranked_candidates")
     readiness = ("USER_ACTION_REQUIRED" if conflicts else "INSUFFICIENT_DATA" if blockers else
                  "READY_WITH_WARNINGS" if warnings else "READY")
-    engine_blockers = ["planning_engine_unimplemented", "missing_travel_time_matrix",
-                       "missing_travel_distance_matrix", "planning_input_lacks_role_scores_and_shared_costs"]
-    if any(not day.start_location_id or not day.end_location_id for day in upstream.time_constraints.days):
-        engine_blockers.append("unresolved_day_endpoints")
+    engine_blockers = []
+    lodging = project_lodging(upstream, evaluation, must, avoid, engine_blockers)
+    if any(item.shared_cost_key for item in evaluation.places):
+        engine_blockers.append("planning_input_lacks_shared_costs")
+    try:
+        endpoint_days = resolve_endpoint_days(request, upstream.time_constraints, places)
+    except ApplicationError as exc:
+        engine_blockers.append(exc.code)
+    else:
+        if any(key is not None and key not in evaluated and key not in VIRTUAL_IDS
+               for day in endpoint_days.days for key in (day.start_location_id, day.end_location_id)):
+            engine_blockers.append("unresolved_day_endpoints")
     amount = normalize_input(upstream).total_group if budget.total_per_person is not None else None
     return PlanningHandoff(
         schema_version="1.1" if lineage else "1.0",
@@ -168,5 +291,5 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         avoid_place_ids=sorted(avoid), place_score_ceiling=ceiling, score_weights=weights, scores=scores,
         readiness=readiness, warnings=list(dict.fromkeys(warnings)), blockers=list(dict.fromkeys(blockers)),
         conflicts=conflicts, engine_blockers=engine_blockers, unresolved_must_visit=unresolved,
-        must_visit_resolutions=required, diagnostics=diagnostics, required_cost=cost, lineage=lineage,
+        must_visit_resolutions=required, diagnostics=diagnostics, required_cost=cost, lineage=lineage, lodging=lodging,
     )

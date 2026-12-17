@@ -78,7 +78,8 @@ class ConversationRecord(Base):
 
 class AnonymousSessionRecord(Base):
     __tablename__ = 'anonymous_sessions'
-    anonymous_session_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    anonymous_session_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, server_default=sa.text('gen_random_uuid()'))
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False,
         server_default=sa.text('now()'))
     expires_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False)

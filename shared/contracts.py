@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, Str
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from shared.budget_scope import budget_category, canonical_budget_scope
 from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
+from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
 
 Money = Annotated[StrictInt, Field(ge=0, le=9223372036854775807)]
 Minutes = Annotated[StrictInt, Field(ge=0, le=2147483647)]
@@ -125,6 +126,17 @@ class Trip(Model):
     timezone: str | None
     arrival: TripBoundary
     departure: TripBoundary
+    lodging_required: StrictBool | None = None
+    lodging_nights: Minutes | None = None
+    lodging_preferences: str | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        payload = handler(self)
+        for key in ("lodging_required", "lodging_nights", "lodging_preferences"):
+            if payload.get(key) is None:
+                payload.pop(key, None)
+        return payload
 
     @field_validator("timezone")
     @classmethod
@@ -138,6 +150,9 @@ class Trip(Model):
 
     @model_validator(mode="after")
     def dates_in_order(self):
+        if self.lodging_nights and (self.lodging_required is False or
+                self.duration_days is not None and self.lodging_nights >= self.duration_days):
+            raise ValueError("Lodging nights conflict with lodging intent or trip length")
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValueError("end_date must be >= start_date")
         if self.start_date and self.end_date and self.duration_days is not None:
@@ -538,8 +553,8 @@ class TimeDay(Model):
     meal_windows: list[MealWindow]
     rest_minutes: Constraint[Minutes]
     preferences: list[Constraint[str]]
-    start_location_id: str | None = None
-    end_location_id: str | None = None
+    start_location_id: str | None = Field(default=None, description="Explicit start; null delegates to the planning endpoint policy.")
+    end_location_id: str | None = Field(default=None, description="Explicit end; null delegates to the planning endpoint policy.")
 
 
 class TimeConstraints(Contract):
@@ -560,6 +575,13 @@ class Location(Model):
     latitude: Annotated[float, Field(ge=-90, le=90)]
     longitude: Annotated[float, Field(ge=-180, le=180)]
     address: str | None
+
+    @field_validator("latitude", "longitude", mode="before")
+    @classmethod
+    def reject_boolean_coordinates(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("Coordinates cannot be booleans")
+        return value
 
 
 class WeeklyHours(Model):
@@ -619,7 +641,7 @@ class Suitability(Model):
 
 
 class PlaceConstraints(Model):
-    reservation_required: StrictBool
+    reservation_required: StrictBool | None
     accessibility_notes: list[str]
 
 
@@ -654,6 +676,20 @@ class PlaceRecommendation(Model):
     warnings: list[str] = Field(default_factory=list)
 
 
+class HotelStayEvidence(Model):
+    check_in: Clock
+    check_out: Clock
+    check_in_policy: str
+    schedule_basis: str
+    check_in_source_url: str | None = None
+    breakfast_included: StrictBool | None = None
+    breakfast_start: Clock
+    breakfast_end: Clock
+    breakfast_duration_minutes: Annotated[StrictInt, Field(gt=0)]
+    service_minutes: Annotated[StrictInt, Field(gt=0)]
+    service_minutes_source: str
+
+
 class PlaceCandidate(Contract):
     place_id: str
     google_place_id: str | None
@@ -674,12 +710,15 @@ class PlaceCandidate(Contract):
     data_quality: DataQuality
     source: PlaceSource
     recommendation: PlaceRecommendation | None = None
+    hotel_stay: HotelStayEvidence | None = None
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
         payload = handler(self)
         if self.recommendation is None:
             payload.pop("recommendation", None)
+        if self.hotel_stay is None:
+            payload.pop("hotel_stay", None)
         return payload
 
 
@@ -778,17 +817,35 @@ class PlanningPlace(Model):
         return self
 
 
+class EstimatedRoutingProvenance(Model):
+    status: Literal["ESTIMATED"] = "ESTIMATED"
+    method: Literal["HAVERSINE"] = "HAVERSINE"
+    road_distance_factor: Annotated[float, Field(ge=1)]
+    speed_kmh: Annotated[float, Field(gt=0)]
+
+
 class TravelMatrix(Model):
-    locations: list[str]
+    locations: list[str] = Field(description="Canonical locations and optional reserved open boundaries. Open boundary rows and columns use model zeros.")
     mode: str
     unit: Literal["minutes", "m"]
     values: list[list[Minutes]]
+    provenance: EstimatedRoutingProvenance | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        payload = handler(self)
+        if self.provenance is None:
+            payload.pop("provenance", None)
+        return payload
 
     @model_validator(mode="after")
     def square(self):
         n = len(self.locations)
         if len(set(self.locations)) != n or len(self.values) != n or any(len(row) != n for row in self.values):
             raise ValueError("Matrix must be square with unique locations")
+        for index, place_id in enumerate(self.locations):
+            if place_id in VIRTUAL_IDS and (any(self.values[index]) or any(row[index] for row in self.values)):
+                raise ValueError("Virtual endpoints require zero model travel in both directions")
         return self
 
 
@@ -815,7 +872,7 @@ class SolverConfig(Model):
 
 
 class PlanningHotel(Model):
-    """Standalone hotel data; not an Agent B/C output."""
+    """One option in the solver, with a fixed nightly cost for the entire modeled party."""
     place_id: str
     name: str
     latitude: Annotated[float, Field(ge=-90, le=90)]
@@ -863,24 +920,30 @@ class PlanningInput(Contract):
             raise ValueError("matrix units must be minutes and m respectively")
         if times.locations != distances.locations or times.mode != distances.mode:
             raise ValueError("matrix locations/order and modes must agree")
+        if times.provenance != distances.provenance:
+            raise ValueError("matrix provenance must agree")
         ids = [place.place_id for place in self.candidate_places]
-        if len(set(ids)) != len(ids) or not set(ids) <= set(times.locations):
+        if len(set(ids)) != len(ids) or set(ids) & VIRTUAL_IDS or not set(ids) <= set(times.locations):
             raise ValueError("candidate IDs must be unique and present in matrices")
         if not set(self.must_visit_place_ids) <= set(ids):
             raise ValueError("must visit IDs must be candidates")
         if set(self.must_visit_place_ids) & set(self.avoid_place_ids):
             raise ValueError("must visit and avoid IDs conflict")
-        for day in self.time_constraints.days:
-            if day.start_location_id not in times.locations or day.end_location_id not in times.locations:
-                raise ValueError("day endpoints must be resolved and present in matrices")
         hotel_ids = [h.place_id for h in self.hotel_candidates]
-        if len(set(hotel_ids)) != len(hotel_ids) or set(hotel_ids) & set(ids) or not set(hotel_ids) <= set(times.locations):
+        if (len(set(hotel_ids)) != len(hotel_ids) or set(hotel_ids) & (set(ids) | VIRTUAL_IDS)
+                or not set(hotel_ids) <= set(times.locations)):
             raise ValueError("hotel IDs must be unique, separate from activities and present in matrices")
         if self.hotel_candidates:
             if not 1 <= self.hotel_nights < len(self.time_constraints.days):
                 raise ValueError("hotel nights must be between 1 and days - 1")
         elif self.hotel_nights:
             raise ValueError("hotel nights require hotel candidates")
+        for day in self.time_constraints.days:
+            start, end = day_endpoints(day, self.hotel_nights)
+            if start == VIRTUAL_END or end == VIRTUAL_START:
+                raise ValueError("Virtual endpoints must match their boundary")
+            if any(key is not None and key not in times.locations for key in (start, end)):
+                raise ValueError("day endpoints must be present in matrices")
         if any(h.currency != self.budget.currency for h in self.hotel_candidates) or any(
             p.estimated_total_cost.currency != self.budget.currency for p in self.candidate_places
         ):
@@ -894,7 +957,7 @@ class Activity(Model):
     arrival_time: Clock
     start_time: Clock
     departure_time: Clock
-    travel_minutes_from_previous: Minutes | None
+    travel_minutes_from_previous: Minutes | None = Field(description="Travel from the previous point; null when unknown, including an open start.")
     estimated_total_cost: CostRange | None
     price_status: PriceStatus
     kind: Literal["visit", "meal", "hotel_breakfast", "check_in", "check_out"] | None = None
@@ -921,8 +984,8 @@ class ItineraryDay(Model):
     price_status: PriceStatus
     start_location_id: str | None = None
     end_location_id: str | None = None
-    return_time: Clock | None = None
-    return_travel_minutes: Minutes | None = None
+    return_time: Clock | None = Field(default=None, description="Modeled arrival at the end location when the final leg is known to the model.")
+    return_travel_minutes: Minutes | None = Field(default=None, description="Travel to the end location; null when the final leg touches an open boundary.")
 
 
     @model_validator(mode="after")

@@ -40,6 +40,7 @@
               "type": "null"
             }
           ],
+          "description": "Travel from the previous point; null when unknown, including an open start.",
           "title": "Travel Minutes From Previous"
         },
         "estimated_total_cost": {
@@ -281,6 +282,7 @@
             }
           ],
           "default": null,
+          "description": "Modeled arrival at the end location when the final leg is known to the model.",
           "title": "Return Time"
         },
         "return_travel_minutes": {
@@ -295,6 +297,7 @@
             }
           ],
           "default": null,
+          "description": "Travel to the end location; null when the final leg touches an open boundary.",
           "title": "Return Travel Minutes"
         }
       },

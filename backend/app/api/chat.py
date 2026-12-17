@@ -6,12 +6,14 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 from app.api.auth import ChatPrincipal, get_chat_principal
 from app.db.models import AnonymousSessionRecord, MessageRecord, ConversationTurnRecord, WorkflowRequestRecord
 from app.db.session import get_session
 from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence
-from shared.contracts import TripRequest, AnswerHistory, PendingQuestion, SelectionPolicy
+from shared.contracts import TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
 from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
+from ai.orchestration.graph_workflow import PlanningOutcome
 from ai.logging import log_execution, update_diagnostic_identity
 from app.services.workflow_factory import get_graph_orchestrator
 from ai.orchestration.turns import check_reference
@@ -73,16 +75,20 @@ class ChatTurnView(MessageView):
     input_revision: int | None = None
     phase: str | None = None
     readiness: str | None = None
+    planning_outcome: PlanningOutcome | None = None
+    itinerary: Itinerary | None = None
 
 
 def _planning_projection(run):
-    if run is None or run.interaction is None:
+    if run is None:
         return {}
     handoff = run.outputs.get("planning_input_builder")
     return {
-        "input_revision": run.interaction.input_revision,
-        "phase": run.interaction.phase,
+        "input_revision": run.interaction.input_revision if run.interaction else None,
+        "phase": run.interaction.phase if run.interaction else None,
         "readiness": handoff.readiness if isinstance(handoff, PlanningHandoff) else None,
+        "planning_outcome": run.planning_outcome,
+        "itinerary": run.final_result if run.planning_outcome == "completed" else None,
     }
 
 
@@ -121,16 +127,23 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     conversations = ConversationRepository(session, principal)
     # Serialize the same idempotency key even when the first request creates a conversation.
     postgres = session.bind is not None and session.bind.dialect.name == 'postgresql'
+
+    async def lock_conversation(conversation_id):
+        # A competing turn can hold the row while awaiting the graph on this event loop.
+        if postgres:
+            return await run_in_threadpool(conversations.get, conversation_id, lock=True)
+        return conversations.get(conversation_id, lock=True)
+
     if postgres:
         from sqlalchemy import text
-        session.execute(text('SELECT pg_advisory_xact_lock(:key)'),
-                        {'key': body.input_id.int % (2**63)})
+        await run_in_threadpool(session.execute, text('SELECT pg_advisory_xact_lock(:key)'),
+                                {'key': body.input_id.int % (2**63)})
     receipt = session.get(ConversationTurnRecord, body.input_id)
     resuming = receipt is not None
     payload = body.model_dump(mode='json', exclude={name for name in ('planning_answer', 'expected_input_revision')
                                                    if getattr(body, name) is None})
     if resuming:
-        conversation = conversations.get(receipt.conversation_id, lock=True)
+        conversation = await lock_conversation(receipt.conversation_id)
         if postgres:
             session.refresh(receipt)
         if receipt.input_payload != payload:
@@ -140,7 +153,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         if not (principal.is_authenticated and receipt.request_id == conversation.request_id and receipt.message_id):
             raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
     else:
-        conversation = conversations.get(body.conversation_id, lock=True) if body.conversation_id else conversations.create()
+        conversation = (await lock_conversation(body.conversation_id)
+                        if body.conversation_id else conversations.create())
         receipt = ConversationTurnRecord(input_id=body.input_id,
             conversation_id=conversation.conversation_id, input_payload=payload)
     is_new_conversation = not resuming and body.conversation_id is None
@@ -335,13 +349,18 @@ class ChatCheckpointView(BaseModel):
     input_revision: int | None = None
     phase: str | None = None
     readiness: str | None = None
+    planning_outcome: PlanningOutcome | None = None
+    itinerary: Itinerary | None = None
 
 
 @router.get('/conversations/{conversation_id}/checkpoint', response_model=ChatCheckpointView)
 def current_checkpoint(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
                        session: Session = Depends(get_session)):
     conversation = ConversationRepository(session, principal).get(conversation_id)
-    if not principal.is_authenticated or conversation.request_id is None:
+    if not principal.is_authenticated:
+        run = GraphRun.model_validate(conversation.guest_graph_snapshot) if conversation.guest_graph_snapshot else None
+        return ChatCheckpointView(revision=conversation.revision, **_planning_projection(run))
+    if conversation.request_id is None:
         return ChatCheckpointView(revision=conversation.revision)
     from app.services.persistence import WorkflowPersistence
 

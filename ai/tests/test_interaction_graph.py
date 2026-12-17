@@ -4,14 +4,17 @@ from uuid import uuid4
 
 import pytest
 
-from ai.agents.budget.contracts import Group
-from ai.orchestration.graph_workflow import GraphRun
+from ai.agents.budget.contracts import BudgetInput, Group
+from ai.orchestration.clarification_policy import ClarificationPolicy
+from ai.orchestration.graph_workflow import GraphRun, LangGraphOrchestrator
 from ai.orchestration.interaction_contracts import (
     InitialRecommendationResult, InteractionAnswer, SearchPurpose, SupplementalSearchResult, TargetOutcome,
 )
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.turns import StaleTurn
-from shared.contracts import AnswerHistory, Destination, DestinationResult, TripRequest
+from ai.orchestration.mock_workflow import fixture, mock_components
+from ai.orchestration.request_parser import Change, ParserOutput, apply_changes
+from ai.orchestration.score_aggregation import ScoreWeights
+from ai.orchestration.turns import ParsedTurn, StaleTurn
+from shared.contracts import AnswerHistory, BudgetResult, Destination, DestinationResult, TripRequest
 from test_planning_handoff import build, candidate, evaluated, graph_data
 from test_budget_prices import published_payload
 
@@ -74,6 +77,110 @@ async def test_versioned_graph_handoff_and_dependency_edits(graph_data):
     components, budget = graph_data
     components.planning_engine.plan.assert_not_called()
     assert components.place_agent.find.await_count == budget.evaluate.await_count == 2
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("edit,planner_reruns", [
+    ("adult_count", False), ("must_visit", False), ("avoid_place", False), ("activity_window", True),
+    ("interests", True),
+])
+async def test_edit_reuses_only_compatible_upstream_refs(graph_data, edit, planner_reruns):
+    components, budget = graph_data
+    graph = build(graph_data, interactions_enabled=True)
+    before = await start(graph)
+    request = before.outputs["request_parser"].model_copy(deep=True)
+    if edit == "adult_count":
+        request.travelers.adults += 1
+    elif edit == "must_visit":
+        request.destination.must_visit = ["required"]
+    elif edit == "avoid_place":
+        request.destination.avoid_places = ["outside-fixture"]
+    elif edit == "interests":
+        request.preferences.interests = ["history"]
+    else:
+        request.daily_preferences[0].activity_start = "09:30"
+    after = (await graph.run_turn(request, current_date=TODAY, previous=before, answer_raw=edit)).run
+    assert not after.errors
+    prior, active = before.state.artifacts, after.state.artifacts
+    assert prior.destination_result_id == active.destination_result_id
+    assert (prior.time_constraints_id != active.time_constraints_id) is planner_reruns
+    assert prior.candidates_id != active.candidates_id
+    assert components.place_agent.find.await_count == budget.evaluate.await_count == 2
+    assert components.place_agent.find.await_args.args[0] == after.outputs["request_parser"]
+    assert budget.evaluate.await_args.args[0].time_constraints == after.outputs["constraint_planner"]
+    assert after.outputs["planning_input_builder"].lineage.input_revision == 1
+
+
+@pytest.mark.anyio
+async def test_explicit_destination_edit_rebuilds_a_b_c_and_time_refs(graph_data):
+    components, budget = graph_data
+    original = DestinationResult.model_validate(fixture("destination_result"))
+    replacement = original.model_copy(deep=True)
+    replacement.selected_region.city = "Huế"
+    replacement.selected_region.province = None
+    components.destination_agent.select = AsyncMock(side_effect=[original, replacement])
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
+    before = await start(graph)
+    request = before.outputs["request_parser"].model_copy(deep=True)
+    request.destination.city = "Huế"
+    request.destination.province = None
+    after = (await graph.run_turn(request, current_date=TODAY, previous=before, answer_raw="Chuyển sang Huế")).run
+    assert not after.errors
+    assert after.outputs["planning_input_builder"].destination.selected_region.city == "Huế"
+    for field in ("destination_result_id", "time_constraints_id", "candidates_id", "costed_candidates_id",
+                  "planning_input_id"):
+        assert getattr(before.state.artifacts, field) != getattr(after.state.artifacts, field)
+    assert components.destination_agent.select.await_count == components.place_agent.find.await_count == 2
+    assert budget.evaluate.await_count == 2
+
+
+@pytest.mark.anyio
+async def test_score_weight_change_rebuilds_only_handoff(graph_data):
+    components, budget = graph_data
+    before = await start(build(graph_data, interactions_enabled=True))
+    weights = ScoreWeights(place_weight=.7, budget_weight=.3)
+    graph = build(graph_data, interactions_enabled=True, score_weights=weights)
+    after = (await graph.run_turn(before.outputs["request_parser"], current_date=TODAY, previous=before)).run
+    assert not after.errors
+    prior, active = before.state.artifacts, after.state.artifacts
+    assert prior.model_dump(exclude={"planning_input_id"}) == active.model_dump(exclude={"planning_input_id"})
+    assert prior.planning_input_id != active.planning_input_id
+    assert after.outputs["planning_input_builder"].score_weights == weights
+    assert before.outputs["planning_input_builder"].score_weights == ScoreWeights()
+    components.place_agent.find.assert_awaited_once()
+    budget.evaluate.assert_awaited_once()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("legacy_evidence", ["fixed_costs", "incomplete_evaluation"])
+async def test_resume_legacy_budget_checkpoint_hydrates_c_before_handoff(graph_data, legacy_evidence):
+    components, budget = graph_data
+    mocks = mock_components()
+    components.budget_module = mocks.budget_module
+    components.place_agent.find = AsyncMock(wraps=mocks.place_agent.find)
+    legacy = LangGraphOrchestrator(components, defaults=fixture("planner_defaults"), stop_after="budget_module")
+    before = await start(legacy)
+    assert isinstance(before.outputs["budget_module"], BudgetResult)
+    assert before.interaction is None
+    snapshot = before.model_dump(mode="json")
+    if legacy_evidence == "incomplete_evaluation":
+        current = await budget.evaluate(BudgetInput(
+            request=before.outputs["request_parser"], destination=before.outputs["destination_agent"],
+            time_constraints=before.outputs["constraint_planner"], places=before.outputs["place_agent"],
+        ))
+        budget.evaluate.reset_mock()
+        snapshot["outputs"]["budget_module"] = current.model_dump(mode="json", exclude={"diagnostics", "required_cost"})
+        snapshot["artifacts"][str(before.state.artifacts.costed_candidates_id)] = snapshot["outputs"]["budget_module"]
+    restored = GraphRun.model_validate(snapshot)
+    current = build(graph_data, interactions_enabled=True)
+    after = (await current.run_turn(restored.outputs["request_parser"], current_date=TODAY, previous=restored)).run
+    assert not after.errors
+    assert after.interaction is None
+    assert after.state.artifacts.candidates_id == before.state.artifacts.candidates_id
+    assert after.state.artifacts.costed_candidates_id != before.state.artifacts.costed_candidates_id
+    assert after.outputs["planning_input_builder"].budget_evaluation == after.outputs["budget_module"]
+    components.place_agent.find.assert_awaited_once()
+    budget.evaluate.assert_awaited_once()
 
 
 @pytest.mark.anyio
@@ -140,6 +247,37 @@ async def test_destination_question_resumes_with_selected_option_before_b(graph_
 
 
 @pytest.mark.anyio
+async def test_current_policy_requires_delegation_at_destination_question_limit(graph_data):
+    components, budget = graph_data
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True,
+                  clarification_policy=ClarificationPolicy(max_destination_rounds=1))
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.destination = Destination.model_validate(request.destination.model_dump() | {
+        "city": None, "selection_mode": "ambiguous", "selection_intent": "ANY_DESTINATION",
+        "selection_authority": "USER", "destination_source": None, "selection_provenance": None,
+    })
+    waiting = (await graph.run_turn(request, current_date=TODAY)).run
+    question, = waiting.pending_questions
+    assert waiting.state.destination_round == waiting.state.max_destination_rounds == 1
+    assert waiting.interaction.phase == "WAITING_USER"
+    components.place_agent.find.assert_not_called()
+    budget.evaluate.assert_not_called()
+    extract = AsyncMock(side_effect=lambda previous, *_: ParsedTurn(previous))
+    with pytest.raises(StaleTurn):
+        await graph.run_turn(current_date=TODAY, previous=waiting, parser=extract, content="Bạn chọn giúp mình",
+                             question_id=question.question_id, episode_id=uuid4())
+    extract.assert_not_awaited()
+    final = (await graph.run_turn(current_date=TODAY, previous=waiting, parser=extract, content="Bạn chọn giúp mình",
+                                  question_id=question.question_id, episode_id=question.episode_id)).run
+    assert not final.errors
+    assert final.outputs["destination_agent"].selection_method == "AGENT_DELEGATED"
+    assert final.outputs["request_parser"].trip.timezone == "Asia/Ho_Chi_Minh"
+    assert final.destination_conversation.delegated_candidate_ids == []
+    components.place_agent.find.assert_awaited_once()
+    budget.evaluate.assert_awaited_once()
+
+
+@pytest.mark.anyio
 async def test_local_boundary_answer_reuses_destination_and_clips_the_b_input(graph_data):
     components, _ = graph_data
     components.destination_agent.select = AsyncMock(wraps=components.destination_agent.select)
@@ -165,6 +303,39 @@ async def test_local_boundary_answer_reuses_destination_and_clips_the_b_input(gr
     assert planner_output == passed_to_b == result.outputs["planning_input_builder"].time_constraints
     assert planner_output.days[0].activity_window.start.value == "09:16"
     components.destination_agent.select.assert_awaited_once()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("arrival,waiting", [("17:00:01Z", False), ("16:59:59Z", True)])
+async def test_single_day_inferred_from_duration_and_local_midnight(graph_data, arrival, waiting):
+    components, budget = graph_data
+    payload = fixture("trip_request")
+    start_date = date.fromisoformat(payload["trip"]["start_date"])
+    prior_date = start_date - timedelta(days=1)
+    payload["trip"].update(end_date=None, duration_days=None)
+    payload["trip"]["arrival"]["datetime"] = f"{prior_date}T{arrival}"
+    payload["trip"]["departure"]["datetime"] = f"{start_date}T10:19:59Z"
+    payload["daily_preferences"] = []
+    payload["meta"]["field_sources"].update({"trip.arrival.datetime": "user", "trip.departure.datetime": "user"})
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
+    request = apply_changes(TripRequest.model_validate(payload), ParserOutput(summary="One day", changes=[
+        Change(path="trip.duration_days", value_json="1", decision="SPECIFIED"),
+    ]), current_date=TODAY)
+    assert request.trip.end_date == start_date
+    run = (await graph.run_turn(request, current_date=TODAY)).run
+    assert not run.errors
+    if waiting:
+        question, = run.pending_questions
+        assert question.fields == ["trip.arrival.datetime"]
+        components.place_agent.find.assert_not_called()
+        budget.evaluate.assert_not_called()
+    else:
+        assert not run.pending_questions
+        effective = components.place_agent.find.await_args.args[2]
+        assert effective == budget.evaluate.await_args.args[0].time_constraints
+        day, = effective.days
+        assert day.date == start_date
+        assert day.activity_window.end.value == "17:19"
 
 
 @pytest.mark.anyio
@@ -230,6 +401,69 @@ async def test_b_waits_for_explicit_scope_approval_and_preserves_destination(gra
     assert result.state.artifacts.destination_result_id == waiting.state.artifacts.destination_result_id
     assert result.outputs["planning_input_builder"].request.destination == waiting.outputs["request_parser"].destination
     budget.evaluate.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_declined_scope_stays_closed_after_reload(graph_data):
+    components, budget = graph_data
+    original = components.place_agent.find.return_value
+    components.place_agent.find_initial = AsyncMock(return_value=InitialRecommendationResult(
+        places=list(original), report=original.report, issues=[{
+            "code": "SCOPE_EXTENSION_REQUIRED",
+            "evidence": {"kind": "scope", "proposed_area_ids": ["hue"]},
+        }],
+    ))
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
+    waiting = await start(graph)
+    question, = waiting.pending_questions
+    saved = GraphRun.model_validate_json(waiting.model_dump_json())
+    turn = await graph.run_turn(current_date=TODAY, previous=saved,
+                                answer=typed_answer(question, {"kind": "decline"}, "decline"))
+    assert not turn.run.errors
+    assert not turn.run.pending_questions
+    assert turn.run.interaction.approved_subarea_ids == []
+    assert turn.run.interaction.input_revision == waiting.interaction.input_revision
+    assert turn.run.state.artifacts.destination_result_id == waiting.state.artifacts.destination_result_id
+    components.place_agent.find_initial.assert_awaited_once()
+    budget.evaluate.assert_awaited_once()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("confirm", [False, True])
+async def test_ambiguous_identity_requires_explicit_choice_and_keeps_evidence(graph_data, confirm):
+    components, budget = graph_data
+    original = components.place_agent.find.return_value
+    twins = [place.model_copy(update={"name": "Twin Museum"}) for place in original]
+    components.place_agent.find_initial = AsyncMock(return_value=InitialRecommendationResult(
+        places=twins, report=original.report, issues=[{
+            "code": "UNRESOLVED_MUST_VISIT", "reference": "Twin Museum", "place_ids": ["required", "optional"],
+            "evidence": {"kind": "reference", "reference": "Twin Museum"},
+        }],
+    ))
+    graph = build(graph_data, interactions_enabled=True)
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.destination.must_visit = ["Twin Museum"]
+    waiting = (await graph.run_turn(request, current_date=TODAY)).run
+    question, = waiting.pending_questions
+    assert question.interaction["issue"] == "MUST_VISIT_IDENTITY"
+    assert question.interaction["evidence"]["match_ids"] == ["optional", "required"]
+    forged = typed_answer(question, {"kind": "confirm_identity", "reference": "Twin Museum",
+                                     "place_id": "outside-pool"}, "required")
+    with pytest.raises(StaleTurn):
+        await graph.run_turn(current_date=TODAY, previous=waiting, answer=forged)
+    action = {"kind": "confirm_identity", "reference": "Twin Museum", "place_id": "required"} if confirm else {
+        "kind": "unknown",
+    }
+    reply = typed_answer(question, action, "required" if confirm else "unknown")
+    after = (await graph.run_turn(current_date=TODAY, previous=waiting, answer=reply)).run
+    assert not after.errors and not after.pending_questions
+    facts = after.interaction.budget_facts
+    assert facts.must_visit_resolutions == ({"Twin Museum": "required"} if confirm else {})
+    assert budget.evaluate.await_args.args[0].request.destination.must_visit == ["Twin Museum"]
+    if confirm:
+        assert facts.provenance["identity:Twin Museum"].answer_id == reply.answer_id
+        assert budget.evaluate.await_args.args[0].must_visit_resolutions == {"Twin Museum": "required"}
+    components.place_agent.find_initial.assert_awaited_once()
 
 
 @pytest.mark.anyio

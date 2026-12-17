@@ -3,10 +3,7 @@ from decimal import Decimal, ROUND_FLOOR
 
 from shared.budget_scope import budget_category
 from shared.contracts import clock_minutes
-
-VIRTUAL_START = "__VIRTUAL_START__"
-VIRTUAL_END = "__VIRTUAL_END__"
-VIRTUAL_IDS = {VIRTUAL_START, VIRTUAL_END}
+from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START
 DINING_TYPES = frozenset({"local_food", "seafood_dining", "restaurant", "street_food"})
 CAFE_TYPES = frozenset({"cafe", "scenic_cafe"})
 MEALS = {"breakfast": ("06:30", "09:00", 30), "lunch": ("11:00", "13:30", 45),

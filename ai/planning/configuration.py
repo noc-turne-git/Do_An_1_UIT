@@ -1,5 +1,5 @@
 """Internal defaults, separate from trip requests and candidate selection."""
-from shared.contracts import SolverConfig, Weights
+from shared.contracts import Optimization, SolverConfig, Weights
 
 
 def default_weights():
@@ -8,3 +8,8 @@ def default_weights():
 
 def default_solver_config():
     return SolverConfig(time_limit_seconds=10, num_workers=1, random_seed=42, max_retries=0)
+
+
+def default_optimization():
+    return Optimization(objective="maximize_total_utility", allow_optional_places_to_be_skipped=True,
+                        cost_basis_hard_limit="max", cost_basis_objective="midpoint")

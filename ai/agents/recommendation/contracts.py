@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 
-from shared.contracts import Location, OpeningHours, VisitDuration
+from shared.contracts import HotelStayEvidence, Location, OpeningHours, VisitDuration
 
 
 class Taxonomy(str, Enum):
@@ -27,6 +27,7 @@ class Taxonomy(str, Enum):
     nightlife = "nightlife"
     photo_spot = "photo_spot"
     adventure_sport = "adventure_sport"
+    hotel = "hotel"
 
 
 DINING = frozenset(list(Taxonomy)[:4])
@@ -82,6 +83,11 @@ class GooglePlace:
     visit_duration: VisitDuration | None = None
     google_place_id: str | None = None
     price_record_present: bool = False
+    hotel_stay: HotelStayEvidence | None = None
+    description: str | None = None
+    semantic_relevance: float | None = None
+    accessibility_notes: tuple[str, ...] = ()
+    reservation_required: bool | None = None
 
 
 @dataclass(frozen=True)

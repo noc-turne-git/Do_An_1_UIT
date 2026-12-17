@@ -20,6 +20,7 @@ from app.repositories.artifacts import ArtifactRepository
 from ai.orchestration.mock_workflow import fixture, mock_components
 from ai.orchestration.graph_workflow import LangGraphOrchestrator
 from app.services.persistence import WorkflowPersistence
+from support import confirmed_trip_request
 
 ROOT = Path(__file__).parents[1]
 
@@ -261,10 +262,10 @@ def test_conversation_to_trip_with_real_persistence(database):
         assert len([m for m in client.get(f'/api/v1/chat/conversations/{identifier}/messages').json() if m['role'] == 'user']) == 3
         assert client.get(f'/api/v1/chat/conversations/{identifier}').json()['trip_id'] is None
         url = f'/api/v1/chat/conversations/{identifier}/prepare-trip'
-        payload = fixture('trip_request')
-        payload['budget']['amount'] = None
+        payload = confirmed_trip_request()
+        payload['travelers']['adults'] = None
         assert client.post(url, json={'trip_request': payload}).status_code == 400
-        payload = fixture('trip_request')
+        payload = confirmed_trip_request()
         response = client.post(url, json={'trip_request': payload})
         assert response.status_code == 200, response.text
         assert client.post(url, json={'trip_request': payload}).json() == response.json()
@@ -309,7 +310,8 @@ def test_schema_metadata_matches_columns_and_fks(database):
             assert indexes[index.name]['column_names'] == list(index.columns.keys())
             assert indexes[index.name]['unique'] == index.unique
         for column in table.c:
-            assert (actual[column.name].get('default') is not None) == (column.server_default is not None and column.computed is None)
+            assert (actual[column.name].get('default') is not None) == (
+                column.server_default is not None and column.computed is None), (table.name, column.name)
             if column.computed is not None:
                 assert actual[column.name]['computed']['persisted'] is True
 
@@ -352,8 +354,8 @@ def test_persisted_workflow_and_resume(database):
     user, trip, request = seed(database)
     with database.sessions.begin() as session:
         service = WorkflowPersistence(session, user)
-        data = fixture('trip_request')
-        data['budget']['amount'] = None
+        data = confirmed_trip_request()
+        data['travelers']['adults'] = None
         run = asyncio.run(LangGraphOrchestrator(mock_components(), defaults=fixture('planner_defaults'), persistence=service).run(
             TripRequest.model_validate(data), current_date=date(2026,11,4), trip_id=trip, request_id=request))
         assert run.state.status == 'clarifying'
@@ -362,10 +364,11 @@ def test_persisted_workflow_and_resume(database):
         previous = service.load_graph(request)
         assert previous.pending_questions and not previous.answers_history
         run = asyncio.run(LangGraphOrchestrator(mock_components(), defaults=fixture('planner_defaults'), persistence=service).run(
-            TripRequest.model_validate(fixture('trip_request')), current_date=date(2026,11,4), previous=previous, answer_raw='3000000'))
+            TripRequest.model_validate(confirmed_trip_request()), current_date=date(2026,11,4),
+            previous=previous, answer_raw='2'))
         assert run.state.status == 'completed', run.errors
         assert run.state.trip_id == trip and trip != request
-        assert run.answers_history[0].resolved_fields == ['budget.amount']
+        assert run.answers_history[0].resolved_fields == ['travelers.adults']
     with database.sessions() as session:
         saved = WorkflowPersistence(session, user).load(request)
         assert saved.state.status == 'completed' and len(saved.attempts) == 1
@@ -407,14 +410,14 @@ def test_chat_turn_idempotency_persists_one_workflow_episode_and_response(databa
     user = uuid4()
     with database.engine.begin() as connection:
         connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': user})
-    value = TripRequest.model_validate(fixture('trip_request'))
-    value.destination.city = None
+    from test_destination_resolution import request as unresolved_request
+    value = TripRequest.model_validate(unresolved_request())
 
     async def deterministic_turn(settings, *, graph, previous, current_date, **kwargs):
-        return await graph.run_turn(value, current_date=current_date, previous=previous)
+        return await graph.run_turn(value, current_date=date(2026, 11, 4), previous=previous)
 
     monkeypatch.setattr('app.api.chat.run_turn', deterministic_turn)
-    application = create_app(Settings(_env_file=None, database_url=None))
+    application = create_app(Settings(_env_file=None, database_url=None, max_destination_rounds=2))
     application.dependency_overrides[get_current_user_id] = lambda: user
     application.dependency_overrides[get_session] = database.session
     input_id = uuid4()
@@ -422,7 +425,7 @@ def test_chat_turn_idempotency_persists_one_workflow_episode_and_response(databa
     with TestClient(application) as client:
         first = client.post('/api/v1/chat/messages', json=body)
         second = client.post('/api/v1/chat/messages', json=body)
-    assert first.status_code == second.status_code == 201
+    assert first.status_code == second.status_code == 201, (first.text, second.text)
     assert first.json() == second.json()
     payload = first.json()
     assert payload['workflow_status'] == 'clarifying'
@@ -478,7 +481,7 @@ def test_canonical_roundtrip_restart_and_shared_budget(database, kinds):
         repo.answer(request, second_answer)
         assert repo.answer(request, second_answer) == second_answer
         with pytest.raises(ApplicationError):
-            repo.issue(request, question(ep, kinds[0], 3))
+            repo.issue(request, question(ep, 'destination_info', 3))
         assert repo.contract(repo.episode(request)).destination_round == 2
     with database.sessions.begin() as session:
         persistence = WorkflowPersistence(session, user)
@@ -548,7 +551,7 @@ def test_concurrent_answers_accept_only_one_question_identity(database):
 
 
 @pytest.mark.postgres
-def test_canonical_final_resolve_claim_survives_restart(database):
+def test_canonical_exhaustion_cannot_claim_automatic_selection_after_restart(database):
     from canonical_cases import start, question, answer
     from app.repositories.clarifications import ClarificationRepository
     from shared.contracts import DestinationResult
@@ -563,23 +566,19 @@ def test_canonical_final_resolve_claim_survives_restart(database):
                 with pytest.raises(ApplicationError):
                     repo.claim_final_resolve(request, ep.episode_id, operation)
             repo.answer(request, answer(q))
-        _, acquired = repo.claim_final_resolve(request, ep.episode_id, operation)
-        assert acquired
+        with pytest.raises(ApplicationError, match='no longer authorizes'):
+            repo.claim_final_resolve(request, ep.episode_id, operation)
     with database.sessions.begin() as session:
         repo = ClarificationRepository(session, user)
-        claimed, acquired = repo.claim_final_resolve(request, ep.episode_id, operation)
-        assert not acquired and claimed.final_resolve_status == 'claimed'
-        assert WorkflowPersistence(session, user).load_graph(request).state.destination_episode == claimed
-        with pytest.raises(ApplicationError):
-            repo.claim_final_resolve(request, ep.episode_id, uuid4())
+        with pytest.raises(ApplicationError, match='no longer authorizes'):
+            repo.claim_final_resolve(request, ep.episode_id, operation)
         result = DestinationResult.model_validate(fixture('destination_result'))
-        completed = repo.complete_final_resolve(request, ep.episode_id, operation, result)
-    with database.sessions.begin() as session:
-        repo = ClarificationRepository(session, user)
-        assert repo.complete_final_resolve(request, ep.episode_id, operation, result) == completed
-        assert repo.claim_final_resolve(request, ep.episode_id, operation) == (completed, False)
-        assert WorkflowPersistence(session, user).load(request).state.destination_episode == completed
-        assert WorkflowPersistence(session, user).load_graph(request).state.destination_episode == completed
+        with pytest.raises(ApplicationError, match='no longer authorized'):
+            repo.complete_final_resolve(request, ep.episode_id, operation, result)
+        graph = WorkflowPersistence(session, user).load_graph(request)
+        assert graph.state.destination_episode.final_resolve_status == 'not_started'
+        assert graph.state.destination_round == 2
+        assert len(graph.answers_history) == 2
 
 
 @pytest.mark.postgres
@@ -630,51 +629,56 @@ def test_canonical_place_indexes(database):
 @pytest.mark.parametrize('sequence', [
     ('needs_more_info', 'needs_user_choice'), ('needs_user_choice', 'needs_more_info'),
     ('needs_more_info', 'needs_more_info'), ('needs_user_choice', 'needs_user_choice')])
-def test_destination_graph_final_resolve_durable_across_sessions(database, sequence):
+def test_destination_graph_preserves_user_choice_across_exhaustion_and_restart(database, sequence):
     from unittest.mock import AsyncMock
     from test_destination_resolution import request as input_request, result, answer
-    from app.repositories.clarifications import ClarificationRepository
+    from ai.orchestration.clarification_policy import ClarificationPolicy
     from ai.agents.runtime.context import execution_identity
     user, trip, request_id = seed(database)
     data = TripRequest.model_validate(input_request())
     components = mock_components()
-    results = iter([*(result(status) for status in sequence), result()])
+    results = iter([*(result(status) for status in sequence), result(), result('selected')])
     seen_operations = []
 
     async def resolve(current):
         operation = (execution_identity.get() or {}).get('metadata', {}).get('final_resolve_id')
         if operation:
-            # A distinct DB connection sees the claim BEFORE the business call.
-            with database.sessions() as observer:
-                repo = ClarificationRepository(observer, user)
-                ep = repo.contract(repo.episode(request_id))
-                assert ep.final_resolve_status == 'claimed' and str(ep.final_resolve_id) == operation
-                assert not repo.questions(request_id, open_only=True)
-                assert len(repo.answers(request_id)) == 2
             seen_operations.append(operation)
         return next(results)
     components.destination_agent.select = AsyncMock(side_effect=resolve)
 
-    def turn(resume=False):
+    def turn(resume=False, *, choose=False):
         with database.sessions() as session:
             persistence = WorkflowPersistence(session, user)
             previous = persistence.load_graph(request_id) if resume else None
-            graph = LangGraphOrchestrator(components, defaults=fixture('planner_defaults'), persistence=persistence)
+            graph = LangGraphOrchestrator(components, defaults=fixture('planner_defaults'),
+                persistence=persistence, clarification_policy=ClarificationPolicy(max_destination_rounds=2))
+            submitted = None
+            if previous and previous.pending_questions:
+                if choose:
+                    option = min(previous.pending_questions[0].options, key=lambda item: item.rank)
+                    submitted = answer(previous, selected_option_id=option.option_id,
+                                       declared_unknown_fields=[], answer_raw=option.city)
+                else:
+                    submitted = answer(previous)
             run = asyncio.run(graph.run(data, current_date=date(2026, 11, 4),
-                trip_id=trip, request_id=request_id, previous=previous,
-                answer=answer(previous) if previous and previous.pending_questions else None))
+                trip_id=trip, request_id=request_id, previous=previous, answer=submitted))
             session.commit()
             return run
     first, second = turn(), turn(True)
     assert first.state.destination_round == 1
     assert second.state.destination_round == 2 and second.pending_questions[0].status == 'open'
     assert not seen_operations
-    final = turn(True)
+    awaiting_choice = turn(True)
+    assert awaiting_choice.state.status == 'clarifying'
+    assert awaiting_choice.pending_questions[0].kind == 'destination_choice'
+    assert awaiting_choice.state.destination_round == 3
+    final = turn(True, choose=True)
     assert final.state.status == 'completed', final.errors
     assert final.outputs['destination_agent'].selected_candidate_id == 'dalat'
-    assert final.outputs['destination_agent'].selection_method == 'SYSTEM_DEFAULT'
-    assert len(seen_operations) == 1 and components.destination_agent.select.await_count == 3
+    assert final.outputs['destination_agent'].selection_method == 'USER_CHOICE'
+    assert not seen_operations and components.destination_agent.select.await_count == 4
     with database.sessions() as session:
         restored = WorkflowPersistence(session, user).load_graph(request_id)
-        assert restored.state.destination_episode.final_resolve_status == 'completed'
+        assert restored.state.destination_episode.final_resolve_status == 'not_started'
         assert restored.outputs['destination_agent'] == final.outputs['destination_agent']

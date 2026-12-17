@@ -2,6 +2,9 @@
 from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
+from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION
+from ai.agents.budget.published_conditions import uses_reviewed_child_age_tariff
+
 from ai.orchestration.dependency_invalidation import fingerprint
 from ai.orchestration.interaction_contracts import (
     ApproveScope, ConfirmAccommodationNights, ConfirmIdentity, ConfirmPriceFacts, ConfirmRequestPatch,
@@ -80,15 +83,33 @@ def budget_questions(workflow_id, revision, evaluation, data):
         ))
     places = {place.place_id: place for place in evaluation.places}
     context = price_context_key(data.request, data.time_constraints, data.destination)
+    lodging_required = data.request.trip.lodging_required is True or any(
+        diagnostic.required and diagnostic.role == "night" for diagnostic in evaluation.diagnostics)
+    acceptable_hotel_price = any(
+        place.candidate.category == "hotel" and place.booking_total_vnd is not None
+        and any(rating.role == "night" and rating.budget_status != "ABOVE_REFERENCE" for rating in place.ratings)
+        for place in places.values()
+    )
+    room_candidates = sorted(
+        (place for place in places.values() if place.candidate.category == "hotel"
+         and "published_room_allocation_required" in place.warnings),
+        key=lambda place: (place.must_visit is False, -(place.place_score or 0), place.place_id),
+    )
+    room_candidate = room_candidates[0].place_id if room_candidates and not acceptable_hotel_price else None
+    asked_nights = False
     for diagnostic in evaluation.diagnostics:
         if (
-            diagnostic.required and diagnostic.role == "night" and "lodging_inventory" in diagnostic.facts_to_confirm
-            and data.accommodation_nights is None and len(data.time_constraints.days) > 1
+            not asked_nights and diagnostic.required and diagnostic.role == "night"
+            and (diagnostic.code == "MISSING_CANDIDATES" or "lodging_inventory" in diagnostic.facts_to_confirm)
+            and data.confirmed_nights is None and len(data.time_constraints.days) > 1
         ):
+            asked_nights = True
             drafts.append(draft_question(
                 workflow_id, revision, "REQUIRED_AVAILABILITY", ReferenceEvidence(reference="accommodation_nights"),
                 ["accommodation_nights"], RouteReason.REQUIRED_AVAILABILITY,
-                "Bạn có thể xác nhận số đêm cần lưu trú trong chuyến đi không?",
+                "Bạn cần Travelio tìm chỗ ở cho bao nhiêu đêm?",
+                options=[InteractionOption(option_id="self_arranged", label="Tôi tự lo chỗ ở",
+                                           action=ConfirmAccommodationNights(nights=0))],
                 basis=context, current_values={"accommodation_nights": None},
             ))
         if diagnostic.code != "PRICE_UNAVAILABLE" or len(diagnostic.place_ids) != 1:
@@ -97,6 +118,11 @@ def budget_questions(workflow_id, revision, evaluation, data):
         if place is None or place.published_price is None:
             continue
         fact_keys = _PRICE_FIELDS.keys() & set(diagnostic.facts_to_confirm)
+        travelers = data.request.travelers
+        if ("rate_index" in fact_keys and travelers.children
+                and len(travelers.children_ages or ()) < travelers.children
+                and uses_reviewed_child_age_tariff(place.published_price, place.place_id)):
+            fact_keys = {"children_ages"}
         shared_option = _pass_option(place, places.values()) if "pass_purchase" in fact_keys else None
         if shared_option:
             fact_keys.update({"service_scope", "conditions_confirmed"})
@@ -108,6 +134,11 @@ def budget_questions(workflow_id, revision, evaluation, data):
             fact_keys.add("service_scope")
         fields = sorted("travelers.children_ages" if key == "children_ages" else key for key in fact_keys)
         tariff = fingerprint(place.published_price)
+        indicative = place.published_price.normalization_version == HOTEL_RATE_VERSION
+        if indicative and ("room_occupancies" not in fact_keys or not data.confirmed_nights
+                           or evaluation.trip_budget.party_size is None
+                           or not (place.must_visit or place.place_id == room_candidate)):
+            continue
         choices = []
         if "conditions_confirmed" in fact_keys:
             choices.append(InteractionOption(
@@ -128,13 +159,21 @@ def budget_questions(workflow_id, revision, evaluation, data):
             PriceEvidence(place_id=place.place_id, tariff_fingerprint=tariff, fact_keys=sorted(fact_keys),
                           service_scopes=scopes, rate_indexes=list(range(len(conditional))),
                           party_size=evaluation.trip_budget.party_size),
-            fields, RouteReason.REQUIRED_PRICE_FACTS if diagnostic.required else RouteReason.PRICED_ALTERNATIVE,
-            f"Bạn có thể xác nhận {labels} tại {place.candidate.name} không? Điều kiện công bố: {conditions}",
-            basis=context, options=choices, required=diagnostic.required,
+            fields, RouteReason.REQUIRED_PRICE_FACTS
+            if diagnostic.required or indicative and lodging_required else RouteReason.PRICED_ALTERNATIVE,
+            (f"Bạn dự định phân {labels} tại {place.candidate.name} thế nào để ước tính chi phí? {conditions}"
+             if indicative else
+             f"Bạn có thể xác nhận {labels} tại {place.candidate.name} không? Điều kiện công bố: {conditions}"),
+            basis=hotel_price_context(context, data.confirmed_nights, data.request.budget) if indicative else context,
+            options=choices, required=diagnostic.required or indicative and lodging_required,
             current_values={"travelers.children_ages": data.request.travelers.children_ages}
             if "children_ages" in fact_keys else None,
         ))
     return drafts
+
+
+def hotel_price_context(context, nights, budget):
+    return fingerprint((context, nights, budget.scope, budget.includes, budget.excludes))
 
 
 def _pass_option(place, evaluated):
@@ -276,6 +315,8 @@ def apply_budget_answer(answer, issued, data, evaluation, facts, answer_id):
     if (action.place_id != evidence.place_id or action.tariff_fingerprint != evidence.tariff_fingerprint
         or place is None or place.published_price is None or fingerprint(place.published_price) != action.tariff_fingerprint):
         raise ValueError("price confirmation no longer matches the tariff")
+    if place.published_price.normalization_version == HOTEL_RATE_VERSION:
+        provenance.dependency_fingerprint = hotel_price_context(context, data.confirmed_nights, request.budget)
     selection = action.selection
     selected_fields = selection.model_dump(exclude_defaults=True, exclude_none=True)
     calculations = selected_fields.pop("calculation_inputs", {})
@@ -328,11 +369,15 @@ def apply_budget_answer(answer, issued, data, evaluation, facts, answer_id):
 def effective_budget_facts(facts, request, times, destination, places):
     ids = {place.place_id for place in places}
     context = price_context_key(request, times, destination)
-    prices = {identifier: selection for identifier, selection in facts.price_selections.items()
-              if identifier in ids and (receipt := facts.provenance.get(f"price:{identifier}"))
-              and receipt.dependency_fingerprint == context}
     nights_receipt = facts.provenance.get("accommodation_nights")
     nights = facts.accommodation_nights if nights_receipt and nights_receipt.dependency_fingerprint == context else None
+    confirmed = request.trip.lodging_nights if request.trip.lodging_nights is not None else nights
+    hotel_context = hotel_price_context(context, confirmed, request.budget)
+    hotels = {place.place_id for place in places if place.category == "hotel"}
+    prices = {identifier: selection for identifier, selection in facts.price_selections.items()
+              if identifier in ids and (receipt := facts.provenance.get(f"price:{identifier}"))
+              and (receipt.dependency_fingerprint == context or
+                   identifier in hotels and receipt.dependency_fingerprint == hotel_context)}
     matches = match_place_references(request.destination.must_visit, places)
     resolved = {ref: ids[0] if len(ids) == 1 else None for ref, ids in matches.items()}
     resolved.update({ref: identifier for ref, identifier in facts.must_visit_resolutions.items()

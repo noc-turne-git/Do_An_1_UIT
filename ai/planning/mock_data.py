@@ -209,13 +209,16 @@ def build_input(selected, options, travel, *, must_visit_ids=(), with_hotels=Fal
     max_count = max(1, len(places)+len(options.meals), options.target_activities_per_day or 0)
     days = []
     for index, (left, right) in enumerate(windows):
-        days.append(dict(day=index+1, date=options.start_date+timedelta(days=index),
+        day_number = index + 1
+        days.append(dict(day=day_number, date=options.start_date+timedelta(days=index),
             activity_window=dict(start=dict(value=left, is_hard=True), end=dict(value=right, is_hard=True)),
             target_activity_count=dict(min=dict(value=0, is_hard=True), target=dict(value=0, is_hard=False),
                                        max=dict(value=max_count, is_hard=True)),
             pace=dict(value="mock", is_hard=False), transport_mode=dict(value=[travel["mode"]], is_hard=True),
             meal_windows=[dict(type=m, start=MEALS[m][0], end=MEALS[m][1], duration_minutes=MEALS[m][2], required=True) for m in options.meals],
-            rest_minutes=dict(value=0, is_hard=True), preferences=[], start_location_id=VIRTUAL_START, end_location_id=VIRTUAL_END))
+            rest_minutes=dict(value=0, is_hard=True), preferences=[],
+            start_location_id=None if hotels and 2 <= day_number <= options.stay_nights + 1 else VIRTUAL_START,
+            end_location_id=None if hotels and day_number <= options.stay_nights else VIRTUAL_END))
     coordinates = {p.place_id: (p.latitude, p.longitude) for p in [*places, *hotels]}
     coordinates.update({VIRTUAL_START: None, VIRTUAL_END: None})
     times, distances = build_matrices(coordinates, travel)

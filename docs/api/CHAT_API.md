@@ -34,6 +34,8 @@ from verified authentication, never from request bodies. Unknown/foreign IDs ret
   can have `remaining_destination_rounds=0` while its second question remains open.
   `input_id` is an idempotency identity: an identical committed retry returns the stored
   response, while reuse with different content returns 409.
+  When chat continues from a PlanningHandoff, the turn includes `planning_outcome`
+  and `itinerary`. The assistant message contains the schedule after validation.
   Only user messages can be submitted. Text is trimmed, nonblank, max 10,000 characters.
 - GET `/api/v1/chat/conversations/{id}/messages?limit=100`: latest 1–100 messages,
   returned chronologically. Replaces the former trip-based history route.
@@ -44,7 +46,8 @@ from verified authentication, never from request bodies. Unknown/foreign IDs ret
 - GET `/api/v1/chat/conversations/{id}/checkpoint` returns the current `revision`,
   `workflow_id`, `episode_id`, `transitions` and actionable `questions`. The versioned
   planning workflow also returns `input_revision`, `phase` and the current `readiness`
-  after a handoff has been built. Use this endpoint to reload the current action data.
+  after a handoff has been built. It also exposes the current `planning_outcome`
+  and `itinerary` for reloading the active plan.
 - POST `/api/v1/chat/conversations/{id}/prepare-trip`:
   `{ "trip_request": <complete TripRequest object> }`.
   This is a structured handoff/testing endpoint, not an LLM call. Pydantic checks
@@ -96,8 +99,22 @@ the question. If the response is lost, retry the identical body with the same
 
 GET `/api/v1/requests/{request_id}/planning-handoff` returns the current typed
 `PlanningHandoff` for the authenticated owner. A 409 means the current workflow has
-no handoff checkpoint. Read `readiness` and `lineage` before handing the artifact to a
-future planning consumer. The schema is available in [planning_handoff.json](../../shared/schemas/planning_handoff.json).
+no handoff checkpoint. The handoff remains available after planning for inspection.
+The schema is available in [planning_handoff.json](../../shared/schemas/planning_handoff.json).
+
+Chat continues from `READY` and `READY_WITH_WARNINGS`. A `completed` outcome carries
+the accepted `Itinerary`. Other final outcomes are `blocked` (handoff or routing data
+cannot support planning), `infeasible`, `timeout` (solver returned without a feasible
+solution or proof of infeasibility), `validation_failed`, and `error`. These outcomes
+leave the workflow in `awaiting_relaxation` so the user can edit it. A fresh planning
+turn can retry a timeout. A committed replay with the same `input_id` returns the
+original response. The current checkpoint reflects any subsequent edit.
+
+An accepted current itinerary can also be read by its authenticated owner at
+`GET /api/v1/requests/{request_id}/result` or `GET /api/v1/trips/{trip_id}/itinerary`.
+An edit invalidates the affected downstream refs, including the previous accepted
+result. Historical assistant messages and stored artifacts remain available for replay
+and audit. Use the checkpoint for the current result.
 
 Required values: destination.selection_mode; city for explicit destinations;
 start_date/end_date; adults/children with at least one traveler; interests, pace,

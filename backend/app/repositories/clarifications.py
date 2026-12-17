@@ -191,13 +191,6 @@ class ClarificationRepository(OwnedRepository):
             episode.status = status
             self.session.flush()
             self._snapshot(request)
-            if status == 'failed':
-                request.status = 'failed'
-                if request.graph_snapshot:
-                    snapshot = deepcopy(request.graph_snapshot)
-                    snapshot['state']['status'] = 'failed'
-                    request.graph_snapshot = snapshot
-                self.session.flush()
             return self.contract(episode)
 
     def claim_final_resolve(self, request_id, episode_id, operation_id):

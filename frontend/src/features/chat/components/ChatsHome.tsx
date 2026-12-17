@@ -37,6 +37,12 @@ type Suggestion = {
 type TripField = 'Where' | 'When' | 'Who' | 'Budget'
 
 const planningStatus: Record<string, string> = {
+  completed: 'Lịch trình hiện tại đã được kiểm tra.',
+  blocked: 'Chưa có lịch trình cho yêu cầu hiện tại.',
+  infeasible: 'Chưa có lịch trình phù hợp với các ràng buộc hiện tại.',
+  timeout: 'Đã hết thời gian tìm lịch trình.',
+  validation_failed: 'Lịch trình chưa đạt kiểm tra.',
+  error: 'Không thể lập lịch trình cho yêu cầu hiện tại.',
   READY: 'Đã chuẩn bị dữ liệu lập lịch.',
   READY_WITH_WARNINGS: 'Đã chuẩn bị dữ liệu lập lịch. Một số thông tin còn cần kiểm tra.',
   INSUFFICIENT_DATA: 'Dữ liệu lập lịch còn thiếu.',
@@ -73,11 +79,14 @@ export function ChatsHome() {
   const checkpoint = useQuery({
     queryKey: ['chat', 'checkpoint', authUserId, conversationId],
     queryFn: () => chatApi.checkpoint(conversationId!),
-    enabled: !!conversationId && authUserId !== 'anonymous',
+    enabled: !!conversationId,
     retry: false,
   })
   const openQuestion = checkpoint.data?.questions.find((question) => question.status === 'open')
   const interaction = openQuestion?.interaction
+  const planningMessage = planningStatus[
+    checkpoint.data?.planning_outcome ?? checkpoint.data?.readiness ?? checkpoint.data?.phase ?? ''
+  ]
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -290,9 +299,9 @@ export function ChatsHome() {
                     <PlanningFactForm question={interaction} disabled={sending} submit={sendPlanningAnswer} />
                   </section>
                 )}
-                {planningStatus[checkpoint.data?.readiness ?? checkpoint.data?.phase ?? ''] && (
+                {planningMessage && (
                   <p role="status" className="pl-11 text-sm text-[#555]">
-                    {planningStatus[checkpoint.data?.readiness ?? checkpoint.data?.phase ?? '']}
+                    {planningMessage}
                   </p>
                 )}
                 {sending && (

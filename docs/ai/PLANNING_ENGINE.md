@@ -46,6 +46,15 @@ cuối ngày 1, checkout ngày N+1; 1≤N<days. Nhận/trả phòng 15 phút m�
 nhận sau giờ cho phép, trả trước hạn; ngày đến chưa được ăn sáng miễn phí.
 Chi phí N đêm chỉ tính một lần. Các đầu mút chưa xác định vẫn là virtual.
 
+Điểm vào `ai.interface.plan_handoff` chạy CP-SAT một lần. Khi có N đêm đã xác
+nhận, điểm đầu và cuối mặc định từ ngày nhận phòng đến hết ngày trả phòng
+là khách sạn được chọn trong lần solve đó. Điểm chỉ định theo ngày được ưu
+tiên, sau đó là địa điểm đến và rời chuyến cho ngày đầu và ngày cuối. Ngày
+ngoài kỳ lưu trú dùng đầu mở ở mỗi phía còn trống. Giá trị 0 của đầu mở trong
+ma trận phục vụ mô hình. Output để `null` cho thời gian di chuyển qua đầu mở
+và thời điểm đến điểm cuối nếu chặng cuối đi qua đầu mở. Tổng di chuyển
+chỉ cộng chặng có dữ liệu định tuyến.
+
 Defaults kỹ thuật nằm riêng ở `ai/planning/configuration.py`: 10 giây/phase,
 1 worker, seed 42, không retry. CLI tương tác không hỏi các thông số này.
 Khi kiểm thử có thể truyền `--time-limit 30 --workers 8 --seed 42`. Weights

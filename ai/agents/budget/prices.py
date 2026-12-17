@@ -12,6 +12,7 @@ from ai.agents.recommendation.contracts import DINING
 from ai.planning.place_references import place_key
 
 from .contracts import Group, Price, PriceSelection, PriceStatus, PublishedPrice, Unit
+from .hotel_prices import HOTEL_RATE_VERSION, read_hotel_rate
 from .price_validation import CALCULATION, TARIFFS
 from .published_conditions import (
     REVIEWED_DATASET, TOUR_SCOPES, UNRESOLVED_EVIDENCE, citadel_child_fare, estimated_pass_key,
@@ -305,13 +306,16 @@ def read_published_price(record):
             if ("resolution", "calculation") in paths:
                 return None, "published_calculation_invalid"
             return None, "published_price_invalid"
+    if record and record.category == "hotel" and "hotel_budget" in raw:
+        hotel = read_hotel_rate(raw)
+        return hotel, None if hotel is not None else "hotel_price_invalid"
     return None, "published_price_missing"
 
 
 def normalize_price(record, metadata, role, unit, *, selection=None, children=None, party_size=None,
                     shared_scope_in_area=False, published_record=None, required=False):
     published, reason = published_record if published_record is not None else read_published_price(record)
-    if reason in {"published_tariff_invalid", "published_calculation_invalid"}:
+    if reason in {"published_tariff_invalid", "published_calculation_invalid", "hotel_price_invalid"}:
         return Price(warnings=[reason])
     if published:
         current = resolve_published_price(published, record.place_id, role, unit, selection or PriceSelection(),
@@ -375,6 +379,7 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         rate.service_scope, product, resolution.shared_cost_key_candidate,
     } and not private_alternative):
         return unresolved("published_scope_or_unit_mismatch")
+    indicative_hotel = published.normalization_version == HOTEL_RATE_VERSION
     approved = selection.conditions_confirmed and scope is not None
     scoped = rate.service_scope in PUBLISHED_SCOPES.get(role, PUBLISHED_ADMISSION_SCOPES)
     simple_unit = source_unit in {unit, UNIT_BY_ROLE.get(role), Unit.FREE} and source_unit is not None
@@ -408,7 +413,7 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         or resolution.conditional_rates or rate.service_scope in AUDIENCE_CONFIRMATION_SCOPES or convertible
     )
     assumption = None
-    if requires_confirmation and not (approved or shared_key):
+    if requires_confirmation and not (approved or shared_key or indicative_hotel):
         assumption, blocker = standard_planning_rate(published, place_id, selection, source_unit, required)
         if blocker:
             return unresolved(blocker)
@@ -457,8 +462,13 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         return unresolved("published_calculation_inputs_required")
     if source_unit == Unit.ROOM_NIGHT:
         rooms = selection.room_occupancies
-        if not trip or not trip.nights or not approved or not rooms or sum(rooms) != party_size:
+        if indicative_hotel and (not trip or not trip.nights):
+            return unresolved("hotel_stay_dates_required")
+        if not trip or not trip.nights or not (approved or indicative_hotel) or not rooms or sum(rooms) != party_size:
             return unresolved("published_room_allocation_required")
+        if indicative_hotel and (published.hotel_reference_occupancy is None
+                                 or max(rooms) > published.hotel_reference_occupancy):
+            return unresolved("hotel_room_rate_basis_unverified")
         booking_min, booking_max = lo * len(rooms), hi * len(rooms)
         lo, hi = booking_min / party_size, booking_max / party_size
     if source_unit == Unit.GROUP_VISIT:

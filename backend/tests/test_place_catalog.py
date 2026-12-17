@@ -26,7 +26,7 @@ def test_catalog_filters_and_limits_group_queries(monkeypatch):
                     place_id text PRIMARY KEY, google_place_id text, name text, types text[],
                     primary_taxonomy text, taxonomy_tags text[], business_status text,
                     rating real, user_rating_count int, latitude real, longitude real,
-                    address text, opening_hours jsonb, visit_duration jsonb, area_id text,
+                    address text, opening_hours jsonb, visit_duration jsonb, price jsonb, area_id text,
                     embedding real[], embedding_model text
                 )
             """))

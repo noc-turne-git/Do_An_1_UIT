@@ -34,7 +34,7 @@ class MockDestinationAgent:
             if request.destination.city != result['selected_region']['city']:
                 raise ApplicationError("mock_fixture_unsupported", "Mock catalog supports only the fixture destination")
         elif context.get('delegated_candidate_ids'):
-            candidates = context['conversation']['candidates']
+            candidates = context['candidates']
             candidate = next(c for c in candidates if c['candidate_id'] in context['delegated_candidate_ids'])
             result.update(selected_region={key: candidate.get(key) for key in ('city', 'province', 'country')},
                 selected_candidate_id=candidate['candidate_id'], selection_reason=candidate['reason'])

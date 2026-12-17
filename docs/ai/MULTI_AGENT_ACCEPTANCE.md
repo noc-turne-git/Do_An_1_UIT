@@ -1,6 +1,6 @@
 # Nghiệm thu Multi-Agent Travelio
 
-Nhánh điều phối có phiên bản đã chạy từ lượt chat đến `PlanningHandoff` trong các ca offline và PostgreSQL cô lập. Kết quả chưa đủ điều kiện nghiệm thu toàn bộ 26 task. Suite PostgreSQL đầy đủ dừng ở migration catalog cần `pgvector`. Live Eval chờ cổng offline đầy đủ và quyền sử dụng provider thật.
+Chat đã chạy từ lượt người dùng qua `PlanningHandoff` đến lịch trình đã kiểm trong các ca offline và PostgreSQL cô lập. Kết quả PostgreSQL canonical và hướng dẫn tự kiểm thử chat nằm ở phần nghiệm thu offline cuối báo cáo. QA-03 chờ nghiệm thu live.
 
 ## Workflow đã triển khai
 
@@ -27,6 +27,14 @@ flowchart TD
     Policy -->|Kết thúc vòng tương tác| Scores["Score Aggregation 60/40"]
     Scores --> Handoff["PlanningHandoff 1.1"]
     Handoff --> End["Checkpoint và LangGraph END"]
+    End -->|Chat có handoff sẵn sàng| Routing["Routing Matrix và PlanningInput"]
+    Routing --> Solver["CP-SAT"]
+    Solver -->|Có lịch khả thi| Validator["Validator"]
+    Validator -->|Chấp nhận| Plan["Lưu và trả lịch qua chat"]
+    Routing -->|Thiếu dữ liệu| Edit["Chờ điều chỉnh"]
+    Solver -->|Vô nghiệm hoặc hết thời gian| Edit
+    Validator -->|Bác kết quả| Edit
+    Edit --> Parse
 ```
 
 ```mermaid
@@ -175,7 +183,45 @@ Suite PostgreSQL cô lập dùng `INTERACTION_TEST_DATABASE_URL`. Suite đầy �
 }
 ```
 
-Downstream lấy snapshot hiện hành qua `GET /api/v1/requests/{request_id}/planning-handoff`, kiểm version và lineage, rồi đọc `readiness`, `blockers`, `conflicts` và `engine_blockers`. Ghép `budget_evaluation.places` với `scores` bằng `place_id`, sau đó ghép rating trong đúng group và role. Các trường price unit, confidence, provenance và điều kiện áp dụng nằm trong BudgetEvaluation. Request và TimeConstraints giữ ràng buộc người dùng và cửa sổ theo giờ địa phương. `engine_blockers` ghi tiền đề của adapter tương lai, gồm dữ liệu di chuyển, day endpoints và cách biểu diễn role scores/shared costs. [JSON Schema](../../shared/schemas/planning_handoff.json) · [API](../api/CHAT_API.md)
+Downstream lấy snapshot hiện hành qua `GET /api/v1/requests/{request_id}/planning-handoff`, kiểm version và lineage, rồi đọc `readiness`, `blockers`, `conflicts` và `engine_blockers`. Ghép `budget_evaluation.places` với `scores` bằng `place_id`, sau đó ghép rating trong đúng group và role. Các trường price unit, confidence, provenance và điều kiện áp dụng nằm trong BudgetEvaluation. Request và TimeConstraints giữ ràng buộc người dùng và cửa sổ theo giờ địa phương. `engine_blockers` ghi tiền đề còn thiếu cho adapter, chẳng hạn endpoint chỉ định chưa có dữ liệu hoặc loại chi phí dùng chung chưa biểu diễn được. [JSON Schema](../../shared/schemas/planning_handoff.json) · [API](../api/CHAT_API.md)
+
+## Nghiệm thu endpoint ngày 17/12/2026
+
+Điểm đầu và cuối từ ngày nhận phòng đến hết ngày trả phòng mặc định là khách sạn CP-SAT chọn trong một lần solve. Phương án dùng một kỳ lưu trú N đêm liên tiếp từ ngày 1 theo mô hình hiện có. Với chuyến lưu trú một phần, ngày N+1 là ngày trả phòng. Những ngày sau đó và toàn bộ chuyến không lưu trú dùng đầu mở ở mỗi phía để trống. Endpoint chỉ định theo ngày được ưu tiên hơn địa điểm đến hoặc rời chuyến. Điểm ngoài pool cần tọa độ hoặc cặp ma trận đã bao phủ ID. Tên trùng cần căn cứ phân giải. Quy tắc mặc định không phát sinh câu hỏi.
+
+Routing Matrix Provider nhận vị trí thực. Adapter thêm hàng và cột 0 cho đầu mở để lập mô hình. Extraction ghi `null` cho thời lượng chặng qua đầu mở và cho thời điểm đến điểm cuối khi chặng cuối đi qua đầu mở. Validator kiểm lại cả endpoint hiệu lực lẫn các giá trị thiếu này. Haversine vẫn ghi provenance `ESTIMATED` cho định tuyến từ tọa độ.
+
+| Chốt nghiệm thu | Kết quả |
+| --- | --- |
+| Lưu trú đủ và một phần | Điểm đầu/cuối theo khách sạn hiệu lực, trả phòng đúng ngày, giá phòng tính đúng một lần, đầu mở sau kỳ lưu trú. |
+| Chuyến không lưu trú | Chạy khi người dùng chủ động bỏ lưu trú và khi handoff không có kỳ lưu trú. Provider không nhận ID ảo. Validator bác output gán 0 phút cho chặng chưa biết. |
+| Endpoint chỉ định và lựa chọn khách sạn | Kiểm ưu tiên theo ngày, tên trùng, tọa độ thiếu hoặc mâu thuẫn, điểm ngoài pool và ma trận bất đối xứng. Đổi hướng chi phí phù hợp làm CP-SAT chọn được từng khách sạn. Mỗi lần gọi `plan_handoff` ghi nhận đúng một lần gọi `CpSolver.solve`. |
+| Regression Python | 565 pass trước thay đổi, 572 pass sau thay đổi. Cả hai lượt có 31 skip và 1 deselect. JUnit cho cùng kết quả đối với mọi test ID có ở cả hai lượt. Một ca cũ chặn lưu trú một phần được thay bằng ca solve và kiểm lại kết quả. |
+| Parity A/B/C | 16/16 probe Agent C đạt. Replay 917 dòng gồm 6 Đà Lạt, 11 Huế và 900 catalog có 0 khác biệt về giá, điểm, rank, null và provenance. |
+| PostgreSQL cô lập | 7/7 pass, gồm xác nhận số đêm và phân phòng qua API, replay, reload handoff, một lần lập lịch và Validator. |
+| Migration canonical | Dừng ở `CREATE EXTENSION vector` do PostgreSQL 17 cục bộ thiếu `vector.control`. |
+| Frontend | 46/46 test đạt và production build thành công. |
+
+Evidence ở `agent_results/endpoint_{before,after,db,db_full}_20261217.xml`, `endpoint_budget_probes_20261217.json` và `endpoint_score_replay_20261217.log`. Các lần chạy endpoint tiếp tục dừng graph tại handoff. Lời gọi solve phát sinh khi caller gọi `plan_handoff` với handoff hiệu lực.
+
+## Nghiệm thu lập lịch trong chat ngày 17/12/2026
+
+Chat tiếp tục từ PlanningHandoff hiệu lực ở trạng thái `READY` hoặc `READY_WITH_WARNINGS`. Adapter dùng Haversine mặc định để dựng hai ma trận và PlanningInput. Runtime dùng cấu hình CP-SAT hiện có với giới hạn 10 giây cho một lần solve. Quy tắc endpoint, dữ liệu Agent A/B/C và công thức 60/40 giữ theo nghiệm thu trước. Handoff công khai vẫn truy xuất được sau khi lập lịch. Các lượt yêu cầu dừng tại checkpoint vẫn kết thúc ở bước đã chỉ định.
+
+Runtime lưu PlanningInput hiệu lực, artifact itinerary, kết quả Validator và solver attempt. Lịch đã kiểm xuất hiện dưới dạng tin nhắn theo ngày và dưới dạng dữ liệu có cấu trúc trong phản hồi chat và checkpoint. Khi người dùng sửa yêu cầu, các artifact bị ảnh hưởng mất hiệu lực và có thể được đọc lại theo ID để đối soát. Cùng `input_id` trả receipt đã commit. Một lượt lập lịch mới có thể thử lại sau timeout.
+
+| Chốt nghiệm thu | Kết quả |
+| --- | --- |
+| Chat và lưu kết quả | API xác nhận 2 đêm và phân phòng, tự chạy đúng một lần CP-SAT, kiểm lịch, trả tên khách sạn và lịch theo ngày. Reload checkpoint, API result và itinerary theo trip trả cùng lịch. |
+| Thiếu dữ liệu, infeasible và timeout | Handoff thiếu giá bắt buộc dừng trước solver. Một model có ràng buộc mâu thuẫn trả `INFEASIBLE` thực tế. Kiểm nhánh timeout bằng cách đưa native status `UNKNOWN` vào extraction và xác nhận lượt mới có thể lập lịch lại. |
+| Validation failure | Validator thật bác lịch có hoạt động ngoài pool. Artifact chứa lịch bị bác và findings. API hiện hành không công bố lịch đó. |
+| Edit, replay và rollback | No-op và replay giữ lịch, không solve lại. Edit ngân sách làm lịch cũ mất hiệu lực. Giả lập lỗi sau khi flush snapshot nhưng trước commit, kiểm revision và kết quả cũ còn nguyên, rồi gửi lại cùng `input_id` thành công. |
+| Regression Python | 572 pass, 31 skip, 1 deselect và 18 subtest pass. [JUnit](../../agent_results/chat_planning_regression_20261217.xml) |
+| PostgreSQL cô lập | 7/7 pass. [JUnit](../../agent_results/chat_planning_postgres_20261217.xml) |
+| PostgreSQL canonical | `canonical@head` dừng tại `20261127_places_semantic_search_columns` vì PostgreSQL 17 cục bộ thiếu `vector.control`. [JUnit](../../agent_results/chat_planning_canonical_20261217.xml) |
+| Frontend | 46/46 test đạt. TypeScript và Vite production build đạt với cache và output nằm trong `agent_results` do môi trường chặn ghi cache vào `node_modules/.tmp`. |
+
+Kiểm thử chạy trong workspace và PostgreSQL cục bộ với provider fixture. Cổng pgvector và Live Eval trên môi trường có quyền provider vẫn chờ nghiệm thu.
 
 ## File bàn giao
 
@@ -201,37 +247,67 @@ Downstream lấy snapshot hiện hành qua `GET /api/v1/requests/{request_id}/pl
 | `scripts/{verify_multi_agent_baseline,replay_multi_agent_scores}.py`, `docs/ai/multi_agent_baseline.json` | Khóa baseline, tái hiện số liệu và so theo ID. |
 | `docs/api/CHAT_API.md`, `docs/ai/MULTI_AGENT_IMPLEMENTATION_TASKS.md`, báo cáo này | Contract tích hợp và tiến độ nghiệm thu. |
 
-## Trạng thái và điều kiện còn lại
+## Nghiệm thu offline toàn hệ thống
 
-**10 PASS, 14 IN_PROGRESS, 2 BLOCKED.** Feature flag mặc định tắt và được khóa theo phiên bản khi tạo workflow.
+**25 task PASS, QA-03 chờ nghiệm thu live.** [Bảng 26 task và bằng chứng theo ID](MULTI_AGENT_IMPLEMENTATION_TASKS.md#tiến-độ-triển-khai). Các lượt kiểm dùng dữ liệu fixture, transport giả và PostgreSQL trên loopback. Dữ liệu Supabase và trạng thái feature flag của môi trường live giữ nguyên.
 
-| ID | Trạng thái | Evidence và phần còn lại |
-| --- | --- | --- |
-| QA-01 | PASS | Manifest, comparator và 2 unit tests. Baseline 16/16 probe, 748/900 giá, 369 có cả hai điểm. Full regression trước thay đổi 757 passed, 19 failed, 40 skipped, 1 deselected. 19 lỗi đúng ID và loại. Ba CSV đúng SHA-256. |
-| CTR-01 | PASS | Contract, port B và payload công khai. 11 contract tests, producer B typed và vòng đời payload HTTP trên PostgreSQL cô lập. |
-| CTR-02 | PASS | 23 policy tests, gồm revision/reconcile, ưu tiên cận chi exact, thiếu capability, refusal, quota và thứ tự ổn định. A/B/C và Planner chạy qua graph fixture. |
-| ST-01 | PASS | Snapshot pin policy/revision/phase/quota. Load câu hỏi destination cũ, round-trip snapshot mới và từ chối lineage khác workflow. Save/reload trên PostgreSQL cô lập. |
-| DEP-01 | IN_PROGRESS | Signature và projection theo stage. Test edit ngân sách, biên giờ, facts và rebind giữ refs đúng. Còn ma trận toàn bộ biến thể edit. |
-| ST-02 | IN_PROGRESS | PostgreSQL cô lập đạt rollback issue, race hai issuer, rebind giữ ID, commit answer và chặn câu thứ tư. Còn kiểm rollback facts qua graph và cổng full migration. |
-| ST-03 | PASS | PostgreSQL cô lập kiểm claim race, reservation trước outbound, rollback start, reconcile, rollback result, replay receipt, late result và lock workflow được giải phóng lúc B chờ. |
-| DEST-01 | IN_PROGRESS | Dùng đường A hiện có. Fixture chọn option đúng giữ provenance/timezone và chạy B sau chọn. Còn ma trận delegation/exhaustion với policy mới. |
-| TCP-01 | IN_PROGRESS | Cùng helper local time với C. Fixture conflict → trả lời → B/Handoff nhận 09:16, A giữ binding. Còn ranh giới ngày/giờ và lỗi planner đầy đủ. |
-| REC-01 | PASS | Suite B gốc cùng test producer typed. Kiểm empty pool, thiếu taxonomy, provider quota và scope. Warning tự do chỉ phục vụ hiển thị. |
-| REC-02 | IN_PROGRESS | Match tên trả tập ID, exact ID có ưu tiên; scope revalidation giữ binding. Còn test catalog trùng tên, avoid và evidence xuyên C. |
-| REC-03 | IN_PROGRESS | Fixture scope, khóa không đổi đích, và one-shot empty rescue qua B trước C đã đạt. Còn ma trận fixture identity/refuse đầy đủ. |
-| CB-01 | IN_PROGRESS | Mapper theo slot, scope và reference. Output C thật sinh recheck cùng place. Còn fixture aggregate coverage chồng slot và lodging. |
-| CB-02 | PASS | Catalog adapter và Google transport/limiter giả đã qua kiểm thử. Truy vấn PostgreSQL thực ưu tiên dữ liệu giá và giữ nguyên giá fixture. |
-| CB-03 | IN_PROGRESS | Fixture delta hợp lệ, alias trùng và ID mới không tăng coverage đều đi đúng nhánh. PostgreSQL ghi hai pool và một receipt. Còn fault injection lúc HTTP resume sau crash. |
-| CU-01 | IN_PROGRESS | Câu hỏi cận chi exact, điều kiện tariff, số đêm và lịch sử decline/unknown. Fixture vượt cap một đồng đạt. Còn fixture tariff thật và shared pass. |
-| CU-02 | IN_PROGRESS | Typed action và một BudgetInput cho C/handoff. Xác nhận giá chỉ chạy lại C. Loại facts khi tariff đổi. Còn ca đổi tuổi qua UI và shared pass nhiều địa điểm. |
-| CU-03 | IN_PROGRESS | HTTP action, receipt và checkpoint kiểm trên PostgreSQL cô lập. 46 frontend tests và build đạt. Còn ma trận giao diện supersede/rebind. |
-| DEP-02 | IN_PROGRESS | Stale trước parser, no-op giữ checkpoint, rebind giữ ID/counter đã chạy qua graph. Còn race hai edit khác input ID và hydration dữ liệu cũ. |
-| OPS-01 | PASS | Canonical alias, xung đột, same-name/must/avoid/cap. PostgreSQL đọc hai pool artifact khác nhau. C và handoff dùng membership hiện hành. |
-| OPS-02 | PASS | Reserve theo workflow/revision và optional cap. Test Google limiter giả, PostgreSQL claim/retry/rollback, held reservation và actual usage. Khi nạp checkpoint, quota lấy từ receipt DB. |
-| OPS-03 | IN_PROGRESS | Graph đã kiểm alias trùng và ID mới không tăng coverage. Còn ma trận overlapping slots và distinct coverage ở cấp chuyến. |
-| HAND-01 | PASS | Handoff 1.1 giữ refs/revision/stop reason. Replay 917 dòng giữ điểm/rank/null và provenance. Đủ 4 readiness, test tamper snapshot và API trả artifact hiệu lực. |
-| HAND-02 | IN_PROGRESS | Cả stop-after B/C và resume, WAITING_USER, blocked upstream, 4 readiness và zero-engine đã qua fixture. Còn fault E2E ở các task phụ thuộc. |
-| QA-02 | BLOCKED | Full migration trên PostgreSQL tạm thiếu pgvector ở migration cũ. 6 PostgreSQL tests cô lập và 46 frontend tests đạt. JUnit khớp 19 lỗi baseline. Còn full PostgreSQL và các ca E2E đã ghi. |
-| QA-03 | BLOCKED | Cần QA-02 và môi trường được cấp quyền provider/Supabase read-only. |
+| Cổng | Bằng chứng |
+| --- | --- |
+| Regression Python | 626 test đạt, gồm 34 test PostgreSQL, cùng 18 subtest. Một ca live được deselect. 571 ID chung giữa lượt đầu và lượt cuối có cùng kết quả. Ca lodging còn lại được tham số hóa thành ca một đêm và hai đêm. Trong 19 ID lỗi của manifest lịch sử, một ID hiện chạy và đạt, 18 ID vắng trong checkout này. [JUnit suite chính](../../agent_results/offline_acceptance_release.xml) · [JUnit places](../../agent_results/offline_acceptance_release_places.xml) · [So sánh theo ID](../../agent_results/offline_regression_comparison.json) |
+| Workflow A/B/C | Fixture đích rõ, quyền chọn/delegation, từ chối scope và định danh, cửa sổ theo ngày/giờ địa phương, no-op và ma trận edit. Kiểm giá Unknown, biểu phí tuổi, vé dùng chung và cận chi chênh một đồng. |
+| C → B → C | Phân biệt thiếu chỗ và thiếu giá, coverage distinct cấp chuyến, alias trùng và kỳ lưu trú một phần. Lỗi sau commit pool vẫn cho HTTP retry tiếp tục từ pool đó và giữ một operation receipt. |
+| PostgreSQL | PostgreSQL 17.6 + pgvector 0.8.2. `canonical@head` đạt với dữ liệu cũ được nâng cấp. Truy vấn cosine thực trên vector 1024 chiều chọn đúng catalog trong scope. SQLAlchemy phát một cảnh báo khi reflect kiểu vector. Hai edit cạnh tranh cho một 201 và một 409. Rollback facts giữ lại câu hỏi đang mở. Kiểm được snapshot terminal khi lỗi upstream. |
+| Engine, Routing và Validator | Có ca solver native khả thi và infeasible. Timeout kiểm bằng status `UNKNOWN` tại extraction và thử lại ở lượt sau. Kiểm endpoint mở, lưu trú đủ/một phần, phí phòng mỗi kỳ, ma trận có hướng, provenance Haversine và Validator chặn lịch ngoài pool. Reload chat, request result và trip trả cùng lịch đã chấp nhận. |
+| Parity | 16/16 probe Agent C. Replay 6 Đà Lạt, 11 Huế và 900 catalog. Không có khác biệt theo ID về giá, điểm, rank, null và provenance. [Probes](../../agent_results/offline_acceptance_budget_probes.json) · [Replay](../../agent_results/offline_acceptance_scores.json) |
+| Frontend | 47 test đạt. TypeScript và Vite production build đạt với cache/output trong `agent_results`. Vite báo một bundle lớn hơn ngưỡng 500 kB. [Tests](../../agent_results/offline_frontend_tests.log) · [Build](../../agent_results/offline_frontend_build.log) |
+| Trace và cờ | Cờ mặc định tắt. Factory chat gắn B/C, tạo interaction cho workflow có tài khoản và thực thi handoff. Trace fixture thiếu dữ kiện chọn END tại event 110. Fixture cứu pool trống chọn tìm bổ sung tại event 64 và END tại event 113. [Preflight cờ](../../agent_results/offline_flag_preflight.txt) · [Trace thiếu dữ liệu](../../agent_results/offline_trace_summary.txt) · [Trace tìm bổ sung](../../agent_results/offline_supplement_trace_summary.txt) |
 
-Trạng thái theo từng ID, file và evidence cập nhật trực tiếp trong [bảng 26 task](MULTI_AGENT_IMPLEMENTATION_TASKS.md#tiến-độ-triển-khai). `PASS` chỉ áp dụng cho task đã có đủ bằng chứng. Các mốc còn lại gồm kiểm hết các nhánh luồng hiếm, full migration và regression PostgreSQL có pgvector, và sáu ca Live Eval read-only trước khi xem xét bật feature flag trên môi trường thật.
+Các thay đổi phát sinh từ ca kiểm gồm chờ khóa chat ngoài event loop, ghi đúng projection và snapshot lỗi với ràng buộc bất biến của PostgreSQL, hydrate đánh giá C cũ, nối dữ kiện tuổi với biểu phí đã review, đo tiến triển theo coverage của C và sửa adapter mock đọc đúng offer khi được ủy quyền.
+
+pgvector được biên dịch vào bản sao PostgreSQL trong `agent_results/offline_pg17`. Cluster test lắng nghe `127.0.0.1:55493`, dùng data dir riêng, tạo mới database canonical, interaction, hotel và places cho mỗi lượt. Hai suite places dùng database rỗng riêng vì kiểm import/DDL trong transaction. [Script chạy lại trên workspace Windows đã chuẩn bị](../../agent_results/run_offline_postgres.ps1) · [Hướng dẫn build pgvector trên Windows](https://github.com/pgvector/pgvector/tree/v0.8.2#windows)
+
+Từ root workspace đã chuẩn bị, chạy lại PostgreSQL và regression với `powershell -NoProfile -File agent_results/run_offline_postgres.ps1 -Label replay`. Thêm `-PostgresOnly` để chạy riêng integration PostgreSQL. Chạy `npm test` cho frontend. Hai file JUnit ghi suite chính và hai suite places, tương ứng với các database fixture được khởi tạo riêng.
+
+Trace giữ cả sequence và payload theo run ID. [Raw trace handoff](../../agent_results/offline_workflow_traces/offline-workflow-acceptance/runs/29405e22-b080-4733-9992-b0f05320300b/events.jsonl) · [Raw trace tìm bổ sung](../../agent_results/offline_workflow_traces/offline-supplement-acceptance/runs/0f73bc73-d34d-4598-aab0-dd6cf30b54f2/events.jsonl)
+
+## Tự kiểm thử live trên chat
+
+Chuẩn bị một môi trường development có Auth và PostgreSQL riêng cho tài khoản test. Database cần sẵn schema `canonical@head`, pgvector, catalog địa điểm, giá và khách sạn cho các đích sẽ thử. Tài khoản Auth cần có ID tương ứng trong database lưu workflow. Chat sẽ ghi tin nhắn và kết quả vào database development. Các thao tác truy vấn catalog khi chat chỉ đọc dữ liệu địa điểm và giá.
+
+1. Tại root, dùng `.env.local` cho frontend và `backend/.env` cho backend. Với cài đặt mới, sao chép từ hai file `.env.example` tương ứng.
+2. Điền `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` cho backend, `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` cho frontend, cùng trỏ đến Auth development. Điền `DATABASE_URL` cho database development. Giữ `VITE_API_BASE_URL` trống để dùng proxy Vite ở local.
+3. Bật các biến dưới đây. Dùng model và key của môi trường development. `OPENAI_BASE_URL` chỉ cần nếu dùng endpoint OpenAI-compatible riêng.
+
+   ```dotenv
+   PLANNING_INTERACTIONS_ENABLED=true
+   PLACE_RECOMMENDATION_ENABLED=true
+   LLM_PROVIDER=openai
+   OPENAI_MODEL=<model-development>
+   OPENAI_API_KEY=<key-development>
+   ```
+
+   `GOOGLE_MAPS_API_KEY` cấp capability Google nếu ca cần tìm ngoài catalog. `PLACE_EMBEDDING_API_KEY`, `PLACE_EMBEDDING_BASE_URL` và model phù hợp với vector trong catalog cần cho tìm ngữ nghĩa. Routing mặc định dùng Haversine từ tọa độ. `AGENT_RUNTIME_ENABLED` là cấu hình riêng của adapter mock. Factory chat tự tiếp tục từ handoff đủ dữ kiện sang CP-SAT và Validator.
+
+4. Chạy từ root bằng PowerShell. Bước cài đặt chỉ cần cho workspace mới.
+
+   ```powershell
+   npm --prefix frontend ci
+   .\.venv\Scripts\python.exe -m pip install -e ./shared -e './ai[test]' -e './backend[test]'
+   npm run dev:all
+   Invoke-RestMethod http://127.0.0.1:8001/api/v1/health
+   ```
+
+   Nếu chưa có `.venv`, tạo bằng `python -m venv .venv`. Chạy lệnh health từ terminal thứ hai ngay sau khi backend khởi động. Endpoint này kiểm tra tiến trình. Mở [Travelio Chat](http://localhost:5173/chats), đăng nhập tài khoản test và tạo hội thoại mới sau khi bật cờ vì workflow đã tạo giữ policy trong snapshot. Khởi động lại backend sau khi sửa `backend/.env`.
+
+| Ca | Câu chat mẫu và cách kiểm tra |
+| --- | --- |
+| Đích rõ, lịch hoàn chỉnh | “Lên lịch Đà Lạt từ 12 đến 14/3/2027 cho 2 người lớn, không có trẻ em. Ngân sách 5 triệu cho cả nhóm, gồm ăn uống và vé. Tôi tự lo chỗ ở.” Kiểm lịch theo ngày và tải lại hội thoại để so kết quả. |
+| Mơ hồ và quyền chọn | “Từ 12 đến 14/3/2027, hai người lớn, ngân sách 5 triệu. Tôi phân vân Huế và Đà Lạt, hãy gợi ý trước.” Khi có lựa chọn, trả lời “Tôi chọn Huế” hoặc mở hội thoại khác và trả lời “Bạn chọn giúp mình”. Đối chiếu provenance với cách chọn thực tế. |
+| Gia đình và biểu phí | “Nhà tôi có 2 người lớn và 2 trẻ, đi Huế 12–14/3/2027, trần 4 triệu gồm vé và ăn uống. Bắt buộc ghé Đại Nội. Nếu giá vé phụ thuộc độ tuổi thì hỏi tôi.” Khi câu hỏi tuổi xuất hiện, nhập `7, 12`. So lại căn cứ và revision sau khi tải trang. |
+| Khách sạn đủ và một phần | “Đi Đà Lạt 12–15/3/2027 cho 3 người lớn. Ngân sách 9 triệu gồm khách sạn và ăn uống. Hãy tìm chỗ ở từ đêm đầu, 2 đêm, chia hai phòng 2 và 1.” Kiểm điểm đầu và cuối theo khách sạn đến hết ngày trả phòng. Thử biến thể 3 đêm trong hội thoại mới. |
+| Endpoint chỉ định | “Đi Huế ngày 12/3/2027 cho 2 người lớn. Tôi đến Ga Huế lúc 08:30, rời Bến xe phía Nam lúc 18:00. Riêng ngày đó hãy bắt đầu ở Ga Huế và kết thúc ở Bến xe phía Nam. Ngân sách 1,5 triệu.” Kiểm ngày và giờ địa phương, ID/tọa độ địa điểm được chọn và endpoint trong lịch. |
+| Trần thấp và giữ nguyên | “Đi Huế một ngày 12/3/2027 cho 3 người lớn, bắt buộc ghé Đại Nội. Trần cứng 100.000 đồng cho cả nhóm gồm vé, không vượt trần.” Nếu dữ liệu có cận dưới đã xác nhận vượt trần, thử giữ nguyên rồi sửa ngân sách. Nếu giá chưa xác minh, đối chiếu blocker hoặc cảnh báo theo evidence. |
+| Pool mỏng, tìm bổ sung | “Đi Huế ngày 12/3/2027 cho 2 người. Tôi cần quán chay phục vụ trong khung 11:45–12:30, ưu tiên nơi có giá kiểm chứng và không mở rộng khỏi Huế.” Xem target theo vai trò, khung giờ và scope. Khi hệ thống xin phép mở rộng, chọn giữ nguyên ở một lượt và cho phép ở lượt thử khác. |
+| Chỉnh sửa sau khi có lịch | Trong ca Đà Lạt, gửi “Tăng ngân sách lên 6 triệu, ngày thứ hai bắt đầu lúc 09:30, tránh Chợ Đà Lạt.” Kiểm lịch theo revision mới. Gửi lại yêu cầu tương đương rồi tải lại trang để kiểm reuse kết quả. |
+
+Nếu ngày mẫu đã qua, đổi sang các ngày tương lai cùng độ dài. Với các ca phụ thuộc dữ liệu, câu hỏi và readiness thực tế đi theo evidence của catalog. Dùng checkpoint dưới `/api/v1/chat/conversations/{conversation_id}/checkpoint` và handoff dưới `/api/v1/requests/{workflow_id}/planning-handoff` để đối chiếu revision, phase, readiness và itinerary. Nếu cần đọc trace, bắt đầu bằng `python -B -m ai.trace_view --run-id <run_id> --mode summary`.

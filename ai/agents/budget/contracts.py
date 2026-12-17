@@ -5,7 +5,7 @@ from fractions import Fraction
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_serializer, model_validator
 
 from shared.contracts import (
     Contract, CostRange, DestinationResult, PlaceCandidate, RecommendationReport, TimeConstraints, TripRequest,
@@ -140,6 +140,14 @@ class PublishedPrice(Model):
     audit_cohort: NonEmpty
     default_rate: PublishedRate
     resolution: PublishedResolution
+    hotel_reference_occupancy: PositiveCount | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        payload = handler(self)
+        if self.hotel_reference_occupancy is None:
+            payload.pop("hotel_reference_occupancy", None)
+        return payload
 
 
 class ConfirmedPass(CostRange):
@@ -174,6 +182,12 @@ class PriceSelection(Model):
     outside_standard_scope: bool = False
 
 
+def confirmed_lodging_nights(trip, accommodation_nights):
+    if trip.lodging_required is False:
+        return 0
+    return trip.lodging_nights if trip.lodging_nights is not None else accommodation_nights
+
+
 class BudgetInput(Model):
     request: TripRequest
     destination: DestinationResult
@@ -197,6 +211,10 @@ class BudgetInput(Model):
             activity_windows=activity_windows,
         )
 
+    @property
+    def confirmed_nights(self):
+        return confirmed_lodging_nights(self.request.trip, self.accommodation_nights)
+
     @model_validator(mode="after")
     def contract_matches(self):
         ids = {p.place_id for p in self.places}
@@ -212,7 +230,7 @@ class BudgetInput(Model):
         if ((trip.start_date and trip.start_date != days[0].date)
                 or (trip.end_date and trip.end_date != days[-1].date)
                 or (trip.duration_days and trip.duration_days != len(days))
-                or (self.accommodation_nights is not None and self.accommodation_nights >= len(days))):
+                or (self.confirmed_nights is not None and self.confirmed_nights >= len(days))):
             raise ValueError("Time constraints and trip dates or nights disagree")
         passes = {}
         covered = {}

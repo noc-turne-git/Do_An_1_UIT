@@ -97,12 +97,17 @@ def coverage_diagnostics(data, limits, preference, config, evaluated, profiles, 
             by_role[group, name].append(item)
     by_reference = {(ref.group, ref.role): ref.reference_budget for ref in references}
     slots = list(demand_slots(data, limits, preference, config))
+    night_dates = [slot.date for slot in slots if slot.role == "night" and slot.date is not None]
+    unavailable_for_stay = {
+        item.place_id for item in by_role[Group.ACCOMMODATION, "night"]
+        if any(availability(item.candidate, date, None, 0) == "UNAVAILABLE" for date in night_dates)
+    }
     pools = []
     for slot in slots:
         raw = by_role[slot.group, slot.role]
         options, unconfirmed = [], []
         for item in raw:
-            if item.place_id in avoid:
+            if item.place_id in avoid or slot.role == "night" and item.place_id in unavailable_for_stay:
                 continue
             duration = slot.duration
             if slot.group == Group.SIGHTSEEING:
@@ -132,7 +137,7 @@ def coverage_diagnostics(data, limits, preference, config, evaluated, profiles, 
         covered = (assigned[index] if slot.group == Group.SIGHTSEEING else
                    slot.count if slot.role == "night" and available else min(slot.count, available))
         required = slot.required and (slot.group != Group.ACCOMMODATION or slot.group in groups
-                                      or data.accommodation_nights is not None)
+                                      or data.confirmed_nights is not None or data.request.trip.lodging_required is True)
         details = dict(required=required, group=slot.group, role=slot.role, date=slot.date,
                        window_minutes=slot.window, available_candidates=available - len(unconfirmed),
                        unconfirmed_candidates=len(unconfirmed), reference_vnd=reference)

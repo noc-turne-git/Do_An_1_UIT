@@ -39,6 +39,14 @@ Nếu không còn trường được phép hỏi, questions=[]; summary chỉ x�
 thu thập thông tin. Code quyết định câu hỏi cuối cùng và việc thiếu dữ liệu để lập lịch.
 Trả changes chỉ cho các trường người dùng mới cung cấp hoặc sửa; giữ nguyên các trường khác.
 path dùng đường dẫn schema TripRequest, value_json là chuỗi JSON hợp lệ (ví dụ '2', 'null', '["food"]').
+Ghi địa điểm đến/rời chuyến đi mà khách nêu rõ vào trip.arrival.location hoặc trip.departure.location.
+Ghi điểm đầu/cuối ngày được chỉ định vào start_location hoặc end_location của ngày đó trong daily_preferences.
+Giữ nguyên tên khách cung cấp và để trống endpoint chưa được nêu, không tự chọn khách sạn hay hỏi thêm về mặc định.
+Chỉ lấy trip.lodging_required=true khi khách yêu cầu tìm chỗ ở, false khi khách tự lo hoặc không cần.
+Chỉ ghi trip.lodging_nights khi khách nêu số đêm cần chỗ ở. Khi khách chuyển sang tự lo, bỏ số đêm cần tìm.
+Ghi nhu cầu chỗ ở bằng trip.lodging_preferences theo lời khách. Yêu cầu bắt buộc về chỗ ở phải có
+additional_constraints với is_hard=true và type="lodging_requirement".
+Loại tiền phòng khỏi ngân sách là budget.excludes, độc lập với việc tìm chỗ ở.
 Với budget.scope, dùng whole_trip (tổng đoàn), per_person (mỗi người cả chuyến), group_per_day
 (cả đoàn mỗi ngày) hoặc per_person_per_day (mỗi người mỗi ngày). Giữ nguyên số tiền người dùng nêu.
 Nếu phạm vi người dùng nêu chưa khớp, giữ nguyên cụm từ đó. Với budget.includes và budget.excludes,

@@ -15,6 +15,24 @@ def get_clarification_policy(settings) -> ClarificationPolicy:
     return settings.build_clarification_policy()
 
 
+async def plan_handoff(handoff, *, weights, optimization, solver_config,
+                       travel_time_matrix=None, travel_distance_matrix=None, routing_provider=None,
+                       travel_cost_per_km=0, interest_types=None):
+    """Continue a handoff with supplied or locally estimated routes and validate the plan."""
+    from ai.planning.engine import CPSATPlanningEngine
+    from ai.planning.handoff_adapter import build_planning_input
+    from ai.planning.validator import ItineraryValidator
+
+    planning = build_planning_input(
+        handoff, travel_time_matrix=travel_time_matrix, travel_distance_matrix=travel_distance_matrix,
+        routing_provider=routing_provider, weights=weights, optimization=optimization, solver_config=solver_config,
+        travel_cost_per_km=travel_cost_per_km, interest_types=interest_types,
+    )
+    itinerary = await CPSATPlanningEngine().plan(planning)
+    validation = await ItineraryValidator().validate(itinerary, planning)
+    return itinerary, validation
+
+
 async def recommend_places(settings, trip_request, *, google_usage_counter=None, place_catalog=None):
     """Run Recommendation B directly from a structured TripRequest."""
     from ai.agents.destination.agent import ExplicitDestinationAgent
@@ -35,7 +53,8 @@ async def recommend_places(settings, trip_request, *, google_usage_counter=None,
 
 
 def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
-                       google_usage_counter=None, place_catalog=None, stop_after=None, budget_agent=None):
+                       google_usage_counter=None, place_catalog=None, stop_after=None, budget_agent=None,
+                       execute_handoff=False):
     policy = clarification_policy or get_clarification_policy(settings)
     if settings.agent_runtime_enabled:
         from ai.agents.adapters.mock import runtime_mock_components
@@ -60,6 +79,7 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
         clarification_policy=policy, persistence=persistence,
         require_destination_timezone=settings.place_recommendation_enabled, stop_after=stop_after,
         budget_agent=budget_agent, score_weights=settings.score_aggregation_weights,
+        execute_handoff=execute_handoff,
         interactions_enabled=settings.planning_interactions_enabled, interactions_account_only=True,
         search_limits=settings.planning_search_limits,
         place_score_ceiling=sum(settings.place_score_weights) + settings.place_score_must_visit_bonus,

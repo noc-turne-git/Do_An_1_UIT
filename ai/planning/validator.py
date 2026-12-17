@@ -5,7 +5,8 @@ from math import isclose
 import json
 
 from shared.contracts import Finding, ValidationResult, clock_minutes
-from ai.planning.constraints import (VIRTUAL_IDS, budget_limit, cost_group, cost_in_scope,
+from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
+from ai.planning.constraints import (budget_limit, cost_group, cost_in_scope,
                                      is_restaurant, unlimited_cost_reference)
 
 RULES = ["input_integrity", "price_integrity", "travel_time", "overlap", "opening_hours", "visit_duration",
@@ -101,11 +102,12 @@ class ItineraryValidator:
             num = source_day.day
             left = clock_minutes(source_day.activity_window.start.value)
             right = clock_minutes(source_day.activity_window.end.value)
-            actual_start = hotel.place_id if hotel and 2 <= num <= p.hotel_nights+1 else source_day.start_location_id
-            actual_end = hotel.place_id if hotel and num <= p.hotel_nights else source_day.end_location_id
+            actual_start, actual_end = day_endpoints(source_day, p.hotel_nights, itinerary.selected_hotel_id)
             if (output_day.start_location_id, output_day.end_location_id) != (actual_start, actual_end):
-                fail("route", "Day endpoints do not match selected hotel/virtual boundary policy", num,
+                fail("route", "Day endpoints differ from the endpoint policy", num,
                      actual=[output_day.start_location_id, output_day.end_location_id], expected=[actual_start, actual_end])
+            if actual_start in VIRTUAL_IDS or actual_end in VIRTUAL_IDS:
+                warn("route", OPEN_ROUTE_WARNING, num)
             previous_id = actual_start
             previous_end = left if source_day.activity_window.start.is_hard else 0
             day_low = day_high = day_waiting = day_count = 0
@@ -196,9 +198,12 @@ class ItineraryValidator:
                 travel = p.travel_time_matrix.values[i][j]
                 meters = p.travel_distance_matrix.values[i][j]
                 transport = (meters*p.travel_cost_per_km+999)//1000
-                if activity.travel_minutes_from_previous != travel or arrival != previous_end+travel:
-                    fail("travel_time", "Recorded arrival/leg differs from directional travel matrix", num, pid,
-                         actual=[activity.travel_minutes_from_previous, arrival], expected=[travel, previous_end+travel])
+                open_start = previous_id in VIRTUAL_IDS
+                expected_leg = None if open_start else travel
+                expected_arrival = start if open_start else previous_end+travel
+                if activity.travel_minutes_from_previous != expected_leg or arrival != expected_arrival:
+                    fail("travel_time", "Recorded arrival or travel differs from the expected leg", num, pid,
+                         actual=[activity.travel_minutes_from_previous, arrival], expected=[expected_leg, expected_arrival])
                 if start < previous_end+travel:
                     fail("overlap", "Insufficient transfer time or overlapping activity", num, pid, actual=start, expected=f">= {previous_end+travel} phút")
                 if index:
@@ -230,8 +235,13 @@ class ItineraryValidator:
             meters = p.travel_distance_matrix.values[i][j]
             transport = (meters*p.travel_cost_per_km+999)//1000
             return_time = previous_end+travel
-            if output_day.return_travel_minutes != travel or output_day.return_time is None or clock_minutes(output_day.return_time) != return_time:
-                fail("route", "Return leg/time differs from source matrix", num, actual=[output_day.return_travel_minutes, output_day.return_time], expected=[travel, return_time])
+            open_return = previous_id in VIRTUAL_IDS or actual_end in VIRTUAL_IDS
+            expected_leg = None if open_return else travel
+            expected_time = None if open_return else return_time
+            reported_time = clock_minutes(output_day.return_time) if output_day.return_time is not None else None
+            if (output_day.return_travel_minutes, reported_time) != (expected_leg, expected_time):
+                fail("route", "Return time or travel differs from the expected leg", num,
+                     actual=[output_day.return_travel_minutes, reported_time], expected=[expected_leg, expected_time])
             if return_time > right and source_day.activity_window.end.is_hard:
                 fail("day_end_window", "Return occurs after hard boundary", num, actual=return_time, expected=f"<= {right} phút")
             late = max(late, return_time-right)

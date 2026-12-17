@@ -11,7 +11,7 @@ def get_graph_orchestrator(request: Request):
     if settings.place_recommendation_enabled and request.app.state.database.engine is not None:
         catalog = BudgetCatalog(request.app.state.database.engine)
         budget_agent = build_budget_agent(settings, catalog=catalog)
-    return build_orchestrator(settings, place_catalog=catalog, budget_agent=budget_agent)
+    return build_orchestrator(settings, place_catalog=catalog, budget_agent=budget_agent, execute_handoff=True)
 
 
 def get_mock_graph_orchestrator(request: Request):

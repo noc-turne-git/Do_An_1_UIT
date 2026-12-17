@@ -151,7 +151,7 @@ def test_handoff_keeps_warnings_and_both_agent_contracts(graph_data):
     assert {p.place_id: p.candidate for p in handoff.budget_evaluation.places} == {p.place_id: p for p in outputs['place_agent']}
     assert set(handoff.warnings) >= {'embedding_fallback', 'budget_preferences_fallback',
                                      'optional:price_evidence', 'missing_candidates_for_role:cafe'}
-    assert 'missing_travel_time_matrix' in handoff.engine_blockers
+    assert 'unresolved_day_endpoints' not in handoff.engine_blockers
     assert run.final_result is None and 'planning_engine' not in outputs
     components, budget_agent = graph_data
     components.planning_engine.plan.assert_not_called()
@@ -230,8 +230,13 @@ def test_missing_required_price_keeps_candidate_and_blocks_handoff_readiness(gra
         return result
 
     agent.evaluate.side_effect = missing_price
-    handoff = execute(build(graph_data)).outputs['planning_input_builder']
+    run = execute(build(graph_data, execute_handoff=True))
+    handoff = run.outputs['planning_input_builder']
     assert handoff.readiness == 'INSUFFICIENT_DATA'
+    assert run.planning_outcome == 'blocked'
+    assert run.state.status == 'awaiting_relaxation'
+    assert run.solver_input is run.final_result is None
+    assert not run.attempts
     assert 'must_visit_price_unknown:required' in handoff.blockers
     assert handoff.must_visit_place_ids == ['required']
     assert all(r.final_rank is None for score in handoff.scores for r in score.ratings)

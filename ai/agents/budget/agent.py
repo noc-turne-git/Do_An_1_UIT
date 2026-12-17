@@ -21,6 +21,7 @@ from .coverage import coverage_diagnostics, must_visit_availability, price_diagn
 from .demand import day_limits, demand_counts, fallback_preference, normalize_input, preference_issue
 from .estimation import Reference, accept_estimate, can_estimate, reference_scope, sample_stats, select_samples
 from .prices import MEALS, PriceMetadata, normalize_price, profile, read_published_price, snapshot_matches
+from .hotel_prices import HOTEL_RATE_VERSION
 from .scoring import evaluate_places, per_person_minimum, required_costs
 
 
@@ -64,6 +65,9 @@ class BudgetAgent:
             selection = (selections.get(key) or PriceSelection()).model_copy(update={"trip": trip})
             selections[key] = selection
             published_record = read_published_price(row)
+            if (published_record[0] and published_record[0].normalization_version == HOTEL_RATE_VERSION
+                    and not data.confirmed_nights):
+                selection = selection.model_copy(update={"trip": trip.model_copy(update={"nights": 0})})
             group, role, unit = profile(place.category, place.types, place.name, meta, published=published_record[0])
             profiles[key] = (group, role, unit)
             if group == Group.TRANSPORT:
@@ -169,8 +173,9 @@ class BudgetAgent:
                                             place_ids=[key]) for key in sorted(must & avoid))
         for item in evaluated:
             role = profiles[item.place_id][1]
-            if item.group in context.groups and not usable_price(item) and (
-                    item.group != Group.ACCOMMODATION or context.nights):
+            needs_price = item.group in context.groups or (
+                role == "night" and data.request.trip.lodging_required is True)
+            if needs_price and not usable_price(item) and (role != "night" or context.nights):
                 diagnostics.append(price_diagnostic(item, role))
             if item.must_visit and item.place_id not in avoid:
                 availability = must_visit_availability(data, limits, item, role, context.nights)
@@ -279,7 +284,7 @@ class BudgetAgent:
             key = place.place_id
             group, role, unit = profiles[key]
             price = prices[key]
-            if (price.price_min is not None or group not in context.groups or group == Group.TRANSPORT
+            if (price.price_min is not None or group not in context.groups or group in {Group.TRANSPORT, Group.ACCOMMODATION}
                     or (price.published_price is not None and price.price_fallback_reason is None)
                     or any(warning in {"published_tariff_invalid", "published_calculation_invalid",
                                        "legacy_tariff_invalid", "price_calculation_invalid"}

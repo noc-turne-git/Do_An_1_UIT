@@ -122,6 +122,8 @@ from ai.prompts.request_parser import PROMPT
 
 def apply_changes(previous, output, *, current_date=None):
     payload = deepcopy(previous.model_dump(mode='json'))
+    for key in ('lodging_required', 'lodging_nights', 'lodging_preferences'):
+        payload['trip'].setdefault(key, None)
     payload['meta'].setdefault('field_decisions', {})
     date_updates = {}
     destination_changes = {}
@@ -282,6 +284,11 @@ def apply_changes(previous, output, *, current_date=None):
             # A parser's choice of resolve mode is not evidence of delegation.
             payload['destination'].update(selection_intent='UNSPECIFIED',
                 selection_authority=None, destination_source=None, selection_provenance=None)
+    if payload['trip']['lodging_required'] is False and not any(
+            change.path == 'trip.lodging_nights' and change.decision == 'SPECIFIED' for change in output.changes):
+        payload['trip']['lodging_nights'] = None
+        for key in ('field_sources', 'field_confidences', 'field_decisions'):
+            payload['meta'][key].pop('trip.lodging_nights', None)
     payload['meta']['parser_status'] = 'clarifying'
     request = TripRequest.model_validate(payload)
     request.meta.parser_status = 'clarifying' if request.missing_fields else 'ready'

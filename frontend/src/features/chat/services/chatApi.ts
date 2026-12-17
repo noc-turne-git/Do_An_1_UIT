@@ -1,4 +1,5 @@
 import { supabase } from '../../../lib/supabase'
+import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 
 const ANONYMOUS_SESSION_STORAGE_KEY = 'travelio.anonymous_session_id'
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -54,6 +55,8 @@ export type ChatCheckpoint = {
   input_revision?: number | null
   phase?: string | null
   readiness?: string | null
+  planning_outcome?: 'completed' | 'blocked' | 'infeasible' | 'timeout' | 'validation_failed' | 'error' | null
+  itinerary?: SavedItinerary['itinerary'] | null
 }
 
 export type ChatTurn = ChatMessage & ChatCheckpoint & {
