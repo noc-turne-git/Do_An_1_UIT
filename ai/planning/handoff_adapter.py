@@ -3,6 +3,7 @@ from fractions import Fraction
 from math import ceil, floor
 
 from ai.agents.budget.contracts import Group, PriceStatus
+from ai.agents.recommendation.contracts import Taxonomy
 from ai.orchestration.planning_handoff import PlanningHandoff
 from ai.planning.constraints import cost_in_scope
 from ai.planning.endpoint_references import resolve_endpoint_days
@@ -10,6 +11,10 @@ from ai.planning.routing_matrix import Coordinates, HaversineRoutingMatrix, Rout
 from shared.contracts import PlanningHotel, PlanningInput, PlanningPlace, TravelMatrix
 from shared.errors import ApplicationError
 from shared.planning_endpoints import VIRTUAL_IDS, day_endpoints
+
+
+RELAXATION_TYPES = [Taxonomy.nature_scenery.value, Taxonomy.scenic_cafe.value, Taxonomy.wellness_spa.value]
+RELAXATION_INTERESTS = {"relaxation", "thư giãn", "nghỉ dưỡng"}
 
 
 def _model_score(score, *, role=None, outside_budget=False):
@@ -110,6 +115,8 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             price_min = floor(Fraction(str(item.price_min)) * trip_budget.party_size)
             price_max = ceil(Fraction(str(item.price_max)) * trip_budget.party_size)
         status = "VERIFIED_FREE" if item.price_status == PriceStatus.VERIFIED_FREE else "ESTIMATED"
+        if price_max == 0 and status != "VERIFIED_FREE":
+            continue
         activities.append(PlanningPlace(
             place_id=key, types=list(dict.fromkeys([place.category, *place.types])), score_places=score,
             visit_duration_typical=place.visit_duration.typical_minutes,
@@ -137,6 +144,12 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     ids = endpoint_ids | {item.place_id for item in [*activities, *hotels]}
     if not (ids <= set(travel_time_matrix.locations) and ids <= set(travel_distance_matrix.locations)):
         raise ApplicationError("missing_matrix_locations", "Matrices must cover activities, hotels and day endpoints")
+    mapped_interests = {
+        pref.value: RELAXATION_TYPES
+        for day in times.days for pref in day.preferences
+        if pref.value.strip().casefold() in RELAXATION_INTERESTS
+    }
+    mapped_interests.update(interest_types or {})
     return PlanningInput(
         trip_id=handoff.trip_id, budget=budget, time_constraints=times,
         candidate_places=activities, must_visit_place_ids=sorted(required_activities),
@@ -144,5 +157,5 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         travel_distance_matrix=travel_distance_matrix, weights=weights, optimization=optimization,
         solver_config=solver_config, hotel_candidates=hotels, hotel_nights=nights,
         hotel_service_minutes=next(iter(service_lengths), 15), travel_cost_per_km=travel_cost_per_km,
-        interest_types=interest_types or {},
+        interest_types=mapped_interests,
     )

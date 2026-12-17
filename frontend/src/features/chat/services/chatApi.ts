@@ -2,6 +2,8 @@ import { supabase } from '../../../lib/supabase'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 
 const ANONYMOUS_SESSION_STORAGE_KEY = 'travelio.anonymous_session_id'
+const CHAT_TURN_TIMEOUT_MS = 300_000
+const CHAT_PROGRESS_INTERVAL_MS = 1_000
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 let anonymousSessionPromise: Promise<string> | null = null
 
@@ -84,6 +86,9 @@ export type ChatTurnContext = {
   planning_answer?: PlanningAnswer
 }
 
+const planningStages = ['finding_places', 'estimating_budget', 'building_itinerary', 'checking_itinerary'] as const
+export type ChatPlanningStage = typeof planningStages[number]
+
 function storedAnonymousSessionId(): string | null {
   return localStorage.getItem(ANONYMOUS_SESSION_STORAGE_KEY)
 }
@@ -105,32 +110,70 @@ async function getAnonymousSessionId(): Promise<string> {
   return anonymousSessionPromise
 }
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+function watchPlanningProgress(progressId: string, onProgress: (stage: ChatPlanningStage) => void) {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout>
+
+  async function poll() {
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/v1/chat/progress`, {
+        headers: { 'X-Chat-Progress-ID': progressId },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4_000)]),
+      })
+      if (response.ok) {
+        const { stage } = await response.json() as { stage: ChatPlanningStage | null }
+        if (!controller.signal.aborted && stage && planningStages.includes(stage)) onProgress(stage)
+      }
+    } catch {
+      // A failed progress read does not interrupt the chat request.
+    } finally {
+      if (!controller.signal.aborted) timer = setTimeout(poll, CHAT_PROGRESS_INTERVAL_MS)
+    }
+  }
+
+  timer = setTimeout(poll, CHAT_PROGRESS_INTERVAL_MS)
+  return () => {
+    clearTimeout(timer)
+    controller.abort()
+  }
+}
+
+async function request<T>(path: string, body?: unknown, onProgress?: (stage: ChatPlanningStage) => void): Promise<T> {
   const { data, error } = supabase
     ? await supabase.auth.getSession()
     : { data: { session: null }, error: null }
   if (error) throw new Error('Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.')
   const accessToken = data.session?.access_token
   const anonymousSessionId = accessToken ? null : await getAnonymousSessionId()
-  const response = await fetch(`${apiBaseUrl}/api/v1/chat${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: {
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : { 'X-Anonymous-Session-ID': anonymousSessionId! }),
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(90000),
-  })
-  if (!response.ok) {
-    console.error('chat.request_failed', { status: response.status, requestId: response.headers.get('X-Request-ID') })
-    const payload = await response.json().catch(() => null)
-    throw new Error(payload?.error?.message ?? 'Không thể kết nối chat. Vui lòng thử lại.')
+  const progressId = onProgress ? crypto.randomUUID() : undefined
+  const stopWatching = progressId && onProgress ? watchPlanningProgress(progressId, onProgress) : undefined
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/v1/chat${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : { 'X-Anonymous-Session-ID': anonymousSessionId! }),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(progressId ? { 'X-Chat-Progress-ID': progressId } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(path === '/messages' ? CHAT_TURN_TIMEOUT_MS : 90_000),
+    })
+    if (!response.ok) {
+      console.error('chat.request_failed', { status: response.status, requestId: response.headers.get('X-Request-ID') })
+      const payload = await response.json().catch(() => null)
+      throw Object.assign(new Error(payload?.error?.message ?? 'Không thể kết nối chat. Vui lòng thử lại.'), {
+        status: response.status,
+      })
+    }
+    return await response.json() as T
+  } finally {
+    stopWatching?.()
   }
-  return response.json() as Promise<T>
 }
 
 export const chatApi = {
-  send: (content: string, conversationId?: string, context?: ChatTurnContext) => request<ChatTurn>('/messages', {
+  send: (content: string, conversationId?: string, context?: ChatTurnContext,
+    onProgress?: (stage: ChatPlanningStage) => void) => request<ChatTurn>('/messages', {
     content,
     conversation_id: conversationId,
     input_id: context?.input_id ?? crypto.randomUUID(),
@@ -141,7 +184,7 @@ export const chatApi = {
     expected_transitions: context?.expected_transitions,
     expected_input_revision: context?.expected_input_revision,
     planning_answer: context?.planning_answer,
-  }),
+  }, onProgress),
   history: (conversationId: string) => request<ChatMessage[]>(`/conversations/${encodeURIComponent(conversationId)}/messages`),
   checkpoint: (conversationId: string) => request<ChatCheckpoint>(
     `/conversations/${encodeURIComponent(conversationId)}/checkpoint`),

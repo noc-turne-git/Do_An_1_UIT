@@ -78,8 +78,61 @@ it('submits the rebound question with the latest revisions and removes supersede
         action: { kind: 'confirm_request_patch',
           changes: [{ field: 'travelers.children_ages', previous: [6, 10], value: [7, 12] }] },
       },
-    }),
+    }), expect.any(Function),
   ))
   await waitFor(() => expect(screen.queryByLabelText('Tuổi của từng trẻ')).toBeNull())
+  client.clear()
+})
+
+it.each(['Xác nhận', 'Chưa biết'])('shows the simplified room question and supports %s', async (button) => {
+  vi.stubGlobal('crypto', { randomUUID: () => 'fixture-uuid' })
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  const previousQuestion = 'Bạn dự định phân số khách trong từng phòng tại Mercure Da Lat Resort thế nào để ước tính chi phí? Planning estimate only.'
+  vi.mocked(chatApi.history).mockResolvedValue([{
+    role: 'assistant', message_id: 'message', conversation_id: 'conversation',
+    content: previousQuestion, created_at: '2026-12-17T06:00:00Z',
+  }])
+  vi.mocked(chatApi.checkpoint).mockResolvedValue({
+    revision: 3, input_revision: 0, workflow_id: 'workflow', episode_id: 'episode', transitions: 8,
+    questions: [{
+      question_id: 'room-question', episode_id: 'episode', status: 'open',
+      question: previousQuestion, fields: ['room_occupancies'], options: [],
+      interaction: {
+        question_id: 'room-question', input_revision: 0, issue: 'PRICE_FACTS',
+        fields: ['room_occupancies'], current_values: {},
+        evidence: { place_id: 'hotel', tariff_fingerprint: 'tariff' },
+        options: [
+          { option_id: 'decline', label: 'Giữ nguyên', action: { kind: 'decline' } },
+          { option_id: 'unknown', label: 'Chưa biết', action: { kind: 'unknown' } },
+        ],
+      },
+    }],
+  })
+  vi.mocked(chatApi.send).mockRejectedValue(new Error('Fixture ends after submission'))
+  const client = new QueryClient()
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/chats?conversation_id=conversation']}>
+        <ChatsHome />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await screen.findByText('Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn', { exact: true })
+  expect(screen.queryByText(/Planning estimate only/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Giữ nguyên' })).toBeNull()
+  if (button === 'Xác nhận') {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Số khách mỗi phòng' }), { target: { value: '2' } })
+  }
+  fireEvent.click(screen.getByRole('button', { name: button, exact: true }))
+  const action = button === 'Chưa biết' ? { kind: 'unknown' } : {
+    kind: 'confirm_price_facts', place_id: 'hotel', tariff_fingerprint: 'tariff', selection: { room_occupancies: [2] },
+  }
+  await waitFor(() => expect(chatApi.send).toHaveBeenCalledWith(
+    expect.any(String), 'conversation', expect.objectContaining({
+      planning_answer: { question_id: 'room-question', expected_input_revision: 0,
+        option_id: button === 'Chưa biết' ? 'unknown' : undefined, action },
+    }), expect.any(Function),
+  ))
+  await screen.findByRole('alert')
   client.clear()
 })

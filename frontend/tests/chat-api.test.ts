@@ -19,6 +19,33 @@ it('sends authenticated text and uses the existing conversation for subsequent m
   }))
 })
 
+it('reads stages for the active turn and stops polling after chat returns', async () => {
+  vi.useFakeTimers()
+  try {
+    let finishTurn!: (response: Response) => void
+    const pendingTurn = new Promise<Response>((resolve) => { finishTurn = resolve })
+    vi.mocked(fetch).mockReturnValueOnce(pendingTurn)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ stage: 'finding_places' })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ stage: 'estimating_budget' })))
+    const onProgress = vi.fn()
+    const turn = chatApi.send('Đi Đà Lạt', 't1', { input_id: 'input-1' }, onProgress)
+
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(onProgress.mock.calls).toEqual([['finding_places'], ['estimating_budget']])
+    const progressId = new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers).get('X-Chat-Progress-ID')
+    expect(progressId).toBeTruthy()
+    expect(fetch).toHaveBeenNthCalledWith(2, '/api/v1/chat/progress', expect.objectContaining({
+      headers: { 'X-Chat-Progress-ID': progressId },
+    }))
+    finishTurn(new Response(JSON.stringify({ message_id: 'accepted' })))
+    await expect(turn).resolves.toMatchObject({ message_id: 'accepted' })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(fetch).toHaveBeenCalledTimes(3)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('creates and reuses an anonymous session when signed out', async () => {
   mocks.getSession.mockResolvedValue({ data: { session: null }, error: null })
   vi.mocked(fetch)

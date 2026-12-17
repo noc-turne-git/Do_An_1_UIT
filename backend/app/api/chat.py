@@ -2,13 +2,14 @@
 import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
-from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from pydantic import UUID4, BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from app.api.auth import ChatPrincipal, get_chat_principal
-from app.db.models import AnonymousSessionRecord, MessageRecord, ConversationTurnRecord, WorkflowRequestRecord
+from app.db.models import (AnonymousSessionRecord, MessageRecord, ConversationTurnRecord,
+                           SupplementalOperationRecord, WorkflowRequestRecord)
 from app.db.session import get_session
 from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence
 from shared.contracts import TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
@@ -19,6 +20,7 @@ from app.services.workflow_factory import get_graph_orchestrator
 from ai.orchestration.turns import check_reference
 from ai.orchestration.interaction_contracts import InteractionAnswer, InteractionQuestion
 from ai.orchestration.planning_handoff import PlanningHandoff
+from ai.orchestration.progress import PlanningStage, planning_progress
 from app.core.logging import log_parser_turn
 
 logger = logging.getLogger(__name__)
@@ -118,7 +120,8 @@ def _planning_answer(body, run, question):
 
 @router.post('/messages', response_model=ChatTurnView, status_code=201)
 async def send_message(body: SendMessage, request: Request, principal: ChatPrincipal = Depends(get_chat_principal),
-                 session: Session = Depends(get_session), graph=Depends(get_graph_orchestrator)):
+                 session: Session = Depends(get_session), graph=Depends(get_graph_orchestrator),
+                 x_chat_progress_id: UUID4 | None = Header(default=None)):
     from zoneinfo import ZoneInfo
     # Bind an existing conversation before its first database lookup so the
     # SQL-level trace includes the read/lock that loads it.
@@ -191,7 +194,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                    if principal.is_authenticated else None)
     previous_run = None
     if persistence is not None and conversation.request_id:
-        row = persistence.request(conversation.request_id, lock=True)
+        row = await run_in_threadpool(persistence.request, conversation.request_id, lock=True)
         if row.graph_snapshot is None:
             raise StaleTurn('Legacy conversation has no resumable graph; history remains available')
         previous_run = persistence.load_graph(conversation.request_id)
@@ -199,6 +202,13 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         previous_run = GraphRun.model_validate(conversation.guest_graph_snapshot)
     if resuming and (previous_run is None or previous_run.interaction is None):
         raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
+    if resuming and (batch := previous_run.interaction.pending_search) is not None:
+        status = session.scalar(select(SupplementalOperationRecord.status).where(
+            SupplementalOperationRecord.request_id == conversation.request_id,
+            SupplementalOperationRecord.operation_id == batch.operation_id,
+        ))
+        if status != 'reserved':
+            raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
     if not resuming and previous_run and previous_run.interaction:
         if body.expected_revision is None or (
             body.planning_answer is None and body.expected_input_revision != previous_run.interaction.input_revision
@@ -243,10 +253,23 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         "content": body.content, "workflow_id": body.workflow_id, "episode_id": body.episode_id,
         "question_id": body.question_id, "answer": accepted_answer, "expected_transitions": body.expected_transitions,
     })
-    turn = await run_turn(request.app.state.settings, graph=graph, previous=previous_run,
-        seed=previous, history=history,
-        correlation_id=request.state.request_id, conversation_id=str(conversation.conversation_id),
-        current_date=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date(), **turn_input)
+    active_progress = request.app.state.chat_progress
+    progress_id = x_chat_progress_id if x_chat_progress_id not in active_progress else None
+
+    def update_progress(stage: PlanningStage) -> None:
+        active_progress[progress_id] = stage
+
+    if progress_id:
+        active_progress[progress_id] = None
+    try:
+        with planning_progress(update_progress if progress_id else None):
+            turn = await run_turn(request.app.state.settings, graph=graph, previous=previous_run,
+                seed=previous, history=history,
+                correlation_id=request.state.request_id, conversation_id=str(conversation.conversation_id),
+                current_date=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date(), **turn_input)
+    finally:
+        if progress_id:
+            active_progress.pop(progress_id, None)
     if resuming and turn.run.interaction.pending_search is not None:
         raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
     if postgres and turn.run is not None and turn.run.interaction is not None:
@@ -310,6 +333,13 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     run_id=getattr(turn, 'diagnostic_run_id', None),
                     workflow_id=turn.run.state.request_id if turn.run else None)
     return response
+
+@router.get('/progress')
+async def chat_progress(request: Request, response: Response, x_chat_progress_id: UUID4 = Header()):
+    # The per-attempt UUID retrieves only a transient stage without any conversation data.
+    response.headers['Cache-Control'] = 'no-store'
+    return {'stage': request.app.state.chat_progress.get(x_chat_progress_id)}
+
 
 @router.get('/conversations/{conversation_id}/messages', response_model=list[MessageView])
 def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, le=100),

@@ -52,11 +52,13 @@ _TEXT = {"ticket_kind", "service_kind", "route", "pier"}
 
 
 def draft_question(workflow_id, revision, issue, evidence, fields, reason, prompt, *, basis, options=(),
-                   required=True, current_values=None):
+                   required=True, current_values=None, allow_decline=True):
     key = fingerprint((issue, basis, evidence, fields))
     identifier = uuid5(NAMESPACE_URL, f"travelio:{workflow_id}:{revision}:{key}")
-    choices = [*options, InteractionOption(option_id="decline", label="Giữ nguyên", action=Decline()),
-               InteractionOption(option_id="unknown", label="Chưa biết", action=Unknown())]
+    choices = list(options)
+    if allow_decline:
+        choices.append(InteractionOption(option_id="decline", label="Giữ nguyên", action=Decline()))
+    choices.append(InteractionOption(option_id="unknown", label="Chưa biết", action=Unknown()))
     question = InteractionQuestion(
         question_id=identifier, input_revision=revision, dependency_fingerprint=key,
         issue=issue, evidence=evidence, fields=fields, options=choices, current_values=current_values or {},
@@ -161,11 +163,12 @@ def budget_questions(workflow_id, revision, evaluation, data):
                           party_size=evaluation.trip_budget.party_size),
             fields, RouteReason.REQUIRED_PRICE_FACTS
             if diagnostic.required or indicative and lodging_required else RouteReason.PRICED_ALTERNATIVE,
-            (f"Bạn dự định phân {labels} tại {place.candidate.name} thế nào để ước tính chi phí? {conditions}"
+            ("Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn"
              if indicative else
              f"Bạn có thể xác nhận {labels} tại {place.candidate.name} không? Điều kiện công bố: {conditions}"),
             basis=hotel_price_context(context, data.confirmed_nights, data.request.budget) if indicative else context,
-            options=choices, required=diagnostic.required or indicative and lodging_required,
+            options=() if indicative else choices, allow_decline=not indicative,
+            required=diagnostic.required or indicative and lodging_required,
             current_values={"travelers.children_ages": data.request.travelers.children_ages}
             if "children_ages" in fact_keys else None,
         ))

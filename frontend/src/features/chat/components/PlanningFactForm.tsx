@@ -91,7 +91,7 @@ export function PlanningFactForm({ question, disabled, submit }: Props) {
         {rates.map((index) => <option key={index} value={index}>{`Mức ${index + 1}`}</option>)}
       </select>}
       {roomField && <input name="room_occupancies" aria-label="Số khách mỗi phòng"
-        placeholder="Số khách mỗi phòng, ví dụ 2, 1" pattern="[1-9][0-9]*([ ,]+[1-9][0-9]*)*"
+        placeholder="Ví dụ 2 hoặc 2, 1" pattern="[1-9][0-9]*([ ,]+[1-9][0-9]*)*" required={fields.length === 1}
         className={inputClass} />}
       {attendeesField && <input name="actual_attendees" aria-label="Số khách sử dụng dịch vụ"
         placeholder="Số khách sử dụng dịch vụ" type="number" min={1} step={1}

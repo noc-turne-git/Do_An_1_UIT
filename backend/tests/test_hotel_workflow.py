@@ -120,6 +120,32 @@ def test_recommendation_excludes_alias_and_ambiguous_hotel(dataset):
         (first.place_id, second.place_id))
 
 
+def test_hotel_catalog_accepts_room_night_request_and_still_checks_amenities(dataset):
+    row = next(iter(dataset.places.values()))
+    offer, = PlaceCatalog._places([row], row["timezone"])
+    catalog = PlaceCatalog(None)
+    catalog.fetch_hotel_offers = AsyncMock(return_value=[offer])
+    catalog.embedding_status = AsyncMock(return_value=(False, None))
+    catalog.fetch_references = AsyncMock(return_value=[])
+    agent = GoogleRecommendationAgent(AISettings(), catalog=catalog)
+    data = make_input([])
+    request = data.request
+    request.trip.lodging_required = True
+    request.trip.lodging_nights = 2
+
+    def collect(description):
+        candidate_request = type(request).model_validate(request.model_dump() | {
+            "additional_constraints": [{"type": "lodging_requirement", "is_hard": True,
+                                        "description": description}],
+        })
+        return asyncio.run(agent._collect_catalog(
+            row["area_id"], candidate_request, data.time_constraints.days, [], {}, set(), [], issues=[]))
+
+    assert list(collect("Khách sạn 1 phòng trong 2 đêm")) == [offer.place_id]
+    assert not collect("Khách sạn 1 phòng trong 3 đêm")
+    assert not collect("Khách sạn 1 phòng trong 2 đêm, có lối đi xe lăn")
+
+
 @pytest.mark.parametrize("nights", [1, 2])
 def test_lodging_target_is_scoped_and_does_not_claim_inventory(dataset, snapshot, batch_payload, nights):
     data, budget = hotel_fixture(dataset, snapshot, nights=nights)
@@ -218,6 +244,10 @@ def test_questions_and_unconfirmed_room_basis(dataset, snapshot, rooms, nights, 
     questions = budget_questions(uuid4(), 0, output, data)
     if field:
         assert [draft.question.fields for draft in questions] == [[field]]
+        if field == "room_occupancies":
+            draft, = questions
+            assert draft.prompt == "Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn"
+            assert [option.action.kind for option in draft.question.options] == ["unknown"]
     else:
         assert not questions
         assert "hotel_room_rate_basis_unverified" in item.warnings

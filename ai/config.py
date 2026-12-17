@@ -64,6 +64,12 @@ class AISettings(BaseSettings):
     place_embedding_query_language: Literal["vi", "en"] = "vi"
     places_destination_viewport: tuple[tuple[float, float], tuple[float, float]] | None = None
 
+    @field_validator("place_embedding_dimensions", mode="before")
+    @classmethod
+    def parse_place_embedding_dimensions(cls, value):
+        # Environment variables and dotenv entries supply the dimension as text.
+        return 1024 if value == "1024" else value
+
     @property
     def place_score_weights(self):
         return self.place_score_w1, self.place_score_w2, self.place_score_w3, self.place_score_w4

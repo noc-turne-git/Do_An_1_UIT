@@ -3,6 +3,7 @@ from collections import Counter, deque
 from dataclasses import replace
 import json
 import logging
+import re
 
 import httpx
 
@@ -30,6 +31,22 @@ from .validation import validate_classifications, validate_plan
 
 logger = logging.getLogger(__name__)
 DETERMINISTIC_CONSTRAINTS = {"avoid_place_type", "avoid_region"}
+_ROOM_NIGHT_REQUIREMENT = re.compile(
+    r"(?:khach san )?[1-9]\d* phong (?:trong )?(?P<vi>[1-9]\d*) dem"
+    r"|(?:hotel )?[1-9]\d* rooms? for (?P<en>[1-9]\d*) nights?"
+)
+
+
+def _hotel_amenity_requirements(request):
+    for constraint in request.additional_constraints:
+        if not constraint.is_hard or constraint.type != "lodging_requirement":
+            continue
+        description = place_key(constraint.description)
+        booking = _ROOM_NIGHT_REQUIREMENT.fullmatch(description)
+        # Nights are handled by the stay plan. Room allocation is checked during pricing.
+        if booking and int(booking["vi"] or booking["en"]) == request.trip.lodging_nights:
+            continue
+        yield description
 
 
 def reference_conflict():
@@ -47,8 +64,7 @@ def place_filter(request, days, excluded):
     avoid = {place_key(ref) for ref in request.destination.avoid_places}
     banned_types = {place_key(c.description).replace(" ", "_") for c in request.additional_constraints
                     if c.is_hard and c.type == "avoid_place_type"}
-    lodging_requirements = {place_key(c.description) for c in request.additional_constraints
-                            if c.is_hard and c.type == "lodging_requirement"}
+    lodging_requirements = set(_hotel_amenity_requirements(request))
 
     def keep(place):
         keys = {place_key(value) for value in (place.name, place.place_id, place.google_place_id) if value}

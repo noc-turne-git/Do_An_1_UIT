@@ -1379,7 +1379,7 @@ def validate_price(status, cost, confidence):
     elif status == "VERIFIED_FREE":
         if cost.min != 0 or cost.max != 0:
             raise ValueError("VERIFIED_FREE requires zero cost")
-    elif cost.min <= 0:
+    elif cost.max == 0:
         raise ValueError("zero cost requires VERIFIED_FREE")
     if status == "ESTIMATED" and confidence is None:
         raise ValueError("ESTIMATED price requires confidence")
@@ -1394,5 +1394,5 @@ def validate_cost_status(status, cost):
     elif status == "VERIFIED_FREE":
         if cost.min != 0 or cost.max != 0:
             raise ValueError("VERIFIED_FREE requires zero cost")
-    elif cost.min <= 0:
-        raise ValueError("ESTIMATED cost must be positive")
+    elif cost.max == 0:
+        raise ValueError("ESTIMATED cost requires a positive upper bound")

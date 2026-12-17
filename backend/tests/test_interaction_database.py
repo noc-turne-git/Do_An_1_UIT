@@ -284,6 +284,14 @@ def test_chat_resumes_committed_supplement_without_redispatch(workflow_db, graph
     user, _, _ = seed(workflow_db)
     components, budget = graph_data
     evaluate = budget.evaluate.side_effect
+    resume_search = ConversationWorkflowPersistence.resume_supplemental_search
+    dispatch_attempts = []
+
+    def count_dispatch(self, batch):
+        dispatch_attempts.append(batch.operation_id)
+        return resume_search(self, batch)
+
+    monkeypatch.setattr(ConversationWorkflowPersistence, "resume_supplemental_search", count_dispatch)
 
     async def missing_lunch(data):
         result = await evaluate(data)
@@ -295,6 +303,8 @@ def test_chat_resumes_committed_supplement_without_redispatch(workflow_db, graph
         return result
 
     async def search(batch):
+        retry = await asyncio.wait_for(asyncio.to_thread(client.post, route, json=body), timeout=10)
+        assert retry.status_code == 409, retry.text
         return SupplementalSearchResult(
             operation_id=batch.operation_id, input_revision=batch.input_revision, pool_artifact_id=batch.pool_artifact_id,
             candidates=[candidate("added")], usage={"catalog_queries": 1},
@@ -338,6 +348,7 @@ def test_chat_resumes_committed_supplement_without_redispatch(workflow_db, graph
             assert run.outputs["planning_input_builder"].lineage.refs.candidates_id == candidates_id
     parse.assert_awaited_once()
     components.place_agent.search_supplemental.assert_awaited_once()
+    assert len(dispatch_attempts) == 1
     assert budget.evaluate.await_count == 2
     components.planning_engine.plan.assert_not_called()
 

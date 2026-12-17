@@ -8,6 +8,7 @@ Tài liệu này chỉ ra nơi bắt đầu điều tra và ranh giới trách n
 | --- | --- | --- |
 | Giao diện | `frontend/src/main.tsx`, `frontend/src/app/App.tsx`, `frontend/src/app/routes.tsx` | Khởi tạo React, providers và route; trang ghép các feature. |
 | Chat | `backend/app/api/chat.py:send_message`, `ai/interface.py:run_turn` | Nhận lượt hội thoại, dựng ngữ cảnh và gọi graph; parser trích xuất đầu vào cho graph. |
+| Tiến độ chat | `backend/app/api/chat.py:chat_progress`, `frontend/src/features/chat/services/chatApi.ts` | Graph báo bước đang chạy qua `ai/orchestration/progress.py`. Frontend đọc trạng thái tạm trong tiến trình backend bằng mã riêng của lượt gửi. |
 | Mock có lưu DB | `backend/app/api/workflows.py:persist_mock_run`, `backend/app/services/workflow_factory.py:get_graph_orchestrator` | Kiểm tra request/resume, nạp snapshot và gắn `WorkflowPersistence` trước khi chạy. |
 | Mock một lượt, trong bộ nhớ | `backend/app/api/dev_workflows.py:mock_run` | Gọi `LangGraphOrchestrator.run`; không lưu workflow vào DB. |
 | Python nội bộ | `ai/interface.py:build_orchestrator`, `ai/orchestration/graph_workflow.py:LangGraphOrchestrator.run_turn` | Lắp component theo cấu hình và chạy một lượt. `run` là adapter tương thích. |

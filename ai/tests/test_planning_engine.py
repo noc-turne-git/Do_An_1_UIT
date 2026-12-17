@@ -192,6 +192,30 @@ def test_hard_budget_uses_max_and_objective_uses_midpoint(dataset):
     assert result.metrics["utility"] == -.7
 
 
+def test_estimated_cost_with_zero_lower_bound(dataset):
+    data = problem(dataset, "C", budget=70000).model_dump()
+    data["candidate_places"][0]["estimated_total_cost"]["min"] = 0
+    assert solve(PlanningInput.model_validate(data)).native_status == "INFEASIBLE"
+
+    data["budget"]["amount"] = 80000
+    result = solve(PlanningInput.model_validate(data))
+    activity, = result.itinerary.days[0].activities
+    assert activity.price_status == "ESTIMATED"
+    assert result.metrics["total_cost"] == dict(min=0, max=80000)
+
+
+def test_hard_transport_mode_accepts_vietnamese_motorbike_name(dataset):
+    p = problem(dataset, "A")
+    assert p.travel_time_matrix.mode == "motorbike"
+    day, = p.time_constraints.days
+    day.transport_mode.value = ["Xe máy"]
+    assert solve(p).itinerary.status == "feasible"
+
+    day.transport_mode.value = ["car"]
+    with pytest.raises(ValueError, match="hard transport mode"):
+        build_model(p)
+
+
 def test_optional_subset_free_and_zero_budget(dataset):
     result = solve(problem(dataset, "A", optional_places="P", budget=0))
     assert result.metrics["visited_ids"] == ["A"]

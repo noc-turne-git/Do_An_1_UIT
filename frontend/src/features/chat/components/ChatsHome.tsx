@@ -13,7 +13,7 @@ import {
 
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { chatService } from '../services/chatService'
-import { chatApi, type ChatCheckpoint, type ChatMessage, type PlanningAction, type PlanningAnswer } from '../services/chatApi'
+import { chatApi, type ChatCheckpoint, type ChatMessage, type ChatPlanningStage, type ChatTurnContext, type PlanningAction, type PlanningAnswer } from '../services/chatApi'
 import { useTrips } from '../../trip'
 import { useCreateTrip } from '../../trip/hooks/useTrips'
 import {
@@ -25,6 +25,9 @@ import { PlanningFactForm } from './PlanningFactForm'
 
 const photo = (id: string) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&q=80`
+
+const roomQuestionText = 'Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn'
+const previousRoomQuestion = /^Bạn dự định phân số khách trong từng phòng(?: tại [^\n]+? thế nào để ước tính chi phí\?[^\n]*)?(?=\n|$)/
 
 type Suggestion = {
   tripId?: string
@@ -51,6 +54,13 @@ const planningStatus: Record<string, string> = {
   BLOCKED_UPSTREAM: 'Chưa thể chuẩn bị dữ liệu lập lịch từ yêu cầu hiện tại.',
 }
 
+const stageLabels: Record<ChatPlanningStage, string> = {
+  finding_places: 'Đang tìm địa điểm…',
+  estimating_budget: 'Đang tính ngân sách…',
+  building_itinerary: 'Đang lập lịch trình…',
+  checking_itinerary: 'Đang kiểm tra lịch trình…',
+}
+
 export function ChatsHome() {
   const firstName = useAuthStore((state) => state.user?.firstName.trim() || state.user?.lastName.trim() || '')
   const [prompt, setPrompt] = useState('')
@@ -66,9 +76,10 @@ export function ChatsHome() {
   const conversationId = searchParams.get('conversation_id') ?? searchParams.get('chatTrip') ?? undefined
   const authUserId = useAuthStore((state) => state.user?.id ?? 'anonymous')
   const [sending, setSending] = useState(false)
+  const [planningStage, setPlanningStage] = useState<ChatPlanningStage | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [chatError, setChatError] = useState('')
-  const [retryTurn, setRetryTurn] = useState<{ input_id: string; signature: string } | null>(null)
+  const [retryTurn, setRetryTurn] = useState<{ context: ChatTurnContext; signature: string } | null>(null)
   const [budgetAmount, setBudgetAmount] = useState('')
   const history = useQuery({
     queryKey: ['chat', 'messages', authUserId, conversationId],
@@ -84,13 +95,14 @@ export function ChatsHome() {
   })
   const openQuestion = checkpoint.data?.questions.find((question) => question.status === 'open')
   const interaction = openQuestion?.interaction
+  const asksRoomOccupancy = interaction?.issue === 'PRICE_FACTS' && interaction.fields.includes('room_occupancies')
   const planningMessage = planningStatus[
     checkpoint.data?.planning_outcome ?? checkpoint.data?.readiness ?? checkpoint.data?.phase ?? ''
   ]
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [sending, history.data, pendingMessage])
+  }, [sending, history.data, pendingMessage, planningStage])
 
   const [tripDetails, setTripDetails] = useState({
     destination: '',
@@ -130,8 +142,19 @@ export function ChatsHome() {
 
   const sendTurn = async (content: string, planningAnswer?: PlanningAnswer) => {
     if (!content || sending || history.isFetching || checkpoint.isFetching) return
-    const signature = JSON.stringify([conversationId, content, planningAnswer])
-    const inputId = retryTurn?.signature === signature ? retryTurn.input_id : crypto.randomUUID()
+    const signature = JSON.stringify([authUserId, conversationId, content, planningAnswer])
+    const retryContext = retryTurn?.signature === signature ? retryTurn.context : null
+    const active = checkpoint.data
+    const context = retryContext ?? {
+      input_id: crypto.randomUUID(),
+      workflow_id: active?.workflow_id ?? undefined,
+      episode_id: active?.episode_id ?? undefined,
+      question_id: planningAnswer?.question_id ?? (interaction ? undefined : openQuestion?.question_id ?? undefined),
+      expected_revision: active?.revision,
+      expected_transitions: active?.transitions ?? undefined,
+      expected_input_revision: active?.input_revision ?? undefined,
+      planning_answer: planningAnswer,
+    }
     setPendingMessage({
       message_id: `pending-${crypto.randomUUID()}`,
       conversation_id: conversationId ?? '',
@@ -140,20 +163,11 @@ export function ChatsHome() {
       created_at: new Date().toISOString(),
     })
     setPrompt('')
+    setPlanningStage(null)
     setSending(true)
     setChatError('')
     try {
-      const active = checkpoint.data
-      const message = await chatApi.send(content, conversationId, {
-        input_id: inputId,
-        workflow_id: active?.workflow_id ?? undefined,
-        episode_id: active?.episode_id ?? undefined,
-        question_id: planningAnswer?.question_id ?? (interaction ? undefined : openQuestion?.question_id ?? undefined),
-        expected_revision: active?.revision,
-        expected_transitions: active?.transitions ?? undefined,
-        expected_input_revision: active?.input_revision ?? undefined,
-        planning_answer: planningAnswer,
-      })
+      const message = await chatApi.send(content, conversationId, context, setPlanningStage)
       queryClient.setQueryData<ChatMessage[]>(
         ['chat', 'messages', authUserId, message.conversation_id],
         (current = []) => [
@@ -175,9 +189,13 @@ export function ChatsHome() {
       }
     } catch (error) {
       setPendingMessage(null)
-      setRetryTurn({ input_id: inputId, signature })
+      const status = error instanceof Error && 'status' in error ? error.status : undefined
+      const canRetry = typeof status !== 'number' || status >= 500 || (status === 409 && retryContext !== null)
+      setRetryTurn(canRetry ? { context, signature } : null)
       if (!planningAnswer) setPrompt(content)
-      setChatError(error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
+      setChatError(error instanceof DOMException && error.name === 'TimeoutError'
+        ? 'Lượt lập lịch mất nhiều thời gian. Bạn có thể thử lại để lấy kết quả của lượt này.'
+        : error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
       if (conversationId && authUserId !== 'anonymous') void checkpoint.refetch()
     } finally {
       setSending(false)
@@ -243,7 +261,7 @@ export function ChatsHome() {
         <section id="chat-panel" className="relative flex w-[var(--chat-width)] min-w-0 shrink-0 items-center justify-center bg-white max-[900px]:w-full max-[900px]:min-h-[min(650px,calc(100vh-60px))]">
           {conversationId || sending ? (
             <div className="absolute inset-x-0 top-0 bottom-36 overflow-y-auto px-7 py-8 max-[540px]:px-4" aria-live="polite">
-              {history.isPending && <p>Đang tải tin nhắn...</p>}
+              {history.isLoading && <p>Đang tải tin nhắn...</p>}
               <div className="mx-auto flex w-full max-w-[800px] flex-col gap-7">
                 {[...(history.data ?? []), ...(pendingMessage ? [pendingMessage] : [])].map((message) => {
                   const isUser = message.role === 'user'
@@ -261,15 +279,18 @@ export function ChatsHome() {
                       <div className={isUser
                         ? 'max-w-[85%] rounded-[22px] rounded-br-md bg-[#f1f3f5] px-5 py-3 text-[#202124]'
                         : 'min-w-0 max-w-[calc(100%-44px)] flex-1 py-1 text-[#202124]'}>
-                        <p className="m-0 whitespace-pre-wrap text-left text-[15px] leading-7 [overflow-wrap:anywhere]">{message.content}</p>
+                        <p className="m-0 whitespace-pre-wrap text-left text-[15px] leading-7 [overflow-wrap:anywhere]">
+                          {isUser ? message.content : message.content.replace(previousRoomQuestion, roomQuestionText)}
+                        </p>
                       </div>
                     </article>
                   )
                 })}
                 {interaction && (
                   <section aria-label="Trả lời câu hỏi lập kế hoạch" className="flex flex-col gap-2 pl-11">
+                    {asksRoomOccupancy && <PlanningFactForm question={interaction} disabled={sending} submit={sendPlanningAnswer} />}
                     <div className="flex flex-wrap gap-2">
-                      {interaction.options.map((option) => (
+                      {interaction.options.filter((option) => !asksRoomOccupancy || option.action.kind === 'unknown').map((option) => (
                         <button key={option.option_id} type="button" disabled={sending}
                           className="rounded-full border border-[#ddd] px-3 py-1.5 text-sm"
                           onClick={() => sendPlanningAnswer(option.label, option.action, option.option_id)}>
@@ -296,25 +317,22 @@ export function ChatsHome() {
                         </button>
                       </form>
                     )}
-                    <PlanningFactForm question={interaction} disabled={sending} submit={sendPlanningAnswer} />
+                    {!asksRoomOccupancy && <PlanningFactForm question={interaction} disabled={sending} submit={sendPlanningAnswer} />}
                   </section>
                 )}
-                {planningMessage && (
+                {!sending && planningMessage && (
                   <p role="status" className="pl-11 text-sm text-[#555]">
                     {planningMessage}
                   </p>
                 )}
                 {sending && (
-                  <div role="status" aria-label="Travelio đang nhập" className="flex items-center gap-3">
+                  <div role="status" className="flex items-center gap-3">
                     <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#e8e8e8] bg-white text-[#171717]">
                       <Sparkles size={16} strokeWidth={1.8} />
                     </span>
-                    <div aria-hidden="true" className="flex items-center gap-1.5 rounded-full bg-[#f1f3f5] px-4 py-3.5">
-                      {[0, 150, 300].map((delay) => (
-                        <span key={delay} style={{ animationDelay: `${delay}ms` }} className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#888] motion-reduce:animate-none" />
-                      ))}
-                    </div>
-                    <span className="sr-only">Travelio đang nhập...</span>
+                    <span className="text-sm text-[#555]">
+                      {planningStage ? stageLabels[planningStage] : 'Đang xử lý yêu cầu…'}
+                    </span>
                   </div>
                 )}
                 <div ref={messagesEndRef} />

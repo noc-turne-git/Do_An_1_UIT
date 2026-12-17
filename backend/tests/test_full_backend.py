@@ -132,6 +132,51 @@ def test_api_invalid_request_envelope(body, status):
         assert response.json()["error"]["code"] == "invalid_request"
 
 
+def test_chat_progress_reports_only_the_active_turn(monkeypatch):
+    from uuid import uuid4
+
+    from httpx import ASGITransport, AsyncClient
+
+    from ai.orchestration.progress import report_planning_stage
+    from ai.orchestration.turns import TurnResult
+    from app.api.auth import ChatPrincipal, get_chat_principal
+    from app.db.models import ConversationRecord
+    from app.db.session import get_session
+    from app.services.conversations import ConversationRepository
+
+    api = create_app(Settings(_env_file=None, database_url=None))
+    progress_id = str(uuid4())
+    user_id = uuid4()
+    session = MagicMock(bind=None)
+    session.get.return_value = None
+    api.dependency_overrides[get_session] = lambda: session
+    api.dependency_overrides[get_chat_principal] = lambda: ChatPrincipal(user_id=user_id)
+    monkeypatch.setattr(ConversationRepository, 'create', lambda _: ConversationRecord(
+        conversation_id=uuid4(), user_id=user_id, revision=0))
+
+    async def check():
+        async with AsyncClient(transport=ASGITransport(app=api), base_url='http://test') as client:
+            headers = {'X-Chat-Progress-ID': progress_id}
+
+            async def turn(*args, **kwargs):
+                for stage in ('finding_places', 'estimating_budget', 'building_itinerary'):
+                    report_planning_stage(stage)
+                    response = await client.get('/api/v1/chat/progress', headers=headers)
+                    assert response.json() == {'stage': stage}
+                    assert response.headers['Cache-Control'] == 'no-store'
+                other = await client.get('/api/v1/chat/progress', headers={'X-Chat-Progress-ID': str(uuid4())})
+                assert other.json() == {'stage': None}
+                return TurnResult(None, 'Đã xử lý')
+
+            monkeypatch.setattr('app.api.chat.run_turn', turn)
+            response = await client.post('/api/v1/chat/messages', headers=headers, json={'content': 'Đi Đà Lạt'})
+            assert response.status_code == 201, response.text
+            finished = await client.get('/api/v1/chat/progress', headers=headers)
+            assert finished.json() == {'stage': None}
+
+    asyncio.run(check())
+
+
 def test_api_lifespan_cors_preflight_and_failed_workflow():
     api = create_app(Settings(_env_file=None, database_url=None))
     with TestClient(api) as client:

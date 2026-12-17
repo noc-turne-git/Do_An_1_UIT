@@ -103,11 +103,17 @@ class ConversationWorkflowPersistence(WorkflowPersistence):
         self.receipt.request_id = run.state.request_id
         self.session.flush()
 
-    def finish_supplemental_search(self, run, result, activate):
-        result_run = super().finish_supplemental_search(run, result, activate)
+    def _lock_conversation(self):
         self.session.scalar(select(ConversationRecord).where(
             ConversationRecord.conversation_id == self.conversation.conversation_id,
         ).with_for_update().execution_options(populate_existing=True))
+
+    def finish_supplemental_search(self, run, result, activate):
+        # Chat acquires the conversation before the workflow. The checkpoint
+        # write in activate() can update the conversation in this transaction.
+        self._lock_conversation()
+        result_run = super().finish_supplemental_search(run, result, activate)
+        self._lock_conversation()
         self.session.refresh(self.receipt)
         if self.receipt.response_payload is not None:
             return self.load_graph(run.state.request_id)

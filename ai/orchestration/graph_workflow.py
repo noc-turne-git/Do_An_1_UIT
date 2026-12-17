@@ -59,6 +59,7 @@ from ai.orchestration.interaction_contracts import (
 from ai.orchestration.interaction_runtime import collect_interactions
 from ai.orchestration.search_quota import SearchLimits, reserve_search
 from ai.orchestration.search_progress import assess_progress, target_metrics
+from ai.orchestration.progress import report_planning_stage
 from ai.orchestration.workflow_state import ArtifactLineage, PendingProgress
 from ai.orchestration.planning_response import PLANNING_MESSAGES, render_itinerary
 
@@ -455,6 +456,7 @@ class LangGraphOrchestrator:
         return await self._dispatch_supplemental(run, batch)
 
     async def _dispatch_supplemental(self, run, batch):
+        report_planning_stage('finding_places')
         try:
             raw = await self.components.place_agent.search_supplemental(batch)
             result = SupplementalSearchResult.model_validate(raw).validate_for(batch)
@@ -465,10 +467,11 @@ class LangGraphOrchestrator:
                           event_type="workflow.search", phase="ambiguous", error=exc,
                           result={"operation_id": batch.operation_id})
             if self.persistence:
-                self.persistence.mark_supplemental_ambiguous(run, batch)
+                await asyncio.to_thread(self.persistence.mark_supplemental_ambiguous, run, batch)
             return {"run": run, "resume_pending": False}
         if self.persistence:
-            run = self.persistence.finish_supplemental_search(
+            run = await asyncio.to_thread(
+                self.persistence.finish_supplemental_search,
                 run, result, lambda active, delta: self._merge_supplemental(run, active, delta))
         else:
             self._merge_supplemental(run, batch, result)
@@ -653,6 +656,7 @@ class LangGraphOrchestrator:
         if handoff.readiness not in {"READY", "READY_WITH_WARNINGS"}:
             stop("blocked")
             return
+        report_planning_stage('building_itinerary')
         try:
             run.solver_input = await asyncio.to_thread(
                 build_planning_input, handoff, weights=default_weights(), optimization=default_optimization(),
@@ -685,6 +689,7 @@ class LangGraphOrchestrator:
             return
 
         sm.update(current_step="validator", status="validating")
+        report_planning_stage('checking_itinerary')
         try:
             validation = await ItineraryValidator().validate(itinerary, run.solver_input)
             validation = ValidationResult.model_validate(validation.model_dump())
@@ -714,6 +719,12 @@ class LangGraphOrchestrator:
     def _node(self, step):
         @traced(step, metadata=lambda state: {'execution_mode': state['run'].mode})
         async def invoke(state):
+            if step == 'place_agent':
+                report_planning_stage('finding_places')
+            elif step == 'budget_module':
+                report_planning_stage('estimating_budget')
+            elif step == 'planning_input_builder':
+                report_planning_stage('building_itinerary')
             r = state["run"].model_copy(deep=True)
             sm = StateMachine(r)
             rerun = bool(r.visits.get(step))

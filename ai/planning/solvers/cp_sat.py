@@ -1,5 +1,6 @@
 """One CP-SAT model for activities, meals, accommodation and both planning phases."""
 from dataclasses import dataclass, field
+from unicodedata import normalize
 
 from ortools.sat.python import cp_model
 
@@ -65,6 +66,11 @@ class BuiltModel:
             budget_limit=budget_limit(self.input.budget), solver_config=self.input.solver_config.model_dump())
 
 
+def _canonical_transport_mode(value: str) -> str:
+    mode = " ".join(normalize("NFC", value).casefold().split())
+    return "motorbike" if mode in {"xe máy", "xe may"} else mode
+
+
 def build_model(planning_input):
     p = PlanningInput.model_validate(planning_input.model_dump())
     b = BuiltModel(p)
@@ -75,8 +81,9 @@ def build_model(planning_input):
     zones = {place.opening_hours.timezone for place in p.candidate_places}
     if len(zones) > 1:
         raise ValueError("This engine supports one local opening-hours timezone per trip")
+    matrix_mode = _canonical_transport_mode(p.travel_time_matrix.mode)
     for day in p.time_constraints.days:
-        if day.transport_mode.is_hard and p.travel_time_matrix.mode not in day.transport_mode.value:
+        if day.transport_mode.is_hard and matrix_mode not in map(_canonical_transport_mode, day.transport_mode.value):
             raise ValueError("Travel matrix mode does not satisfy the hard transport mode")
         if len({meal.type for meal in day.meal_windows}) != len(day.meal_windows):
             raise ValueError("Duplicate meal windows are not supported")
