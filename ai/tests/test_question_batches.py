@@ -114,6 +114,56 @@ def start_batch(graph):
     return GraphRun.model_validate_json(first.run.model_dump_json())
 
 
+@pytest.mark.parametrize('raw, adults, children, declined', [
+    ('1. chưa biết', None, None, ['trip.start_date']),
+    ('2. 3 người lớn', 3, None, []),
+    ('3)0, Câu 2: 3', 3, 0, []),
+    ('0 trẻ em, 2 người lớn', 2, 0, []),
+    ('2. 2 người lớn, 3. chưa biết', 2, 0, ['travelers.children']),
+])
+def test_literal_answers_use_existing_tool_without_model(raw, adults, children, declined):
+    graph = workflow()
+    previous = start_batch(graph)
+    q = previous.pending_questions[0]
+    llm, composer = MockLLMAdapter([]), MockLLMAdapter([])
+    turn = chat(graph, raw, previous=previous, episode_id=q.episode_id, question_id=q.question_id,
+                llm=llm, composer=composer)
+    assert not llm.requests and not composer.requests
+    assert not turn.error and turn.tool_status == 'NEEDS_INPUT'
+    assert (turn.request.travelers.adults, turn.request.travelers.children) == (adults, children)
+    assert turn.run.answers_history[-1].question_id == q.question_id
+    assert turn.run.answers_history[-1].declared_unknown_fields == declined
+    if children is not None:
+        source = 'default' if 'travelers.children' in declined else 'user'
+        assert turn.request.meta.field_sources['travelers.children'] == source
+    assert previous.state.clarification_round + 1 == turn.run.state.clarification_round
+
+
+def test_ambiguous_refusal_repeats_group_without_model_or_write():
+    graph = workflow()
+    previous = start_batch(graph)
+    q = previous.pending_questions[0]
+    llm, composer = MockLLMAdapter([]), MockLLMAdapter([])
+    turn = chat(graph, 'chưa biết', previous=previous, episode_id=q.episode_id, question_id=q.question_id,
+                llm=llm, composer=composer)
+    assert not llm.requests and not composer.requests
+    assert turn.run is previous and '1. chưa biết' in turn.reply
+    assert not turn.error and turn.tool_status == 'NEEDS_INPUT'
+
+
+@pytest.mark.parametrize('raw', ['2', '2. 2 trẻ em', '3. 0, 3. 2', '4. 0',
+                                 '1. mai', '2. 3 người lớn, đổi sang Đà Lạt'])
+def test_no_partial_binding_for_complex_or_unmatched_message(raw):
+    from orchestrator_support import finish
+    graph = workflow()
+    previous = start_batch(graph)
+    q = previous.pending_questions[0]
+    llm = MockLLMAdapter([finish('information')])
+    turn = chat(graph, raw, previous=previous, episode_id=q.episode_id, question_id=q.question_id, llm=llm)
+    assert len(llm.requests) == 1 and llm.requests[0].messages[-1]['content']['content'] == raw
+    assert turn.run == previous
+
+
 def test_context_deduplicates_questions_without_mutating_history_or_dropping_decisions():
     from datetime import date
     from ai.orchestration.context import TurnContext

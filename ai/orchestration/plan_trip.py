@@ -2,14 +2,17 @@
 from contextlib import nullcontext
 from uuid import uuid4
 
+from pydantic import ValidationError
+
+from ai.agents.destination.catalog import area_key
 from ai.orchestration.clarification_answers import (
-    InvalidAnswer, ambiguous_unknown, selected_option, validate_bindings, proposal_decision,
+    InvalidAnswer, ambiguous_unknown, validate_bindings, proposal_decision,
 )
 from ai.orchestration.destination_resolution import delegates_destination
 from ai.orchestration.destination_response import trip_facts
 from ai.orchestration.orchestrator_contracts import PlanTripArgs, PlanTripResult
 from ai.orchestration.planning_handoff import PlanningHandoff
-from ai.orchestration.request_updates import apply_changes, apply_traveler_evidence, recommendation_request
+from ai.orchestration.request_updates import apply_changes, recommendation_request
 from ai.orchestration.turns import TurnResult
 from shared.contracts import AnswerHistory
 from ai.logging import log_execution, trace_span
@@ -66,23 +69,41 @@ def project_result(turn):
     return result
 
 
-def _answer_for_choice(context, args):
+class InvalidTripOutput(InvalidAnswer):
+    """A schema or consistency failure that the originating agent can retry."""
+
+
+def _answer_for_choice(context, args, request):
     question, supplied = context.question, context.answer
-    exact = selected_option(context.content, question)
     proposed = args.selected_option_id
-    if proposed and proposed != exact and not (supplied and supplied.selected_option_id == proposed):
-        raise InvalidAnswer('The selected option needs explicit evidence')
+    if proposed and supplied and supplied.selected_option_id != proposed:
+        raise InvalidTripOutput('selected_option_id conflicts with the submitted answer')
+    selected = supplied.selected_option_id if supplied else proposed
+    if selected:
+        option = next((o for o in question.options if o.option_id == selected), None) if question else None
+        if not option:
+            raise InvalidTripOutput('selected_option_id must belong to the active destination options')
+        if args.action in {'destination_recommendation', 'selection_delegation'} or args.destination_action != 'none':
+            raise InvalidTripOutput('selected_option_id conflicts with the requested destination action')
+        for change in args.changes:
+            field = change.path.removeprefix('destination.')
+            if change.path.startswith('destination.') and field in {'city', 'province', 'country'}:
+                expected = getattr(option, field)
+                actual = getattr(request.destination, field)
+                if change.decision != 'SPECIFIED' or area_key(actual or '') != area_key(expected or ''):
+                    raise InvalidTripOutput(f'{change.path} conflicts with selected_option_id')
+            if change.path == 'destination.selection_mode' and (
+                    change.decision != 'SPECIFIED' or request.destination.selection_mode != 'explicit'):
+                raise InvalidTripOutput('destination.selection_mode conflicts with selected_option_id')
     decision = proposal_decision(question, context.content, args.proposal_response, supplied)
     if supplied:
-        if exact and supplied.selected_option_id != exact:
-            raise InvalidAnswer('Conflicting option references')
         return supplied
-    if not exact and decision is None:
+    if not selected and decision is None:
         return None
     return AnswerHistory(answer_id=uuid4(), question_id=question.question_id, episode_id=question.episode_id,
         kind=question.kind, round=question.round, asked_fields=question.fields, question=question.question,
-        answer_raw=context.content, resolved_fields=['destination.city'] if exact else [],
-        declared_unknown_fields=[], selected_option_id=exact, constraint_confirmed=decision,
+        answer_raw=context.content, resolved_fields=['destination.city'] if selected else [],
+        declared_unknown_fields=[], selected_option_id=selected, constraint_confirmed=decision,
         confirmed_proposal_id=question.constraint_proposal.proposal_id if decision is not None else None)
 
 
@@ -115,14 +136,17 @@ class PlanTripService:
         log_execution(step='answer_binding', event_type='answer.binding', phase='validated',
             result={'question_id': question.question_id if question else None,
                     'bindings': args.bindings, 'changes': args.changes})
-        answer = _answer_for_choice(context, args)
         try:
             request = apply_changes(base, args, current_date=context.current_date)
-            request = apply_traveler_evidence(request, context.content, base, bindings=args.bindings)
             if args.action == 'destination_recommendation':
                 request = recommendation_request(request, current_date=context.current_date)
+        except ValidationError as exc:
+            issues = exc.errors(include_url=False, include_context=False, include_input=False)
+            detail = ' | '.join(f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}" for issue in issues)
+            raise InvalidTripOutput(detail) from exc
         except (ValueError, IndexError, KeyError, TypeError) as exc:
-            raise InvalidAnswer('Invalid trip changes') from exc
+            raise InvalidTripOutput(f'Invalid trip changes: {exc}') from exc
+        answer = _answer_for_choice(context, args, request)
         request.meta.raw_prompt = context.content
         action = args.destination_action
         if question and question.kind == 'destination_choice' and args.action == 'selection_delegation':
@@ -155,6 +179,7 @@ class PlanTripTool:
 
     async def execute(self, args: PlanTripArgs) -> PlanTripResult:
         context = self.context
+        validation_error = None
         if (context.question and not context.answer
                 and ambiguous_unknown(context.question, context.content)):
             # A guessed binding must not consume a round or change the snapshot.
@@ -180,6 +205,9 @@ class PlanTripTool:
                     result={'reason_code': 'INVALID_ANSWER', 'previous_snapshot_retained': True,
                             'question_id': context.question.question_id if context.question else None}, error=str(exc))
                 turn = TurnResult(context.request, run=context.previous, error='INVALID_ANSWER')
+                if isinstance(exc, InvalidTripOutput):
+                    validation_error = str(exc)
         self.turn = turn
         self.result = project_result(turn)
+        self.result.validation_error = validation_error
         return self.result

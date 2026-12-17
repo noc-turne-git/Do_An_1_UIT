@@ -158,12 +158,12 @@ def test_text_confirmation_checks_snapshot_and_does_not_rank_again(monkeypatch):
     first = turn(graph, TripRequest.model_validate(data)).run
     assert first.pending_questions[0].kind == "destination_choice"
 
-    result = chat(graph, "Mình chốt Nha Trang", planning_call(
-        change('destination.city', 'Nha Trang'), action='destination_selection'), finish(), previous=first).run
+    option = first.pending_questions[0].options[0]
+    result = chat(graph, "Mình chốt Nha Trang", planning_call(action='destination_selection',
+        selected_option_id=option.option_id), finish(), previous=first).run
     selected = result.outputs["destination_agent"]
     assert selected.selected_region.city == "Nha Trang"
     assert selected.selection_method == "USER_CHOICE"
-    option = first.pending_questions[0].options[0]
     assert selected.selected_candidate_id == option.candidate_id
     assert not result.pending_questions
     assert result.answers_history[-1].selected_option_id == option.option_id

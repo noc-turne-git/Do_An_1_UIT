@@ -105,6 +105,30 @@ def test_missing_usage_is_null_and_nested_durations_are_not_added(tmp_path, monk
     assert metrics['llm']['calls_with_usage'] == 0
 
 
+def test_bound_answer_records_tool_but_no_provider_attempt(tmp_path, monkeypatch):
+    from orchestrator_support import chat
+    from test_graph_workflow import workflow
+    from test_question_batches import start_batch
+
+    graph = workflow()
+    previous = start_batch(graph)
+    q = previous.pending_questions[0]
+    monkeypatch.setitem(traces._settings, 'trace_root', tmp_path)
+    monkeypatch.setattr(traces, 'testing_process', lambda: False)
+    with traces.runtime_trace(enabled=True), traces.diagnostic_scope(conversation_id='bound', run_id='literal'):
+        result = chat(graph, '1. chưa biết', previous=previous, question_id=q.question_id,
+                      episode_id=q.episode_id, llm=MockLLMAdapter([]))
+        traces.log_execution(event_type='http.turn', phase='completed', result={'http_status': 201})
+    assert result.tool_status == 'NEEDS_INPUT' and not result.error
+    path = traces.trace_paths(root=tmp_path, conversation_id='bound')[0]
+    events = [resolve(json.loads(line), path.parent) for line in path.read_text(encoding='utf-8').splitlines()]
+    assert any(e['event_type'] == 'agent.continuation' and e['result']['llm_skipped'] for e in events)
+    assert not any(e['event_type'] == 'llm.attempt' for e in events)
+    metrics = json.loads((path.parent / 'metrics.json').read_text(encoding='utf-8'))
+    assert metrics['llm']['calls'] == metrics['llm']['tokens']['total_tokens'] == 0
+    assert [t['tool_name'] for t in metrics['tools']] == ['plan_trip']
+
+
 def test_chat_question_trace_and_metrics_viewer(tmp_path, monkeypatch, capsys):
     from orchestrator_support import chat, planning_call
     from test_graph_workflow import workflow

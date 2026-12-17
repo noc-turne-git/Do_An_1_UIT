@@ -40,16 +40,17 @@ flowchart TD
     Builder -->|Lượt trả lời tiếp theo| Chat
 ```
 
-Mỗi lượt chat có tối đa 4 bước suy luận, 3 lần gọi tool và một lần ghi qua
-`plan_trip`. Mỗi bước nhận một lời gọi. Sau `COMPLETED` hoặc
-`DESTINATION_RESOLVED`, model có thể đọc lại kết quả hoặc kết thúc.
+Mỗi lượt chat có tối đa 4 bước suy luận thông thường, 3 lần gọi tool và một lần ghi
+thành công qua `plan_trip`. Mỗi bước nhận một lời gọi. Orchestrator có thể chạy thêm
+một bước để sửa lỗi kiểm tra đầu ra. Sau `COMPLETED`, model có thể đọc lại kết quả
+hoặc kết thúc. Sau `DESTINATION_RESOLVED`, router hỏi người dùng muốn làm gì tiếp.
 Các trạng thái cần chờ, lỗi và câu hỏi dừng ngay tại runtime. Đọc lại và
 gửi lại cùng lời gọi không làm tăng counter. Xem [contract chat](../api/CHAT.md).
 
 | Thành phần | Đầu ra và trách nhiệm |
 | --- | --- |
 | Context Manager | Kiểm tra quyền, phiên bản và liên kết câu trả lời trước lượt model. Chiếu lịch sử, form, yêu cầu, ngày và câu hỏi đang mở. |
-| LLM Orchestrator | Chọn tool và tham số hoặc trả FinishDecision. AgentHarness giữ lịch sử tool, giới hạn và kiểm soát gọi lặp. |
+| LLM Orchestrator | Chọn tool và tham số hoặc trả FinishDecision. Với câu trả lời khớp chính xác câu hỏi đang mở, có thể tiếp tục `plan_trip` ngay từ bước đầu. AgentHarness giữ lịch sử tool, giới hạn và kiểm soát gọi lặp. |
 | plan_trip | Kiểm tra các thay đổi có cấu trúc, gộp với TripRequest cũ, tiếp tục graph hoặc đọc kết quả. |
 | Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. Composer riêng chỉ nhận dữ kiện đã kiểm tra khi tổng hợp kết quả. |
 | Destination Agent A | Resolve địa danh, đề xuất candidate hoặc trả điểm đến đã chọn theo intent/authority. Một candidate không tự cấp quyền chọn thay user. |
@@ -61,11 +62,25 @@ gửi lại cùng lời gọi không làm tăng counter. Xem [contract chat](../
 | Validator | Kiểm tra Itinerary với PlanningInput, trả accept/replan/ask_user/fail. Không gọi LLM để thay đổi kết quả kiểm tra. |
 | Explainer | Diễn đạt kết quả đã được chấp nhận. HTTP hiện dùng AcceptedSummary trả summary_message của itinerary. |
 
+Trong chat, `selected_option_id` được đối chiếu với danh sách lựa chọn đang mở.
+Điểm đến đã được xác minh và `itinerary_requested` là hai trạng thái riêng. Khi
+người dùng đã yêu cầu lập lịch, graph tiếp tục hỏi các thông tin còn thiếu sau khi
+chốt điểm đến. Nếu chỉ tư vấn, router hỏi bước tiếp theo và graph giữ điểm đến.
+
 Chat đi qua `ai/interface.py:run_turn` và `orchestrate`. Đầu vào có cấu trúc và
 tool dùng chung `PlanTripService.run` và `LangGraphOrchestrator.run_turn`.
 Tên node và khóa artifact `request_parser` được giữ để đọc checkpoint cũ.
 Chat đưa TripRequest đã kiểm tra vào node này. HTTP có cấu trúc dùng
 `StructuredInput.parse` để validate. Không có LLM parser riêng.
+
+Trong `llm_orchestrator.orchestrate`, `clarification_answers.exact_trip_answer` chỉ
+nhận câu trả lời cho `trip_request` có `question_id` và `episode_id` khớp câu đang mở.
+Với số người rõ ràng hoặc “chưa biết”, code có thể tạo `initial_tool_call` cho
+`AgentHarness.run`. Nếu cả nhóm nhận “chưa biết” mà thiếu số câu, `plan_trip`
+giữ nguyên snapshot và yêu cầu chỉ rõ mục. Nếu chỉ khớp một phần nội dung tin nhắn,
+model nhận toàn bộ tin nhắn. Mọi lời gọi vẫn đi qua cùng policy, executor,
+kiểm tra binding và router. Trace `agent_runtime.continuation` đánh dấu bước
+bỏ qua model. Các bước sau vẫn có thể gọi model tùy kết quả tool.
 
 ## Điểm dừng, resume và lập lại
 

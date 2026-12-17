@@ -20,8 +20,10 @@ def usage_values(usage):
 def aggregate(calls):
     result = {'calls': len(calls), 'retries': sum(c['retry'] > 0 for c in calls),
               'calls_with_usage': sum(c['usage']['total_tokens'] is not None for c in calls)}
+    # A turn with no model calls uses zero tokens. Only missing provider
+    # usage on an actual attempt makes a total unknown.
     result['tokens'] = {key: (sum(c['usage'][key] for c in calls)
-        if calls and all(c['usage'][key] is not None for c in calls) else None) for key in TOKEN_FIELDS}
+        if all(c['usage'][key] is not None for c in calls) else None) for key in TOKEN_FIELDS}
     result['known_tokens'] = {key: sum(c['usage'][key] or 0 for c in calls) for key in TOKEN_FIELDS}
     return result
 

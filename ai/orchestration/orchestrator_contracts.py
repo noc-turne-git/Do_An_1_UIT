@@ -44,12 +44,13 @@ class PlanTripResult(Model):
     blockers: list[str] = Field(default_factory=list)
     conflicts: list[str] = Field(default_factory=list)
     error_code: str | None = None
+    validation_error: str | None = None
     handoff_id: str | None = None
     accepted_itinerary_id: str | None = None
 
 
 class FinishDecision(Model):
-    kind: Literal['conversation', 'information', 'compose_results']
+    kind: Literal['conversation', 'information', 'compose_results', 'destination_next_step']
     focus: str = Field(max_length=500)
 
 

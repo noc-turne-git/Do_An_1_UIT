@@ -50,7 +50,13 @@ def _previous_request(base):
         data['daily_preferences'] = [day.model_dump(mode='json') for day in base.daily_preferences]
     decisions = data['meta']['field_decisions']
     data['meta']['field_decisions'] = {k: v for k, v in decisions.items() if v != 'UNASKED'}
-    return data
+    known = data['meta']['field_decisions'].keys() | data['meta']['field_sources'].keys()
+    # Remove only unfilled containers. Zero counts and explicit empty lists
+    # describe user decisions, and destination resets must remain visible.
+    for group in ('trip', 'travelers', 'budget', 'preferences'):
+        data[group] = {k: v for k, v in data[group].items()
+                       if v not in ([], {}) or f'{group}.{k}' in known}
+    return {k: v for k, v in data.items() if v not in ([], {}) or k in known}
 
 
 @dataclass
@@ -113,11 +119,19 @@ class TurnContext:
                        if msg.get('role') == 'assistant' and isinstance(msg.get('content'), str)
                        else msg for msg in history]
             history = [msg for msg in history if msg.get('content') != '']
+            if question.kind == 'trip_request':
+                # The structured request already carries earlier trip decisions.
+                history = history[-4:]
+            if not active['options']:
+                active.pop('options')
+            if active['constraint_proposal'] is None:
+                active.pop('constraint_proposal')
         zone = timezone_or_none(base.trip.timezone) or timezone_or_none(VIETNAM_TIMEZONE)
-        return dict(content=self.content, history=history, trip_details=self.trip_details,
+        projection = dict(content=self.content, history=history, trip_details=self.trip_details,
             current_date=self.current_date.isoformat(), timezone=zone.key,
             previous_request=_previous_request(base),
             active_question=active, itinerary_requested=run.itinerary_requested if run else False,
             destination_phase=run.destination_conversation.phase if run else None,
             workflow_status=run.state.status if run else None,
             trip_request_schema=_field_guide().copy())
+        return {k: v for k, v in projection.items() if v is not None and v != {}}

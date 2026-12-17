@@ -47,9 +47,14 @@ class ChatToolPolicy:
             return None  # The harness checks argument equality and replays the result.
         if call.name == 'plan_trip' and call.arguments.get('action') != 'read_result':
             if any(c.name == 'plan_trip' and c.arguments.get('action') != 'read_result'
-                   for c, _ in executed.values()):
+                   and not self.validation_rejected(result) for c, result in executed.values()):
                 return 'DUPLICATE_PLANNING_UPDATE'
         return None
 
+    def validation_rejected(self, result):
+        if result.error:
+            return result.error.code == 'INVALID_TOOL_ARGUMENTS'
+        return bool(result.output.get('validation_error'))
+
     def stop_after(self, result):
-        return bool(result.error or result.output['status'] not in {'COMPLETED', 'DESTINATION_RESOLVED'})
+        return bool(result.error or result.output['status'] != 'COMPLETED')

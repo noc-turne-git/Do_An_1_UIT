@@ -9,10 +9,14 @@ from ai.agents.llm import LLMResponse, ToolCall, TransientLLMError, ProviderErro
 from ai.logging import log_execution, traced
 
 
-def strict_schema(schema):
+def strict_schema(schema, *, omit_titles=False):
     # Reject dynamic maps before the SDK can silently close them.
     def check(value, path):
         if isinstance(value, dict):
+            # Pydantic labels repeat field names. Preserve properties named
+            # "title", whose values are themselves schema objects.
+            if omit_titles and isinstance(value.get('title'), str):
+                value.pop('title')
             object_shape = (value.get('type') == 'object' or 'properties' in value or
                             'patternProperties' in value or 'additionalProperties' in value)
             if object_shape and value.get('additionalProperties') is not False:
@@ -24,10 +28,10 @@ def strict_schema(schema):
             for index, child in enumerate(value):
                 check(child, f'{path}/{index}')
 
-    check(schema, '$')
+    result = deepcopy(schema)
+    check(result, '$')
     # SDK's conversion preserves $refs and makes optional fields required.
     from openai.lib._pydantic import _ensure_strict_json_schema
-    result = deepcopy(schema)
     return _ensure_strict_json_schema(result, path=(), root=result)
 
 
@@ -82,7 +86,7 @@ class OpenAILLMAdapter:
                 if request.parallel_tool_calls is not None:
                     payload['parallel_tool_calls'] = request.parallel_tool_calls
                 payload['tools'] = [dict(type='function', name=t['name'], description=t['description'],
-                                         parameters=strict_schema(t['input_schema']), strict=True)
+                                         parameters=strict_schema(t['input_schema'], omit_titles=True), strict=True)
                                     for t in request.tools]
             if self.include_encrypted_reasoning:
                 payload['include'] = ['reasoning.encrypted_content']
@@ -147,8 +151,9 @@ class OpenAILLMAdapter:
             if calls:
                 return LLMResponse(kind='tools', tool_calls=calls, provider_items=output, token_usage=tokens)
             return LLMResponse(kind='final', output=json.loads(''.join(texts)), token_usage=tokens)
-        except (ValueError, KeyError, TypeError):
-            raise ProviderError('INVALID_LLM_RESPONSE') from None
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ProviderError('INVALID_LLM_RESPONSE', diagnostic={
+                'issue': str(exc), 'output': output, 'token_usage': tokens}) from None
 
 
 def _diagnostic(exc):

@@ -27,6 +27,7 @@ class ExecutionLimits(Contract):
     max_steps: int = Field(default=8, ge=1)
     max_tool_calls: int = Field(default=12, ge=0)
     max_retries: int = Field(default=2, ge=0)
+    max_validation_retries: int = Field(default=0, ge=0, le=1)
     timeout: float = Field(default=30, gt=0, allow_inf_nan=False)
     llm_timeout: float = Field(default=10, gt=0, allow_inf_nan=False)
     tool_timeout: float = Field(default=5, gt=0, allow_inf_nan=False)

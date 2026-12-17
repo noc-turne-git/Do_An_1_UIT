@@ -84,9 +84,11 @@ def test_repeated_write_and_parallel_calls_never_run_twice():
 def test_schema_failure_and_timeout_do_not_commit_or_compose():
     graph = workflow()
     composer = MockLLMAdapter([])
-    invalid = chat(graph, 'abc', planning_call(change('meta.parser_status', 'ready')), composer=composer)
+    bad_patch = planning_call(change('meta.parser_status', 'ready'))
+    invalid = chat(graph, 'abc', bad_patch, bad_patch, composer=composer)
     assert invalid.error == 'INVALID_ANSWER' and not invalid.run
-    invalid = chat(graph, 'abc', planning_call(action='read_result', workflow_id='other'), composer=composer)
+    bad_arguments = planning_call(action='read_result', workflow_id='other')
+    invalid = chat(graph, 'abc', bad_arguments, bad_arguments, composer=composer)
     assert invalid.error == 'INVALID_TOOL_ARGUMENTS'
 
     async def slow(*args, **kwargs):
@@ -115,6 +117,8 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     payload = client.requests[0]
     assert payload['parallel_tool_calls'] is False
     assert all(t['strict'] for t in payload['tools'])
+    assert all('title' not in t['parameters'] for t in payload['tools'])
+    assert 'title' not in payload['tools'][0]['parameters']['properties']['action']
     assert set(payload['tools'][0]['parameters']['required']) == set(arguments)
     wire = payload['input'][-1]['content']
     assert 'Giúp tôi lên lịch' in wire
@@ -127,7 +131,7 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     assert len(wire) < len(json.dumps(TripRequest.model_json_schema())) // 3
 
 
-def test_choice_letter_is_resolved_by_display_order_and_false_selection_is_rejected():
+def test_model_choice_is_resolved_from_the_active_options_and_conflicts_are_rejected():
     from test_turn_processing import setup_turn
     from test_destination_resolution import result
 
@@ -137,10 +141,63 @@ def test_choice_letter_is_resolved_by_display_order_and_false_selection_is_rejec
                  seed=TripRequest.model_validate(request('USER_UNKNOWN'))).run
     assert first.pending_questions[0].kind == 'destination_choice'
     first_option, second_option = sorted(first.pending_questions[0].options, key=lambda o: o.rank)
-    bad = chat(graph, 'Mình chọn A', planning_call(action='destination_selection',
-               selected_option_id=second_option.option_id), previous=first)
+    conflict = planning_call(change('destination.city', second_option.city),
+                             action='destination_selection', selected_option_id=first_option.option_id)
+    bad = chat(graph, 'A đi', conflict, conflict, previous=first)
     assert bad.error == 'INVALID_ANSWER' and bad.run == first
-    selected = chat(graph, 'Mình chọn A', planning_call(action='destination_selection',
-                    selected_option_id=first_option.option_id), finish(), previous=first)
+    assert 'chưa xử lý được' in bad.reply
+    llm = MockLLMAdapter([planning_call(action='destination_selection', selected_option_id=first_option.option_id)])
+    composer = MockLLMAdapter([])
+    selected = chat(graph, 'A đi', llm=llm, composer=composer, previous=first)
     assert selected.run.answers_history[-1].selected_option_id == first_option.option_id
     assert selected.tool_status == 'DESTINATION_RESOLVED'
+    assert first_option.city in selected.reply and 'tìm hiểu thêm' in selected.reply
+    assert not selected.run.pending_questions and not selected.run.itinerary_requested
+    assert len(llm.requests) == 1 and not composer.requests
+
+
+@pytest.mark.parametrize('bad_id, expected', [('unknown-id', 'active destination options'), (42, 'selected_option_id')])
+def test_invalid_option_and_schema_can_be_retried_by_the_originating_agent(bad_id, expected):
+    from test_turn_processing import setup_turn
+    from test_destination_resolution import result
+
+    graph, _, components = setup_turn()
+    components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
+    previous = chat(graph, 'Gợi ý', planning_call(action='destination_recommendation'),
+                    seed=TripRequest.model_validate(request('USER_UNKNOWN'))).run
+    option = previous.pending_questions[0].options[0]
+    llm = MockLLMAdapter([planning_call(action='destination_selection', selected_option_id=bad_id),
+        planning_call(action='destination_selection', selected_option_id=option.option_id, call_id='repair')])
+    chosen = chat(graph, 'Mình chọn điểm đầu', llm=llm, previous=previous)
+    assert chosen.tool_status == 'DESTINATION_RESOLVED'
+    feedback = llm.requests[1].messages[-1]
+    assert expected in (feedback['error']['message'] if feedback['error'] else
+                        feedback['output']['validation_error'])
+    assert llm.requests[1].messages[-2]['tool_calls'][0]['arguments']['selected_option_id'] == bad_id
+    assert len(chosen.run.answers_history) == len(previous.answers_history) + 1
+
+
+def test_invalid_finish_schema_can_be_retried_without_a_tool():
+    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', focus=42)), finish('conversation')])
+    turn = chat(workflow(), 'Chào bạn', llm=llm)
+    assert not turn.error and not turn.run
+    feedback = llm.requests[1].messages[-1]['content']
+    assert feedback['validation_error'] == 'INVALID_AGENT_OUTPUT'
+    assert feedback['issues'][0]['loc'] == ('focus',)
+    assert feedback['previous_output']['focus'] == 42
+
+
+def test_openai_invalid_json_is_resent_to_the_same_agent():
+    from ai.agents.llm.openai import OpenAILLMAdapter
+    from test_openai_infrastructure import FakeClient, response
+
+    def final_message(body):
+        return response([dict(type='message', id='msg_test', role='assistant', status='completed',
+                              content=[dict(type='output_text', text=body, annotations=[])])])
+
+    client = FakeClient([final_message('invalid JSON'),
+                         final_message('{"kind":"conversation","focus":"greeting"}')])
+    turn = chat(workflow(), 'Chào bạn', llm=OpenAILLMAdapter(model='test-model', client=client))
+    assert not turn.error and len(client.requests) == 2
+    feedback = client.requests[-1]['input'][-1]['content']
+    assert 'INVALID_LLM_RESPONSE' in feedback and 'invalid JSON' in feedback

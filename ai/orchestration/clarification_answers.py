@@ -11,13 +11,77 @@ class InvalidAnswer(ValueError):
     """An unaccepted response leaves the issued question open."""
 
 
-def ambiguous_unknown(question, raw):
-    """A bare refusal cannot identify a field in a numbered group."""
+def is_unknown_reply(raw):
     from ai.orchestration.destination_resolution import normalized_text
-    return (len(question.items) > 1 and normalized_text(raw).strip(' .!?') in {
+    return normalized_text(raw).strip(' .!?') in {
         'chua biet', 'khong biet', 'minh chua biet', 'toi chua biet',
         'minh khong biet', 'toi khong biet', 'chua ro', 'chua chac',
-    })
+    }
+
+
+def ambiguous_unknown(question, raw):
+    """A bare refusal cannot identify a field in a numbered group."""
+    return len(question.items) > 1 and is_unknown_reply(raw)
+
+
+_MARKER = re.compile(r'(?:^|[,;\n]\s*|\s+)(?:câu\s+)?(\d+)(?:\.\s+|\)\s*|:(?!\d{2}\b)\s*)', re.I)
+_COUNT_LABELS = {'travelers.adults': 'người lớn', 'travelers.children': 'trẻ em'}
+
+
+def exact_trip_answer(context):
+    """Bind a complete, literal reply to a referenced trip question or defer the entire turn."""
+    from ai.orchestration.orchestrator_contracts import PlanTripArgs
+    q = context.question
+    if (not q or q.kind != 'trip_request' or not q.items or context.answer is not None
+            or context.question_id != q.question_id or context.episode_id != q.episode_id
+            or not context.previous.itinerary_requested or context.previous.state.status != 'clarifying'
+            or q.constraint_proposal or q.options):
+        return None
+    raw = context.content.strip()
+    if ambiguous_unknown(q, raw):
+        # PlanTripTool repeats the same question without consuming another round.
+        return PlanTripArgs(action='itinerary_planning', changes=[])
+    items = {i.no: i.fields[0] for i in q.items if len(i.fields) == 1}
+    markers = list(_MARKER.finditer(raw))
+    if markers:
+        if markers[0].start() or len(markers) > len(items):
+            return None
+        parts = []
+        for index, marker in enumerate(markers):
+            if marker[1] not in {'1', '2', '3'}:
+                return None
+            end = markers[index + 1].start() if index + 1 < len(markers) else len(raw)
+            parts.append((int(marker[1]), raw[marker.end():end].strip(' ,;\n')))
+    elif len(q.items) == 1:
+        parts = [(1, raw)]
+    else:
+        # An unnumbered count must identify the traveler category explicitly.
+        parts = []
+        for body in re.split(r'[,;\n]', raw):
+            matches = [no for no, path in items.items() if path in _COUNT_LABELS
+                       and body.strip().casefold().endswith(_COUNT_LABELS[path])]
+            if len(matches) != 1:
+                return None
+            parts.append((matches[0], body.strip()))
+    changes, bindings = [], []
+    seen = set()
+    for no, body in parts:
+        path = items.get(no)
+        if path not in TRIP_COLLECTION_FIELDS or path in seen:
+            return None
+        seen.add(path)
+        if is_unknown_reply(body):
+            value, decision = 'null', 'DECLINED'
+        elif path in _COUNT_LABELS:
+            count = re.fullmatch(r'(0|[1-9][0-9]{0,2})(?:\s+' + _COUNT_LABELS[path] + r')?', body, re.I)
+            if not count:
+                return None
+            value, decision = count[1], 'SPECIFIED'
+        else:
+            return None
+        changes.append(dict(path=path, value_json=value, decision=decision))
+        bindings.append(dict(item_no=no, paths=[path], evidence=body))
+    return PlanTripArgs(action='itinerary_planning', changes=changes, bindings=bindings)
 
 
 def validate_bindings(question, args, raw):
@@ -31,8 +95,7 @@ def validate_bindings(question, args, raw):
     changes = {change.path: change for change in args.changes}
     seen = set()
     # Keep dates and decimal prices intact. Also accept "Câu 2:0" and "3)0".
-    markers = list(re.finditer(r'(?:^|[,;\n]\s*|\s+)(?:câu\s+)?(\d+)(?:\.\s+|\)\s*|:(?!\d{2}\b)\s*)',
-                               raw, re.IGNORECASE)) if len(items) > 1 else []
+    markers = list(_MARKER.finditer(raw)) if len(items) > 1 else []
     numbered = {}
     for index, match in enumerate(markers):
         no = int(match[1])

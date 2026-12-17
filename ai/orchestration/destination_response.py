@@ -67,9 +67,12 @@ def render_trip_details(request):
     return '\n\n'.join(f'{labels[key]} {facts[key]}' for key in labels if key in facts)
 
 
-def render_confirmation(request, result):
+def render_confirmation(request, result, *, itinerary_requested=True):
     city = result.selected_region.city
-    opening = (f'Mình sẽ lên kế hoạch cho chuyến đi **{city}** mà bạn đã chọn nhé!'
-               if result.destination_source == 'USER' else
-               f'Mình đã chọn **{city}** cho chuyến đi của bạn. {result.selection_reason.strip()}')
+    if result.destination_source != 'USER':
+        opening = f'Mình đã chọn **{city}** cho chuyến đi của bạn. {result.selection_reason.strip()}'
+    elif itinerary_requested:
+        opening = f'Mình sẽ lên kế hoạch cho chuyến đi **{city}** mà bạn đã chọn nhé!'
+    else:
+        opening = f'Mình đã ghi nhận **{city}** là điểm đến bạn chọn.'
     return opening + '\n\n' + render_trip_details(request)

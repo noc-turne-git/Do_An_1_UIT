@@ -14,3 +14,12 @@
 
 - Keep the existing layout, styling, controls, and visual interactions when changing data sources or behavior. Do not restyle, remove, replace, or rearrange existing UI without the user's explicit permission.
 - New display fields may be added using the existing design. Preserve the layout for missing data and keep sample values out of real user views.
+
+## Quy định khi viết và sửa code liên quan đến LLM
+
+- Áp dụng trước mỗi lần viết mới, sửa lỗi hoặc refactor code xử lý đầu ra LLM.
+- Code chỉ được kiểm tra kiểu dữ liệu, sự phù hợp với schema, mâu thuẫn giữa các trường và giới hạn đã quy định. Danh sách ID hợp lệ thuộc schema của câu hỏi đang mở. Code không được diễn giải lại câu người dùng để chấm cách LLM hiểu.
+- Code không được tự sửa, thay thế hoặc ghi đè câu trả lời hay giá trị LLM trả về. Việc phát hiện lỗi kiểm tra hoặc nhận yêu cầu sửa lỗi chung không cấp quyền sửa đầu ra. Nếu cần ngoại lệ, phải trình bày hành vi, dữ liệu bị tác động và lý do để người dùng duyệt trước. Chỉ triển khai trong phạm vi đã được duyệt.
+- Khi đầu ra vi phạm một trong bốn loại kiểm tra, giữ đầu ra gốc trong trace và dừng thực thi dữ liệu đó. Gửi lỗi có cấu trúc và ngữ cảnh liên quan về chính agent đã tạo đầu ra, tối đa một lần trong lượt. Kiểm tra kết quả mới trước khi ghi dữ liệu. Nếu thiếu thông tin, agent có thể yêu cầu hỏi người dùng.
+- Khi hết lượt thử hoặc có lỗi thực thi, bộ định tuyến phản hồi báo lỗi và giữ trạng thái đã lưu. Composer chỉ diễn đạt kết quả hợp lệ. Nếu lỗi nằm ở bộ kiểm tra, sửa bộ kiểm tra.
+- Sau mỗi lần code, báo người dùng những gì đã thay đổi, cách kiểm chứng và kết quả. Nếu chưa kiểm chứng, phải nêu rõ. Báo code có sửa đầu ra LLM hay không. Nếu có, nêu hành vi và phạm vi đã được duyệt.

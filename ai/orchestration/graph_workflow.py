@@ -37,7 +37,6 @@ from ai.orchestration.destination_resolution import (apply_resolved_destination,
     matches_region_constraints, region_key, reject)
 from ai.orchestration.destination_response import render_confirmation
 from ai.orchestration.clarification_answers import accept_answer, option_request, selected_option, InvalidAnswer
-from ai.agents.destination.catalog import area_key
 from ai.orchestration.destination_timezone import apply_destination_timezone
 from ai.agents.budget.contracts import BudgetEvaluation, BudgetInput
 from ai.orchestration.planning_handoff import PlanningHandoff, prepare_planning_handoff
@@ -357,7 +356,7 @@ class LangGraphOrchestrator:
                     fields = list(dict.fromkeys([*TRIP_COLLECTION_FIELDS, *r.trip_request_fields,
                         *(p for p in value.missing_fields if not p.startswith('destination.')
                           and p not in r.destination_info_fields)]))
-                    if fields and self._has_resolved_destination(r, value):
+                    if r.itinerary_requested and fields and self._has_resolved_destination(r, value):
                         try:
                             value = apply_trip_defaults(value, [QuestionSpec('trip_request', tuple(fields))],
                                 policy=self.clarification_policy,
@@ -374,7 +373,8 @@ class LangGraphOrchestrator:
                 self._save(r, step, value)
                 if step == 'destination_agent' and value.selection_status == 'selected':
                     # Preserve source-aware facts in old snapshots without invoking a model.
-                    r.destination_confirmation = render_confirmation(r.outputs['request_parser'], value)
+                    r.destination_confirmation = render_confirmation(r.outputs['request_parser'], value,
+                        itinerary_requested=r.itinerary_requested)
                     r.history.append(dict(event='destination_confirmation',
                         source=value.destination_source, message=r.destination_confirmation))
                 self._outcome(r, step, value)
@@ -922,16 +922,10 @@ class LangGraphOrchestrator:
         destination_choice_context = bool(
             question and question.kind == 'destination_choice'
             or previous and question is None and previous.destination_conversation.phase == 'awaiting_choice')
-        option_id = selected_option(answer_raw, question)
+        option_id = selected_option(answer_raw, question) if not from_chat else None
         if from_chat and requested_action == 'destination_recommendation' and previous and (
                 previous.resolved_destination and destination_action == 'none'):
             destination_action = 'suggest_again'
-        if from_chat and question and question.kind == 'destination_choice' and (
-                request.destination.selection_intent == 'EXPLICIT' and not option_id):
-            matches = [o for o in question.options
-                       if area_key(o.city) == area_key(request.destination.city or '')]
-            if len(matches) == 1:
-                option_id = matches[0].option_id
         validate_trip_request(request.model_dump(mode='json'))
         if previous and answer_raw is None and previous.state.status in {
                 'completed', 'clarifying', 'awaiting_relaxation'}:
@@ -1042,7 +1036,8 @@ class LangGraphOrchestrator:
             max_destination_rounds=self.clarification_policy.max_destination_rounds,
             pending_fields=[], retry_count=0))
         if requested_action == 'destination_recommendation':
-            r.itinerary_requested = False
+            r.itinerary_requested = bool(previous and previous.state.status != 'completed'
+                                         and previous.itinerary_requested)
         elif requested_action in {'itinerary_planning', 'itinerary_modification'}:
             r.itinerary_requested = True
         elif previous is None and requested_action in {'destination_selection', 'selection_delegation'}:

@@ -66,8 +66,10 @@ destination_choice hoặc chờ điều chỉnh yêu cầu ở awaiting_relaxati
 
 `DestinationConversation` giữ phase, candidate hiện tại, các batch trước, candidate
 đã từ chối, feedback và delegated_candidate_ids. Gợi ý lại loại những nơi đã từ chối.
-Rank, tên thành phố hoặc option ID được đối chiếu với snapshot; API vẫn cần identity
-đúng của câu hỏi. Chọn một option chuyển thành EXPLICIT, sau đó Agent A xác minh.
+Trong chat, orchestrator diễn giải lời chọn và trả option ID. Code đối chiếu ID với
+snapshot của câu hỏi đang mở. API vẫn cần identity đúng của câu hỏi. Chọn một option
+chuyển thành EXPLICIT, sau đó Agent A xác minh. Sau khi xác minh, chỉ thu thập thông
+tin lập lịch nếu người dùng đã yêu cầu lập lịch cho chuyến đi đó.
 
 Ủy quyền phải đến từ lượt user sau danh sách gợi ý và gắn với candidate đã đưa ra.
 Nói “chọn giúp” ở lượt đầu không cho phép Agent chọn một nơi chưa được tư vấn.

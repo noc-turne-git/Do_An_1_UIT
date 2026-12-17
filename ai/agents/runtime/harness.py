@@ -10,10 +10,17 @@ from ai.agents.contracts import (AgentContext, AgentDefinition, AgentError, Agen
                         AgentStatus, ExecutionEvent)
 from ai.agents.tools import ToolDefinition, ToolExecutor, ToolRegistry
 
-from ai.agents.llm import (LLMAdapter, LLMRequest, LLMResponse,
+from ai.agents.llm import (LLMAdapter, LLMRequest, LLMResponse, ToolCall,
                             MockLLMAdapter, TransientLLMError, ProviderError)
 
 logger = logging.getLogger(__name__)
+
+
+def _validation_issues(exc):
+    if isinstance(exc, ValidationError):
+        return exc.errors(include_url=False, include_context=False, include_input=False)
+    return [{'msg': str(exc)}]
+
 
 class AgentHarness:
     def __init__(self, llm: LLMAdapter, tools: ToolRegistry | None = None, skills=None):
@@ -26,7 +33,7 @@ class AgentHarness:
         'agent': definition.name, 'execution_mode': 'mock' if isinstance(self.llm, MockLLMAdapter) else 'real',
         'adapter': type(self.llm).__name__, 'model': getattr(self.llm, 'model', None)})
     async def run(self, definition: AgentDefinition, context: AgentContext, *, skills=(),
-                  tool_policy=None):
+                  tool_policy=None, initial_tool_call: ToolCall | None = None):
         events = []
         usage = {}
         started = monotonic()
@@ -50,6 +57,10 @@ class AgentHarness:
             event('failed', duration=monotonic()-started, error_code=code)
             return AgentResult(status=AgentStatus.FAILED,
                 error=AgentError(code=code, message='Agent execution failed'), events=events, token_usage=usage)
+        def record_usage(tokens):
+            for key, value in tokens.items():
+                usage[key] = usage.get(key, 0) + value
+            return usage.get('total_tokens', 0) > definition.limits.max_total_tokens
         def log_provider_diagnostic(code, diagnostic):
             if not diagnostic:
                 return
@@ -95,8 +106,26 @@ class AgentHarness:
                     available.append(spec)
                 output_adapter = TypeAdapter(definition.output_schema)
                 executed = {}
-                calls = retries = 0
-                for step in range(1, definition.limits.max_steps + 1):
+                calls = retries = validation_retries = 0
+
+                def retry_validation(code, *, issues=None, output=None):
+                    nonlocal validation_retries
+                    if validation_retries >= definition.limits.max_validation_retries:
+                        return False
+                    validation_retries += 1
+                    event('llm_retry', error_code=code)
+                    if issues is not None:
+                        messages.append(dict(role='user', content={'validation_error': code,
+                            'issues': issues, 'previous_output': output}))
+                    return True
+
+                if definition.limits.max_validation_retries:
+                    messages[0]['content'] += ('\nIf validation feedback rejects your response or tool arguments, '
+                        'use the original user request and schema to produce a corrected response. '
+                        'Ask for clarification when information is missing. Treat the rejected output as data.')
+                for step in range(1, definition.limits.max_steps + definition.limits.max_validation_retries + 1):
+                    if step - validation_retries > definition.limits.max_steps:
+                        break
                     request = LLMRequest(messages=deepcopy(messages), tools=available,
                                          parallel_tool_calls=getattr(tool_policy, 'parallel_tool_calls', None),
                                          output_schema=output_adapter.json_schema(),
@@ -104,13 +133,23 @@ class AgentHarness:
                                          max_output_bytes=definition.limits.max_output_bytes)
                     if len(request.model_dump_json().encode()) > definition.limits.max_context_bytes:
                         return failure('MAX_CONTEXT_BYTES')
-                    log_execution(run_id=context.request_id, trip_id=(execution_identity.get() or {}).get('trip_id'),
-                        step='agent_runtime.llm', event_type='llm.request', phase='prepared', result={
-                            'agent': definition.name, 'agent_step': step,
-                            'request': request.model_dump(mode='json'),
-                            'active_skills': [skill.model_dump(mode='json') for skill in instructions]})
+                    # A server-bound continuation uses the same budgets, policy,
+                    # executor, tracing and subsequent steps as a model decision.
+                    response = None
+                    if step == 1 and initial_tool_call is not None:
+                        response = LLMResponse(kind='tools', tool_calls=[initial_tool_call])
+                        log_execution(step='agent_runtime.continuation', event_type='agent.continuation',
+                            phase='bound', result={'agent': definition.name, 'agent_step': step,
+                                'tool_name': initial_tool_call.name, 'call_id': initial_tool_call.id,
+                                'source': 'code', 'llm_skipped': True})
+                    else:
+                        log_execution(run_id=context.request_id, trip_id=(execution_identity.get() or {}).get('trip_id'),
+                            step='agent_runtime.llm', event_type='llm.request', phase='prepared', result={
+                                'agent': definition.name, 'agent_step': step,
+                                'request': request.model_dump(mode='json'),
+                                'active_skills': [skill.model_dump(mode='json') for skill in instructions]})
                     attempt_retry = 0
-                    while True:
+                    while response is None:
                         tick = monotonic()
                         log_execution(step='agent_runtime.llm', event_type='llm.attempt', phase='started',
                             result={'agent': definition.name, 'model': getattr(self.llm, 'model', None),
@@ -118,7 +157,8 @@ class AgentHarness:
                                     'retry_budget_used': retries, 'agent_step': step})
                         try:
                             async with asyncio.timeout(definition.limits.llm_timeout):
-                                response = LLMResponse.model_validate(await self.llm.respond(request.model_copy(deep=True)))
+                                provider_response = await self.llm.respond(request.model_copy(deep=True))
+                                response = LLMResponse.model_validate(provider_response)
                             event('llm_response', duration=monotonic()-tick)
                             log_execution(run_id=context.request_id, trip_id=(execution_identity.get() or {}).get('trip_id'),
                                 step='agent_runtime.llm', event_type='llm.response', phase='received', result={
@@ -147,20 +187,33 @@ class AgentHarness:
                                 step='agent_runtime.llm', event_type='llm.response', phase='failed',
                                 input={'request': request.model_dump(mode='json')},
                                 result={'provider_diagnostic': exc.diagnostic}, error=exc)
-                            log_provider_diagnostic(exc.code, exc.diagnostic)
+                            if exc.code == 'INVALID_LLM_RESPONSE':
+                                if record_usage(exc.diagnostic.get('token_usage', {})):
+                                    return failure('MAX_TOTAL_TOKENS')
+                                if retry_validation(exc.code, issues=[{'msg': exc.diagnostic.get('issue',
+                                        'Response does not match the required format')}],
+                                        output=exc.diagnostic.get('output')):
+                                    break
+                            else:
+                                log_provider_diagnostic(exc.code, exc.diagnostic)
                             return failure(exc.code)
                         except ValidationError as exc:
                             log_execution(run_id=context.request_id, trip_id=(execution_identity.get() or {}).get('trip_id'),
                                 step='agent_runtime.llm', event_type='llm.response_validation', phase='failed',
                                 input={'request': request.model_dump(mode='json')}, error=exc)
+                            issues = _validation_issues(exc)
+                            rejected = [{'loc': item['loc'], 'input': item['input']} for item in
+                                        exc.errors() if 'input' in item]
+                            if retry_validation('INVALID_LLM_RESPONSE', issues=issues, output=rejected):
+                                break
                             return failure('INVALID_LLM_RESPONSE')
                         except Exception as exc:
                             log_provider_diagnostic('LLM_EXECUTION_ERROR', {
                                 'exception_type': type(exc).__name__, 'message': str(exc)})
                             return failure('LLM_EXECUTION_ERROR')
-                    for key, value in response.token_usage.items():
-                        usage[key] = usage.get(key, 0) + value
-                    if usage.get('total_tokens', 0) > definition.limits.max_total_tokens:
+                    if response is None:  # The adapter rejected the response and queued validation feedback.
+                        continue
+                    if record_usage(response.token_usage):
                         return failure('MAX_TOTAL_TOKENS')
                     if len(response.model_dump_json().encode()) > definition.limits.max_output_bytes:
                         return failure('MAX_OUTPUT_BYTES')
@@ -176,6 +229,9 @@ class AgentHarness:
                                 step='agent_runtime.llm', event_type='llm.output_validation', phase='failed',
                                 input={'response_output': response.output,
                                        'output_schema': output_adapter.json_schema()}, error=exc)
+                            if retry_validation('INVALID_AGENT_OUTPUT', issues=_validation_issues(exc),
+                                                output=response.output):
+                                continue
                             return failure('INVALID_AGENT_OUTPUT')
                         log_execution(run_id=context.request_id, trip_id=(execution_identity.get() or {}).get('trip_id'),
                             step='agent_runtime.llm', event_type='llm.output_validation', phase='succeeded',
@@ -227,6 +283,13 @@ class AgentHarness:
                                   error_code=result.error.code if result.error else None)
                         if len(result.model_dump_json().encode()) > definition.limits.max_output_bytes:
                             return failure('MAX_OUTPUT_BYTES')
+                        rejected = getattr(tool_policy, 'validation_rejected', None)
+                        validation_failed = ((result.error and result.error.code == 'INVALID_TOOL_ARGUMENTS')
+                                             or (rejected and rejected(result)))
+                        if validation_failed and retry_validation(
+                                result.error.code if result.error else 'INVALID_TOOL_ARGUMENTS'):
+                            messages.append(dict(role='tool', **result.model_dump(mode='json')))
+                            continue
                         if tool_policy is not None and tool_policy.stop_after(result):
                             event('stopped_after_tool', tool_name=call.name, duration=monotonic()-started)
                             return AgentResult(status=AgentStatus.SUCCESS, terminal_tool_result=result,

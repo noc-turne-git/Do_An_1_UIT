@@ -1,6 +1,6 @@
-"""Question policy regressions for consultation and traveler evidence."""
-from ai.orchestration.request_updates import (empty_request, apply_changes,
-                                             apply_traveler_evidence, RequestPatch, Change)
+"""Question policy regressions for consultation and traveler collection."""
+from ai.orchestration.request_updates import empty_request
+from orchestrator_support import chat, planning_call
 from test_graph_workflow import execute, workflow
 
 
@@ -12,10 +12,7 @@ def test_unresolved_destination_is_the_first_blocker_not_trip_dates():
 
 
 def test_family_does_not_supply_a_traveler_count():
-    guessed = apply_changes(empty_request(), RequestPatch(changes=[
-        Change(path='travelers.adults', value_json='2', decision='SPECIFIED'),
-        Change(path='travelers.children', value_json='0', decision='SPECIFIED')]))
-    request = apply_traveler_evidence(guessed, 'Đi cả nhà')
+    request = chat(workflow(), 'family trip', planning_call()).request
     assert request.travelers.adults is None
     assert request.travelers.children is None
     assert 'travelers.adults' not in request.meta.field_sources
@@ -29,17 +26,6 @@ def test_declined_required_traveler_count_is_not_asked_again():
     data['meta'].setdefault('field_decisions', {})['travelers.adults'] = 'DECLINED'
     run = execute(workflow(), data)
     assert all('travelers.adults' not in q.fields for q in run.pending_questions)
-
-
-def test_direct_adult_count_corrects_previous_turn():
-    previous = apply_changes(empty_request(), RequestPatch(changes=[
-        Change(path='travelers.adults', value_json='3', decision='SPECIFIED')]))
-    parsed = apply_changes(previous, RequestPatch(changes=[
-        Change(path='travelers.adults', value_json='2', decision='SPECIFIED')]))
-    corrected = apply_traveler_evidence(parsed, '2 người lớn', previous)
-    assert corrected.travelers.adults == 2
-    assert corrected.meta.field_sources['travelers.adults'] == 'user'
-    assert previous.travelers.adults == 3
 
 
 def test_selected_destination_checks_missing_travelers_before_planning_and_resumes():

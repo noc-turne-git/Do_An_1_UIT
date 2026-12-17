@@ -52,9 +52,9 @@ class ToolExecutor:
 
     async def execute(self, name, arguments, *, allowed_tools, call_id, timeout=5):
         start = monotonic()
-        def fail(code):
+        def fail(code, message='Tool execution failed'):
             return ToolResult(call_id=call_id, tool_name=name,
-                error=AgentError(code=code, message='Tool execution failed'), duration=monotonic()-start)
+                error=AgentError(code=code, message=message), duration=monotonic()-start)
         if name not in allowed_tools:
             return fail('TOOL_NOT_ALLOWED')
         tool = self.registry.lookup(name)
@@ -64,7 +64,11 @@ class ToolExecutor:
             return fail('NOT_IMPLEMENTED')
         try:
             validated = TypeAdapter(tool.input_schema).validate_python(arguments)
-        except (ValidationError, TypeError, ValueError):
+        except ValidationError as exc:
+            issues = exc.errors(include_url=False, include_context=False, include_input=False)
+            detail = ' | '.join(f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}" for issue in issues)
+            return fail('INVALID_TOOL_ARGUMENTS', detail)
+        except (TypeError, ValueError):
             return fail('INVALID_TOOL_ARGUMENTS')
         try:
             async with asyncio.timeout(min(timeout, tool.timeout)):

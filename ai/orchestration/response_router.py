@@ -2,8 +2,12 @@
 from ai.agents.contracts import AgentStatus
 from ai.orchestration.clarification_questions import render_question
 from ai.orchestration.composer import compose
+from ai.orchestration.destination_response import render_confirmation
 from ai.orchestration.turns import TurnResult
 from ai.logging import log_execution, trace_span
+
+DESTINATION_NEXT_STEP = ('Bạn muốn mình lên lịch trình, tìm hiểu thêm về điểm đến, '
+                         'điều chỉnh lựa chọn hay giúp việc khác?')
 
 
 def _route(branch, reason, **data):
@@ -68,6 +72,8 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
             prefix = turn.run.destination_confirmation if not turn.error and turn.run is not context.previous else None
             if tool.needs_item_number:
                 prefix = 'Bạn ghi kèm số câu để mình biết thông tin nào còn bỏ ngỏ, ví dụ “1. chưa biết”.'
+            elif result.validation_error:
+                prefix = 'Mình chưa xử lý được lựa chọn này. Bạn có thể trả lời lại câu hỏi bên dưới.'
             with trace_span('question_builder.render'):
                 turn.reply = ((prefix + '\n\n') if prefix else '') + render_question(question)
             log_execution(step='question_builder', event_type='question.rendered', phase='completed',
@@ -78,13 +84,24 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
             _route('notice', turn.error)
             turn.reply = _error_message(turn.error)
             return turn
-        if result.status not in {'COMPLETED', 'DESTINATION_RESOLVED'}:
+        if result.status == 'DESTINATION_RESOLVED':
+            _route('question_builder', 'destination_next_step', composer_skipped=True)
+            confirmation = render_confirmation(turn.request, turn.run.resolved_destination,
+                                               itinerary_requested=False)
+            turn.reply = confirmation + '\n\n' + DESTINATION_NEXT_STEP
+            return turn
+        if result.status != 'COMPLETED':
             _route('notice', result.status)
             turn.reply = _planning_notice(turn.run, result)
             turn.error = result.error_code
             return turn
         # A successful write remains authoritative if a later model step fails.
         purpose = 'compose_results'
+    elif (decision and decision.kind == 'destination_next_step' and context.previous
+          and context.previous.resolved_destination and not context.previous.itinerary_requested):
+        _route('question_builder', 'destination_next_step', composer_skipped=True)
+        turn.reply = DESTINATION_NEXT_STEP
+        return turn
     elif decision and decision.kind in {'conversation', 'information'}:
         purpose = decision.kind
     else:
@@ -98,8 +115,7 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
                                focus=decision.focus if decision else '', llm=composer_llm)
     if not turn.reply:
         if result:
-            turn.reply = ('Lịch trình đã được kiểm tra và chấp nhận.' if result.status == 'COMPLETED'
-                          else f"Điểm đến đã chọn là {result.facts.get('destination', '')}.")
+            turn.reply = 'Lịch trình đã được kiểm tra và chấp nhận.'
         else:
             turn.error = 'COMPOSER_FAILED'
             turn.reply = _error_message(turn.error)

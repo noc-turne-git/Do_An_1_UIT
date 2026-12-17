@@ -1,6 +1,8 @@
 """Intent handoff and graph action decisions use offline components only."""
 from unittest.mock import AsyncMock
 
+import pytest
+
 from ai.orchestration.graph_workflow import GraphRun
 from ai.orchestration.request_updates import empty_request
 from orchestrator_support import chat, planning_call, change, finish, MockLLMAdapter
@@ -56,11 +58,44 @@ def test_choice_resumes_snapshot_without_starting_itinerary():
     first = chat(graph, 'Suggest destinations', planning_call(action='destination_recommendation'),
                  seed=partial_destination()).run
     restored = GraphRun.model_validate_json(first.model_dump_json())
-    chosen = chat(graph, '1', planning_call(action='destination_selection'), finish(), previous=restored).run
+    option = restored.pending_questions[0].options[0]
+    choice = chat(graph, 'A đi', planning_call(action='destination_selection',
+        selected_option_id=option.option_id), previous=restored)
+    chosen = choice.run
     assert chosen.outputs['destination_agent'].selection_method == 'USER_CHOICE'
     assert chosen.outputs['request_parser'].destination.destination_source == 'USER'
     assert chosen.itinerary_requested is False
     assert 'constraint_planner' not in chosen.visits
+    follow_up = chat(graph, 'ok', finish('destination_next_step'), previous=chosen)
+    assert 'lên lịch trình' in follow_up.reply and 'điều chỉnh lựa chọn' in follow_up.reply
+    assert follow_up.run == chosen and not follow_up.run.pending_questions
+    planned = chat(graph, 'Lên lịch trình nhé', planning_call(), previous=chosen)
+    assert planned.run.itinerary_requested and planned.run.pending_questions[0].kind == 'trip_request'
+    assert planned.request.destination.city == option.city
+
+
+@pytest.mark.parametrize('prior_intent', [True, False])
+def test_explicit_itinerary_intent_survives_destination_choice(prior_intent):
+    graph, _, components = setup_turn()
+    components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
+    first = chat(graph, 'Lên lịch đi biển 3 ngày' if prior_intent else 'Gợi ý đi biển 3 ngày',
+        planning_call(change('trip.duration_days', 3),
+                      action='itinerary_planning' if prior_intent else 'destination_recommendation'),
+        seed=partial_destination()).run
+    if prior_intent:
+        components.destination_agent.select.side_effect = [result(), result('selected')]
+        refined = chat(graph, 'Gợi ý chỗ đi thư thả hơn', planning_call(change('preferences.pace', 'relaxed'),
+            action='destination_recommendation', destination_action='refine'), previous=first)
+        assert not refined.error
+        first = refined.run
+    option = first.pending_questions[0].options[0]
+    selection = chat(graph, 'A đi' if prior_intent else 'A đi, lên lịch giúp mình',
+        planning_call(action='destination_selection' if prior_intent else 'itinerary_planning',
+                      selected_option_id=option.option_id), previous=first)
+    assert selection.tool_status == 'NEEDS_INPUT' and selection.run.itinerary_requested
+    assert selection.request.trip.duration_days == 3
+    assert selection.run.pending_questions[0].kind == 'trip_request'
+    assert selection.run.pending_questions[0].fields == ['trip.start_date', 'travelers.adults', 'travelers.children']
 
 
 def test_itinerary_modification_runs_planning_again():

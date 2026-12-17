@@ -1,6 +1,5 @@
 """Validate and merge structured user changes; lifecycle and issuance belong to Graph."""
 import json
-import re
 from copy import deepcopy
 from pydantic import ValidationError
 from shared.contracts import (DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
@@ -32,48 +31,6 @@ def empty_request():
         daily_preferences=[], must_do=[], additional_constraints=[],
         meta=dict(raw_prompt='', field_sources={'budget.currency': 'default'}, field_confidences={}),
         missing_fields=[]))
-
-
-def apply_traveler_evidence(request, content, previous=None, *, bindings=()):
-    """Keep narrow traveler phrases from becoming unsupported user facts."""
-    phrase = re.sub(r'[.!?]+$', '', content.strip().lower()).strip()
-    data = request.model_dump()
-    before = previous or empty_request()
-    has_traveler_count = bool(re.search(r'\d+\s+(?:người lớn|trẻ em|em bé|bé|con)\b', phrase))
-    adult_count = re.search(r'(?<!\d)(\d+)\s+người lớn\b', phrase)
-    has_child_evidence = bool(re.search(r'\b(?:trẻ em|em bé|bé|con)\b', phrase))
-    direct_adult_count = re.fullmatch(r'(\d+)\s+người lớn', phrase)
-    inferred_family = bool(re.fullmatch(
-        r'(?:tôi|mình|em|con)\s+(?:và|với)\s+(?:ba mẹ|bố mẹ|cha mẹ)', phrase))
-    if 'cả nhà' in phrase and not has_traveler_count:
-        fields = ('adults', 'children')
-    elif inferred_family:
-        fields = ('adults', 'children') if before.travelers.adults is not None else ('children',)
-    elif adult_count and not has_child_evidence and not any(
-            'travelers.children' in binding.paths and re.fullmatch(
-                r'(?:[Cc]âu\s*)?(?:[1-3][.):]\s*)?\d+', binding.evidence.strip())
-            for binding in bindings):
-        fields = ('children',)
-    else:
-        fields = ()
-    for field in fields:
-        path = f'travelers.{field}'
-        data['travelers'][field] = getattr(before.travelers, field)
-        for key in ('field_sources', 'field_confidences', 'field_decisions'):
-            data['meta'][key].pop(path, None)
-            if path in getattr(before.meta, key):
-                data['meta'][key][path] = getattr(before.meta, key)[path]
-    if direct_adult_count:
-        data['travelers']['adults'] = int(direct_adult_count.group(1))
-        data['meta']['field_sources']['travelers.adults'] = 'user'
-        data['meta']['field_confidences'].pop('travelers.adults', None)
-        data['meta']['field_decisions']['travelers.adults'] = 'SPECIFIED'
-    if inferred_family and before.travelers.adults is None:
-        data['travelers']['adults'] = 3
-        data['meta']['field_sources']['travelers.adults'] = 'inferred'
-        data['meta']['field_confidences']['travelers.adults'] = 0.95
-        data['meta']['field_decisions']['travelers.adults'] = 'SPECIFIED'
-    return TripRequest.model_validate(data)
 
 
 class Change(Model):
