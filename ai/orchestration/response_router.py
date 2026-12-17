@@ -66,6 +66,8 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
             _route('question_builder', 'pending_question', composer_skipped=True)
             question = turn.run.pending_questions[0]
             prefix = turn.run.destination_confirmation if not turn.error and turn.run is not context.previous else None
+            if tool.needs_item_number:
+                prefix = 'Bạn ghi kèm số câu để mình biết thông tin nào còn bỏ ngỏ, ví dụ “1. chưa biết”.'
             with trace_span('question_builder.render'):
                 turn.reply = ((prefix + '\n\n') if prefix else '') + render_question(question)
             log_execution(step='question_builder', event_type='question.rendered', phase='completed',

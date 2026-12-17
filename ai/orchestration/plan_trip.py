@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from uuid import uuid4
 
 from ai.orchestration.clarification_answers import (
-    InvalidAnswer, selected_option, validate_bindings, proposal_decision,
+    InvalidAnswer, ambiguous_unknown, selected_option, validate_bindings, proposal_decision,
 )
 from ai.orchestration.destination_resolution import delegates_destination
 from ai.orchestration.destination_response import trip_facts
@@ -147,10 +147,19 @@ class PlanTripTool:
         self.context = context
         self.turn = None
         self.result = None
+        self.needs_item_number = False
 
     async def execute(self, args: PlanTripArgs) -> PlanTripResult:
         context = self.context
-        if args.action == 'read_result':
+        if (context.question and not context.answer
+                and ambiguous_unknown(context.question, context.content)):
+            # A guessed binding must not consume a round or change the snapshot.
+            self.needs_item_number = True
+            log_execution(step='answer_binding', event_type='answer.binding', phase='ambiguous',
+                result={'question_id': context.question.question_id, 'reason_code': 'missing_item_number',
+                        'previous_snapshot_retained': True})
+            turn = TurnResult(context.request, run=context.previous)
+        elif args.action == 'read_result':
             turn = self.turn or TurnResult(context.request, run=context.previous)
         else:
             persistence = self.service.graph.persistence

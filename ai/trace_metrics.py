@@ -84,6 +84,8 @@ class TurnMetrics:
         if kind == 'run_turn' and phase in {'completed', 'failed'}:
             self.result.update(status=data.get('tool_status') or data.get('workflow_status') or phase,
                                error=data.get('error') or event.get('error'))
+        if kind == 'chat.turn' and phase == 'response_staged' and data.get('error_code'):
+            self.result['error'] = data['error_code']
         if kind == 'http.turn' and phase != 'started':
             for pending in self.calls:
                 if pending['status'] == 'in_progress':
@@ -91,7 +93,8 @@ class TurnMetrics:
                         (monotonic() - self.ticks[id(pending)]) * 1000, 3))
             self.result.update(status=data.get('final_status') or phase,
                 duration_ms=data.get('duration_ms'), stop_reason=data.get('stop_reason'),
-                http_status=data.get('http_status'), error=event.get('error'), finalized=True)
+                http_status=data.get('http_status'), error=event.get('error') or self.result.get('error'),
+                finalized=True)
 
     def snapshot(self, event):
         groups = {name: aggregate([c for c in self.calls if c['agent'] == name])
@@ -111,7 +114,8 @@ def metrics_markdown(metrics):
         return str(round(value, 3)) if isinstance(value, float) else str(value)
     lines = ['## Turn metrics', '',
         f"Status {metrics['status']} · HTTP {show(metrics.get('http_status'))} · "
-        f"Duration {show(metrics['duration_ms'])} ms", '',
+        f"Duration {show(metrics['duration_ms'])} ms" +
+        (f" · Error `{metrics['error']}`" if metrics.get('error') else ''), '',
         '| Agent | Calls | Retries | Input | Cached input | Output | Reasoning | Total |',
         '| --- | --- | --- | --- | --- | --- | --- | --- |']
     for name, group in [*metrics['by_agent'].items(), ('TOTAL', metrics['llm'])]:

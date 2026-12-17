@@ -66,6 +66,28 @@ def test_real_harness_records_retry_durations_usage_and_keeps_raw_payloads(tmp_p
     assert old.read_bytes() == b'{"legacy": true}\n'
 
 
+def test_failed_provider_after_timeout_is_visible_even_with_http_201(tmp_path, monkeypatch):
+    from test_openai_infrastructure import FakeClient, response, setup
+    monkeypatch.setitem(traces._settings, 'trace_root', tmp_path)
+    monkeypatch.setattr(traces, 'testing_process', lambda: False)
+    client = FakeClient([TimeoutError(), response([], 'failed')])
+    definition, harness, _ = setup(client, max_retries=1, retry_backoff=0)
+    with traces.runtime_trace(enabled=True), traces.diagnostic_scope(conversation_id='failed', run_id='r'):
+        result = asyncio.run(harness.run(definition, AgentContext(request_id='req', input_data={})))
+        traces.log_execution(event_type='run_turn', phase='completed', result={'error': result.error.code})
+        traces.log_execution(event_type='chat.turn', phase='response_staged',
+                             result={'error_code': result.error.code, 'workflow_status': 'clarifying'})
+        traces.log_execution(event_type='http.turn', phase='completed', result={'http_status': 201})
+    path = traces.trace_paths(root=tmp_path, conversation_id='failed')[0]
+    metrics = json.loads((path.parent / 'metrics.json').read_text(encoding='utf-8'))
+    assert metrics['http_status'] == 201 and metrics['status'] == 'failed'
+    assert metrics['error'] == 'LLM_RESPONSE_FAILED' and metrics['llm']['retries'] == 1
+    assert 'LLM_RESPONSE_FAILED' in (path.parent / 'summary.md').read_text(encoding='utf-8')
+    events = [resolve(json.loads(line), path.parent) for line in path.read_text(encoding='utf-8').splitlines()]
+    failure = next(e for e in events if e['step'] == 'agent_runtime.provider_error')
+    assert failure['result'] == {'status': 'failed', 'provider_response_id': 'resp_test'}
+
+
 def test_missing_usage_is_null_and_nested_durations_are_not_added(tmp_path, monkeypatch):
     monkeypatch.setitem(traces._settings, 'trace_root', tmp_path)
     monkeypatch.setattr(traces, 'testing_process', lambda: False)

@@ -94,6 +94,7 @@ def summary_line(event):
         detail = data
     elif kind == 'chat.turn' and phase == 'response_staged':
         detail = {'status': data.get('workflow_status') or data.get('parser_status'),
+                  'error_code': data.get('error_code'),
                   'assistant': data.get('assistant_message'), 'questions': data.get('question_ids')}
     elif kind == 'span':
         detail = {'duration_ms': event.get('duration_ms'), 'error': event.get('error')}

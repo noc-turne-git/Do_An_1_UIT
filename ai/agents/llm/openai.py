@@ -105,7 +105,14 @@ class OpenAILLMAdapter:
             result={'provider': 'openai-compatible', 'model': self.model,
                     'response': response.model_dump(mode='json') if hasattr(response, 'model_dump') else str(response)})
         if response.status != 'completed':
-            raise ProviderError('LLM_INCOMPLETE_RESPONSE')
+            diagnostic = {
+                'status': response.status,
+                'provider_response_id': getattr(response, 'id', None),
+                'error_code': getattr(getattr(response, 'error', None), 'code', None),
+                'reason': getattr(getattr(response, 'incomplete_details', None), 'reason', None),
+            }
+            code = 'LLM_RESPONSE_FAILED' if response.status == 'failed' else 'LLM_INCOMPLETE_RESPONSE'
+            raise ProviderError(code, diagnostic={k: v for k, v in diagnostic.items() if v is not None})
         output = [item.model_dump(mode='json', exclude_none=True) for item in response.output]
         usage_object = getattr(response, 'usage', None)
         usage_payload = (usage_object.model_dump(mode='json') if hasattr(usage_object, 'model_dump') else

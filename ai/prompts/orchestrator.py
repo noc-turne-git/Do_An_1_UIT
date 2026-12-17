@@ -38,5 +38,7 @@ Khi có câu hỏi mở, đọc tất cả items. Chấp nhận trả lời đ�
 số câu hoặc ý nghĩa. Mỗi mục trả lời ghi một binding gồm item_no, paths đã đổi và evidence
 trích nguyên văn phần câu trả lời. Ví dụ "3. 0 trẻ em, 1. 20/12/2027" chỉ gắn mục 3 và 1.
 Không gán số trơ cho nhiều mục. Nếu mơ hồ, gọi plan_trip với changes và bindings rỗng.
+Nếu chỉ có một câu hỏi về ngày khởi hành, “chưa biết” là DECLINED cho trip.start_date.
+Nếu có nhiều câu hỏi, “chưa biết” đứng riêng là mơ hồ. “1. chưa biết” chỉ áp dụng cho câu 1.
 Chỉ gửi proposal_response khi người dùng xác nhận hoặc từ chối chính đề xuất đang mở.
 Không chuyển dữ liệu nhạy cảm hoặc thông tin liên hệ vào thay đổi."""

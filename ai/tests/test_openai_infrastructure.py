@@ -92,6 +92,7 @@ def test_generic_multistep_multiple_calls_and_reasoning_continuity():
 
 
 @pytest.mark.parametrize('item,code', [
+    (response([], 'failed'), 'LLM_RESPONSE_FAILED'),
     (response([], 'incomplete'), 'LLM_INCOMPLETE_RESPONSE'),
     (response([dict(type='message', id='msg', role='assistant', status='completed',
                    content=[dict(type='refusal', refusal='No')])]), 'LLM_REFUSAL'),

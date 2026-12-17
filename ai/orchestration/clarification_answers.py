@@ -11,6 +11,15 @@ class InvalidAnswer(ValueError):
     """An unaccepted response leaves the issued question open."""
 
 
+def ambiguous_unknown(question, raw):
+    """A bare refusal cannot identify a field in a numbered group."""
+    from ai.orchestration.destination_resolution import normalized_text
+    return (len(question.items) > 1 and normalized_text(raw).strip(' .!?') in {
+        'chua biet', 'khong biet', 'minh chua biet', 'toi chua biet',
+        'minh khong biet', 'toi khong biet', 'chua ro', 'chua chac',
+    })
+
+
 def validate_bindings(question, args, raw):
     """Check model associations against issued items, not the order of a reply."""
     if question is None:

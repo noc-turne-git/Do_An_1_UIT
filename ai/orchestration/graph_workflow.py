@@ -756,6 +756,11 @@ class LangGraphOrchestrator:
             for path in (*planning_fields, *r.trip_request_fields):
                 if path not in value.missing_fields or path in r.destination_info_fields:
                     continue
+                # A duration needs just one calendar anchor. Keep both dates
+                # required for planning, but don't ask for the duration again.
+                if (path == 'trip.end_date' and value.trip.duration_days is not None
+                        and value.trip.start_date is None):
+                    continue
                 if (path in planning_fields
                         and getattr(getattr(value, path.split('.')[0]), path.split('.')[1]) is not None):
                     continue

@@ -5,6 +5,8 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from ai.agents.destination.agent import ExplicitDestinationAgent
+from ai.orchestration.mock_workflow import mock_components
 from ai.orchestration.clarification_questions import QuestionSpec, prepare_question, attach_identity
 from ai.orchestration.graph_workflow import GraphRun
 from orchestrator_support import chat, change, planning_call, MockLLMAdapter
@@ -14,6 +16,51 @@ from support import confirmed_trip_request
 
 
 FIELDS = ('trip.start_date', 'travelers.adults', 'travelers.children')
+
+
+def test_known_duration_and_unspecified_reply_preserve_the_numbered_group():
+    components = mock_components()
+    components.destination_agent = ExplicitDestinationAgent()
+    graph = workflow(components)
+    composer = MockLLMAdapter([])
+    first = chat(graph, 'tôi muốn đi nha trang chơi 2 ngày', planning_call(
+        change('destination.city', 'Nha Trang'), change('trip.duration_days', 2)), composer=composer)
+    assert first.run.state.pending_fields == list(FIELDS)
+    previous = GraphRun.model_validate_json(first.run.model_dump_json())
+    snapshot = previous.model_dump(mode='json')
+    decline = planning_call(change('trip.start_date', None, 'DECLINED'),
+        bindings=[dict(item_no=1, paths=['trip.start_date'], evidence='chưa biết')])
+    for call in (planning_call(), decline):
+        ambiguous = chat(graph, 'chưa biết', call, previous=previous, composer=composer)
+        assert not ambiguous.error and ambiguous.tool_status == 'NEEDS_INPUT'
+        assert '1. chưa biết' in ambiguous.reply
+        assert ambiguous.run.model_dump(mode='json') == snapshot
+    second = chat(graph, '1. chưa biết', decline, previous=previous, composer=composer)
+    assert not second.error
+    assert second.run.state.pending_fields == ['travelers.adults', 'travelers.children']
+    assert second.run.answers_history[-1].declared_unknown_fields == ['trip.start_date']
+    assert second.request.destination.city == 'Nha Trang' and second.request.trip.duration_days == 2
+    assert second.request.trip.start_date is None and second.request.trip.end_date is None
+    third = chat(graph, 'khởi hành 20/12/2026', planning_call(change('trip.start_date', '2026-12-20')),
+                 previous=second.run, composer=composer)
+    assert not third.error and third.request.trip.end_date.isoformat() == '2026-12-21'
+    assert not composer.requests
+
+
+def test_bare_unknown_is_valid_for_a_single_legacy_date_question():
+    graph = workflow()
+    data = confirmed_trip_request()
+    data['trip'].update(start_date=None, end_date=None, duration_days=2)
+    previous = execute(graph, data)
+    assert previous.state.pending_fields == ['trip.start_date']
+    question = previous.pending_questions[0]
+    question.items = []
+    restored = GraphRun.model_validate_json(previous.model_dump_json())
+    turn = chat(graph, 'chưa biết', planning_call(change('trip.start_date', None, 'DECLINED')),
+                previous=restored)
+    assert not turn.error and turn.run.state.status == 'awaiting_relaxation'
+    assert turn.run.answers_history[-1].declared_unknown_fields == ['trip.start_date']
+    assert turn.request.trip.duration_days == 2 and not turn.run.pending_questions
 
 
 def test_group_is_numbered_bounded_and_has_legacy_wire_compatibility():
