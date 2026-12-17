@@ -114,6 +114,29 @@ def start_batch(graph):
     return GraphRun.model_validate_json(first.run.model_dump_json())
 
 
+def test_context_deduplicates_questions_without_mutating_history_or_dropping_decisions():
+    from datetime import date
+    from ai.orchestration.context import TurnContext
+
+    graph = workflow()
+    previous = start_batch(graph)
+    turn = chat(graph, '3. 0, 1. chưa biết', planning_call(
+        change('travelers.children', 0), change('trip.start_date', None, 'DECLINED'),
+        bindings=[dict(item_no=3, paths=['travelers.children'], evidence='0'),
+                  dict(item_no=1, paths=['trip.start_date'], evidence='chưa biết')]), previous=previous)
+    question = turn.run.pending_questions[0]
+    history = [dict(role='user', content='3. 0, 1. chưa biết'),
+               dict(role='assistant', content='Đã ghi nhận.\n' + question.question)]
+    context = TurnContext('2 người lớn', history, 'test', None, date(2026, 11, 4), previous=turn.run)
+    model = context.model_input()
+    assert model['history'] == [history[0], dict(role='assistant', content='Đã ghi nhận.')]
+    assert history[-1]['content'].endswith(question.question)
+    assert model['active_question']['items'][0]['fields'] == ['travelers.adults']
+    assert model['previous_request']['travelers']['children'] == 0
+    assert model['previous_request']['meta']['field_decisions']['trip.start_date'] == 'DECLINED'
+    assert context.request.meta.raw_prompt == '3. 0, 1. chưa biết'
+
+
 @pytest.mark.parametrize('order', list(permutations([1, 2, 3])) + [(3, 1), (2,), (3,)])
 def test_chat_answers_bind_to_items_independently_of_order(order):
     graph = workflow()

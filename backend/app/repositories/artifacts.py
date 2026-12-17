@@ -13,7 +13,7 @@ class ArtifactRepository(OwnedRepository):
 
     def add(self, request_id: UUID, artifact_type: str, payload: Contract,
             *, artifact_id: UUID | None = None) -> ArtifactRecord:
-        self.request(request_id, lock=True)
+        self.request(request_id, lock=True, snapshot=False)
         latest = self.session.scalar(select(ArtifactRecord).where(
             ArtifactRecord.request_id == request_id, ArtifactRecord.artifact_type == artifact_type,
             ArtifactRecord.is_latest.is_(True)).execution_options(populate_existing=True))

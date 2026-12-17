@@ -48,7 +48,7 @@ def test_custom_endpoint_real_sdk_multistep(monkeypatch, base_url):
                 assert bodies[0]['tools'][0]['type'] == 'function'
                 assert bodies[0]['text']['format']['type'] == 'json_schema'
                 assert bodies[0]['text']['format']['strict'] is True
-                assert bodies[0]['input'][-1]['content'] == '{"query": "test"}'
+                assert bodies[0]['input'][-1]['content'] == '{"query":"test"}'
                 outputs = [i for i in bodies[2]['input'] if i.get('type') == 'function_call_output']
                 assert [o['call_id'] for o in outputs] == ['a', 'b', 'c']
                 assert json.loads(outputs[0]['output'])['output'] == {'value': 1}

@@ -4,7 +4,7 @@ user_id must come from verified authentication. Caller owns the transaction.
 """
 from uuid import UUID, uuid4
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 from shared.errors import ApplicationError
 from app.db.models import TripRecord, WorkflowRequestRecord
 
@@ -21,9 +21,11 @@ class OwnedRepository:
             raise ApplicationError("not_found", "Trip not found")
         return row
 
-    def request(self, request_id: UUID, *, lock: bool = False) -> WorkflowRequestRecord:
+    def request(self, request_id: UUID, *, lock: bool = False, snapshot: bool = True) -> WorkflowRequestRecord:
         query = select(WorkflowRequestRecord).join(TripRecord).where(
             WorkflowRequestRecord.request_id == request_id, TripRecord.user_id == self.user_id)
+        if not snapshot:
+            query = query.options(defer(WorkflowRequestRecord.graph_snapshot))
         if lock:
             query = query.with_for_update(of=WorkflowRequestRecord).execution_options(populate_existing=True)
         row = self.session.scalar(query)
@@ -55,7 +57,7 @@ class RequestRepository(OwnedRepository):
         return self.request(request_id)
 
     def update_projection(self, state, *, terminal_snapshot=None) -> WorkflowRequestRecord:
-        row = self.request(state.request_id, lock=True)
+        row = self.request(state.request_id, lock=True, snapshot=False)
         if row.trip_id != state.trip_id:
             raise ApplicationError("planning_input_inconsistent", "Trip and request differ")
         if row.status == 'failed' and state.status != 'failed':
@@ -63,7 +65,7 @@ class RequestRepository(OwnedRepository):
         if row.active_episode_id:
             from app.repositories.clarifications import ClarificationRepository
             repo = ClarificationRepository(self.session, self.user_id)
-            episode = repo.contract(repo.episode(row.request_id))
+            episode = repo.contract(repo._episode(row))
             if state.destination_episode != episode or state.clarification_round != row.clarification_round:
                 raise ApplicationError('planning_input_inconsistent', 'Canonical state must match persisted episode and issuance budget')
         for field in ("status", "current_step", "clarification_round", "max_clarification_rounds",

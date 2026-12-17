@@ -1,6 +1,7 @@
 """A validated server turn and its bounded, read-only projection for the orchestrator."""
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
 from uuid import UUID
 
 from ai.orchestration.destination_timezone import VIETNAM_TIMEZONE, timezone_or_none
@@ -8,6 +9,48 @@ from ai.orchestration.graph_workflow import GraphRun
 from ai.orchestration.request_updates import empty_request
 from ai.orchestration.turns import StaleTurn, check_reference
 from shared.contracts import AnswerHistory, PendingQuestion, TripRequest
+
+
+@lru_cache(maxsize=1)
+def _field_guide():
+    """Derive only editable names and value shapes. apply_changes validates the full contract."""
+    schema = TripRequest.model_json_schema()
+
+    def shape(node):
+        if '$ref' in node:
+            return shape(schema['$defs'][node['$ref'].split('/')[-1]])
+        if 'anyOf' in node:
+            return '|'.join(shape(v) for v in node['anyOf'])
+        if 'enum' in node:
+            return '|'.join(node['enum'])
+        if 'properties' in node:
+            return '{' + ','.join(f'{k}:{shape(v)}' for k, v in node['properties'].items()) + '}'
+        if 'items' in node:
+            return '[' + shape(node['items']) + ']'
+        if 'additionalProperties' in node and isinstance(node['additionalProperties'], dict):
+            return '{string:' + shape(node['additionalProperties']) + '}'
+        return node.get('format') or node['type']
+
+    for key in ('selection_intent', 'selection_authority', 'destination_source', 'selection_provenance'):
+        schema['$defs']['Destination']['properties'].pop(key, None)
+    return {k: shape(v) for k, v in schema['properties'].items()
+            if k not in {'schema_version', 'meta', 'missing_fields'}}
+
+
+def _previous_request(base):
+    # Explicit zero, empty collections, refusals and default provenance matter.
+    data = base.model_dump(mode='json', exclude_none=True, exclude={
+        'schema_version': True, 'missing_fields': True,
+        'destination': {'selection_provenance'},
+        'meta': {'raw_prompt', 'field_confidences', 'parser_status'},
+    })
+    data['destination'].setdefault('city', None)
+    if base.daily_preferences:
+        # Replacing a list requires complete objects, including required nullable keys.
+        data['daily_preferences'] = [day.model_dump(mode='json') for day in base.daily_preferences]
+    decisions = data['meta']['field_decisions']
+    data['meta']['field_decisions'] = {k: v for k, v in decisions.items() if v != 'UNASKED'}
+    return data
 
 
 @dataclass
@@ -57,17 +100,24 @@ class TurnContext:
         run = self.previous
         question = self.question
         active = None
+        history = self.history[-12:]
         if question:
             active = question.model_dump(mode='json', include={
-                'kind', 'fields', 'question', 'items', 'options', 'constraint_proposal'})
+                'kind', 'fields', 'items', 'options', 'constraint_proposal'})
             active['options'].sort(key=lambda option: option.get('rank') or 0)
             if not question.items:
                 active['items'] = [dict(no=1, fields=question.fields, text=question.question)]
+            # The numbered text already appears in items. Keep user messages and
+            # the rest of each assistant reply, including destination confirmations.
+            history = [dict(msg, content=msg['content'].removesuffix(question.question).rstrip())
+                       if msg.get('role') == 'assistant' and isinstance(msg.get('content'), str)
+                       else msg for msg in history]
+            history = [msg for msg in history if msg.get('content') != '']
         zone = timezone_or_none(base.trip.timezone) or timezone_or_none(VIETNAM_TIMEZONE)
-        return dict(content=self.content, history=self.history[-12:], trip_details=self.trip_details,
+        return dict(content=self.content, history=history, trip_details=self.trip_details,
             current_date=self.current_date.isoformat(), timezone=zone.key,
-            previous_request=base.model_dump(mode='json', exclude={'meta': {'raw_prompt'}}),
+            previous_request=_previous_request(base),
             active_question=active, itinerary_requested=run.itinerary_requested if run else False,
             destination_phase=run.destination_conversation.phase if run else None,
             workflow_status=run.state.status if run else None,
-            trip_request_schema=TripRequest.model_json_schema())
+            trip_request_schema=_field_guide().copy())

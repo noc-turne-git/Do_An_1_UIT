@@ -109,6 +109,16 @@ class ConversationWorkflowPersistence(WorkflowPersistence):
         self.conversation = conversation
         self.receipt = receipt
 
+    def load_for_chat(self):
+        """Authorize and lock once, then validate the snapshot from that row."""
+        from ai.interface import StaleTurn
+        row = self.request(self.conversation.request_id, lock=True)
+        if row.graph_snapshot is not None:
+            return self._load_graph(row)
+        if row.status != 'parsing':
+            raise StaleTurn('Legacy conversation has no resumable graph; history remains available')
+        return None
+
     def save_graph(self, run):
         super().save_graph(run)
         conversation = self.conversation

@@ -31,6 +31,10 @@ def strict_schema(schema):
     return _ensure_strict_json_schema(result, path=(), root=result)
 
 
+def _model_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+
+
 class OpenAILLMAdapter:
     def __init__(self, *, model, api_key=None, timeout=30, client=None, base_url=None,
                  include_encrypted_reasoning=False):
@@ -58,14 +62,14 @@ class OpenAILLMAdapter:
                 items.extend(deepcopy(message['provider_items']))
             elif role == 'assistant' and 'tool_calls' in message:
                 items.extend(dict(type='function_call', call_id=c['id'], name=c['name'],
-                                  arguments=json.dumps(c['arguments'])) for c in message['tool_calls'])
+                                  arguments=_model_json(c['arguments'])) for c in message['tool_calls'])
             elif role == 'tool':
                 items.append(dict(type='function_call_output', call_id=message['call_id'],
-                    output=json.dumps({'trust': 'untrusted_tool_result',
+                    output=_model_json({'trust': 'untrusted_tool_result',
                                        'output': message['output'], 'error': message['error']})))
             else:
                 content = message.get('content', '')
-                items.append(dict(role=role, content=content if isinstance(content, str) else json.dumps(content)))
+                items.append(dict(role=role, content=content if isinstance(content, str) else _model_json(content)))
         try:
             payload = dict(
                 model=self.model, input=items, store=False,

@@ -14,7 +14,8 @@ Chỉ gửi selected_option_id từ lựa chọn của người dùng trong acti
 Các phương án A, B, C... ứng với options theo thứ tự rank tăng dần.
 Không tự chọn điểm đến. Nếu chỉ muốn gợi ý lại thì không ghi đè đích cũ bằng ứng viên tự chọn.
 
-Với plan_trip, changes chỉ gồm thay đổi người dùng vừa nêu hoặc dữ liệu form rõ ràng khi bắt đầu.
+Với plan_trip, changes chỉ gồm thay đổi vừa nêu hoặc dữ liệu form rõ ràng khi bắt đầu.
+Theo trip_request_schema, dùng path dạng trip.start_date. Khi ghi danh sách, giữ đủ khóa của mỗi mục, kể cả null.
 Mỗi thay đổi có path, value_json là CHUỖI JSON (số, chuỗi có dấu nháy JSON, danh sách hoặc null),
 decision. Chỉ cập nhật từng trường, không ghi meta, missing_fields, quyền chọn hay provenance.
 Ghi thành phố người dùng chốt vào destination.city với SPECIFIED. Khi chưa chốt, đặt

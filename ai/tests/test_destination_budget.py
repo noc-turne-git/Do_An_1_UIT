@@ -74,13 +74,14 @@ def test_persistence_rebinds_both_projections_under_workflow_lock(monkeypatch):
         status='active', destination_round=12, max_destination_rounds=2,
         final_resolve_status='not_started', selection_policy={})
     repo = MagicMock()
-    repo.episode.return_value = episode
+    repo._episode.return_value = episode
     repo.contract.side_effect = ClarificationRepository.contract
     monkeypatch.setattr('app.repositories.clarifications.ClarificationRepository', lambda *args: repo)
     persistence = WorkflowPersistence(MagicMock(), uuid4())
     persistence.request = MagicMock(return_value=request)
     updated = persistence.configure_destination_limit(run, 10)
     persistence.request.assert_called_once_with(run.state.request_id, lock=True)
+    repo._episode.assert_called_once_with(request)
     assert request.max_destination_rounds == episode.max_destination_rounds == updated.max_destination_rounds == 10
     assert request.destination_round == episode.destination_round == updated.destination_round == 12
     repo._snapshot.assert_called_once_with(request)

@@ -393,6 +393,42 @@ def test_chat_turn_idempotency_persists_one_workflow_episode_and_response(databa
 
 
 @pytest.mark.postgres
+def test_resume_reads_owner_and_canonical_state_once_and_rejects_drift(database):
+    from sqlalchemy import event
+    from canonical_cases import start, question, answer
+    from app.repositories.clarifications import ClarificationRepository
+
+    user, _, request_id, episode = start(database, seed)
+    first = question(episode, 'destination_choice', 1)
+    second = question(episode, 'destination_info', 2)
+    with database.sessions.begin() as session:
+        repo = ClarificationRepository(session, user)
+        repo.issue(request_id, first)
+        repo.answer(request_id, answer(first))
+        repo.issue(request_id, second)
+
+    with database.sessions.begin() as session:
+        statements = []
+        def record(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement)
+        connection = session.connection()
+        event.listen(connection, 'before_cursor_execute', record)
+        try:
+            restored = WorkflowPersistence(session, user).load_graph(request_id)
+        finally:
+            event.remove(connection, 'before_cursor_execute', record)
+        assert len(statements) == 2
+        assert 'trips.user_id' in statements[0]
+        assert restored.pending_questions == [second]
+        assert [a.question_id for a in restored.answers_history] == [first.question_id]
+        with pytest.raises(ApplicationError, match='Request not found'):
+            WorkflowPersistence(session, uuid4()).load_graph(request_id)
+        restored.answers_history.clear()
+        with pytest.raises(ApplicationError, match='persisted canonical answers'):
+            WorkflowPersistence(session, user).save_graph(restored)
+
+
+@pytest.mark.postgres
 @pytest.mark.parametrize('kinds', [('destination_info', 'destination_choice'), ('destination_choice', 'destination_info')])
 def test_canonical_roundtrip_restart_and_shared_budget(database, kinds):
     from canonical_cases import start, question, answer

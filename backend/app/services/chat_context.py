@@ -1,7 +1,7 @@
 """Build the server side of a chat turn after ownership and receipt checks."""
 from sqlalchemy import select
 
-from ai.interface import GraphRun, StaleTurn, empty_request
+from ai.interface import GraphRun, empty_request
 from ai.logging import log_execution
 from ai.orchestration.turns import check_reference
 from app.db.models import MessageRecord
@@ -14,11 +14,7 @@ def load_chat_context(session, principal, conversation, receipt, body):
                    if principal.is_authenticated else None)
     previous_run = None
     if persistence is not None and conversation.request_id:
-        row = persistence.request(conversation.request_id, lock=True)
-        if row.graph_snapshot is None and row.status != 'parsing':
-            raise StaleTurn('Legacy conversation has no resumable graph; history remains available')
-        if row.graph_snapshot is not None:
-            previous_run = persistence.load_graph(conversation.request_id)
+        previous_run = persistence.load_for_chat()
     elif not principal.is_authenticated and conversation.guest_graph_snapshot:
         previous_run = GraphRun.model_validate(conversation.guest_graph_snapshot)
     check_reference(previous_run, workflow_id=body.workflow_id, episode_id=body.episode_id,

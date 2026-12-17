@@ -116,7 +116,15 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     assert payload['parallel_tool_calls'] is False
     assert all(t['strict'] for t in payload['tools'])
     assert set(payload['tools'][0]['parameters']['required']) == set(arguments)
-    assert json.loads(payload['input'][-1]['content'])['content'] == 'Giúp tôi lên lịch'
+    wire = payload['input'][-1]['content']
+    assert 'Giúp tôi lên lịch' in wire
+    context = json.loads(wire)
+    assert context['content'] == 'Giúp tôi lên lịch'
+    guide = context['trip_request_schema']
+    assert set(guide) == set(TripRequest.model_fields) - {'meta', 'schema_version', 'missing_fields'}
+    assert 'duration_days:integer' in guide['trip'] and 'selection_authority' not in guide['destination']
+    assert 'day:integer' in guide['daily_preferences'] and 'is_hard:boolean' in guide['additional_constraints']
+    assert len(wire) < len(json.dumps(TripRequest.model_json_schema())) // 3
 
 
 def test_choice_letter_is_resolved_by_display_order_and_false_selection_is_rejected():

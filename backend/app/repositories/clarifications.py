@@ -6,7 +6,8 @@ Historical final-resolve data remains readable but cannot authorize a decision.
 from copy import deepcopy
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from app.db.models import (DestinationEpisodeRecord, ClarificationQuestionRecord,
     ClarificationAnswerRecord)
@@ -23,14 +24,35 @@ def conflict(message):
 
 class ClarificationRepository(OwnedRepository):
     def episode(self, request_id, episode_id=None):
-        request = self.request(request_id)
+        return self._episode(self.request(request_id, snapshot=False), episode_id)
+
+    def _episode(self, request, episode_id=None):
+        """Private reads take a workflow already authorized in the same transaction."""
         identifier = episode_id or request.active_episode_id
         row = self.session.scalar(select(DestinationEpisodeRecord).where(
-            DestinationEpisodeRecord.request_id == request_id,
+            DestinationEpisodeRecord.request_id == request.request_id,
             DestinationEpisodeRecord.episode_id == identifier).execution_options(populate_existing=True))
         if row is None:
             conflict('No canonical episode; legacy snapshots are read-only for selection')
         return row
+
+    def _canonical(self, request):
+        """Read a consistent episode, open question and ordered answer history in one round trip."""
+        q, a, ep = ClarificationQuestionRecord, ClarificationAnswerRecord, DestinationEpisodeRecord
+        # clarification_questions_open_idx permits at most one open item per episode.
+        pending = select(q.payload).where(q.request_id == request.request_id,
+            q.episode_id == request.active_episode_id, q.status == 'open').scalar_subquery()
+        history = select(func.jsonb_agg(aggregate_order_by(a.payload, a.created_at, a.answer_id))).where(
+            a.request_id == request.request_id).scalar_subquery()
+        row = self.session.execute(select(ep, pending, history).where(
+            ep.request_id == request.request_id, ep.episode_id == request.active_episode_id
+        ).execution_options(populate_existing=True)).one_or_none()
+        if row is None:
+            conflict('No canonical episode; legacy snapshots are read-only for selection')
+        episode, question, answers = row
+        return (self.contract(episode),
+                [PendingQuestion.model_validate(question)] if question is not None else [],
+                [AnswerHistory.model_validate(answer) for answer in answers or ()])
 
     @staticmethod
     def contract(row):
@@ -57,7 +79,7 @@ class ClarificationRepository(OwnedRepository):
                     conflict('Episode identity reused with different ownership or intent')
                 return self.contract(existing)
             if request.active_episode_id:
-                previous = self.episode(request_id)
+                previous = self._episode(request)
                 if previous.status == 'active':
                     conflict('Close the current episode before starting another')
             # Legacy adoption preserves its already-consumed budget. Later episodes
@@ -80,8 +102,10 @@ class ClarificationRepository(OwnedRepository):
             return self.contract(row)
 
     def questions(self, request_id, *, open_only=False):
-        request = self.request(request_id)
-        query = select(ClarificationQuestionRecord).where(ClarificationQuestionRecord.request_id == request_id)
+        return self._questions(self.request(request_id, snapshot=False), open_only=open_only)
+
+    def _questions(self, request, *, open_only=False):
+        query = select(ClarificationQuestionRecord).where(ClarificationQuestionRecord.request_id == request.request_id)
         if open_only:
             query = query.where(ClarificationQuestionRecord.episode_id == request.active_episode_id,
                                 ClarificationQuestionRecord.status == 'open')
@@ -89,7 +113,7 @@ class ClarificationRepository(OwnedRepository):
             query.order_by(ClarificationQuestionRecord.created_at, ClarificationQuestionRecord.question_id))]
 
     def answers(self, request_id):
-        self.request(request_id)
+        self.request(request_id, snapshot=False)
         query = select(ClarificationAnswerRecord).join(ClarificationQuestionRecord,
             ClarificationAnswerRecord.question_id == ClarificationQuestionRecord.question_id).where(
             ClarificationAnswerRecord.request_id == request_id).order_by(
@@ -100,39 +124,46 @@ class ClarificationRepository(OwnedRepository):
         question = question.require_actionable()
         with self.session.begin_nested():
             request = self.request(request_id, lock=True)
-            episode = self.episode(request_id, question.episode_id)
-            self._active(request, episode)
-            existing = self.session.get(ClarificationQuestionRecord, question.question_id)
-            if existing:
-                original = dict(existing.payload, status='open')
-                if existing.request_id != request_id or original != question.model_dump(mode='json'):
-                    conflict('Question ID retry has different content')
-                return PendingQuestion.model_validate(existing.payload)
-            if question.intent_snapshot != episode.selection_policy['selection_intent']:
-                conflict('Question intent snapshot differs from episode')
-            if self.questions(request_id, open_only=True):
-                conflict('An issued question is still open')
-            consumed = episode.destination_round if question.counter_group == 'destination' else request.clarification_round
-            maximum = episode.max_destination_rounds if question.counter_group == 'destination' else request.max_clarification_rounds
-            if question.round != consumed + 1 or not destination_question_allowed(question.kind, consumed, maximum):
-                conflict('Question round is stale or budget exhausted')
-            self.session.add(ClarificationQuestionRecord(question_id=question.question_id,
-                request_id=request_id, episode_id=question.episode_id, kind=question.kind,
-                counter_group=question.counter_group, round=question.round, status='open',
-                payload=question.model_dump(mode='json')))
-            self.session.flush()  # DB trigger consumes the shared budget atomically.
-            self.session.refresh(request)
-            self.session.refresh(episode)
-            request.status = 'clarifying'
-            self.session.flush()
-            self._snapshot(request)
-            return question
+            episode = self._episode(request, question.episode_id)
+            return self._issue_locked(request, episode, question)
+
+    def _issue_locked(self, request, episode, question, *, open_questions=None):
+        """Caller holds the authorized workflow lock and a savepoint."""
+        request_id = request.request_id
+        self._active(request, episode)
+        existing = self.session.get(ClarificationQuestionRecord, question.question_id)
+        if existing:
+            original = dict(existing.payload, status='open')
+            if existing.request_id != request_id or original != question.model_dump(mode='json'):
+                conflict('Question ID retry has different content')
+            return PendingQuestion.model_validate(existing.payload)
+        if question.intent_snapshot != episode.selection_policy['selection_intent']:
+            conflict('Question intent snapshot differs from episode')
+        if open_questions is None:
+            open_questions = self._questions(request, open_only=True)
+        if open_questions:
+            conflict('An issued question is still open')
+        consumed = episode.destination_round if question.counter_group == 'destination' else request.clarification_round
+        maximum = episode.max_destination_rounds if question.counter_group == 'destination' else request.max_clarification_rounds
+        if question.round != consumed + 1 or not destination_question_allowed(question.kind, consumed, maximum):
+            conflict('Question round is stale or budget exhausted')
+        self.session.add(ClarificationQuestionRecord(question_id=question.question_id,
+            request_id=request_id, episode_id=question.episode_id, kind=question.kind,
+            counter_group=question.counter_group, round=question.round, status='open',
+            payload=question.model_dump(mode='json')))
+        self.session.flush()  # DB trigger consumes the shared budget atomically.
+        self.session.refresh(request)
+        self.session.refresh(episode)
+        request.status = 'clarifying'
+        self.session.flush()
+        self._snapshot(request)
+        return question
 
     def answer(self, request_id, answer: AnswerHistory):
         answer = AnswerHistory.model_validate(answer.model_dump())
         with self.session.begin_nested():
             request = self.request(request_id, lock=True)
-            episode = self.episode(request_id, answer.episode_id)
+            episode = self._episode(request, answer.episode_id)
             self._active(request, episode)
             existing = self.session.scalar(select(ClarificationAnswerRecord).where(
                 ClarificationAnswerRecord.question_id == answer.question_id))
@@ -158,7 +189,7 @@ class ClarificationRepository(OwnedRepository):
             raise ValueError('Episode closure must be terminal')
         with self.session.begin_nested():
             request = self.request(request_id, lock=True)
-            episode = self.episode(request_id, episode_id)
+            episode = self._episode(request, episode_id)
             if episode.status == status:
                 return self.contract(episode)
             self._active(request, episode)
@@ -185,13 +216,13 @@ class ClarificationRepository(OwnedRepository):
         policy = SelectionPolicy.model_validate(policy.model_dump())
         with self.session.begin_nested():
             request = self.request(request_id, lock=True)
-            episode = self.episode(request_id, episode_id)
+            episode = self._episode(request, episode_id)
             payload = policy.model_dump(mode='json')
             if payload == episode.selection_policy:
                 return self.contract(episode)
             self._active(request, episode)
             if payload != episode.selection_policy:
-                if self.questions(request_id, open_only=True):
+                if self._questions(request, open_only=True):
                     conflict('Cannot change intent while a question or final resolve is open')
                 episode.selection_policy = payload
                 self.session.flush()
@@ -201,7 +232,7 @@ class ClarificationRepository(OwnedRepository):
     def supersede_questions(self, request_id):
         with self.session.begin_nested():
             request = self.request(request_id, lock=True)
-            self._active(request, self.episode(request_id))
+            self._active(request, self._episode(request))
             for row in self.session.scalars(select(ClarificationQuestionRecord).where(
                     ClarificationQuestionRecord.request_id == request_id,
                     ClarificationQuestionRecord.episode_id == request.active_episode_id,
@@ -218,15 +249,14 @@ class ClarificationRepository(OwnedRepository):
         if request.graph_snapshot is None:
             return
         snapshot = deepcopy(request.graph_snapshot)
-        episode = self.contract(self.episode(request.request_id))
-        questions = self.questions(request.request_id, open_only=True)
+        episode, questions, answers = self._canonical(request)
         snapshot['state'].update(status=request.status, clarification_round=request.clarification_round,
             destination_round=episode.destination_round, max_destination_rounds=episode.max_destination_rounds,
             destination_episode=episode.model_dump(mode='json'),
             pending_fields=list(dict.fromkeys(f for q in questions for f in q.fields)))
         snapshot['pending_questions'] = [q.model_dump(mode='json') for q in questions]
         legacy = [a for a in snapshot.get('answers_history', []) if not a.get('question_id')]
-        snapshot['answers_history'] = legacy + [a.model_dump(mode='json') for a in self.answers(request.request_id)]
+        snapshot['answers_history'] = legacy + [a.model_dump(mode='json') for a in answers]
         request.graph_snapshot = snapshot
         self.session.flush()
 

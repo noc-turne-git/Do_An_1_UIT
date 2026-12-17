@@ -30,7 +30,7 @@ class WorkflowPersistence(OwnedRepository):
             request.max_destination_rounds = maximum
             episode = None
             if request.active_episode_id:
-                row = repo.episode(request.request_id)
+                row = repo._episode(request)
                 row.max_destination_rounds = maximum
                 episode = repo.contract(row)
             self.session.flush()
@@ -47,7 +47,7 @@ class WorkflowPersistence(OwnedRepository):
     def prepare_turn(self, request, previous, *, trip_id=None, request_id=None):
         from app.repositories.workflows import TripRepository
         if previous:
-            row = self.request(previous.state.request_id, lock=True)
+            row = self.request(previous.state.request_id, lock=True, snapshot=False)
             if row.status == 'completed':
                 row.status = 'parsing'
                 self.session.flush()
@@ -73,11 +73,12 @@ class WorkflowPersistence(OwnedRepository):
     def ensure_episode(self, run, policy):
         from app.repositories.clarifications import ClarificationRepository
         repo = ClarificationRepository(self.session, self.user_id)
-        row = self.request(run.state.request_id, lock=True)
+        row = self.request(run.state.request_id, lock=True, snapshot=False)
         if row.active_episode_id:
-            if repo.episode(row.request_id).max_destination_rounds != run.state.max_destination_rounds:
+            episode = repo._episode(row)
+            if episode.max_destination_rounds != run.state.max_destination_rounds:
                 return self.configure_destination_limit(run, run.state.max_destination_rounds)
-            return repo.contract(repo.episode(row.request_id))
+            return repo.contract(episode)
         RequestRepository(self.session, self.user_id).update_projection(run.state)
         return repo.start_episode(row.request_id, policy)
 
@@ -142,12 +143,11 @@ class WorkflowPersistence(OwnedRepository):
             if request.active_episode_id is None:
                 # The graph factory owns the configured limits for a new run.
                 RequestRepository(self.session, self.user_id).update_projection(run.state)
-            episode = (repo.contract(repo.episode(request.request_id))
-                       if request.active_episode_id else repo.start_episode(
-                           request.request_id, SelectionPolicy.model_validate(
-                               trip_request.destination.model_dump(
-                                   include=set(SelectionPolicy.model_fields)))))
-            open_questions = repo.questions(request.request_id, open_only=True)
+                repo.start_episode(request.request_id, SelectionPolicy.model_validate(
+                    trip_request.destination.model_dump(include=set(SelectionPolicy.model_fields))))
+            episode_row = repo._episode(request)
+            episode = repo.contract(episode_row)
+            open_questions = repo._questions(request, open_only=True)
             if open_questions:
                 existing = open_questions[0]
                 if question_id is not None and existing.question_id == question_id and (
@@ -166,10 +166,10 @@ class WorkflowPersistence(OwnedRepository):
             issued = attach_identity(draft, question_id=question_id or uuid4(),
                 episode_id=episode.episode_id, intent_snapshot=episode.selection_intent,
                 round=counter + 1)
-            issued = repo.issue(request.request_id, issued)
-            episode = repo.contract(repo.episode(request.request_id))
-            self.session.refresh(request)
-            return issued, episode, request.clarification_round
+            issued = repo._issue_locked(request, episode_row, issued.require_actionable(),
+                                        open_questions=open_questions)
+            # The insert trigger updates both counters. _issue_locked refreshes both rows.
+            return issued, repo.contract(episode_row), request.clarification_round
 
     def save_graph(self, run):
         row = self.request(run.state.request_id, lock=True)
@@ -177,7 +177,7 @@ class WorkflowPersistence(OwnedRepository):
             from shared.errors import ApplicationError
             raise ApplicationError('planning_input_inconsistent', 'Snapshot and persisted workflow differ; failed is terminal')
         if row.active_episode_id:
-            self._validate_canonical(run)
+            self._validate_canonical(run, row)
         row.graph_snapshot = run.model_dump(mode="json")
         self.session.flush()
         log_execution(run_id=run.state.request_id, trip_id=run.state.trip_id, step='persistence.save_graph',
@@ -186,16 +186,19 @@ class WorkflowPersistence(OwnedRepository):
                 'graph_snapshot': row.graph_snapshot})
 
     def load_graph(self, request_id):
+        return self._load_graph(self.request(request_id))
+
+    def _load_graph(self, row):
         from ai.orchestration.graph_workflow import GraphRun
         from shared.errors import ApplicationError
-        row = self.request(request_id)
+        request_id = row.request_id
         if row.graph_snapshot is None:
             raise ApplicationError("not_found", "No graph snapshot; legacy sequential requests cannot resume as graphs")
         run = GraphRun.model_validate(row.graph_snapshot)
         if run.state.request_id != request_id or run.state.trip_id != row.trip_id or run.state.status != row.status:
             raise ApplicationError("planning_input_inconsistent", "Graph snapshot and request differ")
         if row.active_episode_id:
-            self._validate_canonical(run)
+            self._validate_canonical(run, row)
         # Legacy snapshots can still contain questions for decisions now known
         # to be closed. Retire the entire wording, including grouped questions,
         # without refunding either counter or changing destination-agent choices.
@@ -219,20 +222,19 @@ class WorkflowPersistence(OwnedRepository):
                 'graph_snapshot': row.graph_snapshot, 'run': run})
         return run
 
-    def _validate_canonical(self, run):
+    def _validate_canonical(self, run, request):
         from app.repositories.clarifications import ClarificationRepository, conflict
         repo = ClarificationRepository(self.session, self.user_id)
-        request = self.request(run.state.request_id)
-        episode = repo.contract(repo.episode(request.request_id))
+        episode, questions, answers = repo._canonical(request)
         if run.state.destination_episode != episode or run.state.clarification_round != request.clarification_round:
             conflict('Snapshot differs from persisted canonical budget/episode')
-        if run.pending_questions != repo.questions(request.request_id, open_only=True):
+        if run.pending_questions != questions:
             conflict('Snapshot differs from issued question snapshot')
         fields = list(dict.fromkeys(f for q in run.pending_questions for f in q.fields))
         if run.state.pending_fields != fields or (fields and run.state.status != 'clarifying'):
             conflict('Snapshot pending state differs from issued questions')
         canonical_answers = [a for a in run.answers_history if a.question_id is not None]
-        if canonical_answers != repo.answers(request.request_id):
+        if canonical_answers != answers:
             conflict('Snapshot differs from persisted canonical answers')
 
     def save(self, run, step, value, artifact_id):
@@ -294,10 +296,9 @@ class WorkflowPersistence(OwnedRepository):
         # The database freezes a failed workflow. Its final snapshot, counters
         # and status must be written in the same UPDATE, even on a resumed turn.
         terminal = run.model_dump(mode='json') if run.state.status == 'failed' and hasattr(run, 'outputs') else None
-        RequestRepository(self.session, self.user_id).update_projection(run.state, terminal_snapshot=terminal)
-        request_id = run.state.request_id
+        row = RequestRepository(self.session, self.user_id).update_projection(run.state, terminal_snapshot=terminal)
         if run.state.destination_episode:
-            self._validate_canonical(run)
+            self._validate_canonical(run, row)
         else:
             self._sync_legacy_questions(run)
         self._sync_attempts_errors(run)
@@ -342,14 +343,14 @@ class WorkflowPersistence(OwnedRepository):
     def _sync_attempts_errors(self, run):
         request_id = run.state.request_id
         stored_attempts = set(self.session.scalars(select(SolverAttemptRecord.attempt_no).where(
-            SolverAttemptRecord.request_id == request_id)))
+            SolverAttemptRecord.request_id == request_id))) if run.attempts else set()
         for attempt in run.attempts:
             if attempt.attempt not in stored_attempts:
                 self.session.add(SolverAttemptRecord(id=uuid4(), request_id=request_id,
                     attempt_no=attempt.attempt, **attempt.model_dump(exclude={'attempt'})))
         # Count only the prefix already persisted; request-level lock serializes writers.
         stored_errors = list(self.session.scalars(select(WorkflowErrorRecord).where(
-            WorkflowErrorRecord.request_id == request_id)))
+            WorkflowErrorRecord.request_id == request_id))) if run.errors else []
         for error in run.errors[len(stored_errors):]:
             self.session.add(WorkflowErrorRecord(id=uuid4(), request_id=request_id, **error.model_dump()))
         self.session.flush()
