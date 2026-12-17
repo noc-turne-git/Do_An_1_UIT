@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildMapModel, hasCoordinates, categoryFromTypes } from '../src/features/map/model'
+import { buildMapModel, buildRouteLines, hasCoordinates, categoryFromTypes } from '../src/features/map/model'
 import { toMapDays, toMapPlace } from '../src/features/map/adapters'
 import type { MapPlace } from '../src/features/map/types'
 import { getDestinationAreaIds, getDestinationView } from '../src/features/trip/map/destinationViews'
@@ -19,22 +19,29 @@ describe('map input and geometry', () => {
     const model = buildMapModel([a, b, a, { id: 'missing', name: 'Missing' }], [], null)
     expect(model.visible).toEqual([a, b])
     expect(model.omitted).toBe(2)
-    expect(model.lines.features).toHaveLength(0)
+    expect(model.legs).toHaveLength(0)
     expect(model.points.features[0].geometry.coordinates).toEqual([108, 16])
   })
   it('preserves day colors, visit order and repeated visits across days', () => {
     const all = buildMapModel([a, b], days, null)
     expect(all.visits('a').map((visit) => visit.order)).toEqual([2, 1])
-    expect(all.lines.features[0].geometry.coordinates).toEqual([[109, 17], [108, 16]])
+    const geometry = { type: 'LineString' as const, coordinates: [[109, 17], [108.8, 16.3], [108, 16]] }
+    const routes = new Map([['1', [geometry]]])
+    expect(buildRouteLines(all.legs, routes).lines.features[0]).toMatchObject({
+      geometry, properties: { color: all.visits('a')[0].color },
+    })
+    expect(buildRouteLines(all.legs, new Map())).toMatchObject({ pending: 1, lines: { features: [] } })
+    expect(buildRouteLines(all.legs, new Map([['1', [null]]]))).toMatchObject({ unavailable: 1, lines: { features: [] } })
     expect(buildMapModel([a, b], days, '1').visible).toEqual([b, a])
     expect(buildMapModel([a, b], days, '1', { query: 'A' }).visits('a')[0].order).toBe(2)
     const second = buildMapModel([a, b], days, '2')
+    expect(buildRouteLines(second.legs, routes).lines.features).toHaveLength(0)
     expect(second.visible).toEqual([a])
     expect(second.visits('a')[0].color).toBe(all.visits('a')[1].color)
   })
   it('breaks lines at missing stops and reports references without coordinates', () => {
     const model = buildMapModel([a, b], [{ id: '1', label: 'One', placeIds: ['a', 'missing', 'b'] }], null)
-    expect(model.lines.features).toHaveLength(0)
+    expect(model.legs).toHaveLength(0)
     expect(model.unknownStops).toBe(1)
     expect(model.visits('b')[0].order).toBe(3)
   })
@@ -63,7 +70,7 @@ describe('map input and geometry', () => {
     const model = buildMapModel(places, days, '1', { category: 'cafe' })
     expect(model.visible.map((place) => place.id)).toEqual(['b'])
     expect(model.visits('b')[0].order).toBe(1)
-    expect(model.lines.features).toHaveLength(0)
+    expect(model.legs).toHaveLength(0)
     expect(buildMapModel(places, [], null, { query: 'missing' }).visible).toHaveLength(0)
   })
 })

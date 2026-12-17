@@ -4,7 +4,7 @@ import { Map as LibreMap, Marker, Popup, NavigationControl, FullscreenControl, A
 import { Search, LocateFixed, X, Star } from 'lucide-react'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { buildMapModel, CATEGORY_META, DAY_COLORS } from '../model'
+import { buildMapModel, buildRouteLines, CATEGORY_META, DAY_COLORS } from '../model'
 import type { MapPlace, MapPlaceCategory, MapView, TripMapProps } from '../types'
 import './TripMap.css'
 
@@ -72,7 +72,7 @@ function PlaceDetails({ place }: { place: MapPlace }) {
   </article>
 }
 
-export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, showPlaceList = true, className = '' }: TripMapProps) {
+export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, showPlaceList = true, className = '' }: TripMapProps) {
   const section = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -87,6 +87,7 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, destination 
   const [category, setCategory] = useState<MapPlaceCategory | 'all'>('all')
   const activeDay = days.some((day) => day.id === dayId) ? dayId : null
   const model = useMemo(() => buildMapModel(places, days, activeDay, { query, category }), [places, days, activeDay, query, category])
+  const { lines, pending, unavailable } = useMemo(() => buildRouteLines(model.legs, routes), [model, routes])
   const selected = selectedPlaceId === undefined ? localSelection : selectedPlaceId
   function selectPlace(place: MapPlace | null) {
     setLocalSelection(place?.id ?? null)
@@ -94,6 +95,7 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, destination 
   }
   const choose = useEffectEvent(selectPlace)
   const getModel = useEffectEvent(() => model)
+  const getLines = useEffectEvent(() => lines)
   const getInitialView = useEffectEvent(() => initialView)
   const getSelected = useEffectEvent(() => selected)
   const handleMarker = useEffectEvent((id: string) => { const place = model.byId.get(id); if (place) choose(place) })
@@ -126,7 +128,7 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, destination 
       window.clearTimeout(timer)
       setError(null)
       map.addSource('trip-places', { type: 'geojson', data: getModel().points, cluster: true, clusterRadius: 48, clusterMaxZoom: 15 })
-      map.addSource('trip-order', { type: 'geojson', data: getModel().lines })
+      map.addSource('trip-order', { type: 'geojson', data: getLines() })
       map.addLayer({ id: 'trip-order', type: 'line', source: 'trip-order', paint: {
         'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [2, 2], 'line-opacity': 0.8,
       } })
@@ -206,15 +208,24 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, destination 
     }
   }, [retry])
 
+  // Route responses must not reset the camera, markers, or an open popup.
+  useEffect(() => {
+    if (!ready) return
+    const source = mapRef.current?.getSource('trip-order') as GeoJSONSource | undefined
+    source?.setData(lines)
+  }, [lines, ready])
+
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map?.getSource('trip-places')) return
     ;(map.getSource('trip-places') as GeoJSONSource).setData(model.points)
-    ;(map.getSource('trip-order') as GeoJSONSource).setData(model.lines)
     const fit = () => {
       if (!model.visible.length) { if (!model.valid.length) map.jumpTo(initialView); return }
       const bounds = new LngLatBounds()
       model.visible.forEach((place) => bounds.extend([place.longitude!, place.latitude!]))
+      for (const line of getLines().features) {
+        for (const [lng, lat] of line.geometry.coordinates) bounds.extend([lng, lat])
+      }
       map.fitBounds(bounds, { padding: 65, maxZoom: 14, duration: 500 })
     }
     fitRef.current = fit
@@ -271,7 +282,10 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, destination 
       </div>
     </div>
     {days.length > 0 && <footer className="trip-map-footer">
-      <p><b>┄</b> Nét đứt minh họa thứ tự tham quan; không phải tuyến đường giao thông. Viền theo ngày, lõi theo loại; số là thứ tự trong ngày.</p>
+      <p aria-live="polite"><b>┄</b> Tuyến ô tô theo ngày · <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Sửa bản đồ</a>.{' '}
+        {pending > 0 && 'Đang tải đường đi. '}
+        {unavailable > 0 && `Chưa có đường đi cho ${unavailable} chặng. `}
+        Viền theo ngày, lõi theo loại. Số là thứ tự trong ngày.</p>
     </footer>}
   </section>
 }

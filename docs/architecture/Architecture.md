@@ -157,6 +157,8 @@ Frontend dùng React, TypeScript, Vite, React Router, TanStack Query và Zustand
 
 Tab Map tải lười component MapLibre/OpenFreeMap. Với chuyến đã lưu, `SavedTripMap` nhóm điểm theo ngày thực trong workspace và truyền cả danh sách ngày trống nếu chưa lên lịch. Truy vấn catalog và tùy chọn lịch mẫu chỉ áp dụng cho `TripMapPanel` khi thiếu dữ liệu chuyến đi. `TripMap` sở hữu tương tác bản đồ, bộ lọc và selection. Dữ liệu `trip.mapData` được caller cung cấp ưu tiên hơn catalog mặc định. Component bản đồ không gọi agent/LLM hoặc tự lập lịch.
 
+`TripMapPanel` dùng `features/trip/map/useTripRoutes.ts` để tải và lưu tạm tuyến ô tô theo chuỗi tọa độ. `roadRoutes.ts` gửi kinh độ, vĩ độ theo thứ tự ghé trong từng ngày đến [OSRM Route](https://project-osrm.org/docs/v5.24.0/api/#route-service) và tách GeoJSON theo chặng. Trình duyệt mặc định gọi máy chủ demo công cộng, giới hạn một yêu cầu mỗi giây trong mỗi tab. Khi triển khai chính thức, đặt `VITE_OSRM_BASE_URL` ở thư mục gốc trỏ tới máy chủ OSRM riêng hỗ trợ CORS. `TripMap` chỉ vẽ các chặng có dữ liệu và có cả hai đầu đang hiển thị. Tuyến trên bản đồ không thay đổi lịch hoặc ma trận di chuyển của solver.
+
 Explore dùng cùng `public.places`, bộ đọc `features/place/services/mapPlaceService.ts`, bộ chuyển đổi `features/place/services/catalogAdapters.ts` và cache catalog theo khu vực với Map của chuyến đi. Thẻ và ghim dùng cùng `place_id`, tọa độ và phân loại; `usePlaces.ts` sở hữu truy vấn. Khung nhìn theo điểm đến dùng chung nằm trong `features/map/destinationViews.ts`. Saved places đọc và ghi qua API `/api/v1/saved-places` theo tài khoản đăng nhập.
 
 ## Tài liệu chi tiết

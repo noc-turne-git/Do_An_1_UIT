@@ -6,6 +6,7 @@ import { getDestinationAreaIds, getDestinationView } from '../map/destinationVie
 import { workspaceRequest, type Workspace } from '../../itinerary/services/workspaceService'
 import { fetchMapPlaces, type CatalogMapRow } from '../../place/services/mapPlaceService'
 import { catalogToMapPlace, sampleDaysForCatalog } from '../map/catalogAdapters'
+import { useTripRoutes } from '../map/useTripRoutes'
 
 /** Database reads belong here; TripMap itself stays independent of data services. */
 export function TripMapPanel({ destination, data }: { destination: string; data?: TripMapData }) {
@@ -18,6 +19,7 @@ export function TripMapPanel({ destination, data }: { destination: string; data?
   const places = useMemo(() => data?.places ?? (catalog.data ?? []).map(catalogToMapPlace), [data?.places, catalog.data])
   const sample = useMemo(() => data?.days ? [] : sampleDaysForCatalog(places), [data?.days, places])
   const days = data?.days ?? (sampleDays ? sample : undefined)
+  const routes = useTripRoutes(places, days)
 
   return <div className="space-y-3">
     {data === undefined && areaIds.length > 0 && catalog.isPending && <p role="status" className="text-xs text-slate-500">Đang tải địa điểm đã lưu từ database…</p>}
@@ -27,12 +29,13 @@ export function TripMapPanel({ destination, data }: { destination: string; data?
         {!data?.days && sample.length > 0 && <label className="flex cursor-pointer items-center gap-2 font-medium"><input type="checkbox" checked={sampleDays} onChange={(event) => setSampleDays(event.target.checked)} />Thử lịch trình mẫu theo ngày</label>}</div>
       {!data?.days && sampleDays && sample.length > 0 && <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900"><b>Lịch trình mẫu kiểm thử.</b> Chỉ cách chia ngày/thứ tự là mẫu, chưa được tối ưu hoặc lưu vào chuyến đi. Thông tin và tọa độ địa điểm vẫn lấy nguyên từ dữ liệu đã cung cấp.</p>}
     </div>
-    <TripMap key={destination} destination={destination} initialView={view} places={places} days={days} />
+    <TripMap key={destination} destination={destination} initialView={view} places={places} days={days} routes={routes} />
     {data === undefined && !areaIds.length && <p className="text-xs text-slate-500">Chưa ghép được điểm đến này với khu vực trong database. Truyền mapData để hiển thị các địa điểm của chuyến đi.</p>}
   </div>
 }
 
 export type TripMapResponse = {
+  revision: number
   places: Record<string, CatalogMapRow>
   place_details: Record<string, { rating: number | null; minutes: number | null }>
   activities: { day: number; place_id: string; start_time: string | null }[]
@@ -49,15 +52,18 @@ export function SavedTripMap({ destination, workspace, userId }: { destination: 
     if (!query.data) return
     const places = Object.values(query.data.places).map(catalogToMapPlace)
     const grouped = new Map<number, string[]>()
-    for (const activity of [...query.data.activities].sort((a, b) =>
+    // /map omits unlocated stops. Preserve those gaps from the matching workspace.
+    const activities = query.data.revision === revision ? workspace.activities : query.data.activities
+    for (const activity of [...activities].sort((a, b) =>
       a.day - b.day || (a.start_time ?? '').localeCompare(b.start_time ?? ''))) {
+      if (!activity.place_id) continue
       const ids = grouped.get(activity.day) ?? []
       ids.push(activity.place_id)
       grouped.set(activity.day, ids)
     }
     const days = Array.from(grouped, ([day, placeIds]) => ({ id: String(day), label: 'Ngày ' + day, placeIds }))
     return { places, days }
-  }, [query.data])
+  }, [query.data, revision, workspace.activities])
   if (query.isError) return <p role="alert">Could not load trip map. <button onClick={() => void query.refetch()}>Retry</button></p>
   if (!data) return <p role="status">Loading map…</p>
   return <>

@@ -1,3 +1,5 @@
+import type { LineString } from 'geojson'
+
 export type MapPlaceCategory = 'restaurant' | 'cafe' | 'hotel' | 'attraction' | 'other'
 
 /** Callers own provenance, geocoding and itinerary decisions. */
@@ -21,9 +23,13 @@ export interface MapDay {
   /** Ordered visits; repeated visits are supported. */
   placeIds: readonly string[]
 }
+/** Indexed by day ID, then departure visit index. Undefined is pending, null is unavailable. */
+export type MapRoutes = ReadonlyMap<string, readonly (LineString | null | undefined)[]>
+
 export interface TripMapProps {
   places?: readonly MapPlace[]
   days?: readonly MapDay[]
+  routes?: MapRoutes
   destination?: string
   destinationControl?: import("react").ReactNode
   initialView?: MapView

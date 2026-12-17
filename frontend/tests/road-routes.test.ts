@@ -1,0 +1,61 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { fetchRoadRoutes, routeBatches } from '../src/features/trip/map/roadRoutes'
+
+const places = Array.from({ length: 28 }, (_, i) => ({ id: String(i), name: String(i), latitude: 16, longitude: 108 + i / 100 }))
+const day = (placeIds: string[]) => ({ id: '1', label: 'Day 1', placeIds })
+const stops = ['108,16', '108.01,16', '108.02,16']
+const step = (...coordinates: number[][]) => ({ geometry: { type: 'LineString', coordinates } })
+const ok = (...legs: unknown[]) => Response.json({ code: 'Ok', routes: [{ legs }] })
+const firstLeg = { steps: [
+  step([108, 16], [108.005, 16.002]), step([108.005, 16.002], [108.01, 16]), step([108.01, 16], [108.01, 16]),
+] }
+
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+it('splits at missing or repeated coordinates, preserving visit indices and a shared waypoint for long routes', () => {
+  const batches = routeBatches(places, [day(['0', '1', '1', '0', 'missing', '2', '3'])])
+  expect(batches.map(batch => batch.first)).toEqual([0, 2, 5])
+  expect(batches[0].stops).toEqual([...batches[1].stops].reverse())
+  const long = routeBatches(places, [day(places.map(p => p.id))])
+  expect(long.map(batch => batch.stops.length)).toEqual([25, 4])
+  expect(long[0].stops.at(-1)).toBe(long[1].stops[0])
+  expect(long[1].first).toBe(24)
+  expect(routeBatches(places, [day(['0']), day(['1'])])).toEqual([])
+})
+
+it('joins OSRM steps by leg, deduplicates turn points and rejects disconnected step geometry', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(ok(firstLeg, { steps: [
+    step([108.01, 16], [108.011, 16]), step([108.019, 16], [108.02, 16]),
+  ] }))
+  vi.stubGlobal('fetch', fetchMock)
+  const routes = await fetchRoadRoutes(stops, new AbortController().signal)
+  expect(routes).toEqual([{ type: 'LineString', coordinates: [[108, 16], [108.005, 16.002], [108.01, 16]] }, null])
+  expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/route/v1/driving/108,16;108.01,16;108.02,16?steps=true'),
+    expect.objectContaining({ credentials: 'omit', referrerPolicy: 'origin' }))
+})
+
+it('retains reachable legs around inaccessible stops and throttles follow-up requests', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(Date.now() + 5000)
+  const noRoute = () => Response.json({ code: 'NoRoute' }, { status: 400 })
+  const fetchMock = vi.fn().mockResolvedValueOnce(noRoute()).mockResolvedValueOnce(ok(firstLeg)).mockResolvedValueOnce(noRoute())
+  vi.stubGlobal('fetch', fetchMock)
+  const result = fetchRoadRoutes(stops, new AbortController().signal)
+  await vi.advanceTimersByTimeAsync(999)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(3200)
+  const legs = await result
+  expect(legs[0]?.coordinates).toHaveLength(3)
+  expect(legs[1]).toBeNull()
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+})
+
+it('never sends cancelled requests', async () => {
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  const controller = new AbortController()
+  const request = fetchRoadRoutes(stops, controller.signal)
+  controller.abort()
+  await expect(request).rejects.toMatchObject({ name: 'AbortError' })
+  expect(fetchMock).not.toHaveBeenCalled()
+})

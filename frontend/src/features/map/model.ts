@@ -1,5 +1,5 @@
 import type { FeatureCollection, LineString, Point } from 'geojson'
-import type { MapDay, MapPlace, MapPlaceCategory } from './types'
+import type { MapDay, MapPlace, MapPlaceCategory, MapRoutes } from './types'
 
 export const DAY_COLORS = ['#087f8c', '#a855d0', '#db6b27', '#2563eb', '#be365e', '#518223']
 export const CATEGORY_META: Record<MapPlaceCategory, { label: string; icon: string; color: string }> = {
@@ -23,15 +23,27 @@ export function normalizeMapSearch(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim()
 }
 
+export function indexMapPlaces(places: readonly MapPlace[]) {
+  const byId = new Map<string, MapPlace>()
+  for (const place of places) {
+    if (typeof place.id === 'string' && place.id.trim() && !byId.has(place.id) && hasCoordinates(place)) byId.set(place.id, place)
+  }
+  return byId
+}
+
+export function dayLegs(day: MapDay, byId: ReadonlyMap<string, MapPlace>) {
+  // Check adjacent visits before filtering. Missing stops must break a route.
+  return day.placeIds.flatMap((id, index) => {
+    const from = byId.get(id), to = byId.get(day.placeIds[index + 1])
+    if (!from || !to || (from.latitude === to.latitude && from.longitude === to.longitude)) return []
+    return [{ index, from, to }]
+  })
+}
+
 export function buildMapModel(places: readonly MapPlace[], days: readonly MapDay[], activeDay: string | null,
   filters: { query?: string; category?: MapPlaceCategory | 'all' } = {}) {
-  const seen = new Set<string>()
-  const valid = places.filter((place) => {
-    if (typeof place.id !== 'string' || !place.id.trim() || seen.has(place.id) || !hasCoordinates(place)) return false
-    seen.add(place.id)
-    return true
-  })
-  const byId = new Map(valid.map((place) => [place.id, place]))
+  const byId = indexMapPlaces(places)
+  const valid = [...byId.values()]
   const visibleDays = days.map((day, index) => ({ ...day, color: DAY_COLORS[index % DAY_COLORS.length] }))
     .filter((day) => activeDay === null || day.id === activeDay)
   const query = normalizeMapSearch(filters.query ?? '')
@@ -44,15 +56,23 @@ export function buildMapModel(places: readonly MapPlace[], days: readonly MapDay
   const points: FeatureCollection<Point> = { type: 'FeatureCollection', features: visible.map((place) => ({
     type: 'Feature', geometry: { type: 'Point', coordinates: [place.longitude!, place.latitude!] }, properties: { placeId: place.id, name: place.name },
   })) }
-  const lines: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
-  for (const day of visibleDays) day.placeIds.forEach((id, index) => {
-    // A missing stop breaks the line: never invent a connection across it.
-    const from = byId.get(id), to = byId.get(day.placeIds[index + 1])
-    if (from && to && visibleIds.has(from.id) && visibleIds.has(to.id)) lines.features.push({ type: 'Feature', properties: { color: day.color },
-      geometry: { type: 'LineString', coordinates: [[from.longitude!, from.latitude!], [to.longitude!, to.latitude!]] } })
-  })
+  const legs = visibleDays.flatMap((day) => dayLegs(day, byId)
+    .filter(({ from, to }) => visibleIds.has(from.id) && visibleIds.has(to.id))
+    .map(({ index }) => ({ dayId: day.id, index, color: day.color })))
   const visits = (id: string) => visibleDays.flatMap((day) => day.placeIds.flatMap((placeId, index) =>
     placeId === id ? [{ label: day.label, order: index + 1, color: day.color }] : []))
   const unknownStops = days.reduce((count, day) => count + day.placeIds.filter((id) => !byId.has(id)).length, 0)
-  return { visible, visibleIds, valid, byId, points, lines, visits, omitted: places.length - valid.length, unknownStops }
+  return { visible, visibleIds, valid, byId, points, legs, visits, omitted: places.length - valid.length, unknownStops }
+}
+
+export function buildRouteLines(legs: ReturnType<typeof buildMapModel>['legs'], routes?: MapRoutes) {
+  const lines: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
+  let pending = 0, unavailable = 0
+  for (const { dayId, index, color } of legs) {
+    const geometry = routes?.get(dayId)?.[index]
+    if (geometry) lines.features.push({ type: 'Feature', properties: { color }, geometry })
+    else if (routes && geometry === undefined) pending++
+    else unavailable++
+  }
+  return { lines, pending, unavailable }
 }

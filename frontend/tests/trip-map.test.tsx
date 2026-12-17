@@ -4,6 +4,8 @@ import { TripMap } from '../src/features/map/components/TripMap'
 import type { MapPlace } from '../src/features/map/types'
 import * as workspace from '../src/features/itinerary/services/workspaceService'
 import { SavedTripMap, TripMapPanel } from '../src/features/trip/components/TripMapPanel'
+import * as roadRoutes from '../src/features/trip/map/roadRoutes'
+import { DAY_COLORS } from '../src/features/map/model'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ExploreView } from '../src/features/place/components/ExploreView'
 import type { CatalogMapRow } from '../src/features/place/services/mapPlaceService'
@@ -84,8 +86,9 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   engine.fetchPlaces.mockReset()
   engine.fetchAreas.mockReset().mockResolvedValue(['nha_trang', 'da_lat'])
+  vi.spyOn(roadRoutes, 'fetchRoadRoutes').mockResolvedValue([])
 })
-afterEach(async () => { cleanup(); await act(async () => {}); vi.unstubAllGlobals() })
+afterEach(async () => { cleanup(); await act(async () => {}); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 async function loadMap() {
   const map = engine.maps.at(-1)!
@@ -306,9 +309,67 @@ it('filters a saved map by its actual days without fetching an unrelated city ca
     expect(map.getSource('trip-places')!.data.features.map((f) => f.properties.placeId)).toEqual([catalogRow.place_id])
     expect(request).toHaveBeenCalledWith('/trips/trip/map', { signal: expect.any(AbortSignal) })
     expect(engine.fetchPlaces).not.toHaveBeenCalled()
+    expect(roadRoutes.fetchRoadRoutes).not.toHaveBeenCalled()
     expect(screen.queryByLabelText('Thử lịch trình mẫu theo ngày')).toBeNull()
   } finally {
     request.mockRestore()
     client.clear()
   }
+})
+
+it('routes visits in time order, caches identical days, and changes only the route layer on arrival', async () => {
+  const a = { ...catalogRow, place_id: 'a', name: 'A' }
+  const b = { ...catalogRow, place_id: 'b', name: 'B', longitude: 109.21 }
+  const c = { ...catalogRow, place_id: 'c', name: 'C', longitude: 109.22 }
+  const activities = [1, 2].flatMap(day => ['c', 'a', 'b'].map((id, i) => ({
+    day, id: day + id, name: id, place_id: id, start_time: ['10:00', '08:00', '09:00'][i], end_time: null,
+  })))
+  vi.spyOn(workspace, 'workspaceRequest').mockResolvedValue({
+    places: { a, b, c }, revision: 2, activities, missing_coordinates: [],
+  })
+  const geometry = { type: 'LineString' as const, coordinates: [[109.205, 12.27], [109.209, 12.28], [109.21, 12.27]] }
+  const deferred = Promise.withResolvers<(typeof geometry | null)[]>()
+  vi.mocked(roadRoutes.fetchRoadRoutes).mockReturnValueOnce(deferred.promise)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  render(<QueryClientProvider client={client}>
+    <SavedTripMap destination="Nha Trang" userId="user" workspace={{ trip_id: 'trip', revision: 2, activities }}/>
+  </QueryClientProvider>)
+  const second = await screen.findByRole('button', { name: 'Ngày 2' })
+  const map = await loadMap()
+  const source = map.getSource('trip-order')!
+  expect(roadRoutes.fetchRoadRoutes).toHaveBeenCalledWith(
+    ['109.205000,12.270000', '109.210000,12.270000', '109.220000,12.270000'], expect.any(AbortSignal))
+  expect(source.data.features).toHaveLength(0)
+  fireEvent.click(second)
+  map.fitBounds.mockClear()
+  await act(async () => deferred.resolve([geometry, null]))
+  await waitFor(() => expect(source.data.features).toMatchObject([{ geometry, properties: { color: DAY_COLORS[1] } }]))
+  expect(screen.getByText(/Chưa có đường đi cho 1 chặng/)).toBeTruthy()
+  expect(map.fitBounds).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Tất cả' }))
+  expect(source.data.features).toHaveLength(2)
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'A' } })
+  expect(source.data.features).toHaveLength(0)
+  expect(roadRoutes.fetchRoadRoutes).toHaveBeenCalledOnce()
+  expect(engine.maps).toHaveLength(1)
+})
+
+it('keeps unlocated stops as gaps and never substitutes straight lines after a routing error', async () => {
+  const a = { ...catalogRow, place_id: 'a' }
+  const b = { ...catalogRow, place_id: 'b', longitude: 109.21 }
+  const activities = ['a', 'missing', 'b', 'a'].map((id, i) => ({
+    day: 1, id: String(i), name: id, place_id: id, start_time: null, end_time: null,
+  }))
+  vi.spyOn(workspace, 'workspaceRequest').mockResolvedValue({
+    places: { a, b }, revision: 1, activities: activities.filter(item => item.place_id !== 'missing'), missing_coordinates: ['missing'],
+  })
+  vi.mocked(roadRoutes.fetchRoadRoutes).mockRejectedValueOnce(new Error('Offline'))
+  render(<QueryClientProvider client={new QueryClient()}>
+    <SavedTripMap destination="Nha Trang" userId="user" workspace={{ trip_id: 'trip', revision: 1, activities }}/>
+  </QueryClientProvider>)
+  await screen.findByText(/Chưa có đường đi cho 1 chặng/)
+  const map = await loadMap()
+  expect(roadRoutes.fetchRoadRoutes).toHaveBeenCalledWith(['109.210000,12.270000', '109.205000,12.270000'], expect.any(AbortSignal))
+  expect(map.getSource('trip-order')!.data.features).toHaveLength(0)
+  expect(map.getSource('trip-places')!.data.features).toHaveLength(2)
 })
