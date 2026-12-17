@@ -130,6 +130,7 @@ def test_cancellation_stops_workflow(external, step, monkeypatch):
                        and r.explanation is None and not r.errors for r in snapshots)
             persistence.sync.assert_not_called()
             persistence.save_graph.assert_not_called()
+            persistence.finish_graph.assert_not_called()
         finally:
             if not task.done():
                 task.cancel()

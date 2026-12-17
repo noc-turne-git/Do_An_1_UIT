@@ -1,4 +1,5 @@
 """Business artifacts and application graph snapshots; not a LangGraph checkpointer."""
+from contextlib import contextmanager, nullcontext
 from uuid import uuid4
 from sqlalchemy import select
 from app.db.models import (ClarificationRoundRecord, PendingItemRecord, SolverAttemptRecord,
@@ -17,14 +18,40 @@ TYPES = dict(request_parser='trip_request', destination_agent='destination_resul
 
 
 class WorkflowPersistence(OwnedRepository):
+    _tool_active = False
+    _graph_active = False
+
+    @contextmanager
     def tool_transaction(self):
         # Roll back partial tool writes before timeout/error conversion in ToolExecutor.
-        return self.session.begin_nested()
+        if self._tool_active or self._graph_active:
+            raise RuntimeError('A turn is already running on this session')
+        with self.session.begin_nested():
+            self._tool_active = True
+            try:
+                yield
+            finally:
+                self._tool_active = False
+
+    @contextmanager
+    def graph_transaction(self):
+        """One atomic turn. Chat already owns a savepoint through answer acceptance."""
+        if self._graph_active:
+            raise RuntimeError('A graph is already running on this session')
+        with nullcontext() if self._tool_active else self.session.begin_nested():
+            self._graph_active = True
+            try:
+                yield
+            finally:
+                self._graph_active = False
+
+    def _clarifications(self):
+        from app.repositories.clarifications import ClarificationRepository
+        return ClarificationRepository(self.session, self.user_id, defer_snapshot=self._graph_active)
 
     def configure_destination_limit(self, run, maximum):
         """The orchestrator supplies the current setting under the issuance lock."""
-        from app.repositories.clarifications import ClarificationRepository
-        repo = ClarificationRepository(self.session, self.user_id)
+        repo = self._clarifications()
         with self.session.begin_nested():
             request = self.request(run.state.request_id, lock=True)
             request.max_destination_rounds = maximum
@@ -36,7 +63,7 @@ class WorkflowPersistence(OwnedRepository):
             self.session.flush()
             if request.active_episode_id:
                 repo._snapshot(request)
-            elif request.graph_snapshot:
+            elif not self._graph_active and request.graph_snapshot:
                 from copy import deepcopy
                 snapshot = deepcopy(request.graph_snapshot)
                 snapshot['state']['max_destination_rounds'] = maximum
@@ -71,8 +98,7 @@ class WorkflowPersistence(OwnedRepository):
         return trip_id, request_id
 
     def ensure_episode(self, run, policy):
-        from app.repositories.clarifications import ClarificationRepository
-        repo = ClarificationRepository(self.session, self.user_id)
+        repo = self._clarifications()
         row = self.request(run.state.request_id, lock=True, snapshot=False)
         if row.active_episode_id:
             episode = repo._episode(row)
@@ -83,19 +109,16 @@ class WorkflowPersistence(OwnedRepository):
         return repo.start_episode(row.request_id, policy)
 
     def new_workflow_after_failed(self, previous, request):
-        from app.repositories.clarifications import ClarificationRepository
-        return ClarificationRepository(self.session, self.user_id).new_workflow_after_failed(
+        return self._clarifications().new_workflow_after_failed(
             previous.state.request_id, request.destination, raw_prompt=request.meta.raw_prompt,
             updated_request=request)
 
     def supersede_questions(self, run):
-        from app.repositories.clarifications import ClarificationRepository
-        ClarificationRepository(self.session, self.user_id).supersede_questions(run.state.request_id)
+        self._clarifications().supersede_questions(run.state.request_id)
 
     def restart_completed_episode(self, run, request):
-        from app.repositories.clarifications import ClarificationRepository
         from shared.contracts import SelectionPolicy
-        repo = ClarificationRepository(self.session, self.user_id)
+        repo = self._clarifications()
         if run.state.destination_episode and run.state.destination_episode.status == 'active':
             repo.close_episode(run.state.request_id, run.state.destination_episode.episode_id, status='completed')
         return repo.start_episode(run.state.request_id, SelectionPolicy.model_validate(
@@ -107,9 +130,14 @@ class WorkflowPersistence(OwnedRepository):
         return repo.contract(repo.episode(run.state.request_id))
 
     def update_episode_policy(self, run, policy):
-        from app.repositories.clarifications import ClarificationRepository
-        return ClarificationRepository(self.session, self.user_id).update_policy(
-            run.state.request_id, run.state.destination_episode.episode_id, policy)
+        # The graph already holds the workflow lock. The final canonical
+        # comparison also guards against drift when there is no policy change.
+        episode = run.state.destination_episode
+        if self._graph_active and episode.status == 'active' and all(
+                getattr(episode, key) == getattr(policy, key) for key in type(policy).model_fields):
+            return episode
+        return self._clarifications().update_policy(
+            run.state.request_id, episode.episode_id, policy)
 
     def claim_final_resolve(self, run, operation_id):
         from app.repositories.clarifications import ClarificationRepository
@@ -122,10 +150,7 @@ class WorkflowPersistence(OwnedRepository):
             run.state.request_id, run.state.destination_episode.episode_id, operation_id, result)
 
     def answer_question(self, run, answer):
-        from app.repositories.clarifications import ClarificationRepository
-        stored = ClarificationRepository(self.session, self.user_id).answer(
-            run.state.request_id, answer)
-        return stored
+        return self._clarifications().answer(run.state.request_id, answer)
 
     def issue_question(self, run, draft, trip_request, *, question_id=None):
         """Bind identity and persist issuance in one transaction.
@@ -134,12 +159,12 @@ class WorkflowPersistence(OwnedRepository):
         retries reuse the open question ID; a new ID is never minted for them.
         """
         from ai.orchestration.clarification_questions import attach_identity
-        from app.repositories.clarifications import ClarificationRepository, conflict
+        from app.repositories.clarifications import conflict
         from shared.contracts import SelectionPolicy
 
-        repo = ClarificationRepository(self.session, self.user_id)
+        repo = self._clarifications()
         with self.session.begin_nested():
-            request = self.request(run.state.request_id, lock=True)
+            request = self.request(run.state.request_id, lock=True, snapshot=not self._graph_active)
             if request.active_episode_id is None:
                 # The graph factory owns the configured limits for a new run.
                 RequestRepository(self.session, self.user_id).update_projection(run.state)
@@ -168,7 +193,7 @@ class WorkflowPersistence(OwnedRepository):
                 round=counter + 1)
             issued = repo._issue_locked(request, episode_row, issued.require_actionable(),
                                         open_questions=open_questions)
-            # The insert trigger updates both counters. _issue_locked refreshes both rows.
+            # _issue_locked refreshes the counters changed by the insert trigger.
             return issued, repo.contract(episode_row), request.clarification_round
 
     def save_graph(self, run):
@@ -179,7 +204,14 @@ class WorkflowPersistence(OwnedRepository):
         if row.active_episode_id:
             self._validate_canonical(run, row)
         row.graph_snapshot = run.model_dump(mode="json")
+        self._stage_links(run)
         self.session.flush()
+        self._log_snapshot(run, row)
+
+    def _stage_links(self, run):
+        """Conversation persistence adds its links to the same flush."""
+
+    def _log_snapshot(self, run, row):
         log_execution(run_id=run.state.request_id, trip_id=run.state.trip_id, step='persistence.save_graph',
             event_type='database.write', phase='flushed', result={'operation': 'graph_snapshot',
                 'status': run.state.status, 'completed_steps': run.state.completed_steps,
@@ -214,8 +246,7 @@ class WorkflowPersistence(OwnedRepository):
                 self.supersede_questions(run)
             StateMachine(run).update(status='parsing', pending_questions=[], pending_fields=[])
             run.route_provider, run.route_reason = 'request_parser', 'collection_state_migration'
-            self.sync(run)
-            self.save_graph(run)
+            self.finish_graph(run)
         log_execution(run_id=request_id, trip_id=row.trip_id, step='persistence.load_graph',
             event_type='database.read', phase='completed', result={'operation': 'graph_snapshot',
                 'workflow_id': request_id, 'status': row.status, 'has_active_episode': bool(row.active_episode_id),
@@ -268,26 +299,37 @@ class WorkflowPersistence(OwnedRepository):
         if step == 'validator':
             results.validation(request_id, artifact, run.state.artifacts.itinerary_id, value)
 
+    def finish_graph(self, run):
+        """Stage projection, snapshot, attempts and chat links at one graph exit."""
+        self._persist(run, snapshot=True)
+
     def sync(self, run):
+        """Projection-only entry for the sequential WorkflowRun contract."""
+        self._persist(run, snapshot=False)
+
+    def _persist(self, run, *, snapshot):
+        in_graph = self._graph_active
         try:
-            with self.session.begin_nested():
-                self._sync(run)
+            with nullcontext() if in_graph else self.session.begin_nested():
+                row = self._sync(run, snapshot=snapshot)
+                if snapshot:
+                    self._log_snapshot(run, row)
             log_execution(run_id=run.state.request_id, trip_id=run.state.trip_id, step='persistence.sync',
-                event_type='database.write', phase='savepoint_committed', result={'operation': 'workflow_sync',
+                event_type='database.write', phase='flushed' if in_graph else 'savepoint_committed',
+                result={'operation': 'workflow_sync', 'includes_snapshot': snapshot,
                     'status': run.state.status, 'attempts': len(run.attempts), 'errors': len(run.errors),
                     'pending_questions': len(run.pending_questions), 'run': run})
         except Exception as exc:
             log_execution(run_id=run.state.request_id, trip_id=run.state.trip_id, step='persistence.sync',
-                event_type='database.write', phase='savepoint_rolled_back',
+                event_type='database.write', phase='failed' if in_graph else 'savepoint_rolled_back',
                 result={'operation': 'workflow_sync'}, error=exc)
             raise
 
-    def _sync(self, run):
+    def _sync(self, run, *, snapshot):
         # Close the episode before the workflow becomes immutable/terminal.
         if run.state.status in {'completed', 'failed'} and run.state.destination_episode:
-            from app.repositories.clarifications import ClarificationRepository
             from ai.orchestration.workflow_state import StateMachine
-            repo = ClarificationRepository(self.session, self.user_id)
+            repo = self._clarifications()
             episode = repo.contract(repo.episode(run.state.request_id))
             if episode.status == 'active':
                 episode = repo.close_episode(run.state.request_id, episode.episode_id,
@@ -295,14 +337,18 @@ class WorkflowPersistence(OwnedRepository):
                 StateMachine(run).update(destination_episode=episode, pending_questions=[], pending_fields=[])
         # The database freezes a failed workflow. Its final snapshot, counters
         # and status must be written in the same UPDATE, even on a resumed turn.
-        terminal = run.model_dump(mode='json') if run.state.status == 'failed' and hasattr(run, 'outputs') else None
-        row = RequestRepository(self.session, self.user_id).update_projection(run.state, terminal_snapshot=terminal)
+        include = snapshot or (run.state.status == 'failed' and hasattr(run, 'outputs'))
+        payload = run.model_dump(mode='json') if include else None
+        row = RequestRepository(self.session, self.user_id).update_projection(run.state, graph_snapshot=payload)
         if run.state.destination_episode:
             self._validate_canonical(run, row)
         else:
             self._sync_legacy_questions(run)
         self._sync_attempts_errors(run)
+        if snapshot:
+            self._stage_links(run)
         self.session.flush()
+        return row
 
     def _sync_legacy_questions(self, run):
         request_id = run.state.request_id
@@ -353,7 +399,6 @@ class WorkflowPersistence(OwnedRepository):
             WorkflowErrorRecord.request_id == request_id))) if run.errors else []
         for error in run.errors[len(stored_errors):]:
             self.session.add(WorkflowErrorRecord(id=uuid4(), request_id=request_id, **error.model_dump()))
-        self.session.flush()
 
     def load(self, request_id):
         from shared.contracts import WorkflowState, ArtifactReferences, AnswerHistory, Attempt, WorkflowError

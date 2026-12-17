@@ -72,8 +72,7 @@ class ConversationMemory:
     def save(self, *args):
         pass
 
-    sync = save
-    save_graph = save
+    finish_graph = save
     supersede_questions = save
     answer_question = save
 

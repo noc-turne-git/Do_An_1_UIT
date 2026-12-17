@@ -95,9 +95,13 @@ class PlanTripService:
 
     async def solve(self, run, planning_input, current_date):
         # The authenticated caller has validated the route data and handoff version.
-        self.graph._save(run, 'planning_input_builder', planning_input)
-        return (await self.run(run.outputs['request_parser'], previous=run,
-            workflow_id=run.state.request_id, current_date=current_date)).run
+        # Keep the handoff resumable if solve is cancelled after saving the input.
+        atomic = getattr(self.graph.persistence, 'tool_transaction', nullcontext)
+        with atomic():
+            staged = run.model_copy(deep=True)
+            self.graph._save(staged, 'planning_input_builder', planning_input)
+            return (await self.run(staged.outputs['request_parser'], previous=staged,
+                workflow_id=staged.state.request_id, current_date=current_date)).run
 
     async def update(self, context, args: PlanTripArgs):
         base, question = context.update_base(), context.question

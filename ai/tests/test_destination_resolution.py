@@ -27,8 +27,8 @@ class Store:
     def save(self, *args):
         pass
 
-    def sync(self, run):
-        pass
+    def finish_graph(self, run):
+        self.save_graph(run)
 
     def save_graph(self, run):
         self.checkpoint = run.model_dump(mode='json')

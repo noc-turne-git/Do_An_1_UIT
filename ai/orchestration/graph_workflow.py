@@ -4,6 +4,7 @@ Components retain their existing contracts. DataRequirement is an explicit,
 structured control signal, never inferred from free text or a test call count.
 """
 import asyncio
+from contextlib import nullcontext
 from copy import deepcopy
 from datetime import date
 from math import isfinite
@@ -873,6 +874,12 @@ class LangGraphOrchestrator:
                        user_changed_fields=(), from_chat=False, workflow_id=None, episode_id=None,
                        question_id=None, expected_transitions=None, answer=None,
                        answer_raw=None, trip_id=None, request_id=None, legacy=False):
+        params = dict(current_date=current_date, previous=previous,
+            requested_action=requested_action, destination_action=destination_action,
+            user_changed_fields=user_changed_fields, from_chat=from_chat, workflow_id=workflow_id,
+            episode_id=episode_id, question_id=question_id, expected_transitions=expected_transitions,
+            answer=answer, answer_raw=answer_raw, trip_id=trip_id, request_id=request_id, legacy=legacy)
+        transaction = getattr(self.persistence, 'graph_transaction', nullcontext)
         if not current_diagnostic_identity().get('run_id'):
             # Direct/offline graph callers have no HTTP envelope. Give every
             # invocation its own run ID while keeping the public API unchanged.
@@ -883,12 +890,8 @@ class LangGraphOrchestrator:
                     result={'direct_graph_call': True, 'has_previous_run': previous is not None,
                             'user_input': answer_raw})
                 try:
-                    result = await self.run_turn(request, current_date=current_date, previous=previous,
-                        requested_action=requested_action, destination_action=destination_action,
-                        user_changed_fields=user_changed_fields, from_chat=from_chat, workflow_id=workflow_id,
-                        episode_id=episode_id, question_id=question_id,
-                        expected_transitions=expected_transitions, answer=answer, answer_raw=answer_raw,
-                        trip_id=trip_id, request_id=request_id, legacy=legacy)
+                    with transaction():
+                        result = await self._run_turn(request, **params)
                     log_execution(step='run_turn', event_type='run_turn', phase='completed',
                         result={'status': result.run.state.status if result.run else 'not_scheduled',
                                 'error_code': result.error})
@@ -897,12 +900,19 @@ class LangGraphOrchestrator:
                     log_execution(step='run_turn', event_type='run_turn', phase='failed',
                                   error=exc)
                     raise
+        with transaction():
+            return await self._run_turn(request, **params)
+
+    async def _run_turn(self, request, *, current_date, previous, requested_action, destination_action,
+                        user_changed_fields, from_chat, workflow_id, episode_id, question_id,
+                        expected_transitions, answer, answer_raw, trip_id, request_id, legacy):
         from ai.orchestration.turns import check_reference, TurnResult, StaleTurn, seed_after_failed
         question = check_reference(previous, workflow_id=workflow_id, episode_id=episode_id,
             question_id=question_id, answer=answer, expected_transitions=expected_transitions)
+        limit_changed = False
         if previous and previous.state.status not in {'failed', 'completed'}:
             previous = previous.model_copy(deep=True)
-            self._apply_destination_limit(previous)
+            limit_changed = self._apply_destination_limit(previous)
         if answer is not None:
             if answer_raw is not None and answer_raw != answer.answer_raw:
                 raise StaleTurn('Answer text differs from its reference')
@@ -923,6 +933,15 @@ class LangGraphOrchestrator:
             if len(matches) == 1:
                 option_id = matches[0].option_id
         validate_trip_request(request.model_dump(mode='json'))
+        if previous and answer_raw is None and previous.state.status in {
+                'completed', 'clarifying', 'awaiting_relaxation'}:
+            # No nodes will run. Only a changed live limit needs a checkpoint.
+            if limit_changed and self.persistence:
+                self.persistence.finish_graph(previous)
+            retained = previous.model_copy(deep=True)
+            return TurnResult(retained.outputs.get('request_parser', request), run=retained,
+                              error='INVALID_ANSWER' if retained.state.status == 'clarifying'
+                              and retained.explanation else None)
         if previous and previous.state.status == 'failed':
             if legacy or answer_raw is None:
                 retained = previous.model_copy(deep=True)
@@ -991,13 +1010,14 @@ class LangGraphOrchestrator:
         """Rebind live configuration without resetting history or open questions."""
         maximum = self.clarification_policy.max_destination_rounds
         if run.state.max_destination_rounds == maximum:
-            return
+            return False
         episode = run.state.destination_episode
         if self.persistence:
             episode = self.persistence.configure_destination_limit(run, maximum)
         elif episode:
             episode = episode.model_copy(update={'max_destination_rounds': maximum})
         StateMachine(run).update(max_destination_rounds=maximum, destination_episode=episode)
+        return True
 
     async def _execute(self, request: TripRequest, *, current_date: date, previous: GraphRun | None = None,
                   answer_raw: str | None = None, answer: AnswerHistory | None = None,
@@ -1015,9 +1035,6 @@ class LangGraphOrchestrator:
             if question is None:
                 raise InvalidAnswer('No open question for this answer')
             answer.validate_for(question)
-        if previous and (previous.state.status == "failed" or answer_raw is None
-                         and previous.state.status in {'completed', 'clarifying', 'awaiting_relaxation'}):
-            return previous.model_copy(deep=True)
         r = previous.model_copy(deep=True) if previous else GraphRun(state=WorkflowState(
             request_id=request_id or uuid4(), trip_id=trip_id or uuid4(), status="parsing",
             current_step="request_parser", completed_steps=[], artifacts={}, clarification_round=0,
@@ -1149,8 +1166,7 @@ class LangGraphOrchestrator:
             raise
         result = state["run"]
         if self.persistence:
-            self.persistence.sync(result)
-            self.persistence.save_graph(result)
+            self.persistence.finish_graph(result)
         log_execution(run_id=result.state.request_id, trip_id=result.state.trip_id,
             step='run_turn.completed', event_type='workflow.run', phase='completed', result={
                 'state': result.state, 'visits': result.visits, 'transitions': result.transitions,

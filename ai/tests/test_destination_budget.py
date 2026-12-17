@@ -76,7 +76,7 @@ def test_persistence_rebinds_both_projections_under_workflow_lock(monkeypatch):
     repo = MagicMock()
     repo._episode.return_value = episode
     repo.contract.side_effect = ClarificationRepository.contract
-    monkeypatch.setattr('app.repositories.clarifications.ClarificationRepository', lambda *args: repo)
+    monkeypatch.setattr('app.repositories.clarifications.ClarificationRepository', lambda *args, **kw: repo)
     persistence = WorkflowPersistence(MagicMock(), uuid4())
     persistence.request = MagicMock(return_value=request)
     updated = persistence.configure_destination_limit(run, 10)

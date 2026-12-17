@@ -58,11 +58,10 @@ class StateMachine:
         data = self.run.state.model_dump()
         data.update(changes)
         self.run.state = WorkflowState.model_validate(data)
+        # Publish the complete checkpoint sequence together at graph exit.
         self.run.checkpoints.append(self.run.state.model_copy(deep=True))
         if before is not None:
             log_state_update(self.run, before, source=source)
-        if self.persistence:
-            self.persistence.sync(self.run)
 
     def fail(self, step, code, message, retryable=False):
         self.update(status="failed", errors=[*self.run.errors,

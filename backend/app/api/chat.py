@@ -82,23 +82,27 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     if body.conversation_id is not None:
         update_diagnostic_identity(conversation_id=body.conversation_id)
     conversations = ConversationRepository(session, principal)
-    # Serialize the same idempotency key even when the first request creates a conversation.
+    # A synchronous lock wait would block the event loop that must finish the
+    # other turn. A retry after commit still replays the original receipt.
     postgres = session.bind is not None and session.bind.dialect.name == 'postgresql'
     if postgres:
         from sqlalchemy import text
-        session.execute(text('SELECT pg_advisory_xact_lock(:key)'),
-                        {'key': body.input_id.int % (2**63)})
+        acquired = session.scalar(text('SELECT pg_try_advisory_xact_lock(:key)'),
+                                  {'key': body.input_id.int % (2**63)})
+        if not acquired:
+            raise StaleTurn('This input is still being processed. Retry after the turn finishes')
     receipt = session.get(ConversationTurnRecord, body.input_id)
     payload = body.model_dump(mode='json')
     if receipt is not None:
-        conversations.get(receipt.conversation_id, lock=True)
+        conversations.get(receipt.conversation_id, lock=True, nowait=True)
         if receipt.input_payload != payload:
             raise StaleTurn('Input identity was already used with different content')
         if receipt.response_payload is not None:
             return ChatTurnView.model_validate(receipt.response_payload)
         raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
     is_new_conversation = body.conversation_id is None
-    conversation = conversations.get(body.conversation_id, lock=True) if body.conversation_id else conversations.create()
+    conversation = (conversations.get(body.conversation_id, lock=True, nowait=True)
+                    if body.conversation_id else conversations.create())
     update_diagnostic_identity(conversation_id=conversation.conversation_id,
                                workflow_id=conversation.request_id, trip_id=conversation.trip_id)
     session.info['diagnostic_identity'] = dict(

@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from shared.errors import ApplicationError
 from app.api.auth import ChatPrincipal
 from app.db.models import AnonymousSessionRecord, ConversationRecord
@@ -40,12 +41,18 @@ class ConversationRepository(OwnedRepository):
         guest.last_seen_at = datetime.now(timezone.utc)
         return ConversationRecord.anonymous_session_id == session_id
 
-    def get(self, conversation_id, *, lock=False):
+    def get(self, conversation_id, *, lock=False, nowait=False):
         query = select(ConversationRecord).where(ConversationRecord.conversation_id == conversation_id,
                                                  self._owner_clause())
         if lock:
-            query = query.with_for_update()
-        row = self.session.scalar(query.execution_options(populate_existing=True))
+            query = query.with_for_update(nowait=nowait)
+        try:
+            row = self.session.scalar(query.execution_options(populate_existing=True))
+        except DBAPIError as exc:
+            if nowait and getattr(exc.orig, 'sqlstate', None) == '55P03':
+                from ai.interface import StaleTurn
+                raise StaleTurn('Conversation is busy. Reload after the current turn finishes') from exc
+            raise
         if row is None:
             raise ApplicationError('not_found', 'Conversation not found')
         return row
@@ -119,8 +126,7 @@ class ConversationWorkflowPersistence(WorkflowPersistence):
             raise StaleTurn('Legacy conversation has no resumable graph; history remains available')
         return None
 
-    def save_graph(self, run):
-        super().save_graph(run)
+    def _stage_links(self, run):
         conversation = self.conversation
         conversation.trip_id = run.state.trip_id
         conversation.request_id = run.state.request_id
@@ -129,4 +135,3 @@ class ConversationWorkflowPersistence(WorkflowPersistence):
         if 'request_parser' in run.outputs:
             conversation.trip_request = run.outputs['request_parser'].model_dump(mode='json')
         self.receipt.request_id = run.state.request_id
-        self.session.flush()

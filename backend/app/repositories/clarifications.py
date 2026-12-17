@@ -23,8 +23,16 @@ def conflict(message):
 
 
 class ClarificationRepository(OwnedRepository):
+    def __init__(self, session, user_id, *, defer_snapshot=False):
+        super().__init__(session, user_id)
+        # Only a graph turn with an enclosing rollback boundary can defer this.
+        self.defer_snapshot = defer_snapshot
+
     def episode(self, request_id, episode_id=None):
         return self._episode(self.request(request_id, snapshot=False), episode_id)
+
+    def _lock_request(self, request_id):
+        return self.request(request_id, lock=True, snapshot=not self.defer_snapshot)
 
     def _episode(self, request, episode_id=None):
         """Private reads take a workflow already authorized in the same transaction."""
@@ -69,7 +77,7 @@ class ClarificationRepository(OwnedRepository):
     def start_episode(self, request_id, policy: SelectionPolicy, *, episode_id=None):
         policy = SelectionPolicy.model_validate(policy.model_dump())
         with self.session.begin_nested():
-            request = self.request(request_id, lock=True)
+            request = self._lock_request(request_id)
             if request.status == 'failed':
                 conflict('Failed workflow requires a new workflow identity')
             identifier = episode_id or uuid4()
@@ -123,7 +131,7 @@ class ClarificationRepository(OwnedRepository):
     def issue(self, request_id, question: PendingQuestion):
         question = question.require_actionable()
         with self.session.begin_nested():
-            request = self.request(request_id, lock=True)
+            request = self._lock_request(request_id)
             episode = self._episode(request, question.episode_id)
             return self._issue_locked(request, episode, question)
 
@@ -152,17 +160,26 @@ class ClarificationRepository(OwnedRepository):
             counter_group=question.counter_group, round=question.round, status='open',
             payload=question.model_dump(mode='json')))
         self.session.flush()  # DB trigger consumes the shared budget atomically.
-        self.session.refresh(request)
-        self.session.refresh(episode)
-        request.status = 'clarifying'
-        self.session.flush()
+        if self.defer_snapshot:
+            # Refresh only what issue_canonical_question changed. The final
+            # projection includes status alongside the new snapshot.
+            if question.counter_group == 'destination':
+                self.session.refresh(request, ['destination_round'])
+                self.session.refresh(episode, ['destination_round'])
+            else:
+                self.session.refresh(request, ['clarification_round'])
+        else:
+            self.session.refresh(request)
+            self.session.refresh(episode)
+            request.status = 'clarifying'
+            self.session.flush()
         self._snapshot(request)
         return question
 
     def answer(self, request_id, answer: AnswerHistory):
         answer = AnswerHistory.model_validate(answer.model_dump())
         with self.session.begin_nested():
-            request = self.request(request_id, lock=True)
+            request = self._lock_request(request_id)
             episode = self._episode(request, answer.episode_id)
             self._active(request, episode)
             existing = self.session.scalar(select(ClarificationAnswerRecord).where(
@@ -179,8 +196,12 @@ class ClarificationRepository(OwnedRepository):
                 request_id=request_id, episode_id=answer.episode_id, question_id=answer.question_id,
                 payload=answer.model_dump(mode='json')))
             self.session.flush()
-            self.session.refresh(row)
-            self.session.refresh(request)
+            if self.defer_snapshot:
+                self.session.expire(row)
+                self.session.expire(request, ['status'])
+            else:
+                self.session.refresh(row)
+                self.session.refresh(request)
             self._snapshot(request)
             return answer
 
@@ -188,7 +209,7 @@ class ClarificationRepository(OwnedRepository):
         if status not in {'completed', 'failed'}:
             raise ValueError('Episode closure must be terminal')
         with self.session.begin_nested():
-            request = self.request(request_id, lock=True)
+            request = self._lock_request(request_id)
             episode = self._episode(request, episode_id)
             if episode.status == status:
                 return self.contract(episode)
@@ -215,7 +236,7 @@ class ClarificationRepository(OwnedRepository):
     def update_policy(self, request_id, episode_id, policy: SelectionPolicy):
         policy = SelectionPolicy.model_validate(policy.model_dump())
         with self.session.begin_nested():
-            request = self.request(request_id, lock=True)
+            request = self._lock_request(request_id)
             episode = self._episode(request, episode_id)
             payload = policy.model_dump(mode='json')
             if payload == episode.selection_policy:
@@ -231,7 +252,7 @@ class ClarificationRepository(OwnedRepository):
 
     def supersede_questions(self, request_id):
         with self.session.begin_nested():
-            request = self.request(request_id, lock=True)
+            request = self._lock_request(request_id)
             self._active(request, self._episode(request))
             for row in self.session.scalars(select(ClarificationQuestionRecord).where(
                     ClarificationQuestionRecord.request_id == request_id,
@@ -246,7 +267,7 @@ class ClarificationRepository(OwnedRepository):
         conflict('Automatic destination defaults are no longer authorized')
 
     def _snapshot(self, request):
-        if request.graph_snapshot is None:
+        if self.defer_snapshot or request.graph_snapshot is None:
             return
         snapshot = deepcopy(request.graph_snapshot)
         episode, questions, answers = self._canonical(request)
@@ -267,7 +288,7 @@ class ClarificationRepository(OwnedRepository):
         if destination.selection_intent != 'EXPLICIT' or destination.selection_authority != 'USER' or destination.selection_mode != 'explicit' or not destination.city or not destination.city.strip():
             conflict('A new explicit user destination is required')
         with self.session.begin_nested():
-            old = self.request(request_id, lock=True)
+            old = self.request(request_id, lock=True, snapshot=False)
             if old.status != 'failed':
                 conflict('Lifecycle B factory requires a failed workflow')
             artifacts = ArtifactRepository(self.session, self.user_id)

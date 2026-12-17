@@ -56,7 +56,7 @@ class RequestRepository(OwnedRepository):
     def get(self, request_id: UUID) -> WorkflowRequestRecord:
         return self.request(request_id)
 
-    def update_projection(self, state, *, terminal_snapshot=None) -> WorkflowRequestRecord:
+    def update_projection(self, state, *, graph_snapshot=None) -> WorkflowRequestRecord:
         row = self.request(state.request_id, lock=True, snapshot=False)
         if row.trip_id != state.trip_id:
             raise ApplicationError("planning_input_inconsistent", "Trip and request differ")
@@ -71,7 +71,7 @@ class RequestRepository(OwnedRepository):
         for field in ("status", "current_step", "clarification_round", "max_clarification_rounds",
                        "destination_round", "max_destination_rounds", "retry_count"):
             setattr(row, field, getattr(state, field))
-        if terminal_snapshot is not None:
-            row.graph_snapshot = terminal_snapshot
+        if graph_snapshot is not None:
+            row.graph_snapshot = graph_snapshot
         self.session.flush()
         return row

@@ -138,7 +138,7 @@ automatic provider retry/reconciliation và không bảo đảm external exactly
 | Python nội bộ | `ai/interface.py:build_orchestrator`, `ai/orchestration/graph_workflow.py:LangGraphOrchestrator.run_turn` | Lắp component theo cấu hình và chạy một lượt. `run` là adapter tương thích. |
 | Kiểm thử Planning độc lập | `scripts/test_planning_engine.py`, `ai/planning/standalone.py:execute_run` | Đọc mock Markdown, lọc ID trước khi dựng PlanningInput, chạy CP-SAT hai phase và validator độc lập; không cần graph, backend hoặc DB. |
 
-Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi `LangGraphOrchestrator.run_turn`. Các node LangGraph trong `graph_workflow.py` kiểm tra output theo contract, lưu artifact và trạng thái mới qua `WorkflowPersistence.sync/save_graph` nếu có DB. Thứ tự thông thường là kiểm tra TripRequest → Destination → Constraint Planner → Places → Budget → Planning Input Builder → Engine → Validator → Explainer. `_route` có thể quay về bước trước hoặc dừng chờ dữ liệu. HTTP dừng ở PlanningHandoff để nhận ma trận di chuyển qua API solve.
+Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi `LangGraphOrchestrator.run_turn`. Các node LangGraph trong `graph_workflow.py` kiểm tra output theo contract và lưu artifact qua `WorkflowPersistence.save` nếu có DB. Graph gọi `WorkflowPersistence.finish_graph` khi dừng để ghi trạng thái và snapshot cùng nhau. Thứ tự thông thường là kiểm tra TripRequest → Destination → Constraint Planner → Places → Budget → Planning Input Builder → Engine → Validator → Explainer. `_route` có thể quay về bước trước hoặc dừng chờ dữ liệu. HTTP dừng ở PlanningHandoff để nhận ma trận di chuyển qua API solve.
 
 ## Trách nhiệm và quyền cập nhật
 
@@ -157,7 +157,13 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 
 `TripRequest` không có một nơi ghi duy nhất: `request_updates.apply_changes` gộp các thay đổi từ tool, `clarification_answers.accept_answer`, `trip_request_defaults.apply_trip_defaults`, `destination_resolution.apply_resolved_destination` và `turns.seed_after_failed` tạo bản cập nhật theo từng tình huống; graph quyết định khi nào áp dụng và lưu artifact; validators trong contract chuẩn hóa/kiểm tra khi `model_validate`. Khi điều tra giá trị bị đổi, bắt đầu từ nguồn cập nhật phù hợp rồi theo `meta.field_sources`, `field_decisions`, selection provenance và artifact ID. Không suy nguồn từ giá trị đơn lẻ.
 
-Trạng thái cũng có ba ranh giới cần đọc cùng nhau: graph quyết định route, invalidation và bộ đếm thực thi; `StateMachine` kiểm tra và ghi transition/checkpoint; Persistence đối chiếu và ghi canonical episode/câu hỏi/câu trả lời, projection, artifact và snapshot. `save_graph/load_graph` dùng JSON application snapshot, không phải LangGraph checkpointer. Resume phải giữ identity của câu hỏi/episode, lịch sử, giới hạn lượt, tham chiếu artifact và tương thích snapshot cũ. Không di chuyển các trách nhiệm này chỉ để gom file.
+### Giao dịch và checkpoint
+
+- Graph quyết định route, invalidation và bộ đếm thực thi. `StateMachine.update` kiểm tra từng chuyển trạng thái, giữ checkpoint trong bộ nhớ và ghi log khi bật trace.
+- `WorkflowPersistence.graph_transaction` dùng lại savepoint của `PlanTripTool.execute` hoặc `PlanTripService.solve`, hoặc mở savepoint cho lời gọi graph trực tiếp. Khi solve, việc lưu `PlanningInput` và chạy tiếp graph nằm trong cùng savepoint để có thể dùng lại handoff nếu bị hủy.
+- Trong lượt graph, `ClarificationRepository` vẫn khóa và ghi episode, câu hỏi, câu trả lời và bộ đếm ngay khi phát sinh. Các thao tác repository độc lập vẫn đồng bộ snapshot ngay.
+- `finish_graph` ghi projection và snapshot chứa toàn bộ checkpoint trong cùng một UPDATE, đối chiếu với dữ liệu chính thức trong DB và gắn liên kết hội thoại. Nếu tool từ chối câu trả lời sau khi ghi, savepoint hoàn tác cả lượt xử lý của tool. `Database.session` quản lý commit cuối của HTTP. `load_graph` kiểm tra lại identity, lịch sử và bộ đếm khi resume.
+- `backend/app/api/chat.py:send_message` thử lấy khóa theo `input_id` và khóa dòng hội thoại bằng `ConversationRepository.get` với `NOWAIT`. Khi đang có lượt xử lý giữ khóa, API trả HTTP 409. Sau commit, gửi lại đúng nội dung với cùng `input_id` sẽ nhận lại kết quả đã lưu.
 
 ## Bắt đầu điều tra theo triệu chứng
 
@@ -169,7 +175,7 @@ Trạng thái cũng có ba ranh giới cần đọc cùng nhau: graph quyết đ
 | Giá trị `TripRequest`, `missing_fields` hoặc nguồn dữ liệu sai | `shared/contracts.py:TripRequest.clear_declined_values/daily_days/should_ask`, `RequestMeta.normalize_decisions`; sau đó hàm tạo cập nhật tương ứng ở bảng trên. |
 | Câu hỏi lặp, answer sai hoặc hết lượt hỏi | `ai/orchestration/workflow_state.py:StateMachine.issue_question/clarify`, `ai/orchestration/clarification_answers.py:accept_answer`; nếu có DB, `WorkflowPersistence.issue_question` và `ClarificationRepository.issue/answer`. |
 | Route, replan, invalidation hoặc retry sai | `ai/orchestration/graph_workflow.py:LangGraphOrchestrator._route/_node/_invalidate/_outcome`. |
-| Resume, snapshot hoặc artifact lệch DB | `backend/app/services/persistence.py:WorkflowPersistence.load_graph/save_graph/_validate_canonical/sync`; sau đó `graph_workflow.py:LangGraphOrchestrator.run_turn/_execute` và repository liên quan. |
+| Resume, snapshot hoặc artifact lệch DB | `backend/app/services/persistence.py:WorkflowPersistence.load_graph/finish_graph/_validate_canonical/graph_transaction`, `graph_workflow.py:LangGraphOrchestrator.run_turn/_execute` và `backend/tests/test_checkpoint_batch.py`. |
 | Chat và đầu vào có cấu trúc khác nhau | `backend/app/api/chat.py:send_message`, `backend/app/api/workflows.py:persist_run`, `backend/app/services/workflow_factory.py`, `ai/interface.py:run_turn`. |
 | UI, route hoặc dữ liệu frontend | `frontend/src/app/routes.tsx`, trang tại `frontend/src/pages/`, feature tại `frontend/src/features/`, `frontend/src/services/api/client.ts`. |
 | Calendar và Itinerary | `frontend/src/features/itinerary/components/TripSchedule.tsx` → `services/workspaceService.ts`. Cả hai dùng query workspace theo chuyến và tài khoản; Calendar giữ bản nháp đến Save, Itinerary đọc dữ liệu đã lưu. `CalendarBoard.tsx` chỉ hiển thị và xử lý kéo thả. |
