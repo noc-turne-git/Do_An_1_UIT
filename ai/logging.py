@@ -1,7 +1,7 @@
 """Failure-isolated diagnostic traces for planning executions.
 
 Each turn has one append-only JSONL record in
-``conversations/<conversation_id>/runs/<run_id>/events.jsonl``. ContextVars
+``conversations/conversation001/runs/run001/events.jsonl``. ContextVars
 keep correlations correct for concurrent asyncio tasks without changing every
 component signature.
 """
@@ -26,7 +26,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel
 
 DEFAULT_TRACE_ROOT = Path(__file__).resolve().parent / 'logs' / 'conversations'
-TRACE_SCHEMA_VERSION = 3
+TRACE_SCHEMA_VERSION = 4
 # Retained as a compatibility knob for integrations that import it. Diagnostic
 # records are intentionally never compacted by size.
 MAX_EVENT_BYTES = None
@@ -404,13 +404,61 @@ def log_execution(*, run_id=None, trip_id=None, step=None, input=None, result=No
         return
 
 
+def _folder_number(folder: Path, prefix: str):
+    match = re.fullmatch(prefix + r'([0-9]{3,})', folder.name)
+    return int(match[1]) if match else 0
+
+
+def _first_event(path: Path):
+    """Read the original IDs without loading the turn or resolving payloads."""
+    try:
+        with path.open('rb') as events:
+            first = json.loads(events.readline())
+        return first if isinstance(first, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _trace_folder(parent: Path, prefix: str, identifier: str):
+    """Reuse a numbered folder by its original ID, even after a restart."""
+    parent.mkdir(parents=True, exist_ok=True)
+    number = 0
+    for folder in parent.glob(prefix + '*'):
+        index = _folder_number(folder, prefix)
+        if not index:
+            continue
+        number = max(number, index)
+        paths = (folder.glob('runs/*/events.jsonl') if prefix == 'conversation'
+                 else [folder / 'events.jsonl'])
+        for path in paths:
+            stored = _first_event(path).get(prefix + '_id')
+            if stored == identifier:
+                return folder
+            if stored is not None:
+                break
+
+    while True:
+        number += 1
+        folder = parent / f'{prefix}{number:03d}'
+        try:
+            folder.mkdir()
+        except FileExistsError:
+            continue  # Another worker reserved this number first.
+        return folder
+
+
 def _write_trace(payload):
     if not trace_enabled():
         return
-    path = (_settings['trace_root'] / _path_part(payload['conversation_id']) / 'runs' /
-            _path_part(payload['run_id']) / 'events.jsonl')
     with _lock:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        root = _settings['trace_root']
+        key = (root, payload['conversation_id'], payload['run_id'])
+        paths = _runtime.get().setdefault('trace_paths', {})
+        if key not in paths:
+            conversation = _trace_folder(root, 'conversation', payload['conversation_id'])
+            run = _trace_folder(conversation / 'runs', 'run', payload['run_id'])
+            paths[key] = run / 'events.jsonl'
+        path = paths[key]
         summary_payload = dict(payload)
         # Content addressing deduplicates nested schemas, prompts, requests and states.
         def reference(value):
@@ -439,8 +487,23 @@ def _write_trace(payload):
             os.write(descriptor, text)
         finally:
             os.close(descriptor)
+        # Derive metrics only after the authoritative event has been appended.
+        from ai.trace_metrics import TurnMetrics, metrics_markdown
+        metrics = _runtime.get().setdefault('metrics', {}).setdefault(path, TurnMetrics())
+        metrics.observe(summary_payload)
+        terminal = (summary_payload['event_type'] in {'http.turn', 'run_turn'}
+                    and summary_payload['phase'] in {'completed', 'failed', 'cancelled'})
+        if terminal:
+            snapshot = metrics.snapshot(summary_payload)
+            temporary = path.parent / ('metrics-' + payload['event_id'] + '.tmp')
+            temporary.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding='utf-8')
+            os.replace(temporary, path.parent / 'metrics.json')
         with (path.parent / 'summary.md').open('a', encoding='utf-8') as summary:
             from ai.trace_view import summary_line
+            if payload['sequence'] == 1:
+                summary.write(f"# Chat turn\n\nConversation `{payload['conversation_id']}`  \n"
+                              f"Run `{payload['run_id']}`  \nStarted {payload['timestamp']}\n\n"
+                              '[Events](events.jsonl) · [Metrics](metrics.json)\n\n')
             line = summary_line(summary_payload)
             if line:
                 links = [f"[{key}](payloads/{value['$payload']}.json)" for key, value in payload.items()
@@ -448,6 +511,8 @@ def _write_trace(payload):
                 if links:
                     line += ' · ' + ' '.join(links)
                 summary.write(line + '\n')
+            if terminal and summary_payload['event_type'] == 'http.turn':
+                summary.write('\n' + metrics_markdown(snapshot))
 
 
 def _next_sequence(path: Path):
@@ -474,18 +539,26 @@ def _path_part(value):
 
 
 def trace_paths(*, conversation_id=None, run_id=None, root=None):
-    """Locate trace files by either durable correlation ID without a DB query."""
+    """Find turns by conversation, original run ID or local folder name."""
     directory = Path(root) if root else _settings['trace_root']
-    if conversation_id is not None and run_id is not None:
-        paths = [directory / _path_part(conversation_id) / 'runs' /
-                 _path_part(run_id) / 'events.jsonl']
-    elif conversation_id is not None:
-        paths = directory.glob(f'{_path_part(conversation_id)}/runs/*/events.jsonl')
-    elif run_id is not None:
-        paths = directory.glob(f'*/runs/{_path_part(run_id)}/events.jsonl')
-    else:
+    if conversation_id is None and run_id is None:
         raise ValueError('Provide a conversation_id or run_id')
-    return sorted(path for path in paths if path.is_file())
+    paths = []
+    for path in directory.glob('*/runs/*/events.jsonl'):
+        if not path.is_file():
+            continue
+        conversation, run = path.parents[2], path.parent
+        first = _first_event(path)
+        if (conversation_id is not None and conversation.name != _path_part(conversation_id)
+                and first.get('conversation_id') != str(conversation_id)):
+            continue
+        if (run_id is not None and run.name != _path_part(run_id)
+                and first.get('run_id') != str(run_id)):
+            continue
+        paths.append(path)
+    return sorted(paths, key=lambda path: (
+        _folder_number(path.parents[2], 'conversation'), path.parents[2].name,
+        _folder_number(path.parent, 'run'), path.parent.name))
 
 
 if __name__ == '__main__':

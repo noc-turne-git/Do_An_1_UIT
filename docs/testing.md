@@ -6,10 +6,13 @@ Run Python commands from the repository root after installing dependencies as de
 | Group | Command | Purpose |
 | --- | --- | --- |
 | Smoke | `python -m pytest -q -m smoke` | Fast API, access control, and contract checks. |
-| Focused | `python -m pytest -q -m "not postgres"` | Offline Backend and AI behavior; used in CI. |
+| Focused | `python -m pytest -q -m "not live and not postgres"` | Offline Backend and AI behavior. |
 | Full regression | `python -m pytest -q` | All Python tests, including local PostgreSQL tests when `TEST_DATABASE_URL` is set. |
 
-The PostgreSQL suite only accepts a dedicated, empty, local test database.
+The PostgreSQL suite requires a dedicated, empty local test database with
+pgvector available to the migration. Use `python -m pytest -q -m "postgres and not live"`
+to run it separately. The schema persists after the tests, so use a fresh database
+for each run.
 Without `TEST_DATABASE_URL`, those tests skip.
 
 Run frontend checks from the repository root:
@@ -46,7 +49,7 @@ Không dùng kết quả mock làm bằng chứng provider thật hoặc CP-SAT 
 
 Không mặc định mọi tin nhắn đều không tạo trip: planning turn có thể tạo trip/workflow,
 còn hội thoại thông thường giữ trạng thái. Xem [CHAT.md](api/CHAT.md).
-Live parser smoke cần provider thật; test scripted không xác nhận chất lượng hiểu tiếng Việt.
+Live orchestrator smoke cần provider thật; test scripted không xác nhận chất lượng hiểu tiếng Việt.
 
 ## Đối chiếu tài khoản demo trên Supabase dev
 

@@ -1,16 +1,14 @@
-"""Date arithmetic and parser integration; no workflow question issuance."""
-from copy import deepcopy
+"""Date arithmetic and structured request updates."""
 from datetime import date
 import json
-from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
 
 from ai.orchestration.date_normalization import normalize_trip_dates
 from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.request_parser import Change, ParserOutput, apply_changes, empty_request
-from shared.contracts import TripRequest, WorkflowState
+from ai.orchestration.request_updates import Change, RequestPatch, apply_changes, empty_request
+from shared.contracts import TripRequest
 
 
 TODAY = date(2026, 11, 8)
@@ -21,7 +19,7 @@ def previous():
 
 
 def edit(source, **values):
-    return apply_changes(source, ParserOutput(summary='Updated', changes=[
+    return apply_changes(source, RequestPatch(changes=[
         Change(path=f'trip.{name}', value_json=json.dumps(value),
                decision='UNKNOWN' if value is None else 'SPECIFIED')
         for name, value in values.items()]), current_date=TODAY)

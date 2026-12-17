@@ -1,0 +1,113 @@
+"""Question groups have a single immutable identity, even across restarts."""
+from itertools import permutations
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+
+from ai.orchestration.clarification_questions import QuestionSpec, prepare_question, attach_identity
+from ai.orchestration.graph_workflow import GraphRun
+from orchestrator_support import chat, change, planning_call, MockLLMAdapter
+from shared.contracts import PendingQuestion, TripRequest
+from test_graph_workflow import execute, workflow
+from support import confirmed_trip_request
+
+
+FIELDS = ('trip.start_date', 'travelers.adults', 'travelers.children')
+
+
+def test_group_is_numbered_bounded_and_has_legacy_wire_compatibility():
+    draft = prepare_question(QuestionSpec('trip_request', (*FIELDS, 'budget.amount')))
+    assert [i.no for i in draft.items] == [1, 2, 3]
+    assert draft.fields == list(FIELDS)
+    assert draft.question.splitlines() == [f'{i.no}. {i.text}' for i in draft.items]
+    issued = attach_identity(draft, question_id=uuid4(), episode_id=uuid4(),
+                             intent_snapshot='EXPLICIT', round=1)
+    snapshot = issued.model_dump(mode='json')
+    for change in [dict(fields=['trip.start_date']), dict(items=list(reversed(snapshot['items']))),
+                   dict(question='changed')]:
+        with pytest.raises(ValidationError):
+            PendingQuestion.model_validate(snapshot | change)
+    legacy = {k: v for k, v in snapshot.items() if k != 'items'}
+    assert PendingQuestion.model_validate(legacy).model_dump(mode='json') == legacy
+
+
+def test_resume_one_group_consumes_one_slot_and_only_reasks_unanswered_fields():
+    data = confirmed_trip_request()
+    data['trip'].update(start_date=None, duration_days=None)
+    data['travelers'].update(adults=None, children=None)
+    graph = workflow()
+    run = execute(graph, data)
+    assert run.state.clarification_round == len(run.pending_questions) == 1
+    question = run.pending_questions[0]
+    assert question.fields == list(FIELDS)
+    restored = GraphRun.model_validate_json(run.model_dump_json())
+    edited = confirmed_trip_request()
+    edited['travelers'].update(adults=None, children=0)
+    updated = execute(graph, edited, previous=restored, answer_raw='3. 0 trẻ em, 1. 14/11/2026')
+    assert updated.answers_history[-1].question_id == question.question_id
+    assert updated.answers_history[-1].resolved_fields == ['trip.start_date', 'travelers.children']
+    assert updated.answers_history[-1].declared_unknown_fields == []
+    assert updated.state.pending_fields == ['travelers.adults']
+    assert updated.state.clarification_round == 2
+    assert updated.pending_questions[0].question_id != question.question_id
+    assert updated.pending_questions[0].question.startswith('1. ')
+
+
+def start_batch(graph):
+    data = confirmed_trip_request()
+    data['trip'].update(start_date=None, duration_days=None)
+    data['travelers'].update(adults=None, children=None)
+    llm = MockLLMAdapter([planning_call()])
+    composer = MockLLMAdapter([])
+    first = chat(graph, 'Lập lịch', seed=TripRequest.model_validate(data), llm=llm, composer=composer)
+    assert first.tool_status == 'NEEDS_INPUT' and first.run.pending_questions[0].fields == list(FIELDS)
+    assert first.reply.endswith(first.run.pending_questions[0].question)
+    assert len(llm.requests) == 1 and not composer.requests
+    return GraphRun.model_validate_json(first.run.model_dump_json())
+
+
+@pytest.mark.parametrize('order', list(permutations([1, 2, 3])) + [(3, 1), (2,), (3,)])
+def test_chat_answers_bind_to_items_independently_of_order(order):
+    graph = workflow()
+    previous = start_batch(graph)
+    q = previous.pending_questions[0]
+    raw = ['14/11/2026', '2 người lớn', '0']
+    values = ['2026-11-14', 2, 0]
+    changes = [change(FIELDS[n-1], values[n-1]) for n in order]
+    bindings = [dict(item_no=n, paths=[FIELDS[n-1]], evidence=raw[n-1]) for n in order]
+    text = ', '.join(f'{n}. {raw[n-1]}' for n in order)
+    result = chat(graph, text, planning_call(*changes, bindings=bindings), previous=previous,
+                  episode_id=q.episode_id, question_id=q.question_id)
+    assert not result.error
+    answer = result.run.answers_history[-1]
+    assert answer.question_id == q.question_id
+    assert answer.resolved_fields == [path for n, path in enumerate(FIELDS, 1) if n in order]
+    assert answer.declared_unknown_fields == []
+    assert result.run.state.pending_fields == [path for n, path in enumerate(FIELDS, 1) if n not in order]
+
+
+@pytest.mark.parametrize('text,item,evidence', [('0', 3, '0'), ('2. 0', 3, '0'), ('3. 0', 3, '3'),
+                                              ('4. 0', 3, '0'), ('3. 1', 3, '0'), ('3. 1', 3, '1')])
+def test_ambiguous_or_mismatched_input_preserves_the_open_snapshot(text, item, evidence):
+    graph = workflow()
+    previous = start_batch(graph)
+    original = previous.model_dump(mode='json')
+    bindings = [dict(item_no=item, paths=['travelers.children'], evidence=evidence)]
+    result = chat(graph, text, planning_call(change('travelers.children', 0), bindings=bindings),
+                  previous=previous)
+    assert result.error == 'INVALID_ANSWER'
+    assert result.run.model_dump(mode='json') == original
+    assert result.reply == previous.pending_questions[0].question
+
+
+def test_semantic_answers_without_numbers_use_verbatim_evidence():
+    graph = workflow()
+    previous = start_batch(graph)
+    bindings = [dict(item_no=3, paths=['travelers.children'], evidence='không có trẻ em'),
+                dict(item_no=2, paths=['travelers.adults'], evidence='2 người lớn')]
+    result = chat(graph, 'không có trẻ em, đi 2 người lớn', planning_call(
+        change('travelers.children', 0), change('travelers.adults', 2), bindings=bindings),
+        previous=previous)
+    assert result.run.state.pending_fields == ['trip.start_date']
+    assert result.run.answers_history[-1].resolved_fields == ['travelers.adults', 'travelers.children']

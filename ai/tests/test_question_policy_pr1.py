@@ -1,8 +1,6 @@
 """Question policy regressions for consultation and traveler evidence."""
-import pytest
-
-from ai.orchestration.request_parser import (empty_request, apply_changes,
-                                             apply_traveler_evidence, ParserOutput, Change)
+from ai.orchestration.request_updates import (empty_request, apply_changes,
+                                             apply_traveler_evidence, RequestPatch, Change)
 from test_graph_workflow import execute, workflow
 
 
@@ -14,8 +12,10 @@ def test_unresolved_destination_is_the_first_blocker_not_trip_dates():
 
 
 def test_family_does_not_supply_a_traveler_count():
-    request = apply_changes(empty_request(), ParserOutput(
-        summary='Cả nhà muốn đi chơi', changes=[]))
+    guessed = apply_changes(empty_request(), RequestPatch(changes=[
+        Change(path='travelers.adults', value_json='2', decision='SPECIFIED'),
+        Change(path='travelers.children', value_json='0', decision='SPECIFIED')]))
+    request = apply_traveler_evidence(guessed, 'Đi cả nhà')
     assert request.travelers.adults is None
     assert request.travelers.children is None
     assert 'travelers.adults' not in request.meta.field_sources
@@ -32,9 +32,9 @@ def test_declined_required_traveler_count_is_not_asked_again():
 
 
 def test_direct_adult_count_corrects_previous_turn():
-    previous = apply_changes(empty_request(), ParserOutput(summary='3 adults', changes=[
+    previous = apply_changes(empty_request(), RequestPatch(changes=[
         Change(path='travelers.adults', value_json='3', decision='SPECIFIED')]))
-    parsed = apply_changes(previous, ParserOutput(summary='2 adults', changes=[
+    parsed = apply_changes(previous, RequestPatch(changes=[
         Change(path='travelers.adults', value_json='2', decision='SPECIFIED')]))
     corrected = apply_traveler_evidence(parsed, '2 người lớn', previous)
     assert corrected.travelers.adults == 2

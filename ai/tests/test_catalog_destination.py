@@ -6,16 +6,17 @@ import pytest
 
 from ai.agents.destination.agent import AreaRanking, CatalogDestinationAgent
 from ai.config import AISettings
-from ai.orchestration.request_parser import Change, ParserOutput, apply_changes
+from ai.orchestration.request_updates import Change, RequestPatch, apply_changes
 from ai.schemas.runtime import AgentResult, AgentStatus
 from shared.contracts import TripRequest
 from shared.errors import ApplicationError
 from test_destination_resolution import request
 from test_turn_processing import TurnStore, turn
+from orchestrator_support import chat, change, planning_call, finish
+from ai.orchestration.clarification_questions import render_question
 from test_graph_workflow import workflow
 from ai.orchestration.graph_workflow import LangGraphOrchestrator
 from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.destination_response import DestinationWording
 
 
 class Catalog:
@@ -31,8 +32,6 @@ def resolver(monkeypatch, ranked):
         output=AreaRanking(ranked_areas=[{"area_id": key, "reason": "Hợp sở thích"} for key in ranked]))
     monkeypatch.setattr(module, "create_agent_harness", lambda *args: harness)
     agent = CatalogDestinationAgent(AISettings(), Catalog())
-    agent.confirmation = AsyncMock(return_value=DestinationWording(
-        opening="Đã chọn điểm đến.", summary_intro="Thông tin chuyến đi:"))
     return agent, harness
 
 
@@ -88,16 +87,16 @@ def test_unknown_destination_can_offer_catalog_choices_without_a_shortlist(monke
     assert result.outputs["destination_agent"].selection_status == "needs_user_choice"
     assert result.pending_questions[0].kind == "destination_choice"
     assert [option.city for option in result.pending_questions[0].options] == ["Hội An", "Nha Trang"]
-    assert "1. **Hội An**" in first.reply and "2. **Nha Trang**" in first.reply
+    reply = render_question(result.pending_questions[0])
+    assert "A. **Hội An**" in reply and "B. **Nha Trang**" in reply
 
 
 def city_edit(value, city):
-    return apply_changes(value, ParserOutput(summary="Đổi điểm đến", changes=[
+    return apply_changes(value, RequestPatch(changes=[
         Change(path="destination.city", value_json=json.dumps(city), decision="SPECIFIED")]))
 
 
 def test_catalog_delegation_preserves_the_issued_candidate_identity(monkeypatch):
-    from ai.orchestration.turns import ParsedTurn
 
     agent, harness = resolver(monkeypatch, ["hoi_an", "nha_trang"])
     components = mock_components()
@@ -108,9 +107,8 @@ def test_catalog_delegation_preserves_the_issued_candidate_identity(monkeypatch)
     option = first.pending_questions[0].options[0]
     harness.run.return_value.output = AreaRanking(ranked_areas=[
         {"area_id": "hoi_an", "reason": "Hợp sở thích"}])
-    parser = AsyncMock(side_effect=lambda previous, *args: ParsedTurn(previous))
-
-    result = turn(graph, previous=first, content="Bạn chọn giúp mình", parser=parser).run
+    result = chat(graph, "Bạn chọn giúp mình", planning_call(
+        action='selection_delegation', destination_action='delegate'), finish(), previous=first).run
 
     assert not result.errors
     assert not result.pending_questions
@@ -133,15 +131,15 @@ def test_city_edit_discards_stale_geography():
     assert "destination.province" not in updated.meta.field_sources
 
 
-def test_parser_records_hard_daily_window_for_time_planner():
+def test_patch_records_hard_daily_window_for_time_planner():
     from ai.planning.constraint_planner import DeterministicConstraintPlanner, PlannerDefaults
 
     data = request("EXPLICIT")
     day = data["daily_preferences"][0] | {
         "day": 1, "activity_start": "09:00", "activity_end": "16:00", "return_by": None}
-    parsed = apply_changes(TripRequest.model_validate(data), ParserOutput(summary="Khung giờ", changes=[
+    parsed = apply_changes(TripRequest.model_validate(data), RequestPatch(changes=[
         Change(path="daily_preferences", value_json=json.dumps([day]), decision="SPECIFIED")]))
-    edited = apply_changes(parsed, ParserOutput(summary="Đổi giờ", changes=[
+    edited = apply_changes(parsed, RequestPatch(changes=[
         Change(path="daily_preferences.0.activity_start", value_json='"09:30"', decision="SPECIFIED")]))
     result = DeterministicConstraintPlanner().plan(edited, PlannerDefaults.model_validate(fixture("planner_defaults")))
     window = result.days[0].activity_window
@@ -150,7 +148,6 @@ def test_parser_records_hard_daily_window_for_time_planner():
 
 
 def test_text_confirmation_checks_snapshot_and_does_not_rank_again(monkeypatch):
-    from ai.orchestration.turns import ParsedTurn
 
     agent, harness = resolver(monkeypatch, ["nha_trang", "da_lat"])
     data = request("USER_UNKNOWN")
@@ -161,11 +158,8 @@ def test_text_confirmation_checks_snapshot_and_does_not_rank_again(monkeypatch):
     first = turn(graph, TripRequest.model_validate(data)).run
     assert first.pending_questions[0].kind == "destination_choice"
 
-    async def parser(previous, content, question, run):
-        assert question.question_id == first.pending_questions[0].question_id
-        return ParsedTurn(city_edit(previous, "Nha Trang"))
-
-    result = turn(graph, previous=first, content="Mình chốt Nha Trang", parser=parser).run
+    result = chat(graph, "Mình chốt Nha Trang", planning_call(
+        change('destination.city', 'Nha Trang'), action='destination_selection'), finish(), previous=first).run
     selected = result.outputs["destination_agent"]
     assert selected.selected_region.city == "Nha Trang"
     assert selected.selection_method == "USER_CHOICE"
@@ -178,7 +172,6 @@ def test_text_confirmation_checks_snapshot_and_does_not_rank_again(monkeypatch):
 
 def test_place_checkpoint_rebuilds_handoff_and_never_runs_budget_on_edit(monkeypatch):
     from ai.agents.recommendation.agent import RecommendationResult
-    from ai.orchestration.turns import ParsedTurn
     from shared.contracts import RecommendationReport
 
     agent, _ = resolver(monkeypatch, [])
@@ -194,10 +187,8 @@ def test_place_checkpoint_rebuilds_handoff_and_never_runs_budget_on_edit(monkeyp
                                   require_destination_timezone=True, stop_after="place_agent")
     first = turn(graph, TripRequest.model_validate(data)).run
 
-    async def parser(previous, content, question, run):
-        return ParsedTurn(city_edit(previous, "Hội An"))
-
-    second = turn(graph, previous=first, content="Đổi sang Hội An", parser=parser).run
+    second = chat(graph, "Đổi sang Hội An", planning_call(change('destination.city', 'Hội An')),
+                  previous=first).run
     assert second.outputs["destination_agent"].selected_region.city == "Hội An"
     assert second.outputs["request_parser"].trip.timezone == "Asia/Ho_Chi_Minh"
     assert "place_agent" in second.outputs and "budget_module" not in second.visits
@@ -209,7 +200,6 @@ def test_place_checkpoint_rebuilds_handoff_and_never_runs_budget_on_edit(monkeyp
 
 
 def test_edit_after_unavailable_destination_keeps_workflow_and_new_turn_edits(monkeypatch):
-    from ai.orchestration.turns import ParsedTurn
 
     agent, _ = resolver(monkeypatch, [])
     data = request("EXPLICIT")
@@ -221,15 +211,9 @@ def test_edit_after_unavailable_destination_keeps_workflow_and_new_turn_edits(mo
     failed = turn(graph, TripRequest.model_validate(data)).run
     assert failed.state.status == "awaiting_relaxation"
 
-    async def parser(previous, content, question, run):
-        assert previous.destination.city == "Atlantis"
-        updated = apply_changes(previous, ParserOutput(summary="Đổi yêu cầu", changes=[
-            Change(path="destination.city", value_json='"Hội An"', decision="SPECIFIED"),
-            Change(path="preferences.interests", value_json='["photography"]', decision="SPECIFIED"),
-        ]))
-        return ParsedTurn(updated)
-
-    resumed = turn(graph, previous=failed, content="Đổi sang Hội An để chụp ảnh", parser=parser).run
+    resumed = chat(graph, "Đổi sang Hội An để chụp ảnh", planning_call(
+        change('destination.city', 'Hội An'), change('preferences.interests', ['photography'])),
+        previous=failed).run
     assert resumed.state.request_id == failed.state.request_id
     assert resumed.outputs["destination_agent"].selected_region.city == "Hội An"
     assert resumed.outputs["request_parser"].preferences.interests == ["photography"]

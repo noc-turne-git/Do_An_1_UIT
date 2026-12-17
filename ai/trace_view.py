@@ -77,6 +77,17 @@ def summary_line(event):
                 + ' · '.join(messages))
     elif kind == 'llm.provider_response':
         detail = data
+    elif kind == 'chat.context':
+        context = data.get('context') or {}
+        question = context.get('active_question') or {}
+        detail = {'reason': data.get('reason_code'), 'workflow_status': context.get('workflow_status'),
+                  'question_fields': question.get('fields'), 'history_messages': len(context.get('history', []))}
+    elif kind in {'response.route', 'question.fields', 'answer.accepted', 'answer.binding', 'answer.update'}:
+        detail = data
+    elif kind in {'question.issued', 'question.rendered'}:
+        question = data.get('question') or data
+        detail = {'question_id': question.get('question_id'), 'items': question.get('items'),
+                  'text': question.get('question') or question.get('text')}
     elif kind == 'workflow.stage_input':
         detail = {'component': incoming.get('component'), 'arguments': incoming.get('arguments')}
     elif kind == 'database.read':
@@ -102,7 +113,7 @@ def main():
     parser.add_argument('--conversation-id')
     parser.add_argument('--run-id')
     parser.add_argument('--root', type=Path, default=DEFAULT_TRACE_ROOT)
-    parser.add_argument('--mode', choices=('summary', 'detailed', 'verbose'), default='summary')
+    parser.add_argument('--mode', choices=('summary', 'detailed', 'verbose', 'metrics'), default='summary')
     parser.add_argument('--step')
     parser.add_argument('--agent')
     args = parser.parse_args()
@@ -110,6 +121,11 @@ def main():
         parser.error('Provide --conversation-id or --run-id')
     for path in trace_paths(conversation_id=args.conversation_id, run_id=args.run_id, root=args.root):
         print(f'\n# {path.parent}\n')
+        metrics_path = path.parent / 'metrics.json'
+        if args.mode == 'metrics':
+            print(metrics_path.read_text(encoding='utf-8') if metrics_path.exists()
+                  else 'No metrics file for this turn.')
+            continue
         for line in path.read_text(encoding='utf-8').splitlines():
             try:
                 event = resolve(json.loads(line), path.parent)

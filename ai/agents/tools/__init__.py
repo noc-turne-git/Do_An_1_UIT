@@ -4,18 +4,28 @@ import inspect
 from time import monotonic
 from typing import Any, Callable
 from pydantic import Field, TypeAdapter, ValidationError, field_validator
-from ai.agents.contracts import Contract, AgentError
+from ai.agents.contracts import Contract, AgentError, ToolResult
 
-class ToolDefinition(Contract):
+class ToolSpec(Contract):
+    """A visible tool declaration without an executable implementation."""
     name: str = Field(min_length=1)
     description: str = Field(min_length=1)
     input_schema: Any
+
+    @field_validator('input_schema')
+    @classmethod
+    def validate_input_schema(cls, value):
+        TypeAdapter(value).json_schema()
+        return value
+
+class ToolDefinition(ToolSpec):
     output_schema: Any
     handler: Callable
     timeout: float = Field(default=5, gt=0, allow_inf_nan=False)
     side_effects: bool = True
+    propagate_exceptions: bool = False
 
-    @field_validator('input_schema', 'output_schema')
+    @field_validator('output_schema')
     @classmethod
     def schema(cls, value):
         TypeAdapter(value).json_schema()
@@ -25,7 +35,7 @@ class ToolRegistry:
     def __init__(self):
         self._tools = {}
 
-    def register(self, tool: ToolDefinition):
+    def register(self, tool: ToolSpec):
         if tool.name in self._tools:
             raise ValueError(f'Duplicate tool: {tool.name}')
         self._tools[tool.name] = tool
@@ -35,13 +45,6 @@ class ToolRegistry:
 
     def list(self):
         return tuple(self._tools.values())
-
-class ToolResult(Contract):
-    call_id: str
-    tool_name: str
-    output: Any = None
-    error: AgentError | None = None
-    duration: float = 0
 
 class ToolExecutor:
     def __init__(self, registry: ToolRegistry):
@@ -57,6 +60,8 @@ class ToolExecutor:
         tool = self.registry.lookup(name)
         if tool is None:
             return fail('TOOL_NOT_FOUND')
+        if not isinstance(tool, ToolDefinition):
+            return fail('NOT_IMPLEMENTED')
         try:
             validated = TypeAdapter(tool.input_schema).validate_python(arguments)
         except (ValidationError, TypeError, ValueError):
@@ -72,6 +77,9 @@ class ToolExecutor:
         except TimeoutError:
             return fail('TOOL_TIMEOUT')
         except Exception:
+            if tool.propagate_exceptions:
+                # Transactional handlers must let the caller roll back.
+                raise
             return fail('TOOL_EXECUTION_ERROR')
         try:
             output = TypeAdapter(tool.output_schema).validate_python(raw)

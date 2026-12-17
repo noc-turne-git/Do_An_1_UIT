@@ -34,7 +34,7 @@ from ai.orchestration.trip_request_defaults import apply_trip_defaults, MissingT
 from ai.orchestration.destination_resolution import (apply_resolved_destination,
     authorize_selection, can_offer_choice, can_select, clear_region_fields, delegates_destination,
     matches_region_constraints, region_key, reject)
-from ai.orchestration.destination_response import DestinationWording, render_confirmation
+from ai.orchestration.destination_response import render_confirmation
 from ai.orchestration.clarification_answers import accept_answer, option_request, selected_option, InvalidAnswer
 from ai.agents.destination.catalog import area_key
 from ai.orchestration.destination_timezone import apply_destination_timezone
@@ -108,7 +108,6 @@ class GraphState(TypedDict):
     previous_request: TripRequest | None
     answer: AnswerHistory | None
     parsed_input: bool
-    question_drafts: list[dict]
     destination_action: str
     destination_input_applied: bool
     user_changed_fields: list[str]
@@ -373,27 +372,11 @@ class LangGraphOrchestrator:
                     source='code: output validation and node processing')
                 self._save(r, step, value)
                 if step == 'destination_agent' and value.selection_status == 'selected':
-                    # Await the complete confirmation before graph routing can
-                    # schedule constraint_planner. The reply survives later errors.
-                    wording = None
-                    compose = getattr(self.components.destination_agent, 'confirmation', None)
-                    if compose is not None:
-                        token = execution_identity.set(dict(request_id=str(r.state.request_id),
-                            trip_id=str(r.state.trip_id), metadata={'step': 'destination_confirmation'}))
-                        try:
-                            wording = DestinationWording.model_validate(
-                                await compose(r.outputs['request_parser'], value))
-                        except Exception as exc:
-                            log_execution(step='destination_confirmation',
-                                event_type='destination.wording', phase='fallback', error=exc)
-                        finally:
-                            execution_identity.reset(token)
-                    r.destination_confirmation = render_confirmation(
-                        r.outputs['request_parser'], value, wording)
+                    # Preserve source-aware facts in old snapshots without invoking a model.
+                    r.destination_confirmation = render_confirmation(r.outputs['request_parser'], value)
                     r.history.append(dict(event='destination_confirmation',
                         source=value.destination_source, message=r.destination_confirmation))
-                self._outcome(r, step, value,
-                              question_drafts=state.get('question_drafts', ()) if step == 'request_parser' else ())
+                self._outcome(r, step, value)
                 event["refs_after"] = r.state.artifacts.model_dump(mode="json")
             except InvalidAnswer as exc:
                 # No accepted answer, no counter/default/final-resolve transition.
@@ -713,7 +696,7 @@ class LangGraphOrchestrator:
                 conversation.phase = 'awaiting_choice'
         return value
 
-    def _ask_destination(self, r, spec, request, *, draft=None):
+    def _ask_destination(self, r, spec, request):
         if any(q.status == 'open' for q in r.pending_questions):
             return  # The last issued question remains actionable at the limit.
         if spec.kind == 'trip_request':
@@ -745,9 +728,9 @@ class LangGraphOrchestrator:
                 if any(read_path(data, path) != spec.constraint_proposal.current_values[path]
                        for path in spec.constraint_proposal.fields):
                     reject('Constraint proposal does not match the current request')
-        StateMachine(r, self.persistence).issue_question(spec, request=request, draft=draft)
+        StateMachine(r, self.persistence).issue_question(spec, request=request)
 
-    def _outcome(self, r, step, value, *, question_drafts=()):
+    def _outcome(self, r, step, value):
         sm, o = StateMachine(r), r.outputs
         blocking_fields = []
         if (step == 'request_parser' and not r.itinerary_requested
@@ -787,11 +770,7 @@ class LangGraphOrchestrator:
                 if path not in blocking_fields:
                     blocking_fields.append(path)
         if step == 'request_parser' and blocking_fields:
-            from ai.orchestration.request_parser import collection_question
-            draft = collection_question(value, fields=blocking_fields, drafts=question_drafts)
-            asked_fields = draft['fields'] if draft else blocking_fields
-            r.trip_request_fields = list(dict.fromkeys([*r.trip_request_fields, *asked_fields]))
-            StateMachine(r, self.persistence).clarify(asked_fields, request=value, draft=draft)
+            StateMachine(r, self.persistence).clarify(blocking_fields, request=value)
         elif step == 'request_parser':
             required = [path for path in ('trip.start_date', 'trip.end_date',
                                          'travelers.adults', 'travelers.children')
@@ -807,14 +786,19 @@ class LangGraphOrchestrator:
                 # same planning blockers used when it was resolved earlier.
                 self._outcome(r, 'request_parser', request)
                 return
-            from ai.orchestration.clarification_questions import specifications, destination_draft
+            from ai.orchestration.clarification_questions import specifications
             specs = specifications(value)
             if not specs:
                 sm.update(status='awaiting_relaxation', pending_questions=[], pending_fields=[])
                 return
             if value.selection_status == 'needs_user_choice' and not can_offer_choice(request.destination):
                 reject('Destination candidates require a consultation intent')
-            self._ask_destination(r, specs[0], request, draft=destination_draft(value, specs[0]))
+            spec = specs[0]
+            if value.selection_status == 'needs_more_info':
+                fields = tuple(dict.fromkeys(field for item in specs if item.kind == spec.kind
+                                             for field in item.fields))
+                spec = QuestionSpec(spec.kind, fields)
+            self._ask_destination(r, spec, request)
         elif step == "place_agent":
             if self.budget_agent is not None:
                 return  # Carry shortages and unresolved places into the handoff.
@@ -835,6 +819,14 @@ class LangGraphOrchestrator:
             if value.missing_costs or any(p.price_status == "UNKNOWN" for p in value.places) or {p.place_id for p in value.places} != ids or (allowed is not None and required_cost > allowed):
                 r.route_provider, r.route_reason = "place_agent", "missing_costs_or_required_cost_exceeds_budget"
                 r.candidate_limit = min(r.candidate_limit + 100, self.limits.max_candidates)
+        elif step == "planning_input_builder" and isinstance(value, PlanningHandoff):
+            # A missing amount is actionable. A catalog price or a missing route is not.
+            request = o['request_parser']
+            if ('per_person_budget_unavailable' in value.blockers
+                    and request.budget.amount is None and request.budget.currency == 'VND'
+                    and request.should_ask('budget.amount')
+                    and r.state.clarification_round < r.state.max_clarification_rounds):
+                StateMachine(r, self.persistence).clarify(['budget.amount', 'budget.scope'], request=request)
         elif step == "planning_engine":
             if value.status in {"infeasible", "partial"}:
                 self._attempt(r, "infeasible", value.diagnostics.unsatisfied_constraints)
@@ -871,8 +863,9 @@ class LangGraphOrchestrator:
             r.final_result = o["planning_engine"].model_copy(deep=True)
             sm.update(status="completed")
 
-    async def run_turn(self, request=None, *, current_date, previous=None, content=None,
-                       parser=None, seed=None, workflow_id=None, episode_id=None,
+    async def run_turn(self, request: TripRequest, *, current_date, previous=None,
+                       requested_action='itinerary_planning', destination_action='none',
+                       user_changed_fields=(), from_chat=False, workflow_id=None, episode_id=None,
                        question_id=None, expected_transitions=None, answer=None,
                        answer_raw=None, trip_id=None, request_id=None, legacy=False):
         if not current_diagnostic_identity().get('run_id'):
@@ -883,10 +876,11 @@ class LangGraphOrchestrator:
                                   trip_id=trip_id):
                 log_execution(step='run_turn', event_type='run_turn', phase='started',
                     result={'direct_graph_call': True, 'has_previous_run': previous is not None,
-                            'user_input': content or answer_raw})
+                            'user_input': answer_raw})
                 try:
                     result = await self.run_turn(request, current_date=current_date, previous=previous,
-                        content=content, parser=parser, seed=seed, workflow_id=workflow_id,
+                        requested_action=requested_action, destination_action=destination_action,
+                        user_changed_fields=user_changed_fields, from_chat=from_chat, workflow_id=workflow_id,
                         episode_id=episode_id, question_id=question_id,
                         expected_transitions=expected_transitions, answer=answer, answer_raw=answer_raw,
                         trip_id=trip_id, request_id=request_id, legacy=legacy)
@@ -899,83 +893,39 @@ class LangGraphOrchestrator:
                                   error=exc)
                     raise
         from ai.orchestration.turns import check_reference, TurnResult, StaleTurn, seed_after_failed
-        from ai.orchestration.request_parser import empty_request
-        from ai.orchestration.turns import ParsedTurn
         question = check_reference(previous, workflow_id=workflow_id, episode_id=episode_id,
             question_id=question_id, answer=answer, expected_transitions=expected_transitions)
         if previous and previous.state.status not in {'failed', 'completed'}:
             previous = previous.model_copy(deep=True)
             self._apply_destination_limit(previous)
         if answer is not None:
-            if content is not None and content != answer.answer_raw:
+            if answer_raw is not None and answer_raw != answer.answer_raw:
                 raise StaleTurn('Answer text differs from its reference')
             answer_raw = answer.answer_raw
-        old = previous.outputs.get('request_parser') if previous else seed
-        reply = None
-        destination_action = answer.destination_action if answer else 'none'
-        user_changed_fields = []
-        # A plain chat reply still sees the current options. Explicit reference
-        # validation above remains authoritative for API answer envelopes.
-        parser_question = question or next((q for q in previous.pending_questions
-            if q.status == 'open'), None) if previous else question
+            destination_action = answer.destination_action if answer.destination_action != 'none' else destination_action
+        old = previous.outputs.get('request_parser') if previous else None
         destination_choice_context = bool(
-            parser_question and parser_question.kind == 'destination_choice'
-            or previous and parser_question is None
-            and previous.destination_conversation.phase == 'awaiting_choice')
-        option_id = selected_option(content or answer_raw, parser_question)
-        if option_id:
-            question = parser_question
-        if content is not None:
-            if parser is None:
-                raise ValueError('Text turns require an extraction parser')
-            base = (old or empty_request()).model_copy(deep=True)
-            # A failed destination is never supplied as a candidate for reuse.
-            if previous and previous.state.status == 'failed':
-                base.destination = empty_request().destination
-                for name in ('field_sources', 'field_confidences', 'field_decisions'):
-                    setattr(base.meta, name, {k: v for k, v in getattr(base.meta, name).items()
-                                             if not k.startswith('destination.')})
-            parsed = (ParsedTurn(option_request(base, question, option_id), action='destination_selection') if option_id else
-                      await parser(base, content, parser_question, previous))
-            if parsed.error or parsed.request is None or not parsed.planning or parsed.action == 'information':
-                log_execution(run_id=request_id, trip_id=trip_id, step='run_turn.completed',
-                    result={'parsed_request': parsed.request or old or base,
-                            'planning': parsed.planning, 'status': 'not_scheduled'},
-                    error=parsed.error)
-                return TurnResult(old or base, parsed.reply, parsed.error, parsed.planning, run=previous)
-            request, reply = parsed.request, parsed.reply
-            if parsed.action == 'destination_recommendation':
-                from ai.orchestration.request_parser import recommendation_request
-                request = recommendation_request(request, current_date=current_date)
-            destination_action = parsed.destination_action
-            if (parsed.action == 'destination_recommendation' and previous
-                    and previous.resolved_destination and destination_action == 'none'):
-                destination_action = 'suggest_again'
-            user_changed_fields = parsed.changed_fields or []
-            answer_raw = content
-            if answer is None and request.destination.selection_intent == 'EXPLICIT':
-                snapshot = question or parser_question
-                if snapshot is not None and snapshot.kind == 'destination_choice':
-                    matches = [option for option in snapshot.options
-                               if area_key(option.city) == area_key(request.destination.city or '')]
-                    if len(matches) == 1:
-                        question = snapshot
-                        answer = AnswerHistory(answer_id=uuid4(), question_id=question.question_id,
-                            episode_id=question.episode_id, round=question.round, kind=question.kind,
-                            asked_fields=question.fields, question=question.question, answer_raw=content,
-                            resolved_fields=['destination.city'], declared_unknown_fields=[],
-                            selected_option_id=matches[0].option_id)
-        if request is None:
-            raise ValueError('A structured request or text input is required')
+            question and question.kind == 'destination_choice'
+            or previous and question is None and previous.destination_conversation.phase == 'awaiting_choice')
+        option_id = selected_option(answer_raw, question)
+        if from_chat and requested_action == 'destination_recommendation' and previous and (
+                previous.resolved_destination and destination_action == 'none'):
+            destination_action = 'suggest_again'
+        if from_chat and question and question.kind == 'destination_choice' and (
+                request.destination.selection_intent == 'EXPLICIT' and not option_id):
+            matches = [o for o in question.options
+                       if area_key(o.city) == area_key(request.destination.city or '')]
+            if len(matches) == 1:
+                option_id = matches[0].option_id
         validate_trip_request(request.model_dump(mode='json'))
         if previous and previous.state.status == 'failed':
             if legacy or answer_raw is None:
                 retained = previous.model_copy(deep=True)
                 log_execution(run_id=retained.state.request_id, trip_id=retained.state.trip_id,
                     step='run_turn.completed', result={'run': retained, 'status': 'retained_failed'})
-                return TurnResult(old, reply, run=retained)
-            request = seed_after_failed(request if content is not None else old,
-                                        request.destination, content or answer_raw)
+                return TurnResult(old, run=retained)
+            request = seed_after_failed(request if from_chat else old,
+                                        request.destination, answer_raw)
             if self.persistence:
                 request_id, episode, request = self.persistence.new_workflow_after_failed(previous, request)
                 trip_id = previous.state.trip_id
@@ -1005,7 +955,7 @@ class LangGraphOrchestrator:
                         **request.destination.model_dump(include=set(SelectionPolicy.model_fields)))
                 StateMachine(previous).update(destination_episode=episode, destination_round=0,
                     max_destination_rounds=episode.max_destination_rounds)
-        raw = content or answer_raw or ''
+        raw = answer_raw or ''
         if (previous and previous.destination_conversation.phase != 'resolved'
                 and previous.destination_conversation.candidates
                 and delegates_destination(raw, destination_context=destination_choice_context)
@@ -1019,48 +969,14 @@ class LangGraphOrchestrator:
                 selected_option_id=option_id)
         run = await self._execute(request, current_date=current_date, previous=previous,
             answer_raw=answer_raw, answer=answer, trip_id=trip_id, request_id=request_id,
-            parsed_input=content is not None, canonical=not legacy,
-            requested_action=parsed.action if content is not None else 'itinerary_planning',
+            parsed_input=from_chat, canonical=not legacy,
+            requested_action=requested_action,
             destination_action=destination_action,
             user_changed_fields=user_changed_fields,
-            destination_choice_context=destination_choice_context,
-            question_drafts=parsed.question_drafts if content is not None else ())
+            destination_choice_context=destination_choice_context)
         value = run.outputs.get('request_parser', request)
-        if run.pending_questions:
-            messages = []
-            for q in run.pending_questions:
-                options = '\n'.join(f'{o.rank}. **{o.city}** — {o.reason}'
-                    for o in sorted(q.options, key=lambda o: o.rank or 0))
-                messages.append((options + '\n\n' if options else '') + q.question)
-            reply = '\n\n'.join(messages)
-        elif (run.state.status in {'failed', 'awaiting_relaxation'} and run.errors
-              and '[missing_required_fields]' in run.errors[-1].message):
-            reply = ('Chưa thể lập lịch trình vì thiếu dữ liệu bắt buộc và chưa có giá trị '
-                     'mặc định phù hợp. Quyết định của bạn đã được giữ lại.')
-        elif run.state.status == 'failed':
-            destination = run.outputs.get('destination_agent')
-            if destination and destination.selection_status == 'no_valid_candidate':
-                reply = destination.selection_reason + ' Bạn có thể chọn một khu vực khác.'
-            elif any(error.message.startswith('[place_reference_conflict]') for error in run.errors):
-                reply = ('Một địa điểm vừa được yêu cầu ghé, vừa nằm trong danh sách cần tránh. '
-                         'Bạn hãy gửi lại điểm đến và xác nhận muốn ghé hay tránh địa điểm đó.')
-            elif run.recommendation_report and run.route_reason == 'empty_or_missing_required_places':
-                reply = ('Danh mục không có đủ địa điểm đáp ứng các ràng buộc của chuyến đi. '
-                         'Bạn có thể chọn khu vực khác hoặc gửi lại yêu cầu đã điều chỉnh.')
-            else:
-                reply = 'Không thể hoàn tất yêu cầu này. Bạn có thể gửi một điểm đến mới để bắt đầu yêu cầu mới.'
-        elif run.state.status == 'awaiting_relaxation' and run.explanation:
-            reply = run.explanation
-        elif run.state.status == 'awaiting_relaxation' and 'destination_agent' in run.outputs:
-            reply = run.outputs['destination_agent'].selection_reason
-        else:
-            reply = reply or run.explanation or 'Đã ghi nhận yêu cầu.'
-        if run.destination_confirmation:
-            reply = run.destination_confirmation + ('\n\n' + reply if run.pending_questions
-                or run.state.status in {'failed', 'awaiting_relaxation'} else '')
-        return TurnResult(value, reply,
-            'INVALID_ANSWER' if run.state.status == 'clarifying' and run.explanation else None,
-            run=run)
+        return TurnResult(value, error='INVALID_ANSWER' if run.state.status == 'clarifying'
+                          and run.explanation else None, run=run)
 
     async def run(self, request: TripRequest, **kwargs):
         """Compatibility adapter; all scheduling remains in run_turn."""
@@ -1082,7 +998,7 @@ class LangGraphOrchestrator:
                   answer_raw: str | None = None, answer: AnswerHistory | None = None,
                   trip_id=None, request_id=None, parsed_input=False, canonical=False,
                   requested_action='itinerary_planning',
-                  question_drafts=(), destination_action='none', user_changed_fields=(),
+                  destination_action='none', user_changed_fields=(),
                   destination_choice_context=False):
         validate_trip_request(request.model_dump(mode='json'))
         if answer is not None:
@@ -1201,7 +1117,7 @@ class LangGraphOrchestrator:
                         question=' '.join(q.question for q in previous.pending_questions),
                         answer_raw=answer_raw, resolved_fields=resolved,
                         declared_unknown_fields=unknown))
-            # Parser owns changed user input; downstream artifacts are invalidated at entry.
+            # A validated user update enters through the TripRequest checkpoint; downstream artifacts are invalidated at entry.
             if answer_raw is not None:
                 r.route_provider, r.route_reason = "request_parser", "user_update"
                 r.exclude_place_ids = []
@@ -1215,7 +1131,7 @@ class LangGraphOrchestrator:
         try:
             state = await self.graph.ainvoke(dict(run=r, request=request.model_copy(deep=True),
                 current_date=current_date, answer_raw=answer_raw, answer=answer, previous_request=deepcopy(old),
-                parsed_input=parsed_input, question_drafts=list(question_drafts or ()),
+                parsed_input=parsed_input,
                 destination_action=destination_action, destination_input_applied=False,
                 user_changed_fields=list(user_changed_fields),
                 destination_choice_context=destination_choice_context),

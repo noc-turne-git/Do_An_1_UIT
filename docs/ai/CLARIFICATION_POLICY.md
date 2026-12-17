@@ -89,9 +89,9 @@ explicit không default; declared_unknown không bỏ qua các field bắt buộ
 Collection dùng UNASKED/SPECIFIED/DECLINED; các quyết định legacy như UNKNOWN,
 FLEXIBLE/AI_DECIDE/NO_PREFERENCE/DEFERRED được chuẩn hóa cho collection.
 DECLINED ở field TripRequest khác destination được loại khỏi câu hỏi tiếp;
-destination USER_UNKNOWN vẫn chưa resolved và không cấp quyền chọn. Parser chỉ
-trích xuất lựa chọn explicit, Graph sở hữu answer history và counter của episode
-không reset khi user đổi ý trong cùng episode.
+destination USER_UNKNOWN vẫn chưa resolved và không cấp quyền chọn. LLM Orchestrator
+gửi thay đổi qua plan_trip. Graph sở hữu lịch sử câu trả lời, giữ counter khi
+người dùng đổi ý trong cùng episode.
 end_date = start_date + duration_days - 1; ngày mơ hồ phải hỏi lại.
 
 ## Lifecycle B và compatibility
@@ -110,25 +110,36 @@ thành artifact mới thuộc workflow mới trong cùng transaction.
 
 Sau completed, thay đổi yêu cầu có thể resume cùng workflow theo invalidation;
 nếu bắt đầu lựa chọn destination mới thì tạo episode mới, giữ lịch sử episode cũ.
-Không reset counter trên chính episode cũ. Runtime này còn planned.
+Không reset counter trên chính episode cũ.
 
 Snapshot cũ đọc được nhờ defaults. Thiếu question identity/episode hoặc thiếu
 option candidate ID/rank/reason chỉ được đọc lịch sử, không nhận selection.
 Dữ liệu legacy không tự cấp delegation hoặc quyền nhận selection. Issuance mới
 phải dùng budget đã biết, không reset budget legacy để tiếp tục hỏi.
 
-Đề xuất thay hard constraint mang cả `current_values` và `proposed_values` trong
-`constraint_proposal`; LLM chỉ diễn đạt câu hỏi. Draft sai kind, coverage, options
-hoặc proposal dùng template từ snapshot CODE, không gọi LLM viết lại. Chỉ câu hỏi
-đã persist thành công mới tiêu lượt.
+## Nhóm câu hỏi và câu trả lời
 
-## Phạm vi triển khai
+`StateMachine.issue_question` kiểm tra các field thực sự cần hỏi rồi gọi
+`clarification_questions.prepare_question`. Một PendingQuestion có một identity,
+một kind, tối đa ba `items` liên tiếp và một bản văn đã đánh số 1., 2., 3.
+Mỗi item lưu `no`, `fields` và `text`. Field chỉ thuộc một item. Các mục
+cùng đợt dùng chung một lượt hỏi của counter tương ứng. Lựa chọn destination
+dùng một câu với phương án A, B, C… và ID trong snapshot. Đề xuất thay hard
+constraint là một câu riêng, lưu `current_values` và `proposed_values` trong
+`constraint_proposal`. Phản hồi phải xác nhận hoặc từ chối đúng proposal.
 
-Contracts, canonical persistence, TripRequest defaults, destination consultation,
-structured answers và intent parsing đã có trong code.
-API chat dùng chung đường turn với graph; khả năng UI cần đối chiếu component đang dùng.
-Lifecycle tạo episode mới sau completed còn planned. Policy này không phải báo cáo
-đã kiểm chứng toàn bộ luồng trên Supabase chính.
+`TurnContext` kiểm tra workflow, episode, question và transitions trước lượt model.
+`plan_trip` nhận changes và bindings. `clarification_answers.validate_bindings`
+đối chiếu số câu, path và trích đoạn với nội dung người dùng. Người dùng có thể
+trả lời tự nhiên, trả lời từng phần hoặc đảo thứ tự. Một số đơn lẻ mơ hồ trong
+nhóm nhiều câu sẽ giữ câu hỏi cũ. Khi nhận câu trả lời, `accept_answer` tạo một
+AnswerHistory với resolved_fields và declared_unknown_fields. Mục bỏ qua vẫn
+UNASKED. Graph tính lại nhu cầu, chỉ phát ID mới khi cần hỏi tiếp.
+
+`response_router.route_response` gọi `render_question` trực tiếp khi cần bổ sung.
+Không gọi Composer ở nhánh này. Câu hỏi cũ chưa có items giữ nguyên payload.
+Hai màn hình chat dùng `frontend/src/features/chat/services/useChatTurn.ts`
+để gửi lại các tham chiếu sau khi tải trang.
 
 Xem [Architecture](../architecture/Architecture.md) cho luồng và điểm vào code,
 [Database](../architecture/Database.md) cho lưu trữ,

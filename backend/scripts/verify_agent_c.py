@@ -159,7 +159,7 @@ async def upstream(settings, catalog, prompt, conversation_id):
 
 def collect_trace(paths):
     stage_names = {
-        "parser": "request_parser", "destination_agent": "agent_a",
+        "llm_orchestrator": "llm_orchestrator", "llm_composer": "llm_composer", "destination_agent": "agent_a",
         "constraint_planner": "time_constraint_planner", "place_agent": "agent_b", "agent_c": "agent_c",
         "budget_module": "agent_c", "planning_input_builder": "score_aggregation",
     }
@@ -198,7 +198,7 @@ async def run(args):
         report["telemetry"] = collect_trace(trace_paths(conversation_id=conversation_id, root=trace_root))
     if report["status"] == "PASS" and args.mode == "live":
         calls = report["telemetry"]["llm_calls"]
-        if not calls.get("request_parser") or not calls.get("agent_b") or not calls.get("agent_c"):
+        if not calls.get("llm_orchestrator") or not calls.get("agent_b") or not calls.get("agent_c"):
             report.update(status="FAIL", error="real_llm_calls_not_verified")
     return report
 

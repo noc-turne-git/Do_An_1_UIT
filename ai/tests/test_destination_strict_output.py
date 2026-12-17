@@ -5,11 +5,8 @@ from pydantic import TypeAdapter, ValidationError
 
 from ai.agents.destination.output import DestinationAgentOutput
 from ai.agents.destination.agent import DestinationAgent
-from ai.agents.llm import LLMRequest, ProviderError
-from ai.agents.llm.openai import OpenAILLMAdapter, strict_schema
-from ai.orchestration.request_parser import ParserOutput
-from ai.orchestration.request_parser import empty_request
-from ai.orchestration.destination_response import DestinationWording
+from ai.agents.llm.openai import strict_schema
+from ai.orchestration.request_updates import RequestPatch, empty_request
 from shared.contracts import DestinationResult
 
 
@@ -18,8 +15,7 @@ def test_destination_output_schema_is_strict_compatible():
     strict_schema(schema)
     assert DestinationAgentOutput.model_fields.keys() == DestinationResult.model_fields.keys()
     assert TypeAdapter(DestinationResult).json_schema()['$defs']['ConstraintProposal']['properties']['proposed_values']['additionalProperties']
-    strict_schema(TypeAdapter(ParserOutput).json_schema())
-    strict_schema(TypeAdapter(DestinationWording).json_schema())
+    strict_schema(TypeAdapter(RequestPatch).json_schema())
 
 
 def test_conversion_rejects_duplicate_or_invalid_values():

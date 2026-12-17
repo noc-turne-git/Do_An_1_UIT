@@ -606,3 +606,60 @@ def test_destination_graph_requires_user_choice_across_sessions(database, sequen
         assert restored.state.destination_episode.final_resolve_id is None
         assert restored.pending_questions == final.pending_questions
         assert restored.outputs['destination_agent'] == final.outputs['destination_agent']
+
+
+@pytest.mark.postgres
+def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database, monkeypatch):
+    from fastapi.testclient import TestClient
+    from ai.interface import run_turn
+    from app.api.auth import get_current_user_id
+    from app.db.session import get_session
+    from app.main import create_app
+    from orchestrator_support import change, MockLLMAdapter, planning_call
+    from support import confirmed_trip_request
+
+    user = uuid4()
+    with database.engine.begin() as connection:
+        connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': user})
+    app = create_app(Settings(_env_file=None, database_url=None))
+    app.dependency_overrides[get_graph_orchestrator] = lambda: build_orchestrator(app.state.settings)
+    app.dependency_overrides[get_current_user_id] = lambda: user
+    app.dependency_overrides[get_session] = database.session
+    seed = confirmed_trip_request()
+    seed['trip'].update(start_date=None, duration_days=None)
+    seed['travelers'].update(adults=None, children=None)
+    llm = MockLLMAdapter([planning_call(), planning_call(
+        change('travelers.children', 0), change('trip.start_date', '2026-11-14'),
+        bindings=[dict(item_no=3, paths=['travelers.children'], evidence='0'),
+                  dict(item_no=1, paths=['trip.start_date'], evidence='14/11/2026')])])
+    composer = MockLLMAdapter([])
+
+    async def scripted(settings, **kwargs):
+        kwargs['current_date'] = date(2026, 11, 4)
+        if not kwargs['previous']:
+            kwargs['seed'] = TripRequest.model_validate(seed)
+        return await run_turn(settings, llm=llm, composer_llm=composer, **kwargs)
+
+    monkeypatch.setattr('app.api.chat.run_turn', scripted)
+    path = '/api/v1/chat/messages'
+    with TestClient(app) as client:
+        first = client.post(path, json={'content': 'Lập lịch'}).json()
+        question = first['questions'][0]
+        assert len(question['items']) == 3
+        url = '/api/v1/chat/conversations/' + first['conversation_id']
+        refs = client.get(url).json()['turn_context']
+        assert refs['question_id'] == question['question_id']
+        answer = dict(input_id=str(uuid4()), conversation_id=first['conversation_id'],
+                      content='3. 0, 1. 14/11/2026', **refs)
+        second = client.post(path, json=answer)
+        assert second.status_code == 201, second.text
+        assert client.post(path, json=answer).json() == second.json()
+        assert client.post(path, json=answer | dict(input_id=str(uuid4()))).status_code == 409
+        assert client.get(url).json()['turn_context']['question_id'] != question['question_id']
+    assert not composer.requests and len(llm.requests) == 2
+    with database.sessions.begin() as session:
+        run = WorkflowPersistence(session, user).load_graph(UUID(first['workflow_id']))
+        assert run.state.clarification_round == 2
+        assert run.state.pending_fields == ['travelers.adults']
+        assert len(run.answers_history) == 1
+        assert run.answers_history[0].resolved_fields == ['trip.start_date', 'travelers.children']

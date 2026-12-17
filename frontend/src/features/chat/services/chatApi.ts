@@ -18,12 +18,18 @@ export type ChatTurn = ChatMessage & {
   parser_status: 'clarifying' | 'ready' | 'error'
   missing_fields: string[]
   error_code: string | null
+  tool_status?: string | null
+  handoff_id?: string | null
   input_id: string
   revision: number
   workflow_id: string | null
   episode_id: string | null
   workflow_status: 'parsing' | 'clarifying' | 'planning' | 'validating' | 'awaiting_relaxation' | 'completed' | 'failed' | null
-  questions: Array<{ question_id: string | null; episode_id: string | null; status: string; question: string; fields: string[]; options: unknown[] }>
+  questions: Array<{
+    question_id: string | null; episode_id: string | null; status: string
+    question: string; fields: string[]; options: unknown[]
+    items?: Array<{ no: number; fields: string[]; text: string }>
+  }>
   clarification_round: number
   destination_round: number
   remaining_destination_rounds: number
@@ -33,11 +39,11 @@ export type ChatTurn = ChatMessage & {
 
 export type ChatTurnContext = {
   input_id: string
-  workflow_id?: string
-  episode_id?: string
-  question_id?: string
+  workflow_id?: string | null
+  episode_id?: string | null
+  question_id?: string | null
   expected_revision?: number
-  expected_transitions?: number
+  expected_transitions?: number | null
 }
 
 function storedAnonymousSessionId(): string | null {
@@ -80,14 +86,18 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   if (!response.ok) {
     console.error('chat.request_failed', { status: response.status, requestId: response.headers.get('X-Request-ID') })
     const payload = await response.json().catch(() => null)
-    throw new Error(payload?.error?.message ?? 'Không thể kết nối chat. Vui lòng thử lại.')
+    throw Object.assign(new Error(payload?.error?.message ?? 'Không thể kết nối chat. Vui lòng thử lại.'),
+      { status: response.status })
   }
   return response.json() as Promise<T>
 }
 
 export type ConversationSummary = { conversation_id: string; trip_id: string | null; title: string | null; updated_at: string }
 type ChatDetails = { destination?: string; when?: string; budget?: string; travelers?: number }
-type Conversation = { conversation_id: string; trip_id: string | null; trip_details: ChatDetails }
+type Conversation = {
+  conversation_id: string; trip_id: string | null; trip_details: ChatDetails
+  turn_context?: Omit<ChatTurnContext, 'input_id'> | null
+}
 
 export const chatApi = {
   conversation: (id: string) => request<Conversation>('/conversations/' + encodeURIComponent(id)),

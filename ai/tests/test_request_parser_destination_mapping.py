@@ -1,12 +1,10 @@
 import pytest
 
-from ai.orchestration.request_parser import Change, ParserOutput, apply_changes, empty_request
+from ai.orchestration.request_updates import Change, RequestPatch, apply_changes, empty_request
 
 
 def apply_destination_change(path, decision, value_json='null', previous=None):
-    return apply_changes(previous or empty_request(), ParserOutput(
-        summary='Updated destination',
-        changes=[Change(path=path, value_json=value_json, decision=decision)],
+    return apply_changes(previous or empty_request(), RequestPatch(changes=[Change(path=path, value_json=value_json, decision=decision)],
     ))
 
 
@@ -22,7 +20,7 @@ def test_specified_destination_city_is_an_explicit_user_selection():
     'destination.selection_intent', 'destination.selection_authority',
     'destination.destination_source', 'destination.selection_provenance',
 ])
-def test_parser_cannot_write_destination_policy_paths(path):
+def test_patch_cannot_write_destination_policy_paths(path):
     with pytest.raises(ValueError, match='Selection policy is owned by CODE'):
         apply_destination_change(path, 'SPECIFIED', '"EXPLICIT"')
 

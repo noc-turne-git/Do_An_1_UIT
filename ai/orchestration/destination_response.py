@@ -1,10 +1,6 @@
 """Natural destination confirmation backed by source-aware, canonical facts."""
-from typing import Literal
+from shared.contracts import TripRequest
 
-from pydantic import Field
-from shared.contracts import Model, NonEmpty, TripRequest
-
-DetailGroup = Literal['destination', 'time', 'travelers', 'budget', 'interests', 'pace', 'transport']
 DISPLAY_VALUES = {
     'interests': {'nature': 'thiên nhiên', 'food': 'ẩm thực', 'photography': 'chụp ảnh',
                   'culture': 'văn hóa', 'history': 'lịch sử', 'relaxation': 'nghỉ dưỡng',
@@ -15,12 +11,6 @@ DISPLAY_VALUES = {
                   'walking': 'đi bộ', 'walk': 'đi bộ', 'bicycle': 'xe đạp',
                   'public_transport': 'phương tiện công cộng'},
 }
-
-
-class DestinationWording(Model):
-    opening: NonEmpty
-    summary_intro: NonEmpty
-    detail_order: list[DetailGroup] = Field(default_factory=list)
 
 
 def trip_facts(request: TripRequest) -> dict[str, str]:
@@ -69,22 +59,17 @@ def trip_facts(request: TripRequest) -> dict[str, str]:
     return facts
 
 
-def render_trip_details(request, detail_order=()):
+def render_trip_details(request):
     labels = dict(destination='📍 **Điểm đến:**', time='📅 **Thời gian:**',
         travelers='👥 **Số người:**', budget='💰 **Ngân sách:**', interests='🌿 **Sở thích:**',
         pace='🚶 **Nhịp độ:**', transport='🚗 **Di chuyển:**')
     facts = trip_facts(request)
-    order = list(dict.fromkeys([*detail_order, *labels]))
-    return '\n\n'.join(f'{labels[key]} {facts[key]}' for key in order if key in facts)
+    return '\n\n'.join(f'{labels[key]} {facts[key]}' for key in labels if key in facts)
 
 
-def render_confirmation(request, result, wording=None):
+def render_confirmation(request, result):
     city = result.selected_region.city
-    if wording is None:
-        opening = (f'Mình sẽ lên kế hoạch cho chuyến đi **{city}** mà bạn đã chọn nhé!'
-                   if result.destination_source == 'USER' else
-                   f'Mình đã chọn **{city}** cho chuyến đi của bạn. {result.selection_reason.strip()}')
-        wording = DestinationWording(opening=opening,
-            summary_intro='Dưới đây là những thông tin chuyến đi của bạn:')
-    return wording.opening + '\n\n' + wording.summary_intro + '\n\n' + render_trip_details(
-        request, wording.detail_order)
+    opening = (f'Mình sẽ lên kế hoạch cho chuyến đi **{city}** mà bạn đã chọn nhé!'
+               if result.destination_source == 'USER' else
+               f'Mình đã chọn **{city}** cho chuyến đi của bạn. {result.selection_reason.strip()}')
+    return opening + '\n\n' + render_trip_details(request)

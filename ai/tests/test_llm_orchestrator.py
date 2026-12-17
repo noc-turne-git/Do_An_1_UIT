@@ -1,0 +1,138 @@
+"""Exercise the full tool-calling boundary with deterministic offline providers."""
+from unittest.mock import AsyncMock
+import asyncio
+
+import pytest
+
+from ai.agents.llm import MockLLMAdapter
+from ai.agents.llm.openai import strict_schema
+from ai.config import AISettings
+from ai.orchestration.business_tools import business_tools
+from ai.orchestration.orchestrator_contracts import ComposerOutput, FinishDecision
+from ai.orchestration.graph_workflow import GraphRun
+from orchestrator_support import change, chat, finish, planning_call
+from shared.contracts import TripRequest
+from test_destination_resolution import request
+from test_graph_workflow import workflow
+
+
+def test_provider_schemas_are_closed_and_only_one_tool_can_execute():
+    tools = business_tools(AsyncMock(), timeout=1).list()
+    assert [t.name for t in tools if hasattr(t, 'handler')] == ['plan_trip']
+    for tool in tools[1:]:
+        assert set(tool.model_dump()) == {'name', 'description', 'input_schema'}
+    for model in [t.input_schema for t in tools] + [FinishDecision, ComposerOutput]:
+        schema = strict_schema(model.model_json_schema())
+        assert schema['additionalProperties'] is False
+        assert set(schema['required']) == set(schema['properties'])
+
+
+@pytest.mark.parametrize('name', ['search_places', 'get_place_details', 'estimate_place_cost'])
+def test_declarations_stop_immediately_and_keep_the_pending_turn(name):
+    graph = workflow()
+    previous = chat(graph, 'Lập lịch', planning_call()).run
+    assert previous.pending_questions
+    before = previous.model_dump(mode='json')
+    graph.run_turn = AsyncMock()
+    llm = MockLLMAdapter([dict(kind='tools', tool_calls=[dict(name=name, id='stub', arguments={})])])
+    composer = MockLLMAdapter([])
+    turn = chat(graph, 'Tra cứu', previous=previous, llm=llm, composer=composer)
+    assert turn.error == turn.tool_status == 'NOT_IMPLEMENTED'
+    assert turn.run.model_dump(mode='json') == before
+    graph.run_turn.assert_not_called()
+    assert len(llm.requests) == 1 and not composer.requests
+
+
+def test_verified_tool_output_can_be_read_again_and_composed_once():
+    graph = workflow()
+    graph.run_turn = AsyncMock(wraps=graph.run_turn)
+    llm = MockLLMAdapter([planning_call(), planning_call(action='read_result', call_id='r'), finish()])
+    composer = MockLLMAdapter([dict(kind='final', output=dict(text='Lịch trình đã sẵn sàng.'))])
+    turn = chat(graph, 'Lập lịch', seed=TripRequest.model_validate(request('EXPLICIT')),
+                llm=llm, composer=composer)
+    assert turn.tool_status == 'COMPLETED' and turn.reply == 'Lịch trình đã sẵn sàng.'
+    graph.run_turn.assert_awaited_once()
+    assert len(llm.requests) == 3
+    assert all(step.parallel_tool_calls is False for step in llm.requests)
+    for step in llm.requests[1:]:
+        result = step.messages[-1]['output']
+        assert result['accepted_itinerary_id'] == str(turn.run.state.artifacts.itinerary_id)
+        assert 'outputs' not in result and 'summary' in result['facts']
+    assert len(composer.requests) == 1 and not composer.requests[0].tools
+    assert composer.requests[0].messages[-1]['content']['facts'] == result['facts']
+
+    previous = GraphRun.model_validate_json(turn.run.model_dump_json())
+    previous.outputs['validator'].is_valid = False
+    rejected = chat(graph, 'Xem lại', planning_call(action='read_result'), previous=previous, composer=composer)
+    assert rejected.error == 'UNVERIFIED_RESULT'
+    assert len(composer.requests) == 1
+
+
+def test_repeated_write_and_parallel_calls_never_run_twice():
+    graph = workflow()
+    graph.run_turn = AsyncMock(wraps=graph.run_turn)
+    batch = planning_call()
+    batch['tool_calls'].extend(planning_call(call_id='p2')['tool_calls'])
+    assert chat(graph, 'Lập lịch', batch).error == 'MULTIPLE_TOOL_CALLS'
+    graph.run_turn.assert_not_called()
+    turn = chat(graph, 'Lập lịch', planning_call(), planning_call(call_id='p2'),
+                seed=TripRequest.model_validate(request('EXPLICIT')))
+    graph.run_turn.assert_awaited_once()
+    assert turn.tool_status == 'COMPLETED'
+
+
+def test_schema_failure_and_timeout_do_not_commit_or_compose():
+    graph = workflow()
+    composer = MockLLMAdapter([])
+    invalid = chat(graph, 'abc', planning_call(change('meta.parser_status', 'ready')), composer=composer)
+    assert invalid.error == 'INVALID_ANSWER' and not invalid.run
+    invalid = chat(graph, 'abc', planning_call(action='read_result', workflow_id='other'), composer=composer)
+    assert invalid.error == 'INVALID_TOOL_ARGUMENTS'
+
+    async def slow(*args, **kwargs):
+        await asyncio.sleep(1)
+    graph.run_turn = slow
+    settings = AISettings(_env_file=None, plan_trip_timeout_seconds=0.01)
+    timeout = chat(graph, 'abc', planning_call(), composer=composer, settings=settings)
+    assert timeout.error == 'TOOL_TIMEOUT' and not timeout.run
+    assert not composer.requests
+
+
+def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question():
+    import json
+    from ai.agents.llm.openai import OpenAILLMAdapter
+    from test_openai_infrastructure import FakeClient, response
+
+    arguments = dict(action='itinerary_planning', changes=[], bindings=[], destination_action='none',
+                     selected_option_id=None, proposal_response=None)
+    client = FakeClient([response([dict(type='function_call', id='fc_plan', call_id='plan',
+        name='plan_trip', arguments=json.dumps(arguments), status='completed')])])
+    llm = OpenAILLMAdapter(model='test-model', client=client)
+    composer = MockLLMAdapter([])
+    turn = chat(workflow(), 'Giúp tôi lên lịch', llm=llm, composer=composer)
+    assert turn.tool_status == 'NEEDS_INPUT' and turn.reply.startswith('1. ')
+    assert len(client.requests) == 1 and not composer.requests
+    payload = client.requests[0]
+    assert payload['parallel_tool_calls'] is False
+    assert all(t['strict'] for t in payload['tools'])
+    assert set(payload['tools'][0]['parameters']['required']) == set(arguments)
+    assert json.loads(payload['input'][-1]['content'])['content'] == 'Giúp tôi lên lịch'
+
+
+def test_choice_letter_is_resolved_by_display_order_and_false_selection_is_rejected():
+    from test_turn_processing import setup_turn
+    from test_destination_resolution import result
+
+    graph, _, components = setup_turn()
+    components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
+    first = chat(graph, 'Gợi ý', planning_call(action='destination_recommendation'),
+                 seed=TripRequest.model_validate(request('USER_UNKNOWN'))).run
+    assert first.pending_questions[0].kind == 'destination_choice'
+    first_option, second_option = sorted(first.pending_questions[0].options, key=lambda o: o.rank)
+    bad = chat(graph, 'Mình chọn A', planning_call(action='destination_selection',
+               selected_option_id=second_option.option_id), previous=first)
+    assert bad.error == 'INVALID_ANSWER' and bad.run == first
+    selected = chat(graph, 'Mình chọn A', planning_call(action='destination_selection',
+                    selected_option_id=first_option.option_id), finish(), previous=first)
+    assert selected.run.answers_history[-1].selected_option_id == first_option.option_id
+    assert selected.tool_status == 'DESTINATION_RESOLVED'

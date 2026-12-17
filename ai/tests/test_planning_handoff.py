@@ -264,3 +264,38 @@ def test_budget_provider_error_preserves_checkpoint_and_skips_aggregation(graph_
     assert run.errors[0].step == 'budget_module'
     assert run.state.artifacts.candidates_id and not run.state.artifacts.costed_candidates_id
     assert 'planning_input_builder' not in run.outputs
+
+
+def test_chat_blocked_handoff_is_not_composed_as_a_schedule(graph_data):
+    from orchestrator_support import chat, planning_call, MockLLMAdapter
+    composer = MockLLMAdapter([])
+    turn = chat(build(graph_data), 'Lập lịch', planning_call(), composer=composer,
+                seed=TripRequest.model_validate(fixture('trip_request')))
+    assert turn.tool_status == 'BLOCKED' and turn.handoff_id
+    assert turn.run.outputs['planning_input_builder'].conflicts
+    assert not composer.requests and not turn.run.final_result
+    graph_data[0].planning_engine.plan.assert_not_awaited()
+
+
+def test_chat_missing_group_budget_is_a_question_not_a_route_request(graph_data):
+    from orchestrator_support import chat, planning_call, MockLLMAdapter
+    _, agent = graph_data
+    evaluate = agent.evaluate.side_effect
+
+    async def no_budget(data):
+        evaluation = await evaluate(data)
+        evaluation.trip_budget.total_per_person = None
+        return evaluation
+
+    agent.evaluate.side_effect = no_budget
+    request = fixture('trip_request')
+    for field in ('amount', 'scope'):
+        request['budget'][field] = None
+        request['meta']['field_sources'].pop('budget.' + field, None)
+    composer = MockLLMAdapter([])
+    turn = chat(build(graph_data), 'Lập lịch', planning_call(), composer=composer,
+                seed=TripRequest.model_validate(request))
+    assert turn.tool_status == 'NEEDS_INPUT', turn.run.errors
+    assert turn.run.pending_questions[0].fields == ['budget.amount', 'budget.scope']
+    assert turn.reply.endswith(turn.run.pending_questions[0].question)
+    assert not turn.handoff_id and not composer.requests

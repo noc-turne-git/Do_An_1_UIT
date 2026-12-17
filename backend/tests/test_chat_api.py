@@ -11,7 +11,7 @@ from app.main import create_app
 from app.services.workflow_factory import get_graph_orchestrator
 from shared.contracts import TripRequest
 from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.request_parser import empty_request
+from ai.orchestration.request_updates import empty_request
 from ai.orchestration.turns import TurnResult
 from app.db.models import WorkflowRequestRecord, WorkflowArtifactRecord
 
@@ -115,3 +115,50 @@ def test_prepare_complete_request_creates_trip_workflow_and_artifact_once():
     assert sum(isinstance(row, WorkflowRequestRecord) for row in rows) == 1
     artifact = next(row for row in rows if isinstance(row, WorkflowArtifactRecord))
     assert artifact.payload == payload
+
+
+def test_guest_tool_question_restores_context_and_replays_exact_receipt():
+    from ai.interface import run_turn
+    from app.db.models import ConversationTurnRecord
+    from orchestrator_support import MockLLMAdapter, planning_call
+    from test_graph_workflow import workflow
+
+    app, session, _ = setup_client()
+    app.dependency_overrides.pop(get_current_user_id)
+    app.dependency_overrides[get_graph_orchestrator] = lambda: workflow()
+    guest_id = uuid4()
+    guest = AnonymousSessionRecord(anonymous_session_id=guest_id,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=1))
+    headers = {'X-Anonymous-Session-ID': str(guest_id)}
+    session.get.side_effect = lambda model, key: guest if model is AnonymousSessionRecord else None
+    llm = MockLLMAdapter([planning_call()])
+    composer = MockLLMAdapter([])
+
+    async def scripted(*args, **kwargs):
+        return await run_turn(*args, llm=llm, composer_llm=composer, **kwargs)
+
+    with patch('app.api.chat.run_turn', side_effect=scripted), TestClient(app, headers=headers) as client:
+        payload = dict(input_id=str(uuid4()), content='Lập lịch')
+        path = '/api/v1/chat/messages'
+        response = client.post(path, json=payload)
+        assert response.status_code == 201, response.text
+        first = response.json()
+        assert first['tool_status'] == 'NEEDS_INPUT'
+        question = first['questions'][0]
+        assert question['items'][0]['no'] == 1
+        assert first['assistant']['content'].startswith('1. ')
+        rows = [call.args[0] for call in session.add.call_args_list]
+        chat = next(row for row in rows if isinstance(row, ConversationRecord))
+        chat.trip_details = {}
+        receipt = next(row for row in rows if isinstance(row, ConversationTurnRecord))
+        session.scalar.return_value = chat
+        session.get.side_effect = lambda model, key: (guest if model is AnonymousSessionRecord else
+            receipt if model is ConversationTurnRecord and key == receipt.input_id else None)
+        refs = client.get('/api/v1/chat/conversations/' + first['conversation_id']).json()['turn_context']
+        assert refs == dict(workflow_id=first['workflow_id'], episode_id=first['episode_id'],
+            question_id=question['question_id'], expected_revision=1, expected_transitions=first['transitions'])
+        assert client.post(path, json=payload).json() == first
+        conflict = client.post(path, json=dict(content='Ngày mai', conversation_id=first['conversation_id'],
+                                              **(refs | dict(question_id=str(uuid4())))))
+        assert conflict.status_code == 409
+        assert len(llm.requests) == 1 and not composer.requests

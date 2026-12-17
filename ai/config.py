@@ -31,6 +31,9 @@ class AISettings(BaseSettings):
     openai_model: str | None = None
     openai_include_encrypted_reasoning: bool = False
     llm_timeout_seconds: float = Field(default=30, gt=0)
+    orchestrator_timeout_seconds: float = Field(default=75, gt=0)
+    plan_trip_timeout_seconds: float = Field(default=60, gt=0)
+    composer_timeout_seconds: float = Field(default=10, gt=0)
     place_recommendation_enabled: bool = False
     google_maps_api_key: SecretStr | None = None
     google_maps_rate_limit_per_minute: int = Field(default=30, gt=0, le=30)

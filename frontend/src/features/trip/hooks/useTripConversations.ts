@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { chatApi, type ChatMessage, type ChatTurnContext, type ConversationSummary } from '../../chat/services/chatApi'
+import { useChatTurn } from '../../chat/services/useChatTurn'
+import { chatApi, type ChatMessage, type ConversationSummary } from '../../chat/services/chatApi'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { workspaceRequest } from '../../itinerary/services/workspaceService'
 
@@ -14,8 +15,6 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
   const [sending, setSending] = useState(false)
   const [pendingMessage, setPendingMessage] = useState<ChatMessage | null>(null)
   const sendingRef = useRef(false)
-  const retry = useRef<{ id: string; text: string; input: string } | null>(null)
-  const contexts = useRef(new Map<string, Omit<ChatTurnContext, 'input_id'>>())
   const key = ['chat', 'conversations', userId]
   const list = useQuery({
     queryKey: [...key, tripId],
@@ -40,6 +39,7 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
   }))
   const selected = chats.find((item) => item.id === params.get('chatId'))
   const chatId = selected?.id
+  const { conversation, send } = useChatTurn(userId, chatId)
   const history = useQuery({
     queryKey: ['chat', 'messages', userId, chatId],
     queryFn: () => chatApi.history(chatId!),
@@ -62,14 +62,13 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
         ? { method: 'DELETE' } : { method: 'PATCH', body: JSON.stringify({ title }) }),
     onSuccess: (_, { id, title }) => {
       if (title === undefined) {
-        contexts.current.delete(id)
         client.removeQueries({ queryKey: ['chat', 'messages', userId, id] })
       }
       void client.invalidateQueries({ queryKey: key })
     },
   })
-  const loading = list.isPending || (!!chatId && history.isPending)
-  const canSubmit = enabled && !loading && !sending && !!draft.trim()
+  const loading = list.isPending || (!!chatId && (history.isPending || conversation.isLoading))
+  const canSubmit = enabled && !loading && !conversation.isError && !sending && !!draft.trim()
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSubmit || sendingRef.current) return
@@ -88,24 +87,14 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
         client.setQueryData<ConversationSummary[]>([...key, tripId], (rows = []) => [row, ...rows])
         selectChat(id)
       }
-      const input = retry.current?.id === id && retry.current.text === text ? retry.current.input : crypto.randomUUID()
-      retry.current = { id, text, input }
       setPendingMessage({
-        message_id: `pending-${input}`,
+        message_id: `pending-${crypto.randomUUID()}`,
         conversation_id: id,
         role: 'user',
         content: text,
         created_at: new Date().toISOString(),
       })
-      const message = await chatApi.send(text, id, { input_id: input, ...contexts.current.get(id) })
-      const question = message.questions.find((q) => q.status === 'open')?.question_id
-      if (message.workflow_id) contexts.current.set(id, {
-        workflow_id: message.workflow_id, episode_id: message.episode_id ?? undefined,
-        question_id: question ?? undefined, expected_revision: message.revision,
-        expected_transitions: message.transitions ?? undefined,
-      })
-      else contexts.current.delete(id)
-      retry.current = null
+      const message = await send(text, id)
       const messagesKey = ['chat', 'messages', userId, id]
       await client.cancelQueries({ queryKey: messagesKey, exact: true })
       const turn = [message, message.assistant, ...(message.trip_summary ? [message.trip_summary] : [])]
@@ -129,5 +118,5 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
   const pending = pendingMessage && pendingMessage.conversation_id === chatId ? pendingMessage : null
   return { chats, setMainChat, selected, chatId, messages: history.data, pending, draft, setDraft, openChat, submit, canSubmit, change, sending,
     loading,
-    error: error || (list.isError || history.isError ? 'Could not load chats.' : change.isError ? 'Could not update chat.' : '') }
+    error: error || (list.isError || history.isError || conversation.isError ? 'Could not load chats.' : change.isError ? 'Could not update chat.' : '') }
 }

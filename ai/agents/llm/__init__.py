@@ -29,6 +29,7 @@ class LLMResponse(Contract):
 class LLMRequest(Contract):
     messages: list[dict[str, Any]]
     tools: list[dict[str, Any]]
+    parallel_tool_calls: bool | None = None
     output_schema: dict[str, Any]
     max_output_tokens: int = 4096
     max_output_bytes: int = 65536

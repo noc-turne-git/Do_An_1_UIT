@@ -75,6 +75,8 @@ class OpenAILLMAdapter:
             # Empty tools and encrypted reasoning are optional Responses features.
             # Omitting them improves compatibility with OpenAI-compatible gateways.
             if request.tools:
+                if request.parallel_tool_calls is not None:
+                    payload['parallel_tool_calls'] = request.parallel_tool_calls
                 payload['tools'] = [dict(type='function', name=t['name'], description=t['description'],
                                          parameters=strict_schema(t['input_schema']), strict=True)
                                     for t in request.tools]

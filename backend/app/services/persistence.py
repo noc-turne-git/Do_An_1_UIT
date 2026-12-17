@@ -17,6 +17,10 @@ TYPES = dict(request_parser='trip_request', destination_agent='destination_resul
 
 
 class WorkflowPersistence(OwnedRepository):
+    def tool_transaction(self):
+        # Roll back partial tool writes before timeout/error conversion in ToolExecutor.
+        return self.session.begin_nested()
+
     def configure_destination_limit(self, run, maximum):
         """The orchestrator supplies the current setting under the issuance lock."""
         from app.repositories.clarifications import ClarificationRepository
@@ -147,9 +151,9 @@ class WorkflowPersistence(OwnedRepository):
             if open_questions:
                 existing = open_questions[0]
                 if question_id is not None and existing.question_id == question_id and (
-                        existing.question, existing.fields, existing.kind, existing.options,
+                        existing.question, existing.fields, existing.items, existing.kind, existing.options,
                         existing.constraint_proposal) == (
-                        draft.question, draft.fields, draft.kind, draft.options,
+                        draft.question, draft.fields, draft.items, draft.kind, draft.options,
                         draft.constraint_proposal):
                     return existing, episode, request.clarification_round
                 conflict('An issued question is still open')

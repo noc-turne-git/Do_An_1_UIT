@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from ai.agents.budget.contracts import BudgetEvaluation, TripBudget
+from ai.agents.budget.contracts import BudgetEvaluation, TripBudget, Unit
 from ai.agents.recommendation.agent import RecommendationResult
 from ai.orchestration.mock_workflow import fixture, mock_components
 from ai.planning.engine import CPSATPlanningEngine
@@ -36,7 +36,7 @@ def graph():
     async def evaluate(data):
         prices = [evaluated(place, {'visit': 80}, group='SIGHTSEEING') for place in data.places]
         for price in prices:
-            price.price_unit = 'VND_PER_PERSON_VISIT'
+            price.price_unit = Unit.VISIT
         return BudgetEvaluation(metadata_version='test', recommendation_report=data.recommendation_report,
             places=prices, trip_budget=TripBudget(party_size=2, amount_basis='GROUP', total_per_person=1500000,
                 included_groups=['SIGHTSEEING'], group_budgets={'SIGHTSEEING': 1500000}, unallocated_per_person=0,
@@ -46,6 +46,55 @@ def graph():
 
     return CatalogGraph(components, defaults=fixture('planner_defaults'),
                         budget_agent=SimpleNamespace(evaluate=evaluate))
+
+
+def one_day_request():
+    request = confirmed_trip_request()
+    request['trip'].update(duration_days=1, end_date=request['trip']['start_date'])
+    request['daily_preferences'] = []
+    request['meta']['field_sources'] = {k: v for k, v in request['meta']['field_sources'].items()
+                         if not k.startswith('daily_preferences.')}
+    request['preferences']['interests'] = ['nature']
+    return request
+
+
+def route_data(key):
+    common = dict(locations=['park-a', 'park-b', 'station'], mode='motorbike')
+    data = dict(handoff_id=key, place_ids=['park-a', 'park-b'],
+        endpoints=[dict(start_location_id='station', end_location_id='station')],
+        travel_time_matrix=dict(**common, unit='minutes', values=[[0, 10, 10], [10, 0, 10], [10, 10, 0]]),
+        travel_distance_matrix=dict(**common, unit='m', values=[[0, 200, 300], [200, 0, 400], [300, 400, 0]]),
+        travel_cost_per_km=0)
+    return data
+
+
+def test_chat_handoff_solve_and_read_accepted_itinerary():
+    import asyncio
+    from datetime import date
+
+    from ai.orchestration.graph_workflow import GraphRun
+    from ai.orchestration.plan_trip import PlanTripService
+    from app.services.planning import planning_input, RouteData
+    from orchestrator_support import chat, finish, planning_call, MockLLMAdapter
+    from shared.contracts import TripRequest
+
+    planner = graph()
+    seed = TripRequest.model_validate(one_day_request())
+    composer = MockLLMAdapter([dict(kind='final', output=dict(text='Đã xếp lịch.'))])
+    turn = chat(planner, 'Lập lịch', planning_call(), seed=seed, composer=composer)
+    assert turn.tool_status == 'HANDOFF_READY', (turn.error, turn.run.errors)
+    assert turn.handoff_id and not composer.requests
+    restored = GraphRun.model_validate_json(turn.run.model_dump_json())
+    routes = RouteData.model_validate(route_data(turn.handoff_id))
+    solved = asyncio.run(PlanTripService(planner).solve(
+        restored, planning_input(restored, routes), date(2026, 11, 4)))
+    assert solved.state.status == 'completed', solved.errors
+    assert solved.outputs['validator'].is_valid
+    assert solved.state.request_id == turn.run.state.request_id
+    read = chat(planner, 'Xem lịch', planning_call(action='read_result'), finish(),
+                previous=GraphRun.model_validate_json(solved.model_dump_json()), composer=composer)
+    assert read.tool_status == 'COMPLETED' and read.reply == 'Đã xếp lịch.'
+    assert len(composer.requests) == 1
 
 
 @pytest.mark.postgres
@@ -58,24 +107,14 @@ def test_handoff_to_solver_and_manual_schedule(database):
     path = f'/api/v1/requests/{request_id}'
     trip_path = f'/api/v1/trips/{trip}'
     with TestClient(app) as client:
-        request = confirmed_trip_request()
-        request['trip'].update(duration_days=1, end_date=request['trip']['start_date'])
-        request['daily_preferences'] = []
-        request['meta']['field_sources'] = {k: v for k, v in request['meta']['field_sources'].items()
-                                             if not k.startswith('daily_preferences.')}
-        request['preferences']['interests'] = ['nature']
+        request = one_day_request()
         response = client.post(path + '/run', json={'trip_request': request})
         assert response.status_code == 200, response.text[:400]
         run = response.json()
         assert run['state']['status'] == 'planning', run['errors']
         key = run['state']['artifacts']['planning_input_id']
         assert key and run['outputs']['planning_input_builder']['readiness'].startswith('READY')
-        common = dict(locations=['park-a', 'park-b', 'station'], mode='motorbike')
-        data = dict(handoff_id=key, place_ids=['park-a', 'park-b'],
-            endpoints=[dict(start_location_id='station', end_location_id='station')],
-            travel_time_matrix=dict(**common, unit='minutes', values=[[0, 10, 10], [10, 0, 10], [10, 10, 0]]),
-            travel_distance_matrix=dict(**common, unit='m', values=[[0, 200, 300], [200, 0, 400], [300, 400, 0]]),
-            travel_cost_per_km=0)
+        data = route_data(key)
         assert client.post(path + '/solve', json=data | {'handoff_id': str(uuid4())}).status_code == 409
         assert client.post(path + '/solve', json=data | {'place_ids': ['park-b']}).status_code == 422
         response = client.post(path + '/solve', json=data)

@@ -16,7 +16,7 @@ from shared.contracts import TripRequest
 
 class StructuredInput:
     async def parse(self, prompt, *, current_date, context, previous_request=None):
-        # Free text is extracted by ai.interface.run_turn before this node.
+        # This compatibility node only validates structured input.
         return TripRequest.model_validate(context['trip_request'])
 
 
@@ -42,12 +42,6 @@ class CatalogGraph(LangGraphOrchestrator):
             run.mode = 'catalog_planning'
             run.notice = 'PostgreSQL catalog and configured language model'
         super()._save(run, step, value)
-
-    async def solve(self, run, planning_input, current_date):
-        # Supersede the handoff via the same artifact lifecycle as every node.
-        self._save(run, 'planning_input_builder', planning_input)
-        return (await self.run_turn(run.outputs['request_parser'], previous=run,
-            workflow_id=run.state.request_id, current_date=current_date)).run
 
 
 def get_graph_orchestrator(request: Request):

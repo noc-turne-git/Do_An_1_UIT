@@ -4,7 +4,7 @@ This module defines data and state operations; scheduling belongs to LangGraph.
 """
 from uuid import UUID
 import sys
-from ai.logging import state_snapshot, log_state_update
+from ai.logging import state_snapshot, log_state_update, log_execution, trace_span
 
 from pydantic import Field
 from shared.clarification_config import destination_question_allowed
@@ -81,7 +81,7 @@ class StateMachine:
                 code='planning_input_inconsistent', retryable=False,
                 message='[missing_required_fields] No authorized value/default for: ' + ', '.join(fields))])
 
-    def issue_question(self, spec, *, request=None, draft=None, question_id=None):
+    def issue_question(self, spec, *, request=None, question_id=None):
         """The sole workflow transition that can consume a clarification slot."""
         from ai.orchestration.clarification_questions import askable_fields, prepare_question, QuestionSpec
 
@@ -90,11 +90,11 @@ class StateMachine:
         if any(q.status == 'open' for q in self.run.pending_questions):
             if self.persistence is None:
                 existing = next(q for q in self.run.pending_questions if q.status == 'open')
-                proposed = prepare_question(spec, draft=draft)
+                proposed = prepare_question(spec)
                 if question_id is not None and existing.question_id == question_id and (
-                        existing.question, existing.fields, existing.kind, existing.options,
+                        existing.question, existing.fields, existing.items, existing.kind, existing.options,
                         existing.constraint_proposal) == (
-                        proposed.question, proposed.fields, proposed.kind, proposed.options,
+                        proposed.question, proposed.fields, proposed.items, proposed.kind, proposed.options,
                         proposed.constraint_proposal):
                     return existing
                 raise ValueError('An issued question is still open')
@@ -110,19 +110,21 @@ class StateMachine:
                 return None
             if fields != spec.fields:
                 spec = QuestionSpec(spec.kind, fields)
-                draft = None  # Original wording might re-ask a closed companion field.
-            if spec.kind == 'trip_request':
-                from ai.orchestration.request_parser import collection_question
-                draft = collection_question(request, fields=fields, drafts=[draft] if draft else ())
-                if draft is not None:
-                    spec = QuestionSpec(spec.kind, tuple(draft['fields']))
 
-        question = prepare_question(spec, draft=draft)
+        log_execution(step='question_builder', event_type='question.fields', phase='selected',
+            result={'kind': spec.kind, 'fields': spec.fields,
+                    'missing_fields': request.missing_fields if request else [],
+                    'reason_code': 'askable_structured_requirements', 'max_items': 3})
+        with trace_span('question_builder.build'):
+            question = prepare_question(spec)
         if self.persistence is not None:
             if request is None:
                 raise ValueError('Issuance requires the current TripRequest')
             issued, episode, clarification_round = self.persistence.issue_question(
                 self.run, question, request, question_id=question_id)
+            log_execution(step='question_builder', event_type='question.issued', phase='staged',
+                result={'question': issued, 'clarification_round': clarification_round,
+                        'destination_round': episode.destination_round, 'storage': 'database_transaction'})
             self.update(status='clarifying', pending_fields=issued.fields,
                 pending_questions=[issued], destination_episode=episode,
                 destination_round=episode.destination_round,
@@ -143,6 +145,9 @@ class StateMachine:
         counter = episode.destination_round if destination_question else self.run.state.clarification_round
         issued = attach_identity(question, question_id=question_id or uuid4(),
             episode_id=episode.episode_id, intent_snapshot=episode.selection_intent, round=counter + 1)
+        log_execution(step='question_builder', event_type='question.issued', phase='completed',
+            result={'question': issued, 'counter_group': issued.counter_group, 'round': counter + 1,
+                    'storage': 'graph_snapshot'})
         if destination_question:
             episode = episode.model_copy(update={'destination_round': counter + 1})
         self.update(status='clarifying', pending_fields=issued.fields, pending_questions=[issued],
@@ -150,7 +155,7 @@ class StateMachine:
             clarification_round=self.run.state.clarification_round if destination_question else counter + 1)
         return issued
 
-    def clarify(self, fields, *, request=None, draft=None):
+    def clarify(self, fields, *, request=None):
         from ai.orchestration.clarification_questions import askable_fields, QuestionSpec
 
         fields = tuple(dict.fromkeys(fields))
@@ -159,13 +164,11 @@ class StateMachine:
             if not askable:
                 self.cannot_plan(fields)
                 return
-            if askable != fields:
-                draft = None
             fields = askable
         if self.run.state.clarification_round >= self.run.state.max_clarification_rounds:
             self.fail(self.run.state.current_step, 'missing_required_fields',
                       'No configured default for: ' + ', '.join(fields))
             return
-        return self.issue_question(QuestionSpec('trip_request', fields), request=request, draft=draft)
+        return self.issue_question(QuestionSpec('trip_request', fields), request=request)
 
 

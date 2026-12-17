@@ -1,5 +1,4 @@
 """Chat persistence for signed-in accounts and bounded anonymous sessions."""
-import json
 import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -11,13 +10,14 @@ from app.api.auth import ChatPrincipal, get_chat_principal
 from app.db.models import AnonymousSessionRecord, MessageRecord, ConversationTurnRecord, WorkflowRequestRecord
 from app.db.session import get_session
 from app.models.workspace import Input, Label
-from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence
+from app.services.conversations import ConversationRepository
+from app.services.chat_context import load_chat_context, resume_context
 from shared.contracts import TripRequest, AnswerHistory, PendingQuestion, SelectionPolicy
-from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
+from ai.interface import run_turn, StaleTurn
 from ai.logging import log_execution, update_diagnostic_identity
 from app.services.workflow_factory import get_graph_orchestrator
-from ai.orchestration.turns import check_reference
-from app.core.logging import log_parser_turn
+from ai.orchestration.destination_timezone import timezone_or_none
+from app.core.logging import log_chat_turn
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix='/api/v1/chat', tags=['Chat'])
@@ -58,6 +58,8 @@ class ChatTurnView(MessageView):
     parser_status: str
     missing_fields: list[str]
     error_code: str | None = None
+    tool_status: str | None = None
+    handoff_id: UUID | None = None
     input_id: UUID
     revision: int
     workflow_id: UUID | None = None
@@ -128,27 +130,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         raise StaleTurn('A previous turn is still being reconciled')
     receipt = ConversationTurnRecord(input_id=body.input_id,
         conversation_id=conversation.conversation_id, input_payload=payload)
-    persistence = (ConversationWorkflowPersistence(session, principal.user_id, conversation, receipt)
-                   if principal.is_authenticated else None)
-    previous_run = None
-    if persistence is not None and conversation.request_id:
-        row = persistence.request(conversation.request_id, lock=True)
-        if row.graph_snapshot is None and row.status != 'parsing':
-            raise StaleTurn('Legacy conversation has no resumable graph; history remains available')
-        if row.graph_snapshot is not None:
-            previous_run = persistence.load_graph(conversation.request_id)
-    elif not principal.is_authenticated and conversation.guest_graph_snapshot:
-        previous_run = GraphRun.model_validate(conversation.guest_graph_snapshot)
-    check_reference(previous_run, workflow_id=body.workflow_id, episode_id=body.episode_id,
-        question_id=body.question_id, answer=body.answer, expected_transitions=body.expected_transitions)
-    rows = list(session.scalars(select(MessageRecord).where(
-        MessageRecord.conversation_id == conversation.conversation_id)
-        .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).limit(12)))
-    history = [dict(role=row.role, content=row.content) for row in reversed(rows)]
-    log_execution(event_type='database.read', phase='completed', step='chat.history',
-                  input={'operation': 'recent_messages', 'conversation_id': conversation.conversation_id,
-                         'limit': 12}, result={'operation': 'recent_messages', 'count': len(rows),
-                          'messages': history, 'message_ids': [row.message_id for row in rows]})
+    persistence, previous_run, previous, history = load_chat_context(
+        session, principal, conversation, receipt, body)
     message = MessageRecord(message_id=uuid4(), conversation_id=conversation.conversation_id,
                             role='user', content=body.content, created_at=datetime.now(timezone.utc))
     session.add(message)
@@ -167,18 +150,13 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     session.info['chat_message_id'] = str(message.message_id)
     logger.info('chat.message_staged conversation_id=%s message_id=%s characters=%s',
                 conversation.conversation_id, message.message_id, len(body.content))
-    previous = (TripRequest.model_validate(conversation.trip_request)
-                if conversation.trip_request else empty_request())
-    # Keep form context out of stored messages and immutable graph checkpoints.
-    if conversation.trip_details:
-        history.append(dict(role='user', content='Trip form: ' + json.dumps(
-            conversation.trip_details, ensure_ascii=False)))
+    timezone_info = timezone_or_none(previous.trip.timezone) or ZoneInfo('Asia/Ho_Chi_Minh')
     graph.persistence = persistence
     turn = await run_turn(request.app.state.settings, graph=graph, previous=previous_run,
         trip_id=conversation.trip_id, request_id=conversation.request_id,
-        seed=previous, content=body.content, history=history,
+        seed=previous, content=body.content, history=history, trip_details=conversation.trip_details or {},
         correlation_id=request.state.request_id, conversation_id=str(conversation.conversation_id),
-        current_date=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date(),
+        current_date=datetime.now(timezone_info).date(),
         workflow_id=body.workflow_id, episode_id=body.episode_id, question_id=body.question_id,
         answer=body.answer, expected_transitions=body.expected_transitions)
     update_diagnostic_identity(workflow_id=turn.run.state.request_id if turn.run else None,
@@ -197,15 +175,10 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         # Reuse the graph snapshot for guest dialogue without account-owned rows.
         conversation.trip_request = parsed.model_dump(mode='json')
         conversation.guest_graph_snapshot = turn.run.model_dump(mode='json') if turn.run else None
-    if error:
-        reply = ('Mình chưa thể phân tích tin nhắn này. Yêu cầu trước đó vẫn được giữ. '
-                 'Bạn vui lòng thử lại nhé.')
     assistant = MessageRecord(message_id=uuid4(), conversation_id=conversation.conversation_id,
                               role='assistant', content=reply or 'Đã ghi nhận.', created_at=datetime.now(timezone.utc))
     session.add(assistant)
     summary = None
-    # Destination confirmation and source-aware summary are composed by the
-    # graph before planning and delivered together in the assistant message.
     session.flush()
     # Guest identities refer to the conversation snapshot; account-owned
     # workflow and trip tables are still untouched.
@@ -213,9 +186,10 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     episode = run.state.destination_episode if run else None
     response = ChatTurnView(**MessageView.model_validate(message).model_dump(),
         trip_id=conversation.trip_id,
-        assistant=MessageView.model_validate(assistant), parser_status='error' if error else (parsed.meta.parser_status or 'clarifying'),
+        assistant=MessageView.model_validate(assistant), parser_status=parsed.meta.parser_status or 'clarifying',
         trip_summary=MessageView.model_validate(summary) if summary is not None else None,
         missing_fields=parsed.missing_fields, error_code=error, input_id=body.input_id,
+        tool_status=turn.tool_status, handoff_id=turn.handoff_id if principal.is_authenticated else None,
         revision=conversation.revision, workflow_id=run.state.request_id if run else None,
         episode_id=episode.episode_id if episode else None, workflow_status=run.state.status if run else None,
         questions=run.pending_questions if run else [], transitions=run.transitions if run else None,
@@ -233,7 +207,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         'question_ids': [question.question_id for question in response.questions],
         'response': response, 'assistant_message': MessageView.model_validate(assistant),
         'summary_message': MessageView.model_validate(summary) if summary else None})
-    log_parser_turn(request_id=request.state.request_id, conversation_id=conversation.conversation_id,
+    log_chat_turn(request_id=request.state.request_id, conversation_id=conversation.conversation_id,
                     message_id=message.message_id, trip_request=parsed, error_code=error, trip_id=conversation.trip_id,
                     run_id=getattr(turn, 'diagnostic_run_id', None),
                     workflow_id=turn.run.state.request_id if turn.run else None)
@@ -256,7 +230,16 @@ class ChatTripDetails(Input):
     budget: Label | None = None
 
 
+class TurnReferences(BaseModel):
+    expected_revision: int
+    workflow_id: UUID | None = None
+    expected_transitions: int | None = None
+    episode_id: UUID | None = None
+    question_id: UUID | None = None
+
+
 class ConversationView(BaseModel):
+    turn_context: TurnReferences | None = None
     trip_details: dict = Field(default_factory=dict)
     model_config = ConfigDict(from_attributes=True)
     conversation_id: UUID
@@ -354,10 +337,11 @@ def create_conversation(body: NewConversation | None = None, principal: ChatPrin
 @router.post('/conversations/{conversation_id}/trip-details', response_model=ConversationView)
 def save_trip_details(conversation_id: UUID, body: ChatTripDetails,
                       principal: ChatPrincipal = Depends(get_chat_principal), session: Session = Depends(get_session)):
-    row = ConversationRepository(session, principal).get(conversation_id, lock=True)
+    repository = ConversationRepository(session, principal)
+    row = repository.get(conversation_id, lock=True)
     row.trip_details = row.trip_details | body.model_dump(exclude_none=True)
     session.flush()
-    return row
+    return conversation_view(repository, row)
 
 
 @router.patch('/conversations/{conversation_id}', response_model=ConversationSummary)
@@ -380,7 +364,14 @@ def delete_conversation(conversation_id: UUID, principal: ChatPrincipal = Depend
 @router.get('/conversations/{conversation_id}', response_model=ConversationView)
 def get_conversation(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
                      session: Session = Depends(get_session)):
-    return ConversationRepository(session, principal).get(conversation_id)
+    repository = ConversationRepository(session, principal)
+    return conversation_view(repository, repository.get(conversation_id))
+
+
+def conversation_view(repository, conversation):
+    view = ConversationView.model_validate(conversation)
+    view.turn_context = TurnReferences.model_validate(resume_context(repository, conversation))
+    return view
 
 
 @router.post('/conversations/{conversation_id}/prepare-trip', response_model=ConversationView)

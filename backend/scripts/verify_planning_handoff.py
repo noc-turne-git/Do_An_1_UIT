@@ -156,7 +156,7 @@ async def run_case(case_id, args, catalog, settings):
             report.update(status='BLOCKED', blocker='provider_unavailable')
         if report['status'] == 'PASS':
             calls = report['telemetry']['llm_calls']
-            if not report['semantic_queries'] or not all(calls.get(key) for key in ('request_parser', 'agent_b', 'agent_c')):
+            if not report['semantic_queries'] or not all(calls.get(key) for key in ('llm_orchestrator', 'agent_b', 'agent_c')):
                 report.update(status='FAIL', error='real_provider_calls_not_verified')
             elif calls.get('score_aggregation'):
                 report.update(status='FAIL', error='score_aggregation_called_llm')

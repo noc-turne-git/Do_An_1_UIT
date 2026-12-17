@@ -1029,9 +1029,16 @@ class QuestionOption(Model):
     rank: PositiveInt | None = None
 
 
+class QuestionItem(Model):
+    no: StrictInt = Field(ge=1, le=3)
+    fields: list[NonEmpty] = Field(min_length=1)
+    text: NonEmpty
+
+
 class PendingQuestion(Model):
     question: NonEmpty
     fields: list[str]
+    items: list[QuestionItem] = Field(default_factory=list, max_length=3)
     kind: QuestionKind = "trip_request"
     options: list[QuestionOption] = Field(default_factory=list)
     question_id: UUID | None = None
@@ -1041,8 +1048,27 @@ class PendingQuestion(Model):
     round: PositiveInt | None = None
     constraint_proposal: ConstraintProposal | None = None
 
+    @model_serializer(mode='wrap')
+    def compatible_payload(self, handler):
+        data = handler(self)
+        if not self.items:
+            # Preserve immutable snapshots and idempotent legacy receipt comparisons.
+            data.pop('items', None)
+        return data
+
     @model_validator(mode="after")
     def unique_option_ids(self):
+        if self.items:
+            fields = [field for item in self.items for field in item.fields]
+            if fields != self.fields or len(set(fields)) != len(fields):
+                raise ValueError('Question items must partition the ordered fields')
+            if (self.kind == 'destination_choice' or self.constraint_proposal) and len(self.items) != 1:
+                raise ValueError('Selection and confirmation require a dedicated question')
+            for no, item in enumerate(self.items, 1):
+                if item.no != no or len(item.text.splitlines()) != 1:
+                    raise ValueError('Question items must be consecutive single lines')
+            if self.question != '\n'.join(f'{i.no}. {i.text}' for i in self.items):
+                raise ValueError('Question text must match its numbered snapshot')
         option_ids = [option.option_id for option in self.options]
         if len(option_ids) != len(set(option_ids)):
             raise ValueError("question option_id values must be unique")

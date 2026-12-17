@@ -53,6 +53,40 @@
       "title": "ConstraintProposal",
       "type": "object"
     },
+    "QuestionItem": {
+      "additionalProperties": false,
+      "properties": {
+        "no": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "No",
+          "type": "integer"
+        },
+        "fields": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "no",
+        "fields",
+        "text"
+      ],
+      "title": "QuestionItem",
+      "type": "object"
+    },
     "QuestionOption": {
       "additionalProperties": false,
       "properties": {
@@ -151,6 +185,14 @@
         "type": "string"
       },
       "title": "Fields",
+      "type": "array"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/QuestionItem"
+      },
+      "maxItems": 3,
+      "title": "Items",
       "type": "array"
     },
     "kind": {

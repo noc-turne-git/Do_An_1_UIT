@@ -8,19 +8,19 @@ its messages and turn receipt. Advice and ordinary conversation preserve the cur
 planning state. Reloading the URL restores the latest 100 messages and the active
 workflow can be restored from its relational state plus GraphRun snapshot.
 
-Every transport calls the same `run_turn` path. The parser only extracts and merges
-fields; Graph owns routing, question issuance, answer history and workflow lifecycle.
-A referenced answer is checked against workflow, episode and open question identity
-before parser execution. Closed, superseded, cross-episode and terminal answers return
-409 and cannot become a new explicit input. Existing conversation rows are locked to
-serialize turns. The parser sees the last 12 messages, previous_request, active question
-snapshot, workflow context and the current date in Asia/Ho_Chi_Minh.
+Chat uses `load_chat_context` and `TurnContext` before calling the orchestrator.
+The conversation row lock, revision and workflow transition count serialize writes.
+A stale workflow, episode or question reference returns 409 before a model call.
+The model sees up to 12 messages, the form, prior TripRequest, current date in the
+trip timezone (default Asia/Ho_Chi_Minh), workflow status and the issued items.
+The server binds identities and performs validation. Chat and structured input
+share the same planning graph through `PlanTripService`.
 
 Chat form values belong to the conversation. POST /conversations accepts
 `trip_details` on creation. POST /conversations/{id}/trip-details merges
 destination, when, budget and travelers under the conversation lock.
 GET /conversations/{id} restores these fields for the owner or guest session.
-The next turn includes the form as parser context, separate from saved messages.
+The next turn includes the form as orchestrator context, separate from saved messages.
 Saving the form leaves shared trip metadata and the current graph revision intact.
 
 ## API contract
@@ -37,7 +37,8 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
   "question_id": null, "expected_revision": null, "expected_transitions": null }`.
   Omitting conversation_id creates one atomically with the first message (201).
   Response: `{ message_id, conversation_id, role, content, created_at, assistant,
-  trip_id, parser_status, missing_fields, error_code, input_id, revision, workflow_id,
+  trip_id, trip_summary, parser_status, missing_fields, error_code, tool_status, handoff_id,
+  input_id, revision, workflow_id,
   episode_id, workflow_status, questions, clarification_round, destination_round,
   remaining_destination_rounds, selection_policy, transitions }`. The full issued
   question/options snapshot and selection authority are returned for the UI. A response
@@ -49,7 +50,9 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
 - GET `/api/v1/chat/conversations/{id}/messages?limit=100`: latest 1–100 messages,
   returned chronologically. Replaces the former trip-based history route.
 - GET `/api/v1/chat/conversations/{id}`: `{ conversation_id, trip_id, request_id,
-  active_episode_id, revision, trip_request }`.
+  active_episode_id, revision, trip_request, trip_details, turn_context }`.
+  Copy `turn_context` fields into the next POST and generate a fresh `input_id`.
+  A timeout retry must repeat the entire original payload. Reload on a 409.
 - GET `/api/v1/chat/conversations/{id}/workflows`: returns current and historical
   workflow identities, active episode identities and statuses for this chat.
 - POST `/api/v1/chat/conversations/{id}/prepare-trip`:
@@ -63,10 +66,10 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
   the same Trip; a different payload on a linked Conversation is rejected (400).
   Locking the Conversation serializes concurrent preparation attempts.
 
-Required values: destination.selection_mode; city for explicit destinations;
-start_date/end_date; adults/children with at least one traveler; interests, pace,
-transport_modes; budget amount/scope. Empty preference lists may represent no
-preference; an explicit zero budget is allowed. Other constraints use TripRequest.
+For prepare-trip, `backend/app/services/conversations.py:require_ready`
+revalidates TripRequest and checks that missing_fields is empty, both dates
+are set and the adult and child counts are known and total at least one.
+The chat graph can ask for input before reaching this point.
 Preparation saves the accepted input. Continue with the next chat turn or the
 [structured workflow endpoints](WORKSPACE.md).
 
@@ -84,42 +87,85 @@ idempotency và quyền tài khoản nằm ở [testing.md](../testing.md).
 
 Console retains HTTP request IDs/status/duration and database status logs.
 Committed messages log identifiers, role and character counts, without bodies.
-The trace is `ai/logs/conversations/<conversation_id>/runs/<run_id>/events.jsonl`
-(configured by `AI_TRACE_ROOT`). No aggregate `execution.jsonl` is written.
+Traces use paths like `ai/logs/conversations/conversation001/runs/run001/events.jsonl`
+(configured by `AI_TRACE_ROOT`). Turn numbering starts at `run001` for each
+conversation. The [trace viewer](../../ai/TRACE.md) accepts both folder names
+and original IDs. No aggregate `execution.jsonl` is written.
 A `run_id` is generated for every HTTP chat turn and every direct `run_turn`; its
 `workflow_id`, `trip_id`, and HTTP `request_id` remain separate correlation fields.
-The HTTP response includes `X-Trace-Run-ID`. Read every run folder beneath a
-conversation to reconstruct its history. Standalone runs use the `standalone`
-conversation folder.
+The HTTP response includes `X-Trace-Run-ID`. For offline diagnostics, set
+`runtime_trace(enabled=True)` and supply a distinct conversation ID while running
+the scripted adapter, as in `backend/scripts/verify_agent_c.py:run`. The logger
+buffers events without a conversation ID until a conversation or HTTP completion
+is available. Test processes suppress trace writes.
 
-Events include chat extraction metadata, graph start/end states, node state
+Each completed HTTP turn also writes `metrics.json` and appends token and timing
+tables to `summary.md`. See [trace guide](../../ai/TRACE.md) for commands, usage
+coverage and interpretation of overlapping durations.
+
+Events include chat orchestration metadata, graph start/end states, node state
 transitions/outputs, routes, agent decisions, LLM request/response metadata and
-output validation, persistence operations, and transaction outcomes. Raw prompts,
-message bodies, free-text constraints, credentials, and contact-like values are
-redacted with length/fingerprint metadata. Parser events occur before the request
-transaction commits; transaction events record committed or rolled-back outcomes.
-Each run keeps its complete JSONL file until `DIAGNOSTIC_RETENTION_DAYS` (default
-30) expires; old run folders are pruned at startup and at most once daily while
-writing. Each event is bounded to 1 MiB, and oversize events record an explicit
-truncation marker. Legacy `AI_LOG_FILE`, `LOG_MAX_BYTES`, and `LOG_BACKUP_COUNT`
-settings are accepted; only `AI_LOG_FILE` affects the trace directory location.
-Tokens and API keys are never logged.
+output validation, persistence operations, and transaction outcomes. Diagnostic
+traces include raw payloads and may contain message text and personal data. Handle
+them as sensitive. The console summary and the diagnostic trace have separate scopes.
 Streaming is not implemented. Clients must retain `input_id` across an ambiguous timeout;
 the receipt prevents a duplicate committed turn, workflow or episode.
 
-## Real parser configuration and semantics
+## Tool contract
 
-Set backend/.env LLM_PROVIDER=openai, OPENAI_MODEL and OPENAI_API_KEY (or
-LLM_MODEL/LLM_API_KEY); OPENAI_BASE_URL optionally selects a compatible provider.
-Chat does not depend on AGENT_RUNTIME_ENABLED. Mock mode without scripted responses
-returns a safe error reply, not a fabricated request. Conversation association, revision and the durable `conversation_turns`
-receipt table support restart and committed-turn retries.
+Configure `LLM_PROVIDER=openai`, `OPENAI_MODEL` and `OPENAI_API_KEY` (or
+`LLM_MODEL` and `LLM_API_KEY`). The HTTP graph also requires PostgreSQL and
+the place catalog. `OPENAI_BASE_URL` optionally selects a compatible provider.
+The chat orchestrator always uses AgentHarness. Default timeouts are 75 seconds
+for the orchestrator including tools, 60 for plan_trip, and 10 for the composer.
+Configure `ORCHESTRATOR_TIMEOUT_SECONDS`, `PLAN_TRIP_TIMEOUT_SECONDS` and
+`COMPOSER_TIMEOUT_SECONDS` respectively.
 
-The LLM returns a Vietnamese summary, field changes and grouped follow-up questions.
-The server merges changed fields only, validates TripRequest and filters questions
-against actual missing information. At most three question groups appear per turn.
-Invalid JSON, inconsistent dates and invalid schema values keep the previous draft
-and produce an error reply; provider exception text is never exposed.
+The model selects one tool at a time. Only `plan_trip` executes business logic.
+The schema-only tools `search_places(query, area?)`, `get_place_details(place_id)`
+and `estimate_place_cost(place_ids, party_size)` immediately stop with
+`error_code=tool_status=NOT_IMPLEMENTED` and preserve the previous planning state.
+A final decision has `kind` (conversation, information or compose_results) and
+`focus`. A result claim without verified tool data is rejected.
+
+The following example shows internal `PlanTripArgs` for “3. 0, 1. 14/11/2027”.
+The issued fields in order are start date, adults and children. The HTTP client
+sends the original text and turn references. The orchestrator constructs this call.
+
+```json
+{
+  "action": "itinerary_planning",
+  "changes": [
+    {"path": "travelers.children", "decision": "SPECIFIED", "value_json": "0"},
+    {"path": "trip.start_date", "decision": "SPECIFIED", "value_json": "\"2027-11-14\""}
+  ],
+  "bindings": [
+    {"item_no": 3, "paths": ["travelers.children"], "evidence": "0"},
+    {"item_no": 1, "paths": ["trip.start_date"], "evidence": "14/11/2027"}
+  ],
+  "destination_action": "none",
+  "selected_option_id": null,
+  "proposal_response": null
+}
+```
+
+Other actions are `itinerary_modification`, `destination_recommendation`,
+`destination_selection`, `selection_delegation` and `read_result`. Reading
+requires an empty patch. See `ai/orchestration/orchestrator_contracts.py`.
+
+| tool_status | Chat behavior |
+| --- | --- |
+| NEEDS_INPUT | Display the saved question, numbered items and optional lettered choices. No composer. |
+| HANDOFF_READY | Wait for validated RouteData via the authenticated [solve endpoint](WORKSPACE.md). Only an authenticated response exposes handoff_id. |
+| BLOCKED, CHECKPOINT, AWAITING_RELAXATION, FAILED | Deterministic notice. An unresolved input or failed plan cannot be presented as a schedule. |
+| COMPLETED, DESTINATION_RESOLVED | The orchestrator may continue. A separate composer gets verified facts. Only a feasible itinerary accepted by the validator qualifies for COMPLETED. |
+| null | No tool result. General information and conversation can use the composer without updating the trip. |
+
+`questions[0].items` holds up to three objects with `no`, `fields` and `text`.
+One persisted question consumes one round. An accepted partial response produces
+one AnswerHistory and a new question identity for any further collection.
+Omitted fields retain their decisions. Invalid or ambiguous bindings leave the
+issued snapshot open. A legacy question may omit items.
 
 meta.field_decisions uses UNASKED/SPECIFIED/DECLINED for TripRequest collection
 fields. Legacy UNKNOWN/FLEXIBLE/AI_DECIDE/NO_PREFERENCE/DEFERRED decisions are
@@ -129,12 +175,10 @@ only through the configured policy; no destination delegation is inferred from a
 declined preference. Adults/children must total at least one for planning.
 See [CLARIFICATION_POLICY.md](../ai/CLARIFICATION_POLICY.md) for the full rules.
 
-clarifying = incomplete collection; ready = collection completed, including explicit
-delegation; error = this turn failed and the previous validated values survived.
-ready can advance the associated workflow and may still contain delegated nulls that
-the destination policy resolves. Failed workflows are terminal: a new explicit
-destination creates a new workflow and episode at destination_round=0 while preserving
-the failed workflow history and the approved non-destination TripRequest baseline.
+The compatibility field `parser_status` describes collection readiness.
+Use `error_code` for turn failures, `tool_status` for the current action and
+`workflow_status` for planning. A new explicit destination after failure creates
+a new workflow and episode with the retained non-destination baseline.
 
 Inspect a run from repository root, using `X-Trace-Run-ID` from the response:
 
@@ -149,5 +193,5 @@ raw payloads when the summary does not explain the behavior.
 Live smoke test: sign in, send a request, answer questions, then try uncertainty,
 flexibility, AI delegation and deferral for a preference. Revise the dates. Inspect
 the same conversation's trip_request, workflow/episode associations and log per turn.
-Scripted tests cover parser/state contracts and errors,
-not a live model's Vietnamese interpretation accuracy.
+Scripted tests exercise tool calls, state contracts and errors. Evaluate Vietnamese
+interpretation quality separately with a live model.

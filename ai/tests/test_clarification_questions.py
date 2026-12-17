@@ -2,11 +2,10 @@ from uuid import uuid4
 
 import pytest
 
-from ai.orchestration.clarification_questions import (QuestionSpec, attach_identity,
+from ai.orchestration.clarification_questions import (QuestionSpec, render_question,
     prepare_question, specifications)
 from ai.orchestration.workflow_state import StateMachine, WorkflowRun
-from shared.contracts import (ConstraintProposal, DestinationEpisode, DestinationResult,
-                              PendingQuestion, QuestionOption, WorkflowState)
+from shared.contracts import (ConstraintProposal, DestinationResult, WorkflowState)
 
 
 def choice_spec():
@@ -18,22 +17,15 @@ def choice_spec():
     return specifications(result)[0]
 
 
-def test_choice_draft_requires_exact_canonical_options_and_kind():
+def test_choice_builder_preserves_canonical_options_and_kind():
     spec = choice_spec()
-    valid = dict(question='Chọn thành phố', fields=['destination.city'],
-        kind='destination_choice', options=[o.model_dump() for o in spec.options])
-    assert prepare_question(spec, draft=valid).question == 'Chọn thành phố'
-    for change in [dict(kind='trip_request'), dict(fields=['budget.amount']),
-                   dict(options=valid['options'][:1]),
-                   dict(options=[valid['options'][0], dict(valid['options'][1], rank=None)]),
-                   dict(options=[valid['options'][0], dict(valid['options'][1], reason='other')]),
-                   dict(options=[valid['options'][0], dict(valid['options'][1], option_id='c2')])]:
-        fallback = prepare_question(spec, draft=valid | change)
-        assert fallback.question != valid['question']
-        assert fallback.options == list(spec.options)
-        assert fallback.status == 'legacy' and fallback.question_id is None
-        fallback.options[0].city = 'Changed after fallback'
-        assert spec.options[0].city == 'Hue'
+    built = prepare_question(spec)
+    assert built.question.startswith('1. ') and built.options == list(spec.options)
+    assert built.status == 'legacy' and built.question_id is None
+    assert built.items[0].fields == ['destination.city']
+    assert render_question(built).splitlines()[1:] == ['A. **Da Lat** — Weather', 'B. **Hue** — History']
+    built.options[0].city = 'Changed after fallback'
+    assert spec.options[0].city == 'Hue'
 
 
 def test_destination_info_can_request_non_destination_fields_and_preserve_proposal():
@@ -47,13 +39,8 @@ def test_destination_info_can_request_non_destination_fields_and_preserve_propos
                       constraint_proposal=proposal.model_dump()))
     spec = specifications(result)[0]
     assert spec.kind == 'destination_info' and spec.fields == ('budget.amount',)
-    draft = dict(question='Tăng ngân sách?', fields=['budget.amount'],
-        kind='destination_info', constraint_proposal=proposal.model_dump())
-    assert prepare_question(spec, draft=draft).question == 'Tăng ngân sách?'
-    changed = dict(draft, constraint_proposal=proposal.model_dump() |
-                   {'proposed_values': {'budget.amount': 9000000}})
-    fallback = prepare_question(spec, draft=changed)
-    assert fallback.question != draft['question']
+    fallback = prepare_question(spec)
+    assert '5000000' in fallback.question
     assert fallback.constraint_proposal == proposal
     assert not fallback.options and fallback.question_id is None
     without_original = proposal.model_copy(update={'current_values': None})

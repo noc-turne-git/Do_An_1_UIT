@@ -14,7 +14,8 @@
   import { useAuthStore } from '../../auth/store/useAuthStore'
   import { useExplorePlaces, usePlaceAreas } from '../../place/hooks/usePlaces'
   import { getDestinationAreaIds } from '../../map/destinationViews'
-  import { chatApi, type ChatMessage, type ChatTurnContext } from '../services/chatApi'
+  import { useChatTurn } from '../services/useChatTurn'
+  import { chatApi, type ChatMessage } from '../services/chatApi'
   import { useTrips } from '../../trip'
   import { useCreateTrip } from '../../trip/hooks/useTrips'
   import {
@@ -52,8 +53,7 @@
     const sendingRef = useRef(false)
     const messagesRef = useRef<HTMLDivElement>(null)
     const [chatError, setChatError] = useState('')
-    const [turnContext, setTurnContext] = useState<Omit<ChatTurnContext, 'input_id'> | null>(null)
-    const [retryTurn, setRetryTurn] = useState<{ input_id: string; content: string } | null>(null)
+    const { conversation, send } = useChatTurn(authUserId, conversationId)
     const history = useQuery({
       queryKey: ['chat', 'messages', authUserId, conversationId],
       queryFn: () => chatApi.history(conversationId!),
@@ -67,12 +67,6 @@
     }, [sending, history.data, pendingMessage])
 
     const { data: trips = [] } = useTrips()
-    const conversation = useQuery({
-      queryKey: ['chat', 'conversation', authUserId, conversationId],
-      queryFn: () => chatApi.conversation(conversationId!),
-      enabled: !!conversationId,
-      retry: false,
-    })
     const linkedTrip = trips.find(trip => trip.id === conversation.data?.trip_id)
     const tripDetails = {
       destination: linkedTrip?.destination ?? '',
@@ -131,10 +125,9 @@
 
     const submitPrompt = async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault()
-      if (!prompt.trim() || sendingRef.current || saveDetails.isPending || history.isFetching) return
+      if (!prompt.trim() || sendingRef.current || saveDetails.isPending || conversation.isLoading || conversation.isError || history.isFetching) return
       sendingRef.current = true
       const content = prompt.trim()
-      const inputId = retryTurn?.content === content ? retryTurn.input_id : crypto.randomUUID()
       setPendingMessage({
         message_id: `pending-${crypto.randomUUID()}`,
         conversation_id: conversationId ?? '',
@@ -146,10 +139,7 @@
       setSending(true)
       setChatError('')
       try {
-        const message = await chatApi.send(content, conversationId, {
-          input_id: inputId,
-          ...(turnContext ?? {}),
-        })
+        const message = await send(content, conversationId)
         queryClient.setQueryData<ChatMessage[]>(
           ['chat', 'messages', authUserId, message.conversation_id],
           (current = []) => [
@@ -160,18 +150,9 @@
           ],
         )
         setPendingMessage(null)
-        setRetryTurn(null)
         void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations', authUserId] })
         void queryClient.invalidateQueries({ queryKey: ['chat', 'conversation', authUserId, message.conversation_id] })
         void queryClient.invalidateQueries({ queryKey: ['trips'] })
-        const openQuestion = message.questions.find((question) => question.status === 'open')
-        setTurnContext(message.workflow_id ? {
-          workflow_id: message.workflow_id,
-          ...(message.episode_id ? { episode_id: message.episode_id } : {}),
-          ...(openQuestion?.question_id ? { question_id: openQuestion.question_id } : {}),
-          expected_revision: message.revision,
-          ...(message.transitions === null ? {} : { expected_transitions: message.transitions }),
-        } : null)
         if (!conversationId) {
           const next = new URLSearchParams(searchParams)
           next.delete('chatTrip')
@@ -180,7 +161,6 @@
         }
       } catch (error) {
         setPendingMessage(null)
-        setRetryTurn({ input_id: inputId, content })
         setPrompt((current) => current || content)
         setChatError(error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
       } finally {
@@ -332,7 +312,7 @@
                 <button
                   type="submit"
                   aria-label="Send message"
-                  disabled={sending || !prompt.trim() || history.isFetching || saveDetails.isPending}
+                  disabled={sending || !prompt.trim() || history.isFetching || conversation.isLoading || conversation.isError || saveDetails.isPending}
                   className="grid h-[38px] w-[38px] flex-none place-items-center rounded-full border-0 bg-[#111] text-white"
                 >
                   <ArrowUp size={18} />

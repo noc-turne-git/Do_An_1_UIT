@@ -117,13 +117,13 @@ def provider_blocked(code):
 
 def capture_turn(turn, start):
     run = turn.run
-    capture = {"reply": turn.reply, "parser_error": turn.error, "planning_intent": turn.planning}
+    capture = {"reply": turn.reply, "error": turn.error, "tool_status": turn.tool_status, "planning_intent": turn.planning}
     if run is None or run.transitions == start:
         return capture
     events = run.history[-(run.transitions - start):]
     parsed = next((e.get("refs_after", {}).get("trip_request_id") for e in events
                    if e.get("step") == "request_parser"), None)
-    capture.update(parser_output=run.artifacts.get(UUID(parsed)) if parsed else None,
+    capture.update(request_artifact=run.artifacts.get(UUID(parsed)) if parsed else None,
         workflow_id=str(run.state.request_id), nodes=[e.get("step", e.get("event")) for e in events],
         handoff=run.outputs["request_parser"].model_dump(mode="json"),
         errors=[error.model_dump(mode="json") for error in run.errors],

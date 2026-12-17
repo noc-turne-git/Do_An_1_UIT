@@ -1,6 +1,5 @@
 """Turn envelopes and lifecycle seeds shared by every transport."""
 from dataclasses import dataclass
-from typing import Literal
 
 from shared.contracts import TripRequest, Destination
 from shared.errors import ApplicationError
@@ -12,27 +11,20 @@ class StaleTurn(ApplicationError, ValueError):
 
 
 @dataclass
-class ParsedTurn:
+class TurnResult:
     request: TripRequest | None
     reply: str | None = None
     error: str | None = None
     planning: bool = True
-    action: Literal['information', 'destination_recommendation', 'destination_selection',
-                    'selection_delegation', 'itinerary_planning', 'itinerary_modification'] = 'itinerary_planning'
-    # Parser-supplied wording proposals; workflow retains field and budget control.
-    question_drafts: list[dict] | None = None
-    destination_action: str = 'none'
-    changed_fields: list[str] | None = None
-
-
-@dataclass
-class TurnResult(ParsedTurn):
     run: object | None = None
+    tool_status: str | None = None
+    handoff_id: str | None = None
+    diagnostic_run_id: str | None = None
 
 
 def check_reference(previous, *, workflow_id=None, episode_id=None, question_id=None,
                     answer=None, expected_transitions=None):
-    """Run before any parser sees the message, including explicit-input turns."""
+    """Run before any model sees the message, including explicit-input turns."""
     if expected_transitions is not None and (
             previous is None or previous.transitions != expected_transitions):
         raise StaleTurn('Workflow changed; reload before submitting')

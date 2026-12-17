@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
+import { useChatTurn } from '../src/features/chat/services/useChatTurn'
 import { ChatsHome } from '../src/features/chat/components/ChatsHome'
 import { chatApi, type ChatMessage, type ChatTurn } from '../src/features/chat/services/chatApi'
 import { workspaceRequest } from '../src/features/itinerary/services/workspaceService'
@@ -70,4 +71,26 @@ it.each(['main', 'trip', 'new trip'] as const)('allows a new draft while %s chat
   expect(await screen.findByText('Agent reply')).toBeTruthy()
   await waitFor(() => expect(send().disabled).toBe(false))
   expect(input().value).toBe('Follow-up message')
+})
+
+it('restores grouped question references, retries one receipt, and advances after success', async () => {
+  const refs = { expected_revision: 4, expected_transitions: 7, workflow_id: 'w', episode_id: 'e', question_id: 'q' }
+  vi.mocked(chatApi.conversation).mockResolvedValue({ ...conversation, trip_details: {}, turn_context: refs })
+  const sent = vi.mocked(chatApi.send)
+    .mockRejectedValueOnce(new Error('timeout'))
+    .mockResolvedValue({ ...reply, revision: 5, transitions: 8, workflow_id: 'w', episode_id: 'e' })
+  const client = new QueryClient()
+  const { result } = renderHook(() => useChatTurn('user', 'chat'), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  })
+  await waitFor(() => expect(result.current.conversation.isSuccess).toBe(true))
+  await expect(result.current.send('3. 0', 'chat')).rejects.toThrow('timeout')
+  await result.current.send('3. 0', 'chat')
+  const original = sent.mock.calls[0][2]
+  expect(original).toEqual({ ...refs, input_id: expect.any(String) })
+  expect(sent.mock.calls[1][2]).toEqual(original)
+  await result.current.send('3. 0', 'chat')
+  expect(sent.mock.calls[2][2]).toMatchObject({ expected_revision: 5, expected_transitions: 8 })
+  expect(sent.mock.calls[2][2]?.question_id).toBeUndefined()
+  expect(sent.mock.calls[2][2]?.input_id).not.toBe(original?.input_id)
 })

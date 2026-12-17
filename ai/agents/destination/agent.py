@@ -8,9 +8,8 @@ from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, Exec
 from ai.agents.destination.catalog import ALIASES, AREA_CITIES, PROVINCES, area_key, catalog_region, vietnam
 from ai.agents.runtime.context import execution_identity
 from ai.agents.runtime.factory import create_agent_harness
-from ai.agents.destination.prompts import PROMPT, CONFIRMATION_PROMPT
+from ai.agents.destination.prompts import PROMPT
 from ai.agents.destination.output import DestinationAgentOutput
-from ai.orchestration.destination_response import DestinationWording, trip_facts
 from ai.planning.place_references import place_key
 from shared.contracts import CandidateRegion, DestinationResult, InformationRequest, Model, Region
 from shared.errors import ApplicationError
@@ -48,11 +47,6 @@ class DestinationAgent:
         except ValueError as exc:
             raise ApplicationError('llm_output_invalid', 'Destination consultation output is invalid') from exc
 
-    async def confirmation(self, request, result):
-        return await self._generate('destination_confirmation', CONFIRMATION_PROMPT,
-            DestinationWording, dict(facts=trip_facts(request),
-                decision_source=result.destination_source, reason=result.selection_reason))
-
 
 class ExplicitDestinationAgent:
     def __init__(self, unresolved=None):
@@ -75,10 +69,6 @@ class ExplicitDestinationAgent:
             selection_method="USER_EXPLICIT",
             destination_source="USER",
         )
-
-    @property
-    def confirmation(self):
-        return getattr(self.unresolved, "confirmation", None)
 
 
 class RankedArea(Model):

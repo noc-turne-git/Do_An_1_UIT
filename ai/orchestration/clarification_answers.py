@@ -1,13 +1,83 @@
-"""Bind parser-confirmed answers to the issued question and preserve constraints."""
+"""Bind validated answers to the issued question and preserve constraints."""
 from copy import deepcopy
 from uuid import uuid4
 import re
 
 from shared.contracts import AnswerHistory, TRIP_COLLECTION_FIELDS, TripRequest
+from ai.logging import log_execution
 
 
 class InvalidAnswer(ValueError):
     """An unaccepted response leaves the issued question open."""
+
+
+def validate_bindings(question, args, raw):
+    """Check model associations against issued items, not the order of a reply."""
+    if question is None:
+        if args.bindings or args.selected_option_id or args.proposal_response:
+            raise InvalidAnswer('No active question')
+        return
+    question.require_actionable()
+    items = {i.no: set(i.fields) for i in question.items} or {1: set(question.fields)}
+    changes = {change.path: change for change in args.changes}
+    seen = set()
+    # Keep dates and decimal prices intact. Also accept "Câu 2:0" and "3)0".
+    markers = list(re.finditer(r'(?:^|[,;\n]\s*|\s+)(?:câu\s+)?(\d+)(?:\.\s+|\)\s*|:(?!\d{2}\b)\s*)',
+                               raw, re.IGNORECASE)) if len(items) > 1 else []
+    numbered = {}
+    for index, match in enumerate(markers):
+        no = int(match[1])
+        if no not in items or no in numbered:
+            raise InvalidAnswer('Unknown or repeated item number')
+        end = markers[index + 1].start() if index + 1 < len(markers) else len(raw)
+        numbered[no] = (raw[match.start():end].strip(' ,;\n'), raw[match.end():end].strip(' ,;\n'))
+    bound_paths = set()
+    for binding in args.bindings:
+        no = binding.item_no
+        fields = set(items.get(no, ()))
+        if 'trip.end_date' in fields:
+            fields.add('trip.duration_days')
+        if 'destination.selection_mode' in fields:
+            fields.add('destination.city')
+        source, body = numbered.get(no, ('', '') if numbered else (raw, raw))
+        if (no in seen or not set(binding.paths) <= fields & changes.keys() or not body
+                or binding.evidence not in source
+                or (binding.evidence not in body and body not in binding.evidence)):
+            raise InvalidAnswer('Answer does not match the issued field or source text')
+        if numbered and body.isdecimal():
+            for path in set(binding.paths) & {'travelers.adults', 'travelers.children', 'trip.duration_days'}:
+                if changes[path].value_json.strip() != body:
+                    raise InvalidAnswer('The supplied count differs from the numbered answer')
+        bound_paths.update(binding.paths)
+        seen.add(no)
+    if len(items) > 1:
+        if raw.strip().isdigit():
+            raise InvalidAnswer('Unqualified number in a multiple question turn')
+        required = set(question.fields)
+        if 'trip.end_date' in required:
+            required.add('trip.duration_days')
+        if (changes.keys() & required) - bound_paths:
+            raise InvalidAnswer('Missing evidence for a grouped answer')
+
+
+def proposal_decision(question, raw, proposed, supplied):
+    """Only a trusted answer envelope or an unambiguous reply may confirm a proposal."""
+    from ai.orchestration.destination_resolution import normalized_text
+    proposal = question.constraint_proposal if question else None
+    if proposed and (not proposal or proposed.proposal_id != proposal.proposal_id):
+        raise InvalidAnswer('Stale proposal')
+    if not proposal:
+        return None
+    decision = supplied.constraint_confirmed if supplied else None
+    if decision is None:
+        text = normalized_text(raw).strip(' .!')
+        if text in {'dong y', 'minh dong y', 'toi dong y', 'co', 'xac nhan', 'yes'}:
+            decision = True
+        elif text in {'khong', 'khong dong y', 'tu choi', 'no'}:
+            decision = False
+    if decision is None or (proposed and proposed.confirmed != decision):
+        raise InvalidAnswer('Explicit proposal confirmation required')
+    return decision
 
 
 def selected_option(raw, question):
@@ -20,9 +90,15 @@ def selected_option(raw, question):
     if direct:
         return direct
     text = normalized_text(raw).strip(' .!')
-    rank = re.fullmatch(r'(?:(?:minh |toi )?chon )?(?:so |phuong an |lua chon )?(\d+)', text)
+    choice = re.sub(r'^(?:(?:minh|toi) )?(?:chon|chot) ', '', text)
+    if question.items and re.fullmatch(r'[a-z][)]?', choice):
+        options = sorted(question.options, key=lambda option: option.rank)
+        index = ord(choice[0]) - ord('a')
+        if index < len(options):
+            return options[index].option_id
+    rank = re.fullmatch(r'(?:so |phuong an |lua chon )?(\d+)', choice)
     matches = [o for o in question.options if (rank and o.rank == int(rank[1]))
-               or text == normalized_text(o.city)]
+               or choice == normalized_text(o.city)]
     return matches[0].option_id if len(matches) == 1 else None
 
 
@@ -161,6 +237,11 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
         confirmed_proposal_id=supplied.confirmed_proposal_id if supplied else None,
         constraint_confirmed=confirmed)
     answer.validate_for(question)
+    log_execution(step='answer_binding', event_type='answer.accepted', phase='validated',
+        result={'question_id': question.question_id, 'episode_id': question.episode_id,
+                'resolved_fields': resolved, 'declared_unknown_fields': unknown,
+                'unanswered_fields': [p for p in question.fields if p not in resolved + unknown],
+                'answer': answer, 'persistence_status': 'not_committed'})
     if parsed.destination.selection_authority is not None and any(
             path.startswith('destination.') for path in question.fields):
         data = parsed.model_dump()

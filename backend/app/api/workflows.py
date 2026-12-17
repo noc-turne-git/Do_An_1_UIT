@@ -15,6 +15,7 @@ from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.services.persistence import WorkflowPersistence
 from ai.interface import LangGraphOrchestrator, GraphRun
+from ai.orchestration.plan_trip import PlanTripService
 from app.services.workflow_factory import CatalogGraph, get_graph_orchestrator
 from app.services.planning import RouteData, planning_input
 
@@ -132,7 +133,7 @@ def persist_run(request_id: UUID, body: RunInput, user: UUID = Depends(get_curre
     elif row.status != 'parsing':
         raise HTTPException(409, 'Create a new request for a new run')
     graph.persistence = persistence
-    return asyncio.run(graph.run_turn(body.trip_request,
+    return asyncio.run(PlanTripService(graph).run(body.trip_request,
             current_date=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date(), previous=previous,
             answer_raw=body.answer_raw, answer=body.answer, trip_id=row.trip_id, request_id=request_id,
             workflow_id=request_id if previous else None, episode_id=body.episode_id,
@@ -150,7 +151,7 @@ def solve_request(request_id: UUID, body: RouteData, user: UUID = Depends(get_cu
     graph.persistence.request(request_id, lock=True)
     run = graph.persistence.load_graph(request_id)
     data = planning_input(run, body)
-    solved = asyncio.run(graph.solve(run, data, datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date()))
+    solved = asyncio.run(PlanTripService(graph).solve(run, data, datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date()))
     if solved.state.status == 'completed' and 'activities' not in trip.workspace:
         trip.workspace_revision += 1
         session.flush()

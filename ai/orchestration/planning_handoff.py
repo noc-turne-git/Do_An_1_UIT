@@ -1,4 +1,4 @@
-"""Lossless input for a future adapter to the solver's PlanningInput contract."""
+"""Catalog checkpoint before caller-provided route data is available."""
 from collections import defaultdict
 from decimal import Decimal
 from typing import Literal
@@ -93,8 +93,7 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         warnings.append("no_ranked_candidates")
     readiness = ("USER_ACTION_REQUIRED" if conflicts else "INSUFFICIENT_DATA" if blockers else
                  "READY_WITH_WARNINGS" if warnings else "READY")
-    engine_blockers = ["planning_engine_unimplemented", "missing_travel_time_matrix",
-                       "missing_travel_distance_matrix", "planning_input_lacks_role_scores_and_shared_costs"]
+    engine_blockers = ["missing_travel_time_matrix", "missing_travel_distance_matrix"]
     if any(not day.start_location_id or not day.end_location_id for day in upstream.time_constraints.days):
         engine_blockers.append("unresolved_day_endpoints")
     amount = request.budget.amount if budget.total_per_person is not None else None

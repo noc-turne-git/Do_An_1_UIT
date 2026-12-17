@@ -16,6 +16,13 @@ class AgentError(Contract):
     message: str = Field(min_length=1)
     retryable: bool = False
 
+class ToolResult(Contract):
+    call_id: str
+    tool_name: str
+    output: Any = None
+    error: AgentError | None = None
+    duration: float = 0
+
 class ExecutionLimits(Contract):
     max_steps: int = Field(default=8, ge=1)
     max_tool_calls: int = Field(default=12, ge=0)
@@ -63,6 +70,7 @@ class ExecutionEvent(Contract):
 class AgentResult(Contract):
     status: AgentStatus
     output: Any = None
+    terminal_tool_result: ToolResult | None = None
     error: AgentError | None = None
     pending_fields: list[str] = Field(default_factory=list)
     events: list[ExecutionEvent] = Field(default_factory=list)
@@ -70,6 +78,9 @@ class AgentResult(Contract):
 
     @model_validator(mode='after')
     def consistent(self):
+        if self.terminal_tool_result is not None and (
+                self.status != AgentStatus.SUCCESS or self.output is not None):
+            raise ValueError('A terminal tool result replaces the model final output')
         if (self.status == AgentStatus.FAILED) != (self.error is not None):
             raise ValueError('Only FAILED requires an error')
         if self.status != AgentStatus.SUCCESS and self.output is not None:

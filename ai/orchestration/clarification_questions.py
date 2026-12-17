@@ -1,14 +1,10 @@
-"""Validate wording supplied by an LLM against a CODE-owned question snapshot.
-
-The specification owns every actionable value. A model may only supply wording;
-invalid wording falls back to the deterministic template without another call.
-"""
+"""Build and render deterministic questions from validated business requirements."""
+import json
 from dataclasses import dataclass
 from copy import deepcopy
 from uuid import UUID
-from pydantic import ValidationError
 
-from shared.contracts import (ConstraintProposal, DestinationResult, PendingQuestion,
+from shared.contracts import (ConstraintProposal, DestinationResult, PendingQuestion, QuestionItem,
                               QuestionKind, QuestionOption, SelectionIntent, TRIP_COLLECTION_FIELDS)
 
 
@@ -83,56 +79,81 @@ def specifications(result: DestinationResult) -> list[QuestionSpec]:
     return []
 
 
-def validate_draft(draft: PendingQuestion, spec: QuestionSpec) -> bool:
-    """Coverage is over this specification, never all workflow pending fields."""
-    try:
-        if draft.status != 'legacy' or draft.question_id or draft.episode_id or draft.round:
-            return False
-        if draft.kind != spec.kind or set(draft.fields) != set(spec.fields):
-            return False
-        if draft.constraint_proposal != spec.constraint_proposal:
-            return False
-        if draft.options != list(spec.options):
-            return False
-        return bool(draft.question.strip())
-    except (ValueError, AttributeError):
-        return False
+LABELS = {
+    'destination.selection_mode': 'Bạn muốn đi đâu hay muốn mình gợi ý điểm đến?',
+    'destination.selection_intent': 'Bạn đã chọn điểm đến hay cần mình gợi ý?',
+    'destination.city': 'Bạn muốn đến thành phố nào?',
+    'destination.province': 'Bạn muốn đến tỉnh nào?',
+    'destination.country': 'Bạn muốn đến quốc gia nào?',
+    'destination.preferred_areas': 'Bạn muốn ưu tiên khu vực nào?',
+    'destination.candidate_cities': 'Bạn đang cân nhắc những thành phố nào?',
+    'destination.must_visit': 'Bạn muốn ghé những nơi nào?',
+    'destination.avoid_places': 'Bạn muốn tránh những địa điểm nào?',
+    'trip.start_date': 'Bạn dự định khởi hành ngày nào?',
+    'trip.end_date': 'Bạn đi đến ngày nào hoặc trong bao nhiêu ngày?',
+    'trip.duration_days': 'Chuyến đi kéo dài bao nhiêu ngày?',
+    'travelers.adults': 'Có bao nhiêu người lớn đi cùng, tính cả bạn?',
+    'travelers.children': 'Có bao nhiêu trẻ em đi cùng (nếu không có, bạn có thể trả lời 0)?',
+    'budget.amount': 'Bạn dự kiến chi bao nhiêu cho chuyến đi?',
+    'budget.scope': 'Ngân sách này dành cho cả nhóm hay mỗi người?',
+    'preferences.interests': 'Bạn thích những hoạt động nào?',
+    'preferences.pace': 'Bạn muốn đi thư thả hay tham gia nhiều hoạt động?',
+    'preferences.transport_modes': 'Bạn muốn di chuyển bằng phương tiện nào?',
+    'additional_constraints': 'Bạn muốn điều chỉnh thêm yêu cầu nào cho lịch trình?',
+}
 
 
-def template(spec: QuestionSpec) -> str:
+CONSTRAINT_NAMES = {
+    'budget.amount': 'ngân sách', 'budget.scope': 'phạm vi ngân sách',
+    'trip.start_date': 'ngày đi', 'trip.end_date': 'ngày về',
+    'trip.duration_days': 'số ngày', 'travelers.adults': 'số người lớn',
+    'travelers.children': 'số trẻ em', 'destination.must_visit': 'nơi bắt buộc ghé',
+    'destination.avoid_places': 'nơi cần tránh', 'additional_constraints': 'điều kiện bổ sung',
+    'preferences.transport_modes': 'phương tiện', 'preferences.pace': 'nhịp độ',
+}
+
+
+def _proposal_text(proposal):
+    def display(value):
+        if value is None:
+            return 'chưa xác định'
+        if isinstance(value, str):
+            return ' '.join(value.splitlines())
+        if isinstance(value, list):
+            return ', '.join(map(display, value)) or 'không có'
+        return json.dumps(value, ensure_ascii=False)
+
+    changes = [f'{CONSTRAINT_NAMES.get(path, path)} từ {display(proposal.current_values[path])} '
+               f'thành {display(proposal.proposed_values[path])}' for path in proposal.fields]
+    return 'Bạn có đồng ý đổi ' + ', '.join(changes) + '?'
+
+
+def prepare_question(spec: QuestionSpec) -> PendingQuestion:
+    """One immutable issuance with up to three independently answerable items."""
     if spec.kind == 'destination_choice':
-        return 'Bạn thích điểm đến nào? Bạn cũng có thể nhờ mình chọn giúp hoặc gợi ý danh sách khác.'
-    if spec.constraint_proposal:
-        return ('Bạn có đồng ý điều chỉnh các ràng buộc trong đề xuất đính kèm để tìm '
-                'điểm đến phù hợp không?')
-    from ai.orchestration.request_parser import LABELS
-    if all(path in LABELS for path in spec.fields):
-        return ' '.join(LABELS[path] for path in spec.fields)
-    return 'Bạn có thể bổ sung thông tin để mình xác minh điểm đến và tư vấn chính xác hơn không?'
+        groups = [(spec.fields, 'Bạn muốn chọn điểm đến nào, nhờ mình chọn hay xem gợi ý khác?')]
+    elif spec.constraint_proposal:
+        groups = [(spec.fields, _proposal_text(spec.constraint_proposal))]
+    else:
+        groups = [((path,), LABELS.get(path, f'Bạn có thể bổ sung thông tin về {path} không?'))
+                  for path in spec.fields[:3]]
+    items = [QuestionItem(no=no, fields=list(fields), text=text)
+             for no, (fields, text) in enumerate(groups, 1)]
+    return PendingQuestion(question='\n'.join(f'{i.no}. {i.text}' for i in items),
+        fields=[path for i in items for path in i.fields], items=items, kind=spec.kind,
+        options=deepcopy(list(spec.options)), constraint_proposal=deepcopy(spec.constraint_proposal))
 
 
-def prepare_question(spec: QuestionSpec, *, draft: PendingQuestion | dict | None = None) -> PendingQuestion:
-    """No identity or budget is assigned during validation or fallback."""
-    try:
-        candidate = PendingQuestion.model_validate(draft) if draft is not None else None
-    except (ValidationError, ValueError, TypeError):
-        candidate = None
-    wording = candidate.question if candidate is not None and validate_draft(candidate, spec) else template(spec)
-    return PendingQuestion(question=wording, fields=list(spec.fields), kind=spec.kind,
-        options=deepcopy(list(spec.options)),
-        constraint_proposal=deepcopy(spec.constraint_proposal))
+def render_question(question: PendingQuestion) -> str:
+    """Deliver the stored wording, never regenerate an issued snapshot on retry."""
+    options = sorted(question.options, key=lambda option: option.rank)
+    choices = [f'{option_label(index)}. **{o.city}** — {o.reason or ""}'
+               for index, o in enumerate(options)]
+    return '\n'.join([question.question, *choices])
 
 
-def destination_draft(result: DestinationResult, spec: QuestionSpec) -> PendingQuestion | None:
-    """Agent owns wording; CODE supplies the exact fields, options and proposal."""
-    wording = (result.choice_question if spec.kind == 'destination_choice' else
-        result.recovery.question if result.recovery else
-        next((info.question for info in result.information_requests
-              if info.purpose == spec.kind and tuple(info.fields) == spec.fields), None))
-    if not wording:
-        return None
-    return PendingQuestion(question=wording, fields=list(spec.fields), kind=spec.kind,
-        options=list(spec.options), constraint_proposal=spec.constraint_proposal)
+def option_label(index):
+    return chr(ord('A') + index) if index < 26 else str(index + 1)
 
 
 def attach_identity(question: PendingQuestion, *, question_id: UUID, episode_id: UUID,
