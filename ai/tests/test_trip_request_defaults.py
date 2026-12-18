@@ -30,14 +30,14 @@ def apply(value, specs, **kwargs):
 def test_defaults_are_scoped_and_preserve_constraints_and_unknown_money():
     value = request()
     spec = QuestionSpec('trip_request', ('travelers.children', 'budget.amount',
-        'preferences.interests', 'preferences.pace', 'preferences.transport_modes', 'trip.start_date'))
+        'preferences.interests', 'preferences.pace', 'trip.start_date'))
     result = apply(value, [spec])
     assert result.travelers.children == 0 and result.preferences.pace == 'relaxed'
     assert result.budget.amount is None
     assert result.meta.field_sources.get('budget.amount') != 'default'
     assert result.trip == value.trip and result.additional_constraints == value.additional_constraints
     assert result.meta.field_sources['preferences.pace'] == 'default'
-    assert value.preferences.pace is None
+    assert value.preferences.pace is None and result.preferences.transport_modes is None
     assert apply(value, [QuestionSpec('destination_info', spec.fields)]) == value
 
 
@@ -48,7 +48,7 @@ def test_last_question_must_be_processed_before_defaults(exhausted, open_questio
         policy=policy(), exhausted=exhausted, question_open=open_question) == value
 
 
-@pytest.mark.parametrize('path', ['trip.start_date', 'trip.end_date', 'travelers.adults'])
+@pytest.mark.parametrize('path', ['trip.start_date', 'trip.end_date', 'travelers.adults', 'preferences.transport_modes'])
 def test_never_default_fails_safely(path):
     data = request().model_dump()
     group, key = path.split('.')

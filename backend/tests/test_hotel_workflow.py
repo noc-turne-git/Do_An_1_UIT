@@ -10,17 +10,20 @@ from ortools.sat.python import cp_model
 from pydantic import ValidationError
 
 from ai.agents.budget.agent import BudgetAgent
-from ai.agents.budget.contracts import CatalogPrice, PriceSelection
+from ai.agents.budget.contracts import CatalogPrice, PreferenceAnalysis
 from ai.agents.budget.hotel_prices import read_hotel_rate
 from ai.agents.llm import MockLLMAdapter
 from ai.agents.recommendation.agent import GoogleRecommendationAgent
 from ai.agents.recommendation.contracts import Match, Taxonomy
 from ai.config import AISettings
 from ai.interface import plan_handoff
-from ai.orchestration.budget_interactions import budget_questions
-from ai.orchestration.interaction_contracts import SearchPurpose, SupplementalSearchRequest
+from ai.orchestration.budget_interactions import apply_budget_answer, budget_questions
+from ai.orchestration.interaction_contracts import (
+    ConfirmedBudgetFacts, InteractionAnswer, SearchPurpose, SupplementalSearchRequest,
+)
 from ai.orchestration.mock_workflow import fixture
 from ai.orchestration.planning_handoff import EndpointLocation, PlanningHandoff, prepare_planning_handoff
+from ai.orchestration.planning_response import render_itinerary
 from ai.orchestration.score_aggregation import ScoreWeights
 from ai.orchestration.search_progress import TargetMetrics, assess_progress, target_metrics
 from ai.orchestration.search_targets import build_search_targets
@@ -29,11 +32,13 @@ from ai.planning.handoff_adapter import build_planning_input
 from ai.planning.routing_matrix import HaversineRoutingMatrix
 from ai.planning.validator import ItineraryValidator
 from app.repositories.place_catalog import PlaceCatalog
-from shared.contracts import DailyPreference, PlaceCandidate, PlanningInput, SpecialHours, TimeConstraints, TravelMatrix
+from shared.contracts import (
+    Constraint, DailyPreference, PlaceCandidate, PlanningInput, RoomRequirement, SpecialHours, TimeConstraints, TravelMatrix,
+)
 from shared.errors import ApplicationError
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START
 from test_budget_agent import UnitCatalog, make_input
-from test_budget_prices import record, snapshot  # noqa: F401
+from test_budget_prices import published_payload, record, snapshot  # noqa: F401
 from test_hotel_import import dataset  # noqa: F401
 from test_interaction_contracts import batch_payload  # noqa: F401
 from test_planning_handoff import candidate
@@ -45,7 +50,7 @@ def room_record(row):
     )})
 
 
-def hotel_fixture(dataset, snapshot, *, rooms=(2, 1), scope="whole_trip", exclude=False, nights=2, amount=4_500_000,
+def hotel_fixture(dataset, snapshot, *, rooms=None, scope="whole_trip", exclude=False, nights=2, amount=4_500_000,
                   party_size=3):
     row = deepcopy(next(iter(dataset.places.values())))
     row["price"].update(min=300_000, max=300_000)
@@ -66,7 +71,7 @@ def hotel_fixture(dataset, snapshot, *, rooms=(2, 1), scope="whole_trip", exclud
     data.request.budget.excludes = ["accommodation"] if exclude else []
     data.accommodation_nights = nights
     if rooms:
-        data.price_selections[hotel.place_id] = PriceSelection(room_occupancies=rooms)
+        data.request.trip.room_requirement = RoomRequirement(occupancies=rooms)
     windows = data.time_constraints.model_dump()
     for day in windows["days"]:
         day.update(start_location_id=None, end_location_id=None, meal_windows=[], preferences=[])
@@ -233,7 +238,7 @@ def test_two_partial_offers_do_not_cover_one_stay(dataset, snapshot):
 
 @pytest.mark.parametrize("rooms,nights,field", [
     (None, None, "accommodation_nights"),
-    (None, 2, "room_occupancies"),
+    ((2,), 2, "trip.room_requirement"),
     ((3,), 2, None),
 ])
 def test_questions_and_unconfirmed_room_basis(dataset, snapshot, rooms, nights, field):
@@ -244,13 +249,44 @@ def test_questions_and_unconfirmed_room_basis(dataset, snapshot, rooms, nights, 
     questions = budget_questions(uuid4(), 0, output, data)
     if field:
         assert [draft.question.fields for draft in questions] == [[field]]
-        if field == "room_occupancies":
+        if field == "trip.room_requirement":
             draft, = questions
-            assert draft.prompt == "Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn"
             assert [option.action.kind for option in draft.question.options] == ["unknown"]
     else:
         assert not questions
-        assert "hotel_room_rate_basis_unverified" in item.warnings
+
+
+def test_first_llm_extracts_trip_rooms_and_clarification_remains_trip_scoped(dataset, snapshot):
+    data, agent = hotel_fixture(dataset, snapshot)
+    fallback = asyncio.run(agent.evaluate(data))
+    assert not budget_questions(uuid4(), 0, fallback, data)
+    assert fallback.places[0].room_occupancies == (2, 1)
+    data.request.meta.raw_prompt = "Đặt ba phòng riêng cho ba người."
+    proposal = fallback.trip_budget.preference.model_dump(mode="json") | {"room_requirement": {"room_count": 3}}
+    agent.llm = MockLLMAdapter([{"kind": "final", "output": proposal}])
+    result = asyncio.run(agent.evaluate(data))
+    assert result.llm_calls == {"budget_preferences": 1, "price_estimation": 0, "spending_strategy": 0}
+    item, = result.places
+    assert (item.room_occupancies, item.booking_total_vnd) == ((1, 1, 1), 900_000)
+    assert not budget_questions(uuid4(), 0, result, data)
+
+    proposal = fallback.trip_budget.preference.model_dump(mode="json") | {"room_allocation_unclear": True}
+    agent.llm = MockLLMAdapter([{"kind": "final", "output": proposal}])
+    unclear = asyncio.run(agent.evaluate(data))
+    draft, = budget_questions(uuid4(), 0, unclear, data)
+    field, = draft.question.fields
+    assert field == "trip.room_requirement"
+    assert unclear.places[0].booking_total_vnd is None
+    action = {"kind": "confirm_request_patch", "changes": [
+        {"field": field, "previous": None, "value": {"occupancies": [2, 1]}},
+    ]}
+    answer = InteractionAnswer(question_id=draft.question.question_id, expected_input_revision=0, action=action)
+    data.request, facts = apply_budget_answer(answer, draft.question, data, unclear, ConfirmedBudgetFacts(), uuid4())
+    assert not facts.price_selections
+    agent.llm = MockLLMAdapter([{"kind": "final", "output": proposal}])
+    clarified = asyncio.run(agent.evaluate(data))
+    assert clarified.places[0].room_occupancies == (2, 1)
+    assert not budget_questions(uuid4(), 0, clarified, data)
 
 
 def solver_parameters(hotel_id):
@@ -261,8 +297,38 @@ def solver_parameters(hotel_id):
             **{key: defaults[key] for key in ("weights", "optimization", "solver_config")}}
 
 
-def solver_input(handoff, hotel_id):
-    return build_planning_input(handoff, **solver_parameters(hotel_id))
+def solver_input(handoff, hotel_id, **options):
+    return build_planning_input(handoff, **solver_parameters(hotel_id), **options)
+
+
+def test_legacy_room_booking_cannot_reuse_two_room_prices(dataset, snapshot):
+    from ai.planning.requirement_intent import normalize_requirement_intent
+
+    data, agent = hotel_fixture(dataset, snapshot, rooms=[2, 1])
+    data.request.trip.lodging_nights = 2
+    evaluation = asyncio.run(agent.evaluate(data))
+    handoff = prepare_planning_handoff(uuid4(), data, evaluation, 1.1, ScoreWeights())
+    hotel = data.places[0]
+    assert handoff.lodging.options[0].room_occupancies == (2, 1)
+    payload = handoff.model_dump(mode="json")
+    payload["request"]["trip"].pop("room_requirement", None)
+    payload["request"]["meta"]["field_sources"].pop("trip.room_requirement", None)
+    payload["request"]["additional_constraints"] = [
+        {"type": "lodging_requirement", "description": "3 rooms for 2 nights", "is_hard": True},
+    ]
+    old = PlanningHandoff.model_validate(payload)
+    with pytest.raises(ApplicationError) as error:
+        solver_input(old, hotel.place_id)
+    assert error.value.code == "lodging_requirement_needs_clarification"
+    data.request = normalize_requirement_intent(old.request)
+    assert data.request.trip.room_requirement.room_count == 3
+    priced = asyncio.run(agent.evaluate(data))
+    refreshed = prepare_planning_handoff(uuid4(), data, priced, 1.1, ScoreWeights())
+    planning = solver_input(refreshed, hotel.place_id)
+    assert refreshed.lodging.options[0].room_occupancies == (1, 1, 1)
+    result = CPSATPlanningEngine().solve(planning)
+    assert result.itinerary.status == "feasible"
+    assert ItineraryValidator().check(result.itinerary, planning, metrics=result.metrics).validation.is_valid
 
 
 @pytest.mark.parametrize("exclude", [False, True])
@@ -303,6 +369,59 @@ def test_hotel_handoff_roundtrip_and_real_engine(dataset, snapshot, exclude):
         PlanningInput.model_validate(missing)
 
 
+def test_handoff_maps_normalized_interest_and_preserves_required_unknown(dataset, snapshot):
+    data, agent = hotel_fixture(dataset, snapshot)
+    output = asyncio.run(agent.evaluate(data))
+    handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
+    day = handoff.time_constraints.days[0]
+    day.preferences = [Constraint[str](value="  NHẸ NHÀNG  ", is_hard=True),
+                       Constraint[str](value="culture_history", is_hard=True)]
+    params = solver_parameters(data.places[0].place_id)
+    planning = build_planning_input(handoff, **params)
+    assert "nature_scenery" in planning.interest_types["  NHẸ NHÀNG  "]
+    assert planning.interest_types["culture_history"] == ["culture_history"]
+    day.preferences = [Constraint[str](value="unmapped request", is_hard=True)]
+    with pytest.raises(ApplicationError) as err:
+        build_planning_input(handoff, **params)
+    assert err.value.code == "unmapped_required_interest"
+
+
+def test_llm_absent_room_object_preserves_budget_preferences():
+    payload = {"priorities": [{"group": "ACCOMMODATION", "level": "HIGH"}], "days": [],
+               "lodging_nights": 2, "special_needs": ["quiet room"],
+               "room_requirement": {"room_count": None, "occupancies": []},
+               "room_allocation_unclear": False}
+    parsed = PreferenceAnalysis.model_validate(payload)
+    assert parsed.room_requirement is None
+    assert parsed.special_needs == ["quiet room"]
+    assert parsed.priorities[0].level == "HIGH"
+    assert "room_requirement" not in parsed.model_dump()
+    with pytest.raises(ValidationError):
+        PreferenceAnalysis.model_validate(payload | {"room_requirement": {"room_count": 0, "occupancies": []}})
+
+
+@pytest.mark.parametrize("included", [[], ["accommodation"], ["accommodation", "local_transport"]])
+def test_planning_budget_scope_without_transport_rate(dataset, snapshot, included):
+    from ai.planning.constraints import budget_cost_categories
+
+    data, agent = hotel_fixture(dataset, snapshot)
+    data.request.budget.includes = included
+    output = asyncio.run(agent.evaluate(data))
+    handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
+    params = solver_parameters(data.places[0].place_id)
+    assert output.trip_budget.transport_reserve_per_person is None
+    assert sum(output.trip_budget.group_budgets.values()) == output.trip_budget.total_per_person
+    if "local_transport" in included:
+        assert "transport_budget_out_of_scope" in handoff.blockers
+        with pytest.raises(ApplicationError) as err:
+            build_planning_input(handoff, **params)
+        assert err.value.code == "transport_budget_out_of_scope"
+    else:
+        planning = build_planning_input(handoff, **params)
+        assert planning.travel_cost_per_km is None
+        assert budget_cost_categories(planning) == (included or ["food", "accommodation", "attraction_tickets"])
+
+
 def test_partial_stay_uses_hotel_through_checkout_then_leaves_open_boundaries(dataset, snapshot):
     data, agent = hotel_fixture(dataset, snapshot, nights=1)
     output = asyncio.run(agent.evaluate(data))
@@ -332,7 +451,6 @@ def test_explicit_departure_leg_can_change_the_selected_hotel(dataset, snapshot,
     data.places.append(second)
     data.request.destination.must_visit = []
     data.request.trip.departure.location = "terminal"
-    data.price_selections[second.place_id] = data.price_selections[first.place_id]
     agent.catalog.rows.append(agent.catalog.rows[0].model_copy(update={"place_id": second.place_id}))
     output = asyncio.run(agent.evaluate(data))
     handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
@@ -386,7 +504,7 @@ def test_no_stay_with_open_legs_and_real_endpoint(dataset, snapshot, lodging_req
                                                                longitude=place.location.longitude)
     params = solver_parameters(place.place_id)
     del params["travel_time_matrix"], params["travel_distance_matrix"]
-    provider = HaversineRoutingMatrix()
+    provider = HaversineRoutingMatrix(mode="motorbike")
     observed = []
 
     class Provider:
@@ -442,7 +560,7 @@ def test_handoff_estimates_routes_for_hotel_and_terminals(dataset, snapshot):
         "departure": terminal.model_copy(update={"longitude": hotel.location.longitude - .04}),
     }
     handoff = PlanningHandoff.model_validate_json(handoff.model_dump_json())
-    planning = build_planning_input(handoff, **params, travel_cost_per_km=1_000)
+    planning = build_planning_input(handoff, **params)
     times, distances = planning.travel_time_matrix, planning.travel_distance_matrix
     assert times.locations == distances.locations == sorted([*pool, hotel.place_id, "terminal", "departure"])
     assert times.provenance.status == distances.provenance.status == "ESTIMATED"
@@ -461,8 +579,11 @@ def test_handoff_estimates_routes_for_hotel_and_terminals(dataset, snapshot):
     meters = sum(distances.values[indices[a]][indices[b]] for a, b in edges)
     assert result.metrics["travel_minutes"] == travel > 0
     assert result.metrics["distance_m"] == meters > 0
-    assert result.metrics["breakdown"]["transport"] == {"min": meters, "max": meters}
-    itinerary, validation = asyncio.run(plan_handoff(handoff, **params, travel_cost_per_km=1_000))
+    assert "transport" not in result.metrics["breakdown"]
+    assert result.itinerary.budget_cost_categories == ["accommodation"]
+    bad_scope = result.itinerary.model_copy(update={"budget_cost_categories": ["local_transport"]})
+    assert not ItineraryValidator().check(bad_scope, planning).validation.is_valid
+    itinerary, validation = asyncio.run(plan_handoff(handoff, **params))
     assert validation.is_valid
     assert itinerary.summary.total_travel_minutes == travel
 
@@ -517,3 +638,115 @@ def test_hotel_service_respects_hard_check_in_boundary(dataset, snapshot, day_en
     handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
     result = CPSATPlanningEngine().solve(solver_input(handoff, data.places[0].place_id))
     assert result.itinerary.status == expected
+
+
+@pytest.mark.parametrize("status,amounts,display_cost", [
+    ("VERIFIED_PRICE", (30_000, 30_000), "90.000 VND"),
+    ("DOCUMENTED_PRICE", (20_000, 30_000), "60.000–90.000 VND"),
+    ("ESTIMATED", (0, 60_000), "0–180.000 VND"),
+    ("VERIFIED_FREE", (0, 0), "Miễn phí"),
+    ("ESTIMATED_FREE", (0, 0), "Ước tính miễn phí"),
+    ("UNKNOWN", (None, None), None),
+])
+def test_source_price_survives_real_agent_and_solver(dataset, snapshot, status, amounts, display_cost):
+    data, agent = hotel_fixture(dataset, snapshot)
+    place = candidate("priced-museum").model_copy(update={"category": "museum", "types": ["museum"]})
+    data.places = [place]
+    data.request.destination.must_visit = [place.place_id] if status != "UNKNOWN" else []
+    data.request.trip.lodging_required = False
+    data.accommodation_nights = 0
+    data.request.budget.includes = ["attraction_tickets"]
+    unit, scope, confidence = ("UNIT_UNKNOWN", "availability_or_identity_unresolved", "NONE") if status == "UNKNOWN" else (
+        "VND_PER_PERSON_VISIT", "admission", "MEDIUM")
+    published = published_payload(price_status=status, min_vnd=amounts[0], max_vnd=amounts[1],
+                                  unit=unit, service_scope=scope, confidence=confidence)
+    agent.catalog.rows = [CatalogPrice(place_id=place.place_id, name=place.name, area_id=None, category="museum",
+        primary_taxonomy="museum", types=["museum"], taxonomy_tags=["museum"], price={"agent_c_budget": published})]
+    output = asyncio.run(agent.evaluate(data))
+    handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
+    params = solver_parameters(place.place_id)
+    del params["travel_time_matrix"], params["travel_distance_matrix"]
+    planning = build_planning_input(handoff, **params)
+    result = CPSATPlanningEngine().solve(planning)
+    evidence = result.itinerary.price_snapshots[place.place_id]
+    assert ItineraryValidator().check(result.itinerary, planning).validation.is_valid
+    assert evidence.source_status == status
+    assert (evidence.normalized_min, evidence.normalized_max) == amounts
+    assert evidence.source_urls and evidence.conditions
+    assert evidence.evidence["published_price"] == published
+    assert evidence.evidence["price_selection"]["trip"]["party_size"] == 3
+    activities = [activity for day in result.itinerary.days for activity in day.activities]
+    reply = render_itinerary(handoff, planning, result.itinerary)
+    if status == "UNKNOWN":
+        assert evidence.group_cost() is None and not activities
+        assert " · Chi phí: " not in reply
+    else:
+        activity, = activities
+        assert (activity.estimated_total_cost.min, activity.estimated_total_cost.max) == tuple(cost * 3 for cost in amounts)
+        expected = status if status in {"VERIFIED_FREE", "ESTIMATED_FREE"} else "ESTIMATED"
+        assert activity.price_status == expected
+        assert f"Tham quan tại {place.name} · Chi phí: {display_cost}" in reply
+    damaged = result.itinerary.model_copy(update={"price_snapshots": {}})
+    assert not ItineraryValidator().check(damaged, planning).validation.is_valid
+
+
+@pytest.mark.parametrize("required", [False, True])
+def test_shared_ticket_pair_is_filtered_or_blocked_before_cp_sat(dataset, snapshot, required):
+    data, agent = hotel_fixture(dataset, snapshot)
+    data.request.trip.lodging_required = False
+    data.request.budget.includes = ["attraction_tickets"]
+    data.accommodation_nights = 0
+    data.places = [candidate(key).model_copy(update={"category": "museum", "types": ["museum"]})
+                   for key in ("gate-a", "gate-b", "alternative")]
+    data.request.destination.must_visit = ["gate-a", "gate-b"] if required else ["alternative"]
+    agent.catalog.rows = []
+    for place in data.places:
+        price = published_payload(unit="VND_PER_PERSON_VISIT", service_scope="admission",
+                                  shared_cost_key="one-ticket" if place.place_id != "alternative" else None)
+        agent.catalog.rows.append(CatalogPrice(place_id=place.place_id, name=place.name, area_id=None, category="museum",
+            primary_taxonomy="museum", types=["museum"], taxonomy_tags=["museum"], price={"agent_c_budget": price}))
+    output = asyncio.run(agent.evaluate(data))
+    handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
+    assert {item.place_id for item in handoff.shared_purchase_exclusions} == {"gate-a", "gate-b"}
+    assert all(item.product_key == "one-ticket" and item.source_urls for item in handoff.shared_purchase_exclusions)
+    params = solver_parameters("alternative")
+    del params["travel_time_matrix"], params["travel_distance_matrix"]
+    if required:
+        with pytest.raises(ApplicationError) as error:
+            build_planning_input(handoff, **params)
+        assert error.value.code == "shared_purchase_unsupported"
+        assert handoff.must_visit_place_ids == ["gate-a", "gate-b"]
+    else:
+        planning = build_planning_input(handoff, **params)
+        assert [place.place_id for place in planning.candidate_places] == ["alternative"]
+        assert not handoff.engine_blockers
+        result = CPSATPlanningEngine().solve(planning)
+        assert ItineraryValidator().check(result.itinerary, planning).validation.is_valid
+        assert result.itinerary.summary.total_cost.max == 240_000
+
+
+def test_walking_distance_limit_is_enforced_by_solver_and_validator(dataset, snapshot):
+    data, agent = hotel_fixture(dataset, snapshot)
+    hotel, = data.places
+    data.request.preferences.transport_modes = ["đi bộ"]
+    data.request.trip.departure.location = "terminal"
+    for day in data.time_constraints.days:
+        day.transport_mode = Constraint(value=["walking"], is_hard=True)
+    output = asyncio.run(agent.evaluate(data))
+    handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
+    handoff.endpoint_locations["terminal"] = EndpointLocation(latitude=hotel.location.latitude + .13,
+                                                               longitude=hotel.location.longitude)
+    params = solver_parameters(hotel.place_id)
+    del params["travel_time_matrix"], params["travel_distance_matrix"]
+    capped = build_planning_input(handoff, **params)
+    assert CPSATPlanningEngine().solve(capped).native_status == "INFEASIBLE"
+
+    profile = capped.travel_distance_matrix.provenance.model_copy(update={"daily_distance_limit_m": None})
+    uncapped = build_planning_input(handoff, **params, routing_provider=HaversineRoutingMatrix(mode="walking", profile=profile))
+    result = CPSATPlanningEngine().solve(uncapped).itinerary
+    validator = ItineraryValidator()
+    assert validator.check(result, uncapped).validation.is_valid
+    assert result.routing_estimate.total_distance_m > 15_000
+    result.routing_estimate.provenance = capped.travel_distance_matrix.provenance
+    violations = validator.check(result, capped).validation.violations
+    assert any(item.rule == "distance" and "configured limit" in item.message for item in violations)

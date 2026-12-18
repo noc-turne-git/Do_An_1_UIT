@@ -57,7 +57,8 @@
           "enum": [
             "ESTIMATED",
             "UNKNOWN",
-            "VERIFIED_FREE"
+            "VERIFIED_FREE",
+            "ESTIMATED_FREE"
           ],
           "title": "Price Status",
           "type": "string"
@@ -209,6 +210,59 @@
       "title": "DroppedPlace",
       "type": "object"
     },
+    "EstimatedRoutingProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "ESTIMATED",
+          "default": "ESTIMATED",
+          "title": "Status",
+          "type": "string"
+        },
+        "method": {
+          "const": "HAVERSINE",
+          "default": "HAVERSINE",
+          "title": "Method",
+          "type": "string"
+        },
+        "road_distance_factor": {
+          "minimum": 1,
+          "title": "Road Distance Factor",
+          "type": "number"
+        },
+        "speed_kmh": {
+          "exclusiveMinimum": 0,
+          "title": "Speed Kmh",
+          "type": "number"
+        },
+        "auxiliary_minutes": {
+          "default": 0,
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Auxiliary Minutes",
+          "type": "integer"
+        },
+        "daily_distance_limit_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Daily Distance Limit M"
+        }
+      },
+      "required": [
+        "road_distance_factor",
+        "speed_kmh"
+      ],
+      "title": "EstimatedRoutingProvenance",
+      "type": "object"
+    },
     "ItineraryDay": {
       "additionalProperties": false,
       "properties": {
@@ -242,7 +296,8 @@
           "enum": [
             "ESTIMATED",
             "UNKNOWN",
-            "VERIFIED_FREE"
+            "VERIFIED_FREE",
+            "ESTIMATED_FREE"
           ],
           "title": "Price Status",
           "type": "string"
@@ -311,6 +366,162 @@
       "title": "ItineraryDay",
       "type": "object"
     },
+    "JsonValue": {},
+    "PriceSnapshot": {
+      "additionalProperties": false,
+      "description": "Agent C evidence plus normalized amounts for one activity or room-night booking.",
+      "properties": {
+        "source_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "VERIFIED_PRICE",
+                "VERIFIED_FREE",
+                "DOCUMENTED_PRICE",
+                "ESTIMATED",
+                "ESTIMATED_FREE",
+                "UNKNOWN"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "VERIFIED",
+                "UNVERIFIED"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Source Status"
+        },
+        "evaluated_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "VERIFIED_PRICE",
+                "VERIFIED_FREE",
+                "DOCUMENTED_PRICE",
+                "ESTIMATED",
+                "ESTIMATED_FREE",
+                "UNKNOWN"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "VERIFIED",
+                "UNVERIFIED"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Evaluated Status"
+        },
+        "party_size": {
+          "exclusiveMinimum": 0,
+          "title": "Party Size",
+          "type": "integer"
+        },
+        "currency": {
+          "const": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "normalized_min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Normalized Min"
+        },
+        "normalized_max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Normalized Max"
+        },
+        "booking_cost": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CostRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Urls",
+          "type": "array"
+        },
+        "conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "evidence": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Evidence",
+          "type": "object"
+        },
+        "evaluation_artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evaluation Artifact Id"
+        }
+      },
+      "required": [
+        "source_status",
+        "evaluated_status",
+        "party_size",
+        "currency",
+        "normalized_min",
+        "normalized_max",
+        "booking_cost",
+        "confidence",
+        "source_urls",
+        "conditions",
+        "evidence"
+      ],
+      "title": "PriceSnapshot",
+      "type": "object"
+    },
     "RelaxationProposal": {
       "additionalProperties": false,
       "properties": {
@@ -336,6 +547,31 @@
       "title": "RelaxationProposal",
       "type": "object"
     },
+    "RoutingEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "title": "Mode",
+          "type": "string"
+        },
+        "total_distance_m": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Total Distance M",
+          "type": "integer"
+        },
+        "provenance": {
+          "$ref": "#/$defs/EstimatedRoutingProvenance"
+        }
+      },
+      "required": [
+        "mode",
+        "total_distance_m",
+        "provenance"
+      ],
+      "title": "RoutingEstimate",
+      "type": "object"
+    },
     "Summary": {
       "additionalProperties": false,
       "properties": {
@@ -359,7 +595,8 @@
           "enum": [
             "ESTIMATED",
             "UNKNOWN",
-            "VERIFIED_FREE"
+            "VERIFIED_FREE",
+            "ESTIMATED_FREE"
           ],
           "title": "Price Status",
           "type": "string"
@@ -402,7 +639,10 @@
   "properties": {
     "schema_version": {
       "default": "1.0",
-      "pattern": "^1\\.\\d+$",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -470,6 +710,45 @@
       "minimum": 0,
       "title": "Hotel Nights",
       "type": "integer"
+    },
+    "routing_estimate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RoutingEstimate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "price_snapshots": {
+      "additionalProperties": {
+        "$ref": "#/$defs/PriceSnapshot"
+      },
+      "title": "Price Snapshots",
+      "type": "object"
+    },
+    "budget_cost_categories": {
+      "anyOf": [
+        {
+          "items": {
+            "enum": [
+              "food",
+              "accommodation",
+              "attraction_tickets",
+              "local_transport"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Budget Cost Categories"
     }
   },
   "required": [

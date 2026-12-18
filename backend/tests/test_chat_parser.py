@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import date
 from unittest.mock import patch
 
 import pytest
@@ -67,6 +68,47 @@ def test_invalid_json_dates_zero_travelers_and_protected_paths():
     assert no_adults.meta.parser_status == 'ready'
     assert no_adults.travelers.adults == 0
     assert 'travelers.adults' not in no_adults.missing_fields
+
+
+@pytest.mark.parametrize('room_requirement,occupancies', [
+    ({'room_count': 1}, ()),
+    ({'room_count': 1, 'occupancies': [2]}, (2,)),
+])
+def test_chat_collects_room_requirements_alongside_recognized_fields(room_requirement, occupancies):
+    details = {
+        'destination.city': 'Đà Lạt',
+        'trip.start_date': '2027-03-12',
+        'trip.end_date': '2027-03-14',
+        'travelers.adults': 2,
+        'travelers.children': 0,
+        'budget.amount': 6000000,
+        'budget.scope': 'whole_trip',
+        'trip.lodging_required': True,
+        'trip.lodging_nights': 2,
+        'trip.lodging_preferences': 'Khách sạn 1 phòng trong 2 đêm',
+        'trip.room_requirement': room_requirement,
+        'trip.hotel.breakfast_included': True,
+    }
+    response = ParserOutput(summary='Đã ghi nhận.', changes=[
+        Change(path=path, value_json=json.dumps(value), decision='SPECIFIED')
+        for path, value in details.items()])
+    adapter = MockLLMAdapter([dict(kind='final', output=response.model_dump())])
+    with patch('ai.orchestration.request_parser.create_agent_harness', return_value=AgentHarness(adapter)):
+        parsed = asyncio.run(parse_turn(Settings(_env_file=None), previous=empty_request(), history=[],
+            content='Đà Lạt 12–14/3/2027, 2 người lớn 0 trẻ em, 6 triệu cả nhóm, khách sạn 1 phòng 2 đêm',
+            request_id='r1', conversation_id='c1', extraction_only=True))
+
+    assert parsed.error is None
+    request = parsed.request
+    assert request.trip.start_date == date(2027, 3, 12) and request.trip.end_date == date(2027, 3, 14)
+    assert request.travelers.children == 0 and request.budget.amount == 6000000
+    assert request.trip.lodging_nights == 2
+    assert request.trip.room_requirement.room_count == 1
+    assert request.trip.room_requirement.occupancies == occupancies
+    assert 'trip.hotel.breakfast_included' not in parsed.changed_fields
+    assert 'trip.hotel.breakfast_included' not in request.meta.field_sources
+    revised = apply_changes(request, output('trip.lodging_required', False))
+    assert revised.trip.room_requirement is None and revised.trip.lodging_nights is None
 
 
 def run_script(content, response):

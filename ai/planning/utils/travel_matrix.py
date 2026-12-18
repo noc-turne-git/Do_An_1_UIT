@@ -46,4 +46,6 @@ def submatrix(matrix, ids):
 
 
 def edge_cost(meters, cost_per_km):
+    if cost_per_km is None:
+        return None
     return (meters * cost_per_km + 999) // 1000

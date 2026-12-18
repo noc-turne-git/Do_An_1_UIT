@@ -21,11 +21,11 @@ class OwnedRepository:
             raise ApplicationError("not_found", "Trip not found")
         return row
 
-    def request(self, request_id: UUID, *, lock: bool = False) -> WorkflowRequestRecord:
+    def request(self, request_id: UUID, *, lock: bool = False, share: bool = False) -> WorkflowRequestRecord:
         query = select(WorkflowRequestRecord).join(TripRecord).where(
             WorkflowRequestRecord.request_id == request_id, TripRecord.user_id == self.user_id)
-        if lock:
-            query = query.with_for_update(of=WorkflowRequestRecord).execution_options(populate_existing=True)
+        if lock or share:
+            query = query.with_for_update(of=WorkflowRequestRecord, read=share).execution_options(populate_existing=True)
         row = self.session.scalar(query)
         if row is None:
             raise ApplicationError("not_found", "Request not found")

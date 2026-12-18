@@ -227,15 +227,25 @@
         "preferences": [
           {
             "value": "nature",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "nature_scenery"
+            ]
           },
           {
             "value": "food",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "local_food",
+              "restaurant"
+            ]
           },
           {
             "value": "photography",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "photo_spot"
+            ]
           }
         ],
         "start_location_id": "hotel",
@@ -286,15 +296,25 @@
         "preferences": [
           {
             "value": "nature",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "nature_scenery"
+            ]
           },
           {
             "value": "food",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "local_food",
+              "restaurant"
+            ]
           },
           {
             "value": "photography",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "photo_spot"
+            ]
           }
         ],
         "start_location_id": "hotel",
@@ -353,15 +373,25 @@
         "preferences": [
           {
             "value": "nature",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "nature_scenery"
+            ]
           },
           {
             "value": "food",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "local_food",
+              "restaurant"
+            ]
           },
           {
             "value": "photography",
-            "is_hard": true
+            "is_hard": false,
+            "taxonomy_ids": [
+              "photo_spot"
+            ]
           }
         ],
         "start_location_id": "hotel",

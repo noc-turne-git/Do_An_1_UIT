@@ -2,13 +2,13 @@
 import asyncio
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.api.auth import get_current_user_id
 from app.db.session import get_session
 from shared.contracts import TripRequest, AnswerHistory, Itinerary
-from app.db.models import PlaceRecord
+from app.db.models import PlaceRecord, ConversationRecord, TripRecord, ArtifactRecord, WorkflowRequestRecord
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.services.persistence import WorkflowPersistence
@@ -29,11 +29,32 @@ class TripView(BaseModel):
     trip_id: UUID
     user_id: UUID
     title: str | None
+    saved_itinerary_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    conversation_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class TripWorkspaceDetails(BaseModel):
+    destination: str | None = None
+    travelers: int | None = None
+    budget_total_vnd: int | None = None
+    interests: list[str] = Field(default_factory=list)
+    pace: str | None = None
+    transport_modes: list[str] = Field(default_factory=list)
+    constraints: list[str] = Field(default_factory=list)
+    place_coordinates: dict[str, tuple[float, float]] = Field(default_factory=dict)
 
 
 class TripItineraryView(BaseModel):
     itinerary: Itinerary
     place_names: dict[str, str]
+    details: TripWorkspaceDetails | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class SavedTripListItem(BaseModel):
+    trip_id: UUID
+    title: str | None
+    start_date: str | None
+    end_date: str | None
 
 
 class RequestView(BaseModel):
@@ -64,28 +85,110 @@ def create_trip(body: TripCreate, user: UUID = Depends(get_current_user_id), ses
     return TripRepository(session, user).create(title=body.title)
 
 
+@router.get('/trips', response_model=list[SavedTripListItem])
+def list_saved_trips(user: UUID = Depends(get_current_user_id), session: Session = Depends(get_session)):
+    rows = session.execute(select(TripRecord.trip_id, TripRecord.title, ArtifactRecord.payload)
+        .join(WorkflowRequestRecord, WorkflowRequestRecord.trip_id == TripRecord.trip_id)
+        .join(ArtifactRecord, (ArtifactRecord.request_id == WorkflowRequestRecord.request_id)
+              & (ArtifactRecord.artifact_id == TripRecord.saved_itinerary_id))
+        .where(TripRecord.user_id == user, ArtifactRecord.artifact_type == 'itinerary')
+        .order_by(TripRecord.created_at.desc()))
+    return [SavedTripListItem(trip_id=trip_id, title=title,
+                             start_date=payload['days'][0]['date'] if payload['days'] else None,
+                             end_date=payload['days'][-1]['date'] if payload['days'] else None)
+            for trip_id, title, payload in rows]
+
+
 @router.get('/trips/{trip_id}', response_model=TripView)
 def get_trip(trip_id: UUID, user: UUID = Depends(get_current_user_id), session: Session = Depends(get_session)):
-    return TripRepository(session, user).get(trip_id)
+    trip = TripRepository(session, user).get(trip_id)
+    conversation_id = session.scalar(select(ConversationRecord.conversation_id).where(
+        ConversationRecord.trip_id == trip_id, ConversationRecord.user_id == user))
+    return TripView.model_validate(trip).model_copy(update={'conversation_id': conversation_id})
 
 
 @router.get('/trips/{trip_id}/itinerary', response_model=TripItineraryView)
 def get_trip_itinerary(trip_id: UUID, user: UUID = Depends(get_current_user_id),
-                       session: Session = Depends(get_session)):
+                       session: Session = Depends(get_session), include_details: bool = False):
     repository = ArtifactRepository(session, user)
-    artifact = repository.latest_itinerary_for_trip(trip_id)
-    if artifact is None:
+    trip = repository.trip(trip_id)
+    accepted = repository.accepted_itinerary_for_trip(trip_id, artifact_id=trip.saved_itinerary_id)
+    if accepted is None:
         raise HTTPException(404, 'Itinerary not found')
-    workflow = repository.request(artifact.request_id)
-    snapshot = workflow.graph_snapshot
-    if snapshot is not None and (workflow.status != 'completed' or snapshot.get('final_result') is None
-            or snapshot['state']['artifacts'].get('itinerary_id') != str(artifact.artifact_id)):
-        raise HTTPException(404, 'Itinerary not found')
+    artifact, snapshot = accepted
     itinerary = Itinerary.model_validate(artifact.payload)
     place_ids = {activity.place_id for day in itinerary.days for activity in day.activities}
-    names = session.execute(select(PlaceRecord.place_id, PlaceRecord.name)
-                            .where(PlaceRecord.place_id.in_(place_ids)))
-    return TripItineraryView(itinerary=itinerary, place_names=dict(names.tuples().all()))
+    place_ids.update(place_id for place_id, price in itinerary.price_snapshots.items()
+                     if price.evaluated_status == "UNKNOWN")
+    place_ids.update(key for day in itinerary.days for key in (day.start_location_id, day.end_location_id) if key)
+    snapshot = snapshot or {}
+    refs = snapshot.get("state", {}).get("artifacts", {})
+    if refs.get("itinerary_id") == str(artifact.artifact_id):
+        handoff = snapshot.get("outputs", {}).get("planning_input_builder", {})
+    else:
+        # The selected itinerary may predate the active workflow outputs.
+        # Its recorded dependencies identify the immutable handoff used by that solve.
+        entry = (snapshot.get("interaction") or {}).get("lineage", {}).get(str(artifact.artifact_id), {})
+        handoff_id = entry.get("dependencies", {}).get("planning_input_id")
+        historical = repository.get(UUID(handoff_id)) if handoff_id else None
+        handoff = (historical.payload if historical is not None
+                   and historical.request_id == artifact.request_id
+                   and historical.artifact_type == "planning_input" else {})
+    evaluated = handoff.get('budget_evaluation', {}).get('places', [])
+    candidates = {item["place_id"]: item["candidate"] for item in evaluated
+                  if item["place_id"] in place_ids and item.get("candidate")}
+    names = {item["place_id"]: item["candidate"]["name"] for item in evaluated
+             if item["place_id"] in place_ids and item.get("candidate", {}).get("name")}
+    # Older accepted snapshots may lack graph lineage. The itinerary's price
+    # snapshots still reference the immutable evaluation used by the solve.
+    evaluation_ids = {price.evaluation_artifact_id for place_id, price in itinerary.price_snapshots.items()
+                      if place_id in place_ids - names.keys() and price.evaluation_artifact_id is not None}
+    for evaluation_id in evaluation_ids:
+        evaluation = repository.get(evaluation_id)
+        if (evaluation is not None and evaluation.request_id == artifact.request_id
+                and evaluation.artifact_type == "costed_candidates"):
+            for item in evaluation.payload.get("places", []):
+                place_id = item["place_id"]
+                if (place_id in place_ids - names.keys() and place_id in itinerary.price_snapshots
+                        and itinerary.price_snapshots[place_id].evaluation_artifact_id == evaluation_id
+                        and item.get("candidate", {}).get("name")):
+                    names[place_id] = item["candidate"]["name"]
+                    candidates[place_id] = item["candidate"]
+    remaining = place_ids - names.keys()
+    if remaining:
+        rows = session.execute(select(PlaceRecord.place_id, PlaceRecord.name)
+                               .where(PlaceRecord.place_id.in_(remaining)))
+        names.update(rows.tuples().all())
+    details = None
+    if include_details:
+        request = handoff.get('request') or {}
+        destination = request.get('destination') or {}
+        travelers = request.get('travelers') or {}
+        adults, children = travelers.get('adults'), travelers.get('children')
+        preferences = request.get('preferences') or {}
+        coordinates = {}
+        for place_id, candidate in candidates.items():
+            location = candidate.get('location') or {}
+            if location.get('latitude') is not None and location.get('longitude') is not None:
+                coordinates[place_id] = (location['latitude'], location['longitude'])
+        missing_coordinates = place_ids - coordinates.keys()
+        if missing_coordinates:
+            rows = session.execute(select(PlaceRecord.place_id, PlaceRecord.latitude, PlaceRecord.longitude)
+                .where(PlaceRecord.place_id.in_(missing_coordinates),
+                       PlaceRecord.latitude.is_not(None), PlaceRecord.longitude.is_not(None)))
+            coordinates.update({place_id: (latitude, longitude) for place_id, latitude, longitude in rows})
+        details = TripWorkspaceDetails(
+            destination=', '.join(dict.fromkeys(value for value in (
+                destination.get('city'), destination.get('province'), destination.get('country')) if value)) or trip.title,
+            travelers=adults + children if adults is not None and children is not None else None,
+            budget_total_vnd=handoff.get('total_group_budget_vnd'),
+            interests=preferences.get('interests') or [], pace=preferences.get('pace'),
+            transport_modes=preferences.get('transport_modes') or [],
+            constraints=[*(request.get('must_do') or []),
+                         *(item['description'] for item in request.get('additional_constraints') or [])],
+            place_coordinates=coordinates,
+        )
+    return TripItineraryView(itinerary=itinerary, place_names=names, details=details)
 
 
 @router.post('/trips/{trip_id}/requests', response_model=RequestView, status_code=201)
@@ -104,10 +207,10 @@ def latest_artifact(request_id: UUID, artifact_type: str, user: UUID = Depends(g
     from app.services.persistence import TYPES
     if artifact_type not in TYPES.values():
         raise HTTPException(422, 'Invalid artifact type')
-    row = RequestRepository(session, user).get(request_id)
+    row = RequestRepository(session, user).request(request_id, share=True)
     if row.graph_snapshot is not None:
         from ai.orchestration.workflow_state import STEPS, REFS
-        run = WorkflowPersistence(session, user).load_graph(request_id)
+        run = WorkflowPersistence(session, user).load_graph(request_id, read_only=True)
         step = next(s for s, kind in TYPES.items() if kind == artifact_type)
         identifier = getattr(run.state.artifacts, REFS[STEPS.index(step)])
         artifact = ArtifactRepository(session, user).get(identifier) if identifier else None
@@ -157,13 +260,13 @@ def persist_mock_run(request_id: UUID, body: RunInput, user: UUID = Depends(get_
 @router.get('/requests/{request_id}/run', response_model=GraphRun)
 def get_run(request_id: UUID, user: UUID = Depends(get_current_user_id),
             session: Session = Depends(get_session)):
-    return WorkflowPersistence(session, user).load_graph(request_id)
+    return WorkflowPersistence(session, user).load_graph(request_id, read_only=True)
 
 
 @router.get('/requests/{request_id}/planning-handoff', response_model=PlanningHandoff)
 def get_planning_handoff(request_id: UUID, user: UUID = Depends(get_current_user_id),
                          session: Session = Depends(get_session)):
-    run = WorkflowPersistence(session, user).load_graph(request_id)
+    run = WorkflowPersistence(session, user).load_graph(request_id, read_only=True)
     output = run.outputs.get("planning_input_builder")
     if not isinstance(output, PlanningHandoff) or run.state.artifacts.planning_input_id is None:
         raise HTTPException(409, 'Workflow has no current PlanningHandoff')
@@ -173,7 +276,7 @@ def get_planning_handoff(request_id: UUID, user: UUID = Depends(get_current_user
 @router.get('/requests/{request_id}/result')
 def get_result(request_id: UUID, user: UUID = Depends(get_current_user_id),
                session: Session = Depends(get_session)):
-    run = WorkflowPersistence(session, user).load_graph(request_id)
+    run = WorkflowPersistence(session, user).load_graph(request_id, read_only=True)
     if run.state.status != 'completed' or run.final_result is None:
         raise HTTPException(409, 'Workflow has no accepted final result')
     return run.final_result

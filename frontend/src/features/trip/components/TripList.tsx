@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Filter, Plus, Search, X } from 'lucide-react'
 
-import { useCreateTrip, useTrips } from '../hooks/useTrips'
+import { useTrips } from '../hooks/useTrips'
+import { buildTripPrompt } from '../services/tripPrompt'
 import { TripCard } from './TripCard'
 import { NewTripModal, type NewTripInput } from './NewTripModal'
 
 export function TripList() {
   const { data = [], isLoading, isError } = useTrips()
-  const create = useCreateTrip()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -27,11 +27,8 @@ export function TripList() {
     setSearchParams(next, { replace: true })
   }
 
-  const submit = async (input: NewTripInput) => {
-    const trip = await create.mutateAsync(input)
-
-    close()
-    navigate(`/trips/${trip.id}`)
+  const submit = (input: NewTripInput) => {
+    navigate('/chats', { state: { draftPrompt: buildTripPrompt(input) } })
   }
 
   const filteredTrips = data.filter((trip) => {
@@ -500,7 +497,6 @@ export function TripList() {
         open={open}
         onClose={close}
         onCreate={submit}
-        isPending={create.isPending}
       />
     </section>
   )

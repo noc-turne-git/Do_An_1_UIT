@@ -15,6 +15,8 @@ class ConditionalTariff(Model):
     conditions: list[NonEmpty]
     source_urls: list[str] = Field(min_length=1)
     basis: NonEmpty | None = None
+    service_scope: NonEmpty | None = None
+    shared_cost_key: NonEmpty | None = None
     confidence_label: Literal["HIGH", "MEDIUM", "LOW"] | None = None
 
     _valid_sources = field_validator("source_urls")(PublishedRate.valid_sources.__func__)

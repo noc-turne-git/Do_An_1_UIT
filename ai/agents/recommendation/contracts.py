@@ -6,31 +6,15 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 
 from shared.contracts import HotelStayEvidence, Location, OpeningHours, VisitDuration
+from shared.taxonomy import LEGACY_DINING as DINING, LEGACY_GROUPS, Taxonomy as CatalogTaxonomy
 
 
-class Taxonomy(str, Enum):
-    local_food = "local_food"
-    seafood_dining = "seafood_dining"
-    restaurant = "restaurant"
-    street_food = "street_food"
-    cafe = "cafe"
-    scenic_cafe = "scenic_cafe"
-    wellness_spa = "wellness_spa"
-    beach = "beach"
-    nature_scenery = "nature_scenery"
-    island_boat_tour = "island_boat_tour"
-    culture_history = "culture_history"
-    temple_religious = "temple_religious"
-    museum = "museum"
-    shopping_market = "shopping_market"
-    theme_park_entertainment = "theme_park_entertainment"
-    nightlife = "nightlife"
-    photo_spot = "photo_spot"
-    adventure_sport = "adventure_sport"
-    hotel = "hotel"
-
-
-DINING = frozenset(list(Taxonomy)[:4])
+# The external Google search path also supports historical provider groups.
+Taxonomy = Enum("Taxonomy", {name: name for name in (
+    CatalogTaxonomy.local_food.value, LEGACY_GROUPS[0], CatalogTaxonomy.restaurant.value,
+    *LEGACY_GROUPS[1:5], *(tag.value for tag in CatalogTaxonomy if tag not in {*DINING, CatalogTaxonomy.hotel}),
+    *LEGACY_GROUPS[5:], CatalogTaxonomy.hotel.value,
+)}, type=str)
 
 
 class QueryGroup(BaseModel):
@@ -45,6 +29,14 @@ class QueryGroup(BaseModel):
 class QueryPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     groups: list[QueryGroup] = Field(min_length=1, max_length=len(Taxonomy))
+
+
+class CatalogQueryGroup(QueryGroup):
+    taxonomy: CatalogTaxonomy
+
+
+class CatalogQueryPlan(QueryPlan):
+    groups: list[CatalogQueryGroup] = Field(min_length=1, max_length=len(CatalogTaxonomy))
 
 
 class Classification(BaseModel):

@@ -17,7 +17,7 @@ def get_clarification_policy(settings) -> ClarificationPolicy:
 
 async def plan_handoff(handoff, *, weights, optimization, solver_config,
                        travel_time_matrix=None, travel_distance_matrix=None, routing_provider=None,
-                       travel_cost_per_km=0, interest_types=None):
+                       interest_types=None):
     """Continue a handoff with supplied or locally estimated routes and validate the plan."""
     from ai.planning.engine import CPSATPlanningEngine
     from ai.planning.handoff_adapter import build_planning_input
@@ -26,7 +26,7 @@ async def plan_handoff(handoff, *, weights, optimization, solver_config,
     planning = build_planning_input(
         handoff, travel_time_matrix=travel_time_matrix, travel_distance_matrix=travel_distance_matrix,
         routing_provider=routing_provider, weights=weights, optimization=optimization, solver_config=solver_config,
-        travel_cost_per_km=travel_cost_per_km, interest_types=interest_types,
+        interest_types=interest_types,
     )
     itinerary = await CPSATPlanningEngine().plan(planning)
     validation = await ItineraryValidator().validate(itinerary, planning)
@@ -75,7 +75,13 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
         components.destination_agent = (
             CatalogDestinationAgent(settings, place_catalog, wording=consultation)
             if place_catalog is not None else ExplicitDestinationAgent(unresolved=consultation))
-    return LangGraphOrchestrator(components, defaults=fixture('planner_defaults'),
+    defaults = fixture('planner_defaults')
+    if execute_handoff:
+        from ai.planning.meal_requirements import MEAL_POLICY
+
+        defaults["activity_start"] = "08:00"
+        defaults["meal_windows"] = [meal.model_dump() for meal in MEAL_POLICY.values()]
+    return LangGraphOrchestrator(components, defaults=defaults,
         clarification_policy=policy, persistence=persistence,
         require_destination_timezone=settings.place_recommendation_enabled, stop_after=stop_after,
         budget_agent=budget_agent, score_weights=settings.score_aggregation_weights,

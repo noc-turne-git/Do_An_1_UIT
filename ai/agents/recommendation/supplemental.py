@@ -1,7 +1,7 @@
 """Read-only supplemental queries resolved with Agent B's candidate pipeline."""
 import httpx
 
-from ai.agents.recommendation.agent import DETERMINISTIC_CONSTRAINTS, place_filter
+from ai.agents.recommendation.agent import classifier_constraints, place_filter
 from ai.agents.recommendation.contracts import Match, Taxonomy
 from ai.agents.recommendation.google_places import GoogleHTTP, GooglePlacesProvider, in_destination
 from ai.agents.recommendation.limiter import TripAllowance
@@ -11,7 +11,9 @@ from ai.orchestration.interaction_contracts import (
     OutcomeStatus, SearchPurpose, SearchUsage, SupplementalSearchResult, TargetOutcome,
 )
 from ai.planning.place_references import match_place_references
+from ai.planning.meal_requirements import named_meal_available
 from shared.contracts import clock_minutes
+from shared.taxonomy import CANONICAL_IDS
 
 
 _ROLE_TAXONOMY = {
@@ -32,7 +34,10 @@ def supplemental_capabilities(agent):
     purposes = {SearchPurpose.COVERAGE}
     if hasattr(agent.catalog, "fetch_supplemental_candidates"):
         purposes.update({SearchPurpose.PRICED_ALTERNATIVE, SearchPurpose.WITHIN_REFERENCE})
-    capabilities = {(purpose, role) for role in _ROLE_TAXONOMY for purpose in purposes}
+    capabilities = {
+        (purpose, role) for role, taxonomy in _ROLE_TAXONOMY.items() for purpose in purposes
+        if agent.catalog is None or taxonomy.value in CANONICAL_IDS
+    }
     capabilities.add((SearchPurpose.RESOLVE_MUST_VISIT, "must_visit"))
     if agent.catalog is not None:
         capabilities.add((SearchPurpose.RECHECK_SAME_PLACE, "must_visit"))
@@ -73,8 +78,7 @@ async def _search(agent, request, *, provider=None, allowance=None):
     outcomes = []
     queries = 0
     capabilities = supplemental_capabilities(agent)
-    unverified_constraints = any(c.is_hard and c.type not in DETERMINISTIC_CONSTRAINTS | {"lodging_requirement"}
-                                 for c in request.request.additional_constraints)
+    unverified_constraints = classifier_constraints(request.request)
     for target in request.targets:
         if (target.purpose, target.role) not in capabilities or unverified_constraints:
             outcomes.append(TargetOutcome(target_id=target.target_id, status="UNSUPPORTED",
@@ -168,6 +172,10 @@ async def _search(agent, request, *, provider=None, allowance=None):
             if taxonomy is None:
                 continue
             must = target.must_visit_reference if reference and len(matches) == 1 else None
+            duration = row.visit_duration.typical_minutes if row.visit_duration else 60
+            if not named_meal_available(request.request.meal_requirements, days, row,
+                                        target.must_visit_reference, duration):
+                continue
             place = agent._export(Match(row, taxonomy, index, must), None, cap, days)
             candidates.setdefault(place.place_id, place)
             ids.append(place.place_id)

@@ -91,7 +91,7 @@ Tiền nằm trong JSONB dưới dạng integer, không đổi sang float; times
 | budget.excludes=[null] | Mục 7 có null trong list; mục 2 dùng list tên khoản. Hợp đồng dùng list[str], null trong list bị từ chối. Cần xác nhận ý nghĩa nếu null là chủ ý. |
 | Budget preferences | Xuất hiện chỉ ở input C: giữ optional dict[str,str] trên Budget, chưa áp quy tắc HIGH/NORMAL. |
 | Ma trận | 3 locations nhưng 6×6 values là lỗi dữ liệu minh họa, không phải cú pháp JSON. Model từ chối ma trận sai kích thước, không cắt hay bổ sung dữ liệu. |
-| Chi phí di chuyển | Mục 7 tính cả chặng về và chi phí di chuyển; 8.5 nói không tính chi phí di chuyển, summary chỉ tính chặng giữa hoạt động. Không chọn âm thầm: chưa triển khai Engine/Validator; cần xác nhận trước triển khai. |
+| Chi phí di chuyển | Nghiệp vụ hiện hành loại chi phí di chuyển khỏi ngân sách lập lịch. Artifact JSON lưu `budget_cost_categories`. Các artifact cũ giữ nguyên tổng tiền và có thể thiếu trường phạm vi. |
 | Rule name | checked_rules ví dụ dùng day_window; bảng 8.4 dùng day_start_window; dòng 8 còn nhắc day_end_window không có trong TimeConstraints. checked_rules giữ list[str], chưa hardcode registry 14 rules. |
 | Itinerary totals | Ví dụ 7.4 có chi phí và thời gian khác cách tính 8.5. Không dùng làm fixture hợp lệ cho Validator; Validator ngoài phạm vi. |
 | Relaxation/finding | relaxation_suggestions không có schema phần tử; giữ dict opaque. Findings có type/rule/severity/message và các số đo nêu trong tài liệu; chưa xác nhận shape cho mọi type lỗi. |
@@ -103,3 +103,8 @@ Tiền nằm trong JSONB dưới dạng integer, không đổi sang float; times
 `ai/agents/interfaces.py` định nghĩa async Protocol cho đủ 9 thành phần. Tất cả nhận/trả model; lỗi schema dùng Pydantic ValidationError, lỗi kỹ thuật dùng ApplicationError(code, message, retryable), kết quả nghiệp vụ được trả dưới dạng dữ liệu (missing_fields, infeasible, violations). WorkflowState thuộc Orchestrator tương lai, không truyền một đối tượng mutable để Agent tự sửa.
 
 Parser nhận ngày hiện tại từ bên gọi để hiểu ngày tương đối. Defaults, max_candidates, exclude IDs và configuration là đầu vào tường minh; chưa tự quyết định giá trị nghiệp vụ. Builder nhận cả output B và C để nối theo place_id. Validator nhận Itinerary và PlanningInput, không đọc lại TripRequest, không gọi LLM. Explainer chỉ nhận kết quả đã được chấp nhận; đối chiếu văn bản và fallback là trách nhiệm implementation tương lai. Model validation hiện tại kiểm tra kiểu, date order, time format, tiền nguyên/range, matrix shape, soft target, extra fields và major version; không thay cho 14 quy tắc Validator.
+
+
+### Snapshot giá và định tuyến
+
+Artifact Itinerary chứa `price_snapshots` và `routing_estimate` khi có. SQL projection giữ chi phí dự toán và trạng thái `price_status`. Migration `20261218_estimated_free_cost` bổ sung `ESTIMATED_FREE` với hai cận bằng 0. `ESTIMATED` giữ quy tắc cận dưới từ 0 và cận trên dương theo TR-01/TR-06. API tải lại artifact, vì vậy thay đổi catalog sau khi công bố lịch không đổi bằng chứng hay chi phí của lịch đã lưu.

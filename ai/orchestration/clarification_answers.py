@@ -179,7 +179,8 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
         constraint_confirmed=confirmed)
     answer.validate_for(question)
     if parsed.destination.selection_authority is not None and any(
-            path.startswith('destination.') for path in question.fields):
+            path.startswith('destination.') and path not in {'destination.must_visit', 'destination.avoid_places'}
+            for path in question.fields):
         data = parsed.model_dump()
         provenance = data['destination']['selection_provenance'] or dict(source='user', evidence=raw)
         provenance.update(episode_id=question.episode_id, question_id=question.question_id)

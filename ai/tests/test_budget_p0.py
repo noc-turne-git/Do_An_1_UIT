@@ -29,7 +29,7 @@ def test_budget_scope_normalizes_and_multiplies_days_before_dividing(scope, cano
     request = empty_request()
     request.travelers.adults, request.travelers.children = 2, 1
     request.budget = Budget.model_validate(request.budget.model_dump() | {
-        "amount": 100001, "scope": scope, "includes": ["attraction_tickets", "đi lại"],
+        "amount": 100001, "scope": scope, "includes": ["hoạt động", "đi lại"],
         "excludes": ["local_transport"],
     })
     assert request.budget.scope == canonical

@@ -6,11 +6,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ai.agents.budget.hotel_prices import read_hotel_rate
-from ai.agents.recommendation.contracts import GooglePlace, Taxonomy
-from ai.agents.destination.catalog import area_key
+from ai.agents.recommendation.contracts import GooglePlace
+from ai.agents.destination.catalog import AREA_CITIES, PROVINCES, area_key
 from ai.planning.place_references import place_key
 from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
+from shared.taxonomy import CANONICAL_IDS
 
 from .hotel_catalog import HOTEL_CANDIDATES, hotel_stay_evidence, planning_hotel
 
@@ -42,6 +43,47 @@ CANDIDATE_TIES = """
     LIMIT :candidate_limit
 """
 FALLBACK_CANDIDATES = text(f"{CANDIDATE_FILTER} ORDER BY {CANDIDATE_TIES}")
+
+
+def discover_places(session, *, city=None, latitude=None, longitude=None, limit=8):
+    """Return catalog places in the profile's area or within 30 km of a location."""
+    columns = """place_id, name, area_id, primary_taxonomy, rating,
+                 user_rating_count, latitude, longitude, address"""
+    available = f"""{VALID_LOCATION} AND {ACTIVITY_FILTER}
+        AND COALESCE(business_status, '') NOT IN ('CLOSED_PERMANENTLY', 'CLOSED_TEMPORARILY')"""
+    if city:
+        keys = [area_key(part) for part in [city, *city.split(',')]]
+        area = next((key for key in keys if key in AREA_CITIES), None)
+        if area:
+            area_ids, label = [area], AREA_CITIES[area]
+        else:
+            area_ids = sorted({area for area, provinces in PROVINCES.items() if provinces.intersection(keys)})
+            label = city
+        if not area_ids:
+            return label, []
+        rows = session.execute(text(f"""
+            SELECT {columns}, NULL::double precision AS distance_km FROM public.places
+            WHERE {available} AND area_id = ANY(CAST(:area_ids AS text[]))
+            ORDER BY rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id
+            LIMIT :limit
+        """), {"area_ids": area_ids, "limit": limit}).mappings().all()
+        return label, rows
+    rows = session.execute(text(f"""
+        WITH nearby AS (
+            SELECT {columns},
+                6371 * 2 * asin(sqrt(least(1.0,
+                    power(sin(radians(latitude - :latitude) / 2), 2)
+                    + cos(radians(:latitude)) * cos(radians(latitude))
+                    * power(sin(radians(longitude - :longitude) / 2), 2)
+                ))) AS distance_km
+            FROM public.places WHERE {available}
+        )
+        SELECT * FROM nearby WHERE distance_km <= 30
+        ORDER BY distance_km, rating DESC NULLS LAST, place_id LIMIT :limit
+    """), {"latitude": latitude, "longitude": longitude, "limit": limit}).mappings().all()
+    return None, rows
+
+
 _PUBLISHED_RATE = "price #> '{agent_c_budget,default_rate}'"
 _PRICE_HINT = f"COALESCE(jsonb_typeof({_PUBLISHED_RATE}) = 'object' AND ({_PUBLISHED_RATE} ->> 'price_status') <> 'UNKNOWN', false)"
 SUPPLEMENTAL_CANDIDATES = text(f"""
@@ -152,6 +194,8 @@ class PlaceCatalog:
     async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, *, limit,
                                            excluded, banned_types, min_rating, embedding=None,
                                            embedding_model=None, vector_schema=None):
+        if taxonomy not in CANONICAL_IDS or taxonomy == "hotel":
+            raise ApplicationError("invalid_catalog_taxonomy", f"Invalid activity taxonomy: {taxonomy}")
         params = dict(area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
                       excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating)
         statement = FALLBACK_CANDIDATES
@@ -165,6 +209,8 @@ class PlaceCatalog:
     async def fetch_supplemental_candidates(self, city, timezone, taxonomy, *, limit,
                                             excluded, banned_types, min_rating, prefer_price,
                                             reference_vnd, comparison_unit):
+        if taxonomy not in CANONICAL_IDS or taxonomy == "hotel":
+            raise ApplicationError("invalid_catalog_taxonomy", f"Invalid activity taxonomy: {taxonomy}")
         rows = await self._query(
             SUPPLEMENTAL_CANDIDATES, area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
             excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating,
@@ -185,12 +231,11 @@ class PlaceCatalog:
     @staticmethod
     def _places(rows, timezone):
         places = []
-        taxonomies = {tag.value for tag in Taxonomy}
         for row in rows:
-            tags = tuple(tag for tag in row["taxonomy_tags"] or () if tag in taxonomies)
+            tags = tuple(row["taxonomy_tags"] or ())
             primary = row["primary_taxonomy"]
-            if primary not in taxonomies:
-                primary = tags[0] if tags else Taxonomy.culture_history.value
+            if primary not in CANONICAL_IDS or not set(tags) <= CANONICAL_IDS or primary not in tags:
+                raise ApplicationError("invalid_catalog_taxonomy", f"Invalid taxonomy for {row['place_id']}")
             hours = None
             duration = None
             if row["opening_hours"] is not None:

@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from ai.agents.budget.contracts import PriceSelection, PriceTripContext, PublishedPrice, Unit
+from ai.agents.budget.contracts import BudgetDiagnostic, PriceSelection, PriceTripContext, PublishedPrice, Unit
 from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.prices import resolve_published_price
 from ai.agents.budget.published_conditions import REVIEWED_DATASET
@@ -109,6 +109,35 @@ def test_reviewed_tariff_question_requests_ages_and_preserves_price_evidence(sna
     assert handoff.budget_evaluation.places[0] == fare
 
 
+def test_garden_question_asks_about_the_basic_ticket_when_there_is_no_tariff_choice(snapshot):
+    garden = place("garden")
+    data = input_for(garden, adults=2, amount=500_000)
+    row = price_row(garden)
+    row.price["agent_c_budget"] = reviewed(
+        unit=Unit.VISIT, service_scope="scenic_garden_admission", requires_conditions=True,
+        conditions="Một lượt ngắm cảnh/chụp ảnh cơ bản của người lớn, tách thuê đồ, đồ uống gọi thêm và xe đưa đón.",
+    )
+    evaluation, _ = run(snapshot, data, [row])
+    evaluation.diagnostics = [BudgetDiagnostic(
+        code="PRICE_UNAVAILABLE", severity="WARNING", required=False, place_ids=[garden.place_id],
+        facts_to_confirm=["rate_index", "service_scope"],
+    )]
+    draft, = budget_questions(uuid4(), 0, evaluation, data)
+    assert draft.prompt == (
+        f"Bạn muốn dùng vé tham quan cơ bản tại {garden.name} chứ?\n"
+        "Vé dành cho người lớn, gồm ngắm cảnh và chụp ảnh. Thuê đồ, đồ uống và xe đưa đón tính riêng."
+    )
+    assert draft.question.evidence.rate_indexes == []
+    assert [option.action.kind for option in draft.question.options] == ["unknown"]
+    answer = InteractionAnswer(question_id=draft.question.question_id, expected_input_revision=0, action={
+        "kind": "confirm_price_facts", "place_id": garden.place_id,
+        "tariff_fingerprint": draft.question.evidence.tariff_fingerprint,
+        "selection": {"service_scope": "scenic_garden_admission"},
+    })
+    _, facts = apply_budget_answer(answer, draft.question, data, evaluation, ConfirmedBudgetFacts(), uuid4())
+    assert facts.price_selections[garden.place_id].service_scope == "scenic_garden_admission"
+
+
 def test_single_day_shared_admission_deduplicates_only_reviewed_product():
     payload = reviewed(unit=Unit.VISIT, service_scope="hue_citadel_shared_admission",
                        requires_conditions=True, shared_cost_key="hue_citadel_admission",
@@ -198,3 +227,19 @@ def test_graph_price_context_uses_validated_upstream_fields():
     assert facts.dates == tuple(day.date for day in data.time_constraints.days)
     assert facts.nights == len(facts.dates) - 1
     assert len(facts.activity_windows) == len(facts.dates)
+
+
+def test_standalone_tariff_for_place_with_shared_ticket_requires_confirmed_scope():
+    payload = published_payload(unit=Unit.VISIT, service_scope="monument_pass",
+                                shared_cost_key="pair", requires_conditions=True)
+    payload["resolution"]["conditional_rates"] = [{
+        "min_vnd": 20_000, "max_vnd": 20_000, "currency": "VND", "unit": Unit.VISIT,
+        "price_status": "VERIFIED_PRICE", "conditions": ["Single venue entry"],
+        "source_urls": ["https://example.com/single"], "service_scope": "admission",
+    }]
+    assert resolve(payload, service_scope="admission", rate_index=0).price_min is None
+    independent = resolve(payload, service_scope="admission", rate_index=0, conditions_confirmed=True)
+    assert independent.price_min == 20_000
+    assert independent.shared_product_key == "pair" and independent.shared_cost_key is None
+    assert independent.source_urls == ["https://example.com/single"]
+    assert independent.source_price_status == "VERIFIED_PRICE"

@@ -26,7 +26,7 @@ PROMPTS = {
               "Ưu tiên ăn uống, thích thiên nhiên và ẩm thực địa phương, nhịp thư thả, đi xe máy. Phải ghé Chợ Đà Lạt. "
               "Muốn ăn trưa và ghé quán cà phê. Múi giờ Asia/Ho_Chi_Minh."),
     "hue": ("Lập lịch đi Huế từ trưa 21/12/2026 đến 17:00 ngày 22/12/2026, 2 người lớn và 0 trẻ em. "
-            "Ngân sách 900.000 VND mỗi người cho ăn uống, lưu trú, vé tham quan và đi lại. "
+            "Ngân sách 900.000 VND mỗi người cho ăn uống, lưu trú và vé tham quan. "
             "Thích lịch sử và ẩm thực Huế, nhịp thư thả, đi taxi. Phải ghé Ngọ Môn và Điện Thái Hòa. "
             "Múi giờ Asia/Ho_Chi_Minh."),
 }
@@ -107,7 +107,7 @@ def verify(input_data, evaluation, case):
     expected_amount, basis, nights = EXPECTED_BUDGETS[case]
     assert (budget.total_per_person, budget.amount_basis, budget.accommodation_nights) == (
         expected_amount, basis, nights), "unexpected_budget_basis_amount_or_nights"
-    assert (budget.transport_reserve_per_person > 0) == (case == "hue"), "unexpected_transport_reserve"
+    assert budget.transport_reserve_per_person is None, "unexpected_transport_reserve"
     assert sum(item.must_visit for item in items.values()) >= {
         "dalat": 1, "dalat_high": 1, "dalat_tight": 1, "hue": 2, "must_visit_budget": 2,
         "optional_estimate": 1,

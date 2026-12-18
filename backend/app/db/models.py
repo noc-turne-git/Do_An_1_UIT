@@ -11,7 +11,7 @@ from app.db.base import Base
 
 # Reference only; not a managed application table.
 _auth_users = sa.Table("users", sa.MetaData(), sa.Column("id", PGUUID(as_uuid=True), primary_key=True), schema="auth")
-price_status_enum = ENUM('ESTIMATED','UNKNOWN','VERIFIED_FREE', name="price_status", schema="public", create_type=False)
+price_status_enum = ENUM('ESTIMATED','UNKNOWN','VERIFIED_FREE','ESTIMATED_FREE', name="price_status", schema="public", create_type=False)
 request_type_enum = ENUM('EXPLICIT','IMPLICIT','AMBIGUOUS','INSUFFICIENT', name="request_type", schema="public", create_type=False)
 workflow_status_enum = ENUM('parsing','clarifying','planning','validating','awaiting_relaxation','completed','failed', name="workflow_status", schema="public", create_type=False)
 workflow_step_enum = ENUM('request_parser','destination_agent','constraint_planner','place_agent','budget_module','planning_input_builder','planning_engine','validator','explainer', name="workflow_step", schema="public", create_type=False)
@@ -44,6 +44,9 @@ class TripRecord(Base):
     trip_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, nullable=False, server_default=sa.text('gen_random_uuid()'))
     user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('profiles.id', ondelete="CASCADE"), nullable=False)
     title: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    saved_itinerary_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), sa.ForeignKey('workflow_artifacts.artifact_id', ondelete='SET NULL',
+                                           use_alter=True, name='trip_saved_itinerary_fk'), nullable=True)
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()'))
     __table_args__ = (
         sa.Index('trips_user_idx', 'user_id'),
@@ -56,6 +59,7 @@ class TripRecord(Base):
 class ConversationRecord(Base):
     __tablename__ = 'conversations'
     conversation_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, server_default=sa.text('gen_random_uuid()'))
+    title: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
     user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('profiles.id', ondelete='CASCADE'), nullable=True)
     anonymous_session_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('anonymous_sessions.anonymous_session_id', ondelete='CASCADE'), nullable=True)
     trip_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('trips.trip_id', ondelete='SET NULL'), nullable=True, unique=True)

@@ -9,7 +9,7 @@ PRICE_PROJECTION = """
     SELECT place_id, name, area_id, primary_taxonomy, category,
            COALESCE(types, ARRAY[]::text[]) AS types,
            COALESCE(taxonomy_tags, ARRAY[]::text[]) AS taxonomy_tags, price,
-           embedding::text AS embedding, embedding_model
+           embedding::text AS embedding, embedding_model, updated_at
     FROM public.places
 """
 REFERENCE_TAXONOMIES = """

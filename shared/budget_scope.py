@@ -4,13 +4,16 @@ import unicodedata
 from typing import Literal
 
 BudgetScope = Literal["whole_trip", "per_person", "group_per_day", "per_person_per_day"]
+PLANNING_COST_CATEGORIES = ("food", "accommodation", "attraction_tickets")
 ALIASES = {
     "food": {"food", "dining", "meal", "meals", "coffee", "cafe", "an uong", "an", "ca phe"},
     "accommodation": {"accommodation", "lodging", "hotel", "hotels", "stay", "luu tru", "khach san", "tien phong"},
     "attraction_tickets": {"attraction tickets", "sightseeing", "tickets", "ticket", "admission",
-                           "activities", "entertainment", "attractions", "tham quan", "ve tham quan", "vui choi"},
+                           "activities", "entertainment", "attractions", "tham quan", "ve tham quan", "vui choi",
+                           "hoat dong"},
     "local_transport": {"local transport", "transport", "transportation", "travel", "di chuyen",
-                        "di lai", "van chuyen", "chi phi di lai", "xe"},
+                        "di lai", "van chuyen", "chi phi di lai", "chi phi di chuyen",
+                        "xe", "thue xe", "ve may bay", "ve tau", "ve xe", "xang", "fuel", "flights", "car rental"},
 }
 PERSON = {"person", "individual", "per person", "per traveler", "per traveller", "per capita",
           "moi nguoi", "theo dau nguoi", "tren dau nguoi", "mot nguoi", "tren nguoi", "nguoi"}
@@ -31,6 +34,17 @@ def budget_label(value: str) -> str:
 def budget_category(value: str) -> str | None:
     label = budget_label(value)
     return next((category for category, aliases in ALIASES.items() if label in aliases), None)
+
+
+def category_selected(budget, category, *, default=True):
+    included = {budget_category(value) or value for value in budget.includes}
+    excluded = {budget_category(value) or value for value in budget.excludes}
+    return ((not included and default) or 'all' in included or category in included) and not (
+        'all' in excluded or category in excluded)
+
+
+def requests_transport_cost(budget):
+    return category_selected(budget, "local_transport", default=False)
 
 
 def canonical_budget_scope(value: str | None) -> BudgetScope | None:

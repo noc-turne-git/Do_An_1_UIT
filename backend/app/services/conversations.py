@@ -1,13 +1,21 @@
 """Chat ownership and the explicit boundary from a draft to a workflow request."""
 from datetime import datetime, timezone
 from uuid import uuid4
-from sqlalchemy import select
+from sqlalchemy import func, select
 from shared.errors import ApplicationError
 from app.api.auth import ChatPrincipal
 from app.db.models import AnonymousSessionRecord, ConversationRecord
 from shared.contracts import TripRequest
 from app.repositories.workflows import OwnedRepository, TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
+
+
+def try_chat_turn_lock(executor, conversation_id):
+    # The two-integer advisory lock namespace is separate from the existing
+    # bigint input-id and Google usage locks.
+    high = int.from_bytes(conversation_id.bytes[:4], 'big', signed=True)
+    low = int.from_bytes(conversation_id.bytes[4:8], 'big', signed=True)
+    return executor.scalar(select(func.pg_try_advisory_xact_lock(high, low)))
 
 
 def require_ready(value: TripRequest) -> TripRequest:
@@ -40,11 +48,11 @@ class ConversationRepository(OwnedRepository):
         guest.last_seen_at = datetime.now(timezone.utc)
         return ConversationRecord.anonymous_session_id == session_id
 
-    def get(self, conversation_id, *, lock=False):
+    def get(self, conversation_id, *, lock=False, share=False):
         query = select(ConversationRecord).where(ConversationRecord.conversation_id == conversation_id,
                                                  self._owner_clause())
-        if lock:
-            query = query.with_for_update()
+        if lock or share:
+            query = query.with_for_update(read=share)
         row = self.session.scalar(query.execution_options(populate_existing=True))
         if row is None:
             raise ApplicationError('not_found', 'Conversation not found')

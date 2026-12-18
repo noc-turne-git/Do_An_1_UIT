@@ -1,7 +1,7 @@
 """Extract selected CP-SAT arcs and times; never construct a replacement schedule."""
 from shared.contracts import Activity, Itinerary, ItineraryDay
 from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
-from ai.planning.constraints import clock, cost_group, cost_in_scope, money_status
+from ai.planning.constraints import activity_cost_status, budget_cost_categories, clock, cost_group, cost_in_scope, legacy_transport_rate, money_status
 
 
 def snapshot(built, value):
@@ -10,7 +10,10 @@ def snapshot(built, value):
     days, routes, all_edges = [], [], []
     total_low, total_high, total_waiting, score_places = 0, 0, 0, 0
     visit_minutes, meal_minutes, service_minutes = 0, 0, 0
-    breakdown = {g: dict(min=0, max=0) for g in ("activities", "food", "accommodation", "transport")}
+    transport_priced = legacy_transport_rate(p) is not None
+    breakdown = {g: dict(min=0, max=0) for g in ("activities", "food", "accommodation")}
+    if transport_priced:
+        breakdown["transport"] = dict(min=0, max=0)
     for di, day in enumerate(p.time_constraints.days):
         numbered = {index+2: node for index, node in enumerate(built.nodes[di])}
         successor = {i: j for (i, j), var in built.arcs[di].items() if value(var)}
@@ -19,6 +22,7 @@ def snapshot(built, value):
         low, high, transport = 0, 0, 0
         activities, route, edges = [], [start_id], []
         current = 0
+        estimated_free_day = False
         seen = set()
         while current != 1:
             if current not in successor or current in seen:
@@ -38,18 +42,20 @@ def snapshot(built, value):
                 arrival = start if open_start else previous_end+travel
                 if activities:
                     total_waiting += start-arrival
+                price_status = activity_cost_status(p, node.place_id, node.kind, node.low, node.high)
                 activities.append(Activity(place_id=node.place_id, types=node.types, arrival_time=clock(arrival),
                     start_time=clock(start), departure_time=clock(departure),
                     travel_minutes_from_previous=None if open_start else travel,
-                    estimated_total_cost=dict(min=node.low, max=node.high), price_status=money_status(node.low, node.high),
+                    estimated_total_cost=dict(min=node.low, max=node.high), price_status=price_status,
                     kind=node.kind, meal_type=node.meal))
                 route.append(node.key)
-                group = cost_group(node.kind)
+                group = cost_group(node.kind, node.budget_category)
                 breakdown[group]["min"] += node.low
                 breakdown[group]["max"] += node.high
                 if cost_in_scope(p.budget, group):
                     low += node.low
                     high += node.high
+                    estimated_free_day |= price_status == "ESTIMATED_FREE"
                 if node.kind == "visit":
                     visit_minutes += node.duration
                 elif node.kind in {"meal", "hotel_breakfast"}:
@@ -64,13 +70,13 @@ def snapshot(built, value):
                 return_travel = None if open_return else travel
             current = following
         route.append(end_id)
-        if cost_in_scope(p.budget, "transport"):
+        if transport_priced:
             low += transport
             high += transport
-        breakdown["transport"]["min"] += transport
-        breakdown["transport"]["max"] += transport
+            breakdown["transport"]["min"] += transport
+            breakdown["transport"]["max"] += transport
         days.append(ItineraryDay(day=day.day, date=day.date, activities=activities,
-            day_total_cost=dict(min=low, max=high), price_status=money_status(low, high),
+            day_total_cost=dict(min=low, max=high), price_status=money_status(low, high, estimated_free=estimated_free_day),
             start_location_id=start_id, end_location_id=end_id,
             return_time=None if return_travel is None else clock(value(built.end_times[di])),
             return_travel_minutes=return_travel))
@@ -81,7 +87,8 @@ def snapshot(built, value):
     components = {name: sum(value(expr)/denominator for expr, denominator in terms if denominator)
                   for name, terms in built.objective_components.items()}
     utility = value(built.utility)/built.utility_scale
-    metrics = dict(total_cost=dict(min=total_low, max=total_high), total_score_places=score_places,
+    metrics = dict(total_cost=dict(min=total_low, max=total_high),
+        total_score_places=score_places,
         hotel_score=next((h.score for h in p.hotel_candidates if h.place_id == hotel), None),
         total_score_with_hotel=value(built.score), travel_minutes=value(built.travel), distance_m=value(built.distance),
         waiting_minutes=total_waiting, visit_minutes=visit_minutes, meal_minutes=meal_minutes,
@@ -109,8 +116,13 @@ def extract_itinerary(built, solver, native_status):
         status = "infeasible" if native_status == "INFEASIBLE" else "error"
         message = f"CP-SAT {native_status}: no itinerary extracted."
     itinerary = Itinerary(trip_id=p.trip_id, status=status, currency=p.budget.currency, days=days,
+        budget_cost_categories=budget_cost_categories(p), price_snapshots=p.price_snapshots,
+        routing_estimate=dict(mode=p.travel_distance_matrix.mode, provenance=p.travel_distance_matrix.provenance,
+                              total_distance_m=metrics["distance_m"])
+        if metrics and p.travel_distance_matrix.provenance is not None else None,
         summary=dict(total_scheduled_places=sum(len(d.activities) for d in days), total_cost=total_cost,
-            price_status=money_status(**dict(low=total_cost["min"], high=total_cost["max"])) if total_cost else "UNKNOWN",
+            price_status=money_status(total_cost["min"], total_cost["max"],
+                estimated_free=any(day.price_status == "ESTIMATED_FREE" for day in days)) if total_cost else "UNKNOWN",
             total_travel_minutes=metrics["travel_minutes"] if metrics else 0,
             objective_value=metrics["utility"] if metrics else None, summary_message=message),
         dropped_places=[dict(place_id=place.place_id, reason="Not scheduled by CP-SAT; no internal explanation inferred")

@@ -1,7 +1,7 @@
 """Vietnamese run reports rendered from inputs, callbacks and validated outputs."""
 from datetime import timedelta
 
-from ai.planning.constraints import VIRTUAL_START, VIRTUAL_END, clock
+from ai.planning.constraints import VIRTUAL_START, VIRTUAL_END, clock, legacy_transport_rate
 from ai.planning.mock_data import MockPlace
 from ai.planning.utils.travel_matrix import edge_cost
 
@@ -119,9 +119,12 @@ class MarkdownReports:
         lines = [f"## Ma trận thực sự dùng cho {phase_name(name)}", "",
             "Cạnh ảo bằng 0 trong mô hình; chi phí/thời gian đến đầu mút ảo ngoài thực tế chưa xác định.",
             f"Phương tiện: {p.travel_time_matrix.mode}. Nhận/trả phòng: {p.hotel_service_minutes} phút mỗi hoạt động khi có lưu trú.", ""]
-        for title, values in [("Thời gian (phút)", p.travel_time_matrix.values), ("Khoảng cách (mét)", p.travel_distance_matrix.values),
-            (f"Chi phí di chuyển (VND), ceil(mét × {p.travel_cost_per_km} / 1000)",
-             [[edge_cost(v, p.travel_cost_per_km) for v in row] for row in p.travel_distance_matrix.values])]:
+        matrices = [("Thời gian (phút)", p.travel_time_matrix.values),
+                    ("Khoảng cách (mét)", p.travel_distance_matrix.values)]
+        if (rate := legacy_transport_rate(p)) is not None:
+            matrices.append(("Chi phí di chuyển (VND)",
+                             [[edge_cost(v, rate) for v in row] for row in p.travel_distance_matrix.values]))
+        for title, values in matrices:
             lines += [f"### {title}", "", table(["Từ / Đến", *p.travel_time_matrix.locations],
                 [(pid, *row) for pid, row in zip(p.travel_time_matrix.locations, values)])]
         with (self.root/FILES[0]).open("a", encoding="utf-8") as stream:
@@ -209,10 +212,10 @@ class MarkdownReports:
 
     def hotels(self, rows):
         self.append("## Phân tích khách sạn sau lịch nháp\n\n" + table(
-            ["ID", "Giá/đêm", "Tổng phòng", "Điểm", "Ăn sáng", "Ước tính đi/về hoạt động", "Thêm phí đi", "Tổng max dự kiến", "Ngân sách còn lại"],
+            ["ID", "Giá/đêm", "Tổng phòng", "Điểm", "Ăn sáng", "Ước tính đi/về hoạt động", "Tổng max dự kiến", "Ngân sách còn lại"],
             [(r['hotel_id'], r['nightly_cost'], r['accommodation_cost'], r['score'], "Có" if r['breakfast_included'] else "Không",
               "\n".join(f"Ngày {d['day']}: tới đầu {d['to_first_minutes']} phút, về từ cuối {d['from_last_minutes']} phút" for d in r['estimated_legs']) or "N/A — chưa có draft",
-              r['estimated_extra_transport_cost'], r['estimated_total_max'], r['estimated_remaining_budget']) for r in rows]) +
+              r['estimated_total_max'], r['estimated_remaining_budget']) for r in rows]) +
             "\nĐây là phân tích sơ bộ từ draft, không loại hoặc chọn khách sạn. Phase 2 giải lại toàn bộ; hint draft không phải ràng buộc cứng.")
 
     def results(self, phases, must_ids, optional_ids, options, final, *, error=None, names=None):
@@ -240,7 +243,7 @@ class MarkdownReports:
                         meters = p.travel_distance_matrix.values[indices[previous_id]][indices[a.place_id]]
                         if a.travel_minutes_from_previous or meters:
                             rows.append((clock(arrival-a.travel_minutes_from_previous), a.arrival_time, "Di chuyển", f"{previous} → {a.place_id}",
-                                a.travel_minutes_from_previous, edge_cost(meters, p.travel_cost_per_km)))
+                                a.travel_minutes_from_previous, edge_cost(meters, legacy_transport_rate(p))))
                         if a.start_time != a.arrival_time:
                             wait = int(a.start_time[:2])*60+int(a.start_time[3:])-arrival
                             rows.append((a.arrival_time, a.start_time, "Chờ" if index else "Đệm đầu mút mô hình", a.place_id, wait, "N/A"))
@@ -253,7 +256,7 @@ class MarkdownReports:
                     if day.return_travel_minutes or meters:
                         end = int(day.return_time[:2])*60+int(day.return_time[3:])
                         rows.append((clock(end-day.return_travel_minutes), day.return_time, "Di chuyển về", location(day.end_location_id),
-                                     day.return_travel_minutes, edge_cost(meters, p.travel_cost_per_km)))
+                                     day.return_travel_minutes, edge_cost(meters, legacy_transport_rate(p))))
                     lines += [f"### Ngày {day.day} — {day.date}", "", table(["Bắt đầu", "Kết thúc", "Hoạt động", "Địa điểm", "Phút", "Chi phí VND"], rows)]
                 m = r.metrics
                 used = {a.place_id for d in r.itinerary.days for a in d.activities}
@@ -265,7 +268,7 @@ class MarkdownReports:
                         ("Phút dịch vụ phòng", m['hotel_service_minutes']), ("Khoảng cách mét (không phải mục tiêu tối ưu)", m['distance_m']),
                         ("Điểm địa điểm", m['total_score_places']), ("Khách sạn / số đêm", f"{m['hotel_id']} / {m['hotel_nights']}" if m['hotel_id'] else "N/A")]),
                     table(["Khoản chi", "Min–max VND"], [(label, cost_text(m['breakdown'][key])) for key, label in
-                        [('activities', 'Tham quan/cafe'), ('food', 'Ăn uống'), ('transport', 'Di chuyển'), ('accommodation', 'Lưu trú')]]+
+                        [('activities', 'Tham quan/cafe'), ('food', 'Ăn uống'), ('transport', 'Di chuyển'), ('accommodation', 'Lưu trú')] if key in m['breakdown']]+
                         [("Tổng trong phạm vi ngân sách", cost_text(m['total_cost'])), ("Ngân sách còn lại (trừ cost max)", options.budget-m['total_cost']['max'] if options.budget is not None else "N/A — không giới hạn")]),
                     "Thời gian/chi phí đi đến hoặc rời đầu mút ảo chưa xác định; tổng chờ không tính khoảng đệm tại đầu ngày.", ""]
             lines += ["### Kiểm định độc lập", "", table(["Nhóm kiểm tra", "Kết quả"],
@@ -284,6 +287,8 @@ class MarkdownReports:
                      ('waiting_minutes', 'Phút chờ'), ('distance_m', 'Mét'), ('total_score_places', 'Điểm địa điểm')]]
                 rows.append(('Số điểm tham quan/cafe', len(a.metrics['visited_ids']), len(b.metrics['visited_ids']), len(b.metrics['visited_ids'])-len(a.metrics['visited_ids'])))
                 for group, label in [('accommodation', 'Phòng'), ('food', 'Ăn uống'), ('transport', 'Di chuyển')]:
+                    if group not in a.metrics['breakdown'] or group not in b.metrics['breakdown']:
+                        continue
                     rows.append((label+' (max)', a.metrics['breakdown'][group]['max'], b.metrics['breakdown'][group]['max'],
                                  b.metrics['breakdown'][group]['max']-a.metrics['breakdown'][group]['max']))
                 for bound in ('min', 'max'):

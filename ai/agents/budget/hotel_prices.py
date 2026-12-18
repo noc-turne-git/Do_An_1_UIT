@@ -11,6 +11,22 @@ from .contracts import PositiveCount, PublishedPrice, PublishedRate, PublishedRe
 HOTEL_RATE_VERSION = "hotel-room-night-1"
 
 
+def room_occupancies(party_size, capacity, requirement):
+    """Allocate occupied rooms within the catalog's reference capacity."""
+    if not party_size or not capacity or (requirement and not requirement.fits_party(party_size)):
+        return ()
+    if requirement and requirement.occupancies:
+        return requirement.occupancies if max(requirement.occupancies) <= capacity else ()
+    if requirement:
+        count = requirement.room_count
+        size, extra = divmod(party_size, count)
+        if size + bool(extra) > capacity:
+            return ()
+        return (size + 1,) * extra + (size,) * (count - extra)
+    full, remaining = divmod(party_size, capacity)
+    return (capacity,) * full + ((remaining,) if remaining else ())
+
+
 class HotelRoomRate(BaseModel):
     unit: Literal["VND_PER_ROOM_NIGHT"]
     reference_occupancy: PositiveCount

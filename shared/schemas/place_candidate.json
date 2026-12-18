@@ -505,6 +505,24 @@
       "title": "Suitability",
       "type": "object"
     },
+    "Taxonomy": {
+      "enum": [
+        "local_food",
+        "restaurant",
+        "beach",
+        "nature_scenery",
+        "island_boat_tour",
+        "culture_history",
+        "temple_religious",
+        "museum",
+        "shopping_market",
+        "theme_park_entertainment",
+        "photo_spot",
+        "hotel"
+      ],
+      "title": "Taxonomy",
+      "type": "string"
+    },
     "VisitDuration": {
       "additionalProperties": false,
       "properties": {
@@ -643,7 +661,10 @@
   "properties": {
     "schema_version": {
       "default": "1.0",
-      "pattern": "^1\\.\\d+$",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -675,6 +696,24 @@
         "type": "string"
       },
       "title": "Types",
+      "type": "array"
+    },
+    "primary_taxonomy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Taxonomy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "taxonomy_tags": {
+      "items": {
+        "$ref": "#/$defs/Taxonomy"
+      },
+      "title": "Taxonomy Tags",
       "type": "array"
     },
     "google_maps_url": {
@@ -737,6 +776,30 @@
     },
     "opening_hours": {
       "$ref": "#/$defs/OpeningHours"
+    },
+    "hours_known": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Hours Known"
+    },
+    "always_open": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Always Open"
     },
     "visit_duration": {
       "$ref": "#/$defs/VisitDuration"

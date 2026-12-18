@@ -312,8 +312,18 @@ def read_published_price(record):
     return None, "published_price_missing"
 
 
+SHARED_PURCHASE_WARNINGS = frozenset({
+    "published_shared_purchase_required", "shared_tariff_confirmation_required",
+})
+
+
+def requires_shared_purchase(price):
+    return bool(price.shared_cost_key or SHARED_PURCHASE_WARNINGS.intersection(price.warnings)
+                or (price.shared_product_key and (price.price_min is None or price.price_source == "LLM")))
+
+
 def normalize_price(record, metadata, role, unit, *, selection=None, children=None, party_size=None,
-                    shared_scope_in_area=False, published_record=None, required=False):
+                    shared_scope_in_area=False, published_record=None, required=False, document_charge=False):
     published, reason = published_record if published_record is not None else read_published_price(record)
     if reason in {"published_tariff_invalid", "published_calculation_invalid", "hotel_price_invalid"}:
         return Price(warnings=[reason])
@@ -327,6 +337,27 @@ def normalize_price(record, metadata, role, unit, *, selection=None, children=No
                                                published.resolution.shared_cost_key_candidate}
                 or "published_scope_or_unit_mismatch" not in current.warnings
                 or (not metadata and record.price.get("scope") != selection.service_scope)):
+            if document_charge:
+                rate = published.default_rate
+                scope, charge_unit = rate.service_scope, PUBLISHED_UNITS.get(rate.unit)
+                if selection and selection.rate_index is not None and current.price_max is not None:
+                    tariff = published.resolution.conditional_rates[selection.rate_index]
+                    scope = tariff.get("service_scope")
+                    charge_unit = PUBLISHED_UNITS.get(tariff.get("unit"))
+                elif (selection and selection.service_scope and selection.service_scope != scope
+                      and current.price_max is not None):
+                    tariffs = [tariff for tariff in published.resolution.conditional_rates
+                               if tariff.get("service_scope") == selection.service_scope
+                               and (tariff.get("min_vnd"), tariff.get("max_vnd")) ==
+                               (current.price_min, current.price_max)]
+                    if len(tariffs) == 1:
+                        scope = selection.service_scope
+                        charge_unit = PUBLISHED_UNITS.get(tariffs[0].get("unit"))
+                if (published.resolution.calculation or
+                        "published_audience_tariff_estimate" in current.warnings):
+                    scope = None
+                current.charge_scope = scope
+                current.charge_unit = charge_unit
             return current
         reason = "published_alternate_service_not_covered"
     legacy = normalize_legacy_price(record, metadata, role, unit, selection=selection, children=children,
@@ -338,6 +369,15 @@ def normalize_price(record, metadata, role, unit, *, selection=None, children=No
         legacy.shared_product_key = metadata["shared_cost_key_candidate"] or None
     if legacy.price_min is not None:
         legacy.price_source = "LEGACY"
+    if document_charge and metadata:
+        if metadata["agent_c_price_route"] == "DIRECT":
+            legacy.charge_scope = metadata["normalized_scope"]
+            legacy.charge_unit = PUBLISHED_UNITS.get(metadata["normalized_unit"])
+        elif (legacy.price_max is not None and selection and selection.rate_index is not None
+              and metadata["agent_c_price_route"] in {"MATCH_PRODUCT", "MATCH_SOURCE_TARIFF"}):
+            tariff = metadata["conditional_rates_json"][selection.rate_index]
+            legacy.charge_scope = tariff.get("service_scope")
+            legacy.charge_unit = PUBLISHED_UNITS.get(tariff.get("unit"))
     return legacy
 
 
@@ -345,7 +385,7 @@ def resolve_published_price(published, place_id, role, unit, selection, children
     rate = published.default_rate
     resolution = published.resolution
     product = rate.shared_cost_key or resolution.shared_cost_key_candidate
-    result = Price(published_price=published, shared_product_key=product)
+    result = Price(published_price=published, shared_product_key=product, source_price_status=rate.price_status)
     if rate.catalog_warning:
         result.warnings.append(rate.catalog_warning)
 
@@ -375,6 +415,21 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         published.dataset_sha256 == REVIEWED_DATASET and place_id == "curated-can_tho-65ae84e95204"
         and scope == "private_boat" and selection.conditions_confirmed
     )
+    # A separately scoped tariff can be selected only with explicit applicability
+    # and its own published evidence. A rate for the shared product stays shared.
+    index = selection.rate_index
+    if (product and index is not None and index < len(resolution.conditional_rates)
+            and selection.conditions_confirmed and not selection.outside_standard_scope
+            and selection.pass_purchase is None):
+        tariff = resolution.conditional_rates[index]
+        if (tariff.get("service_scope") == scope
+                and scope_matches(scope or "", role)
+                and scope not in {product, rate.service_scope, resolution.shared_cost_key_candidate}
+                and tariff.get("shared_cost_key") is None):
+            standalone = resolve_published_tariff(tariff, unit)
+            if standalone.price_min is not None:
+                return standalone.model_copy(update={"published_price": published, "price_source": "SUPABASE",
+                                                      "shared_product_key": product})
     if selection.outside_standard_scope or (scope and scope not in {
         rate.service_scope, product, resolution.shared_cost_key_candidate,
     } and not private_alternative):
@@ -430,6 +485,7 @@ def resolve_published_price(published, place_id, role, unit, selection, children
             return computed.model_copy(update={
                 "warnings": [*result.warnings, "published_unit_converted"],
                 "published_price": published, "price_source": "SUPABASE", "confidence": CONFIDENCE[rate.confidence],
+                "source_price_status": PriceStatus(rate.price_status),
             })
         # A separately documented tour may cover the visit without using a
         # private-boat calculation. Only the audited tour scenario qualifies.
@@ -451,6 +507,7 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         })
     lo, hi = rate.min_vnd, rate.max_vnd
     booking_min = booking_max = None
+    rooms = ()
     if shared_key and not purchase and product == "hue_citadel_admission" and trip.children:
         child_total = citadel_child_fare(published, trip) * trip.children
         booking_min, booking_max = lo * trip.adults + child_total, hi * trip.adults + child_total
@@ -470,6 +527,8 @@ def resolve_published_price(published, place_id, role, unit, selection, children
                                  or max(rooms) > published.hotel_reference_occupancy):
             return unresolved("hotel_room_rate_basis_unverified")
         booking_min, booking_max = lo * len(rooms), hi * len(rooms)
+        if booking_max > 2**63 - 1:
+            return unresolved("published_tariff_invalid")
         lo, hi = booking_min / party_size, booking_max / party_size
     if source_unit == Unit.GROUP_VISIT:
         attendees = selection.calculation_inputs.get("actual_attendees")
@@ -494,6 +553,7 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         "source_urls": rate.source_urls, "conditions": [rate.conditions], "price_source": "SUPABASE",
         "shared_cost_key": shared_key,
         "booking_total_vnd": booking_min, "booking_max_total_vnd": booking_max,
+        "room_occupancies": rooms,
     })
 
 
@@ -504,6 +564,8 @@ def apply_audience_tariffs(result, rates, counts, unit, default_confidence):
     if not size or any(fare.price_min is None for fare, _ in fares):
         result.warnings.append("published_tariff_invalid")
         return result
+    source_statuses = {fare.source_price_status for fare, _ in fares}
+    source_status = next(iter(source_statuses)) if len(source_statuses) == 1 else None
     lo = sum(fare.price_min * count for fare, count in fares)
     hi = sum(fare.price_max * count for fare, count in fares)
     return result.model_copy(update={
@@ -514,6 +576,7 @@ def apply_audience_tariffs(result, rates, counts, unit, default_confidence):
         "source_urls": list(dict.fromkeys(url for fare, _ in fares for url in fare.source_urls)),
         "conditions": list(dict.fromkeys(condition for fare, _ in fares for condition in fare.conditions)),
         "price_source": "SUPABASE", "warnings": [*result.warnings, "published_audience_tariff_estimate"],
+        "source_price_status": source_status,
     })
 
 
@@ -549,6 +612,8 @@ def resolve_published_tariff(rate, unit, default_confidence=None):
     else:
         price = known_price(lo, hi, unit, catalog_status(status, sources),
                             sources=sources, conditions=conditions)
+    if price.price_min is not None:
+        price.source_price_status = PriceStatus(status)
     label = rate.get("confidence_label") or default_confidence
     if price.price_min is not None and isinstance(label, str) and label in CONFIDENCE:
         price.confidence = CONFIDENCE[label]

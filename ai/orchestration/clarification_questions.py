@@ -56,7 +56,7 @@ class QuestionSpec:
                     raise ValueError('Choice needs unique canonical IDs and ranks')
             if any(not option.reason or not option.reason.strip() for option in self.options):
                 raise ValueError('Choice needs canonical reasons')
-        if self.constraint_proposal and (self.kind != 'destination_info' or
+        if self.constraint_proposal and (self.kind not in {'destination_info', 'trip_request'} or
                 not set(self.constraint_proposal.fields) <= set(self.fields)):
             raise ValueError('Constraint proposal does not match requested fields')
         if self.constraint_proposal and self.constraint_proposal.current_values is None:

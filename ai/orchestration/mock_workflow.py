@@ -10,7 +10,7 @@ from shared.contracts import (
     TripRequest, ValidationResult,
 )
 from ai.planning.constraint_planner import DeterministicConstraintPlanner
-from ai.planning.place_references import resolve_places
+from ai.planning.place_references import match_place_references, resolve_places
 
 FIXTURES = Path(__file__).resolve().parents[2] / "shared" / "samples"
 
@@ -92,9 +92,10 @@ class MockPlanningInputBuilder:
             latitude=p.location.latitude, longitude=p.location.longitude,
             cluster_id=p.cluster_id, opening_hours=p.opening_hours) for p in places]
         must = resolve_places(request.destination.must_visit, places)
-        avoid = resolve_places(request.destination.avoid_places, places)
+        avoid = match_place_references(request.destination.avoid_places, places)
         data["must_visit_place_ids"] = list(dict.fromkeys(identifier or name for name, identifier in must.items()))
-        data["avoid_place_ids"] = [identifier or name for name, identifier in avoid.items()]
+        data["avoid_place_ids"] = list(dict.fromkeys(identifier for name, identifiers in avoid.items()
+                                                    for identifier in (identifiers or [name])))
         if set(configuration) - {"weights", "optimization", "solver_config"}:
             raise ApplicationError("planning_input_inconsistent", "Mock configuration may only set weights, optimization and solver_config")
         if configuration:

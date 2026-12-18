@@ -37,11 +37,12 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert head.revision == '20261217_merge_workflow_heads'
-    assert set(head.down_revision) == {
+    merge = scripts.get_revision('20261217_merge_workflow_heads')
+    assert merge in list(scripts.walk_revisions(base='base', head=head.revision))
+    assert set(merge.down_revision) == {
         '20261211_clarification_places', '20261217_planning_questions'}
-    for previous in head.down_revision:
-        assert list(scripts.iterate_revisions(head.revision, previous))[0] == head
+    for previous in merge.down_revision:
+        assert list(scripts.iterate_revisions(merge.revision, previous))[0] == merge
 
 
 @pytest.fixture(scope='module')
@@ -140,6 +141,7 @@ def test_seeded_itinerary_is_persisted_and_readable_by_trip_owner(database):
         artifacts = session.scalars(select(WorkflowArtifactRecord)
             .where(WorkflowArtifactRecord.request_id.in_(request_ids))).all()
         assert [(row.artifact_id, row.artifact_type) for row in artifacts] == [(artifact_id, 'itinerary')]
+        assert 'budget_cost_categories' not in artifacts[0].payload
         days = session.scalars(select(ItineraryDayRecord).where(
             ItineraryDayRecord.itinerary_id == artifact_id).order_by(ItineraryDayRecord.day)).all()
         assert [day.date for day in days] == [day.date for day in itinerary.days]
@@ -163,10 +165,52 @@ def test_seeded_itinerary_is_persisted_and_readable_by_trip_owner(database):
             response = client.get(f'{path}/itinerary')
             assert response.status_code == 200
             assert response.json() == expected
+            assert 'budget_cost_categories' not in response.json()['itinerary']
         empty_trip = client.post('/api/v1/trips', json={}).json()['trip_id']
         assert client.get(f'/api/v1/trips/{empty_trip}/itinerary').status_code == 404
         app.dependency_overrides[get_current_user_id] = lambda: other_user
         assert client.get(f'{path}/itinerary').status_code == 404
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("status, high_bound", [("ESTIMATED", 60_000), ("ESTIMATED_FREE", 0)])
+def test_estimated_price_with_zero_lower_bound_is_persisted(database, status, high_bound):
+    from backend.scripts.seed_sample_itinerary import load_sample, seed_itinerary
+    from shared.contracts import Itinerary
+
+    sample, places = load_sample()
+    payload = sample.model_dump(mode='json')
+    payload['trip_id'] = str(uuid4())
+    first_day = payload['days'][0]
+    first_activity = first_day['activities'][0]
+    first_activity.update(price_status=status, estimated_total_cost={'min': 0, 'max': high_bound})
+    itinerary = Itinerary.model_validate(payload)
+    user = uuid4()
+    with database.engine.begin() as connection:
+        connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': user})
+    with database.sessions.begin() as session:
+        artifact_id = seed_itinerary(session, user, itinerary, places)
+    with database.engine.begin() as connection:
+        activity_id, low, high, status = connection.execute(text('''
+            SELECT a.id, a.cost_min, a.cost_max, a.price_status
+            FROM itinerary_activities a JOIN itinerary_days d ON d.id = a.itinerary_day_id
+            WHERE d.itinerary_id = :itinerary AND d.day = :day AND a.seq = 1
+        '''), {'itinerary': artifact_id, 'day': first_day['day']}).one()
+        assert (low, high, status) == (0, high_bound, first_activity['price_status'])
+
+        for low, high, status in [(0, 0, 'ESTIMATED'), (-1, 60000, 'ESTIMATED'),
+                                  (60001, 60000, 'ESTIMATED'), (0, 1, 'VERIFIED_FREE'),
+                                  (0, 1, 'UNKNOWN'), (0, 1, 'ESTIMATED_FREE')]:
+            with pytest.raises(DBAPIError) as error, connection.begin_nested():
+                connection.execute(text('''
+                    INSERT INTO itinerary_activities (request_id, itinerary_day_id, seq, place_id,
+                        arrival_time, start_time, departure_time, cost_min, cost_max, price_status)
+                    SELECT request_id, itinerary_day_id, :seq, place_id, arrival_time, start_time,
+                        departure_time, :low, :high, CAST(:status AS public.price_status)
+                    FROM itinerary_activities WHERE id = :id
+                '''), {'seq': len(first_day['activities']) + 1, 'low': low, 'high': high,
+                       'status': status, 'id': activity_id})
+            assert error.value.orig.sqlstate == '23514'
 
 
 @pytest.mark.postgres

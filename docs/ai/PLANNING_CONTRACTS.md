@@ -2,13 +2,15 @@
 
 > Planning Engine CP-SAT và validator độc lập đã được triển khai trong `ai/planning/`.
 > Xem [PLANNING_ENGINE.md](PLANNING_ENGINE.md) cho đường chạy mới. Phần mô tả skeleton
-> bên dưới vẫn áp dụng cho các adapter mock của graph; graph chưa tích hợp Engine mới.
+> bên dưới áp dụng cho các adapter mock. Chat tiếp tục từ PlanningHandoff sang Engine và Validator.
 
 > Cập nhật persistence: xem [README.md](../../README.md) và [supabase/README.md](../../backend/supabase/README.md). Nội dung dưới mô tả skeleton trước đồng bộ. Hiện ID là UUID, trip_id tách request_id; state không chứa questions/history/attempts/errors. LangGraph is the sole orchestrator, with optional WorkflowPersistence; see GRAPH_WORKFLOW.md.
 
 Nguồn chính: `docs/architecture/Cấu trúc schema.md`, đối chiếu các quyết định tương thích trong `docs/architecture/Backend_ERD.md`. Mở rộng `shared/contracts.py` hiện có, dùng nguyên Protocol trong `ai/agents/interfaces.py`. Không có schema thay thế, agent thật, Planning Engine, Validator hay endpoint lập lịch trình.
 
 ## Chạy
+
+`Budget.scope` quy định đơn vị số tiền theo nhóm/người và ngày/chuyến. `includes`/`excludes` quy định nhóm chi phí. Danh sách mặc định có `food`, `accommodation`, `attraction_tickets`. `local_transport` trong yêu cầu được giữ để Orchestrator xin xác nhận, rồi mới lập lịch nếu đã xác nhận phạm vi hỗ trợ. `PlanningPlace.budget_category` giữ nhóm do Agent C phân loại, kể cả cà phê được xếp như hoạt động nhưng chi phí thuộc ăn uống. `Itinerary.budget_cost_categories` lưu các nhóm dùng để tính tổng. Artifact cũ có thể thiếu trường này. `PlanningInput.travel_cost_per_km` và `TripBudget.transport_reserve_per_person` mặc định `null` và phục vụ tương thích lịch sử.
 
 Từ thư mục `backend`:
 
@@ -83,3 +85,18 @@ JSON riêng cho cả 7 loại được yêu cầu, thêm `time_constraints.json`
 9. Ví dụ JSONC có syntax lỗi, ma trận sai kích thước, tổng tiền không khớp, excludes=[null]. Fixtures sửa các lỗi đó theo cấu trúc interfaces hiện có. Mọi step contract có schema_version theo mục 10, kể cả ví dụ bỏ qua field.
 
 Các điểm lưu trữ và mâu thuẫn khác vẫn được ghi trong `docs/architecture/Backend_ERD.md`.
+
+
+## Bằng chứng giá nguồn và chi phí của chuyến đi
+
+`PlanningInput.price_snapshots` và `Itinerary.price_snapshots` là các map tùy chọn theo `place_id`. Mỗi snapshot giữ `source_status`, `evaluated_status`, VND, khoảng đã chuẩn hóa, chi phí một lượt cho nhóm hoặc một đêm cho nhóm, confidence, nguồn, điều kiện, party size, dữ kiện chọn giá, biểu giá nguồn đầy đủ và ID artifact Agent C khi có. `published_price.snapshot_as_of` ghi mốc của bộ dữ liệu. `catalog_price_updated_at` là thời điểm cập nhật bản ghi catalog.
+
+Trạng thái nguồn gồm VERIFIED_PRICE, VERIFIED_FREE, DOCUMENTED_PRICE, ESTIMATED, ESTIMATED_FREE và UNKNOWN. Hai nhãn VERIFIED và UNVERIFIED của evaluation cũ vẫn đọc được. Một giá xác minh ở nguồn có thể cho ra chi phí dự toán của chuyến đi. Trạng thái chi phí vẫn dùng ESTIMATED cho giá dương, VERIFIED_FREE cho giá xác minh bằng 0, ESTIMATED_FREE cho dự toán bằng 0, và UNKNOWN với khoảng null. Ứng viên UNKNOWN vẫn có bằng chứng trong snapshot và bị loại khỏi tập ứng viên có thể xếp lịch. Chi phí khách sạn tính theo giá đêm cận trên nhân số đêm như trước, với khoảng gốc và phân phòng được lưu trong snapshot. API đọc từ artifact đã lưu. Lịch cũ có thể thiếu snapshot.
+
+## Phạm vi vé dùng chung
+
+`PlanningHandoff.shared_purchase_exclusions` giữ ID, vai trò bắt buộc, mã `shared_purchase_unsupported`, khóa sản phẩm nếu biết, liên kết nguồn và cảnh báo của Agent C. Ứng viên tùy chọn bị loại khỏi tập đủ điều kiện để Solver chọn được phương án khác. Ứng viên bắt buộc chặn trước Solver và tiếp tục nằm trong yêu cầu đến khi khách xác nhận thay đổi. Biểu giá độc lập có nguồn và điều kiện được xác nhận vẫn có thể áp dụng. CP-SAT chưa có biến mua sản phẩm dùng chung.
+
+## Ước tính di chuyển
+
+`Itinerary.routing_estimate` giữ phương tiện, tổng khoảng cách tính theo mét và provenance của ma trận. `summary.total_travel_minutes` là tổng trên cùng các chặng có dữ liệu. Đầu mở không có bằng chứng tuyến đường. Phương tiện công cộng dùng ước tính tọa độ và thời gian phụ trợ, với tuyến, trạm dừng, vùng phục vụ và lịch chạy chưa xác minh. Lịch cũ có thể thiếu trường ước tính này.

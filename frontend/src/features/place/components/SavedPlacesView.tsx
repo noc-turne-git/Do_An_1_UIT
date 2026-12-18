@@ -5,8 +5,7 @@ import {
   X,
   MapPin,
 } from 'lucide-react'
-import { useExplorePlaces, useSavedPlaces } from '../hooks/usePlaces'
-import { usePlaceCollection } from '../store/usePlaceCollection'
+import { useSavedPlaceCollection } from '../hooks/usePlaces'
 import { PlaceCard } from './PlaceCard'
 
 const categories = [
@@ -87,16 +86,7 @@ function getPlaceCoordinates(place: unknown): Coordinates | null {
 }
 
 export function SavedPlacesView() {
-  const { data = [], isLoading } = useSavedPlaces()
-  const { data: explorePlaces = [] } = useExplorePlaces()
-
-  const savedIds = usePlaceCollection(
-    (state) => state.savedIds,
-  )
-
-  const toggleSaved = usePlaceCollection(
-    (state) => state.toggleSaved,
-  )
+  const { places: allSavedPlaces, toggleSaved, isLoading } = useSavedPlaceCollection()
 
   const [category, setCategory] = useState('All')
   const [query, setQuery] = useState('')
@@ -111,25 +101,6 @@ export function SavedPlacesView() {
 
   const [locationError, setLocationError] =
     useState(false)
-
-  /*
-   * Combine saved places from both sources
-   * and remove duplicates.
-   */
-  const allSavedPlaces = useMemo(() => {
-    const places = [
-      ...data,
-      ...explorePlaces.filter((place) =>
-        savedIds.includes(place.id),
-      ),
-    ]
-
-    return Array.from(
-      new Map(
-        places.map((place) => [place.id, place]),
-      ).values(),
-    ).filter((place) => savedIds.includes(place.id))
-  }, [data, explorePlaces, savedIds])
 
   /*
    * Category counts

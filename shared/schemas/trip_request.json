@@ -403,6 +403,97 @@
       "title": "Destination",
       "type": "object"
     },
+    "MealRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "title": "Role"
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "first_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Day"
+        },
+        "last_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Day"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        }
+      },
+      "required": [
+        "role",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "MealRequirement",
+      "type": "object"
+    },
     "Preferences": {
       "additionalProperties": false,
       "properties": {
@@ -444,6 +535,13 @@
             }
           ],
           "title": "Transport Modes"
+        },
+        "taxonomy_interests": {
+          "items": {
+            "$ref": "#/$defs/TaxonomyInterest"
+          },
+          "title": "Taxonomy Interests",
+          "type": "array"
         }
       },
       "required": [
@@ -452,6 +550,100 @@
         "transport_modes"
       ],
       "title": "Preferences",
+      "type": "object"
+    },
+    "PriceLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "service_scope": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Service Scope",
+          "type": "string"
+        },
+        "amount": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Amount",
+          "type": "integer"
+        },
+        "currency": {
+          "const": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "comparison": {
+          "default": "lte",
+          "enum": [
+            "lte",
+            "lt"
+          ],
+          "title": "Comparison",
+          "type": "string"
+        },
+        "quantifier": {
+          "enum": [
+            "at_least",
+            "all"
+          ],
+          "title": "Quantifier",
+          "type": "string"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        }
+      },
+      "required": [
+        "id",
+        "service_scope",
+        "amount",
+        "currency",
+        "unit",
+        "quantifier",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "PriceLimit",
       "type": "object"
     },
     "RequestMeta": {
@@ -612,6 +804,60 @@
       "title": "RequestMeta",
       "type": "object"
     },
+    "RequirementProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "user",
+            "inferred"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "evidence"
+      ],
+      "title": "RequirementProvenance",
+      "type": "object"
+    },
+    "RoomRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "room_count": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Room Count"
+        },
+        "occupancies": {
+          "default": [],
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Occupancies",
+          "type": "array"
+        }
+      },
+      "title": "RoomRequirement",
+      "type": "object"
+    },
     "SelectionProvenance": {
       "additionalProperties": false,
       "description": "Audit evidence for a user's stated intent or answer.\n\nThis deliberately is not the source of a resolved destination.  That is\nrepresented by ``destination_source`` on ``SelectionPolicy``.",
@@ -661,13 +907,58 @@
       "title": "SelectionProvenance",
       "type": "object"
     },
+    "Taxonomy": {
+      "enum": [
+        "local_food",
+        "restaurant",
+        "beach",
+        "nature_scenery",
+        "island_boat_tour",
+        "culture_history",
+        "temple_religious",
+        "museum",
+        "shopping_market",
+        "theme_park_entertainment",
+        "photo_spot",
+        "hotel"
+      ],
+      "title": "Taxonomy",
+      "type": "string"
+    },
+    "TaxonomyInterest": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        },
+        "taxonomy_ids": {
+          "items": {
+            "$ref": "#/$defs/Taxonomy"
+          },
+          "title": "Taxonomy Ids",
+          "type": "array"
+        },
+        "is_hard": {
+          "default": false,
+          "title": "Is Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TaxonomyInterest",
+      "type": "object"
+    },
     "Travelers": {
       "additionalProperties": false,
       "properties": {
         "adults": {
           "anyOf": [
             {
-              "maximum": 2147483647,
               "minimum": 0,
               "type": "integer"
             },
@@ -680,7 +971,6 @@
         "children": {
           "anyOf": [
             {
-              "maximum": 2147483647,
               "minimum": 0,
               "type": "integer"
             },
@@ -692,7 +982,7 @@
         },
         "children_ages": {
           "items": {
-            "maximum": 2147483647,
+            "maximum": 17,
             "minimum": 0,
             "type": "integer"
           },
@@ -801,6 +1091,17 @@
           ],
           "default": null,
           "title": "Lodging Preferences"
+        },
+        "room_requirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoomRequirement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -847,13 +1148,34 @@
       ],
       "title": "TripBoundary",
       "type": "object"
+    },
+    "Unit": {
+      "enum": [
+        "VND_PER_PERSON_MEAL",
+        "VND_PER_PERSON_VISIT",
+        "VND_PER_PERSON_NIGHT",
+        "VND_FREE",
+        "VND_PER_PERSON_DRINK",
+        "VND_PER_PERSON_SNACK",
+        "VND_PER_PERSON_TOUR",
+        "VND_PER_PERSON_ROUND_TRIP",
+        "VND_PER_PERSON_MONUMENT",
+        "VND_PER_PERSON_BOAT_TRIP",
+        "VND_PER_ROOM_NIGHT",
+        "VND_PER_GROUP_VISIT"
+      ],
+      "title": "Unit",
+      "type": "string"
     }
   },
   "additionalProperties": false,
   "properties": {
     "schema_version": {
       "default": "1.0",
-      "pattern": "^1\\.\\d+$",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -891,6 +1213,20 @@
         "$ref": "#/$defs/AdditionalConstraint"
       },
       "title": "Additional Constraints",
+      "type": "array"
+    },
+    "price_limits": {
+      "items": {
+        "$ref": "#/$defs/PriceLimit"
+      },
+      "title": "Price Limits",
+      "type": "array"
+    },
+    "meal_requirements": {
+      "items": {
+        "$ref": "#/$defs/MealRequirement"
+      },
+      "title": "Meal Requirements",
       "type": "array"
     },
     "meta": {

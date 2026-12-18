@@ -6,8 +6,10 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import Field, ValidationError
-from shared.contracts import (DestinationAction, DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
-                              TRIP_COLLECTION_FIELDS, TripFieldState, TripRequest)
+from shared.transport import transport_mode
+from shared.taxonomy import interest_taxonomies
+from shared.contracts import (AdditionalConstraint, DestinationAction, DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
+                              TRIP_COLLECTION_FIELDS, TaxonomyInterest, TripFieldState, TripRequest)
 from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, ExecutionLimits
 from ai.agents.runtime.factory import create_agent_harness
 from ai.orchestration.date_normalization import DATE_PATHS, normalize_trip_dates
@@ -29,7 +31,7 @@ LABELS = {
     'budget.scope': 'Ngân sách dành cho cả nhóm hay mỗi người, tính theo ngày hay cả chuyến, gồm những khoản nào?',
     'preferences.interests': 'Bạn thích hoạt động gì, hay không có ưu tiên?',
     'preferences.pace': 'Bạn thích đi thư thả hay dày hoạt động?',
-    'preferences.transport_modes': 'Bạn muốn di chuyển bằng gì, hay để AI chọn?',
+    'preferences.transport_modes': 'Bạn muốn đi bộ, đi xe đạp, xe máy, ô tô hay phương tiện công cộng?',
 }
 DESTINATION_SELECTION_PATHS = frozenset({'destination.selection_mode', 'destination.city'})
 NON_NULL_COLLECTION_FIELDS = frozenset({
@@ -117,16 +119,23 @@ class ParserOutput(Model):
 
 
 from ai.prompts.request_parser import PROMPT
+from ai.planning.requirement_intent import is_price_limit, normalize_requirement_intent
 
 
 
-def apply_changes(previous, output, *, current_date=None):
+def apply_changes(previous, output, *, current_date=None, ignored_paths=None):
     payload = deepcopy(previous.model_dump(mode='json'))
-    for key in ('lodging_required', 'lodging_nights', 'lodging_preferences'):
-        payload['trip'].setdefault(key, None)
+    payload.setdefault("price_limits", [])
+    payload.setdefault("meal_requirements", [])
+    # Trip omits unset lodging fields from persisted snapshots. They are still writable.
+    for key in type(previous.trip).model_fields:
+        if key not in payload['trip'] and getattr(previous.trip, key) is None:
+            payload['trip'][key] = None
     payload['meta'].setdefault('field_decisions', {})
     date_updates = {}
     destination_changes = {}
+    ignored_paths = [] if ignored_paths is None else ignored_paths
+    room_requirement_updated = False
     for change in output.changes:
         parts = change.path.split('.')
         if parts[0] in {'meta', 'missing_fields', 'schema_version'}:
@@ -134,14 +143,26 @@ def apply_changes(previous, output, *, current_date=None):
         if change.path.startswith(('destination.selection_intent', 'destination.selection_authority',
                                    'destination.destination_source', 'destination.selection_provenance')):
             raise ValueError('Selection policy is owned by CODE, not the parser')
+        if change.path.startswith("preferences.taxonomy_interests"):
+            raise ValueError("Write interest proposals through preferences.interests")
         if len(parts) == 1 and parts[0] in {'destination', 'trip', 'travelers', 'budget', 'preferences'}:
             raise ValueError('Update individual fields to preserve previous answers')
         node = payload
-        for part in parts[:-1]:
-            node = node[int(part)] if isinstance(node, list) and part.isdecimal() else node[part]
-        if parts[-1] not in node:
-            raise ValueError('Unknown parser path')
+        try:
+            for part in parts[:-1]:
+                node = node[int(part)] if isinstance(node, list) and part.isdecimal() else node[part]
+        except (IndexError, KeyError, TypeError):
+            node = None
+        if not isinstance(node, dict) or parts[-1] not in node:
+            ignored_paths.append(change.path)
+            # Recognize the historical provider hint. Breakfast is catalog evidence.
+            if change.path == "trip.hotel.breakfast_included" and type(json.loads(change.value_json)) is bool:
+                continue
+            raise ValueError(f"Unknown parser path: {change.path}")
         value = json.loads(change.value_json)
+        if (change.path == "preferences.transport_modes" and isinstance(value, list)
+                and all(isinstance(mode, str) for mode in value)):
+            value = list(dict.fromkeys(transport_mode(mode) or mode for mode in value))
         decision = change.decision
         if decision == 'UNASKED':
             # A failed extraction or omitted answer is not a new user decision.
@@ -160,6 +181,25 @@ def apply_changes(previous, output, *, current_date=None):
         if decision == 'SPECIFIED' and change.path in TRIP_COLLECTION_FIELDS and (
                 value is None or isinstance(value, str) and not value.strip()):
             raise ValueError('SPECIFIED requires a valid value')
+        if change.path == "preferences.interests":
+            if isinstance(value, list):
+                prior = {item.text: item for item in previous.preferences.taxonomy_interests}
+                details = {}
+                for raw in value:
+                    item = (prior.get(raw) or TaxonomyInterest(text=raw) if isinstance(raw, str)
+                            else TaxonomyInterest.model_validate(raw))
+                    tags = list(interest_taxonomies(item.text)) or list(dict.fromkeys(item.taxonomy_ids))
+                    entry = item.model_copy(update={"taxonomy_ids": tags})
+                    if item.text in details and details[item.text] != entry:
+                        raise ValueError("Conflicting proposals for one interest")
+                    details[item.text] = entry
+                value = list(details)
+                payload["preferences"]["taxonomy_interests"] = [
+                    item.model_dump(mode="json") for item in details.values()
+                    if item.is_hard or item.taxonomy_ids
+                ]
+            else:
+                payload["preferences"].pop("taxonomy_interests", None)
         # Deferring a destination-selection answer is intentionally a no-op for
         # the current selection state.  In particular, do not erase an existing
         # selection_mode merely because the user wants to settle it later.
@@ -176,6 +216,8 @@ def apply_changes(previous, output, *, current_date=None):
             node[parts[-1]] = value
         if change.path in DESTINATION_SELECTION_PATHS:
             destination_changes[change.path] = (decision, value)
+        if change.path == 'trip.room_requirement' or change.path.startswith('trip.room_requirement.'):
+            room_requirement_updated = True
         payload['meta']['field_decisions'][change.path] = decision
         payload['meta']['field_sources'][change.path] = 'user'
         payload['meta']['field_confidences'].pop(change.path, None)
@@ -200,6 +242,8 @@ def apply_changes(previous, output, *, current_date=None):
                             metadata[path] = old[prior]
                         elif key == 'field_sources':
                             metadata[path] = 'user'
+    if output.changes and len(ignored_paths) == len(output.changes):
+        raise ValueError('No recognized parser paths')
     normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
     # An unresolved date expression cannot erase an established answer/refusal.
     ambiguous = {path for issue in normalized.issues if issue.reason == 'ambiguous'
@@ -289,7 +333,17 @@ def apply_changes(previous, output, *, current_date=None):
         payload['trip']['lodging_nights'] = None
         for key in ('field_sources', 'field_confidences', 'field_decisions'):
             payload['meta'][key].pop('trip.lodging_nights', None)
+    if payload['trip']['lodging_required'] is False or (
+            payload['trip']['lodging_preferences'] != previous.trip.lodging_preferences
+            and not room_requirement_updated):
+        payload['trip'].pop('room_requirement', None)
+        for key in ('field_sources', 'field_confidences', 'field_decisions'):
+            payload['meta'][key].pop('trip.room_requirement', None)
     payload['meta']['parser_status'] = 'clarifying'
+    if any(change.path == "price_limits" and change.decision == "SPECIFIED" for change in output.changes):
+        payload["additional_constraints"] = [
+            value for value in payload["additional_constraints"] if not is_price_limit(AdditionalConstraint.model_validate(value))
+        ]
     request = TripRequest.model_validate(payload)
     request.meta.parser_status = 'clarifying' if request.missing_fields else 'ready'
     return request
@@ -313,6 +367,9 @@ def applicable_followups(request, followups):
 def collection_question(request, *, fields=None, drafts=()):
     """One state-checked draft or one deterministic LABELS question."""
     allowed = set(request.missing_fields if fields is None else fields)
+    if "preferences.interests" in allowed and request.preferences.has_unmapped_required_interest:
+        return {"fields": ["preferences.interests"],
+                "question": "Bạn có thể nói rõ loại hoạt động bắt buộc muốn có trong chuyến đi không?"}
     candidates = []
     for draft in drafts:
         try:
@@ -379,16 +436,21 @@ async def parse_turn(settings, *, previous, content, history, request_id, conver
             return result_value(previous.model_copy(deep=True), result.output.summary, None, False)
         if result.output.conflicting_input:
             return result_value(None, None, 'CONFLICTING_INPUT')
+        ignored_paths = []
         try:
             request = apply_traveler_evidence(
-                apply_changes(previous, result.output, current_date=user_date), content, previous)
+                apply_changes(previous, result.output, current_date=user_date, ignored_paths=ignored_paths),
+                content, previous)
+            request = normalize_requirement_intent(request, content, explicit={
+                change.path for change in result.output.changes if change.decision == "SPECIFIED"
+            })
             if (action == 'destination_recommendation'
                     and request.destination.selection_intent == 'UNSPECIFIED'):
                 request = recommendation_request(request, current_date=user_date)
             log_execution(run_id=request_id, conversation_id=conversation_id, step='parser.apply_changes',
                 event_type='parser.transformation', phase='completed',
                 input={'previous_request': previous, 'parser_output': result.output,
-                       'current_date': user_date}, output={'trip_request': request})
+                       'current_date': user_date}, output={'trip_request': request, 'ignored_paths': ignored_paths})
         except json.JSONDecodeError:
             return result_value(None, None, 'INVALID_PARSER_JSON')
         except ValidationError:
@@ -400,7 +462,8 @@ async def parse_turn(settings, *, previous, content, history, request_id, conver
             return ParsedTurn(request, ACKNOWLEDGEMENT,
                               action=action,
                               destination_action=result.output.destination_action,
-                              changed_fields=[change.path for change in result.output.changes],
+                              changed_fields=[change.path for change in result.output.changes
+                                              if change.path not in ignored_paths],
                               question_drafts=[question.model_dump() for question in
                                                applicable_followups(request, result.output.questions)])
         # Ask one actionable question per turn.  Remaining LLM questions are

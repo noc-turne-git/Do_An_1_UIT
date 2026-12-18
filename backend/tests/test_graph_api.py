@@ -68,7 +68,7 @@ def test_api_graph_dependency_and_persisted_result(monkeypatch):
         DestinationEpisode.model_validate(run.state.destination_episode.model_dump() | policy.model_dump()))
     monkeypatch.setattr(WorkflowPersistence, "sync", lambda self, run: setattr(row, "status", run.state.status))
     monkeypatch.setattr(WorkflowPersistence, "save_graph", lambda self, run: stored.update(snapshot=run.model_dump_json()))
-    monkeypatch.setattr(WorkflowPersistence, "load_graph", lambda *a: GraphRun.model_validate_json(stored["snapshot"]))
+    monkeypatch.setattr(WorkflowPersistence, "load_graph", lambda *a, **kw: GraphRun.model_validate_json(stored["snapshot"]))
     application.dependency_overrides[get_current_user_id] = uuid4
     application.dependency_overrides[get_session] = lambda: session
     application.dependency_overrides[get_mock_graph_orchestrator] = graph

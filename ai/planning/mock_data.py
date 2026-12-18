@@ -171,6 +171,7 @@ def load_mock(path=DEFAULT_MOCK):
         if row["category"] not in types:
             raise ValueError("Mock types must include the Agent B taxonomy used for classification")
         p = PlanningPlace(place_id=pid, types=types, score_places=int(row["score_places"]),
+            budget_category="food" if row["category"] in CAFE_TYPES | DINING_TYPES else "attraction_tickets",
             visit_duration_typical=int(row["typical_minutes"]), latitude=float(row["latitude"]),
             longitude=float(row["longitude"]), cluster_id=None if row["cluster_id"] == "null" else int(row["cluster_id"]),
             estimated_total_cost=CurrencyCostRange(min=int(cost["min"]), max=int(cost["max"]), currency=cost["currency"]),
@@ -223,7 +224,7 @@ def build_input(selected, options, travel, *, must_visit_ids=(), with_hotels=Fal
     coordinates.update({VIRTUAL_START: None, VIRTUAL_END: None})
     times, distances = build_matrices(coordinates, travel)
     return PlanningInput(trip_id=trip_id or uuid4(), budget=dict(amount=options.budget, currency="VND", scope="trip",
-        includes=["activities", "food", "transport", "accommodation"], excludes=[], flexibility="strict", max_overrun_percent=0),
+        includes=["activities", "food", "accommodation"], excludes=[], flexibility="strict", max_overrun_percent=0),
         candidate_places=places, must_visit_place_ids=list(must_visit_ids),
         avoid_place_ids=[], time_constraints=TimeConstraints(days=days), travel_time_matrix=times, travel_distance_matrix=distances,
         weights=options.weights.model_copy(deep=True),
@@ -231,4 +232,4 @@ def build_input(selected, options, travel, *, must_visit_ids=(), with_hotels=Fal
                           cost_basis_hard_limit="max", cost_basis_objective="midpoint"),
         solver_config=options.solver_config.model_copy(deep=True),
         hotel_candidates=hotels, hotel_nights=options.stay_nights if hotels else 0,
-        travel_cost_per_km=travel["cost_per_km"], target_activities_per_day=options.target_activities_per_day)
+        target_activities_per_day=options.target_activities_per_day)

@@ -2,7 +2,7 @@ import { supabase } from '../../../lib/supabase'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 
 const ANONYMOUS_SESSION_STORAGE_KEY = 'travelio.anonymous_session_id'
-const CHAT_TURN_TIMEOUT_MS = 300_000
+const CHAT_TURN_TIMEOUT_MS = 480_000
 const CHAT_PROGRESS_INTERVAL_MS = 1_000
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 let anonymousSessionPromise: Promise<string> | null = null
@@ -59,6 +59,19 @@ export type ChatCheckpoint = {
   readiness?: string | null
   planning_outcome?: 'completed' | 'blocked' | 'infeasible' | 'timeout' | 'validation_failed' | 'error' | null
   itinerary?: SavedItinerary['itinerary'] | null
+  itinerary_id?: string | null
+  saved_itinerary_id?: string | null
+  trip_id?: string | null
+}
+
+export type ConversationListItem = {
+  conversation_id: string
+  title: string
+  trip_id: string | null
+  trip_title: string | null
+  saved_itinerary_id: string | null
+  start_date: string | null
+  end_date: string | null
 }
 
 export type ChatTurn = ChatMessage & ChatCheckpoint & {
@@ -138,7 +151,8 @@ function watchPlanningProgress(progressId: string, onProgress: (stage: ChatPlann
   }
 }
 
-async function request<T>(path: string, body?: unknown, onProgress?: (stage: ChatPlanningStage) => void): Promise<T> {
+async function request<T>(path: string, body?: unknown, onProgress?: (stage: ChatPlanningStage) => void,
+  method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const { data, error } = supabase
     ? await supabase.auth.getSession()
     : { data: { session: null }, error: null }
@@ -149,7 +163,7 @@ async function request<T>(path: string, body?: unknown, onProgress?: (stage: Cha
   const stopWatching = progressId && onProgress ? watchPlanningProgress(progressId, onProgress) : undefined
   try {
     const response = await fetch(`${apiBaseUrl}/api/v1/chat${path}`, {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       headers: {
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : { 'X-Anonymous-Session-ID': anonymousSessionId! }),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -172,6 +186,19 @@ async function request<T>(path: string, body?: unknown, onProgress?: (stage: Cha
 }
 
 export const chatApi = {
+  list: () => request<ConversationListItem[]>('/conversations'),
+  create: () => request<{ conversation_id: string }>('/conversations', {}),
+  rename: (conversationId: string, title: string) =>
+    request<{ conversation_id: string; title: string }>(
+      `/conversations/${encodeURIComponent(conversationId)}`, { title }, undefined, 'PATCH'),
+  delete: (conversationId: string) =>
+    request<{ conversation_id: string }>(
+      `/conversations/${encodeURIComponent(conversationId)}`, undefined, undefined, 'DELETE'),
+  saveTrip: (conversationId: string, itineraryId: string, revision: number) =>
+    request<ChatCheckpoint>(`/conversations/${encodeURIComponent(conversationId)}/save-trip`, {
+      itinerary_id: itineraryId,
+      expected_revision: revision,
+    }),
   send: (content: string, conversationId?: string, context?: ChatTurnContext,
     onProgress?: (stage: ChatPlanningStage) => void) => request<ChatTurn>('/messages', {
     content,

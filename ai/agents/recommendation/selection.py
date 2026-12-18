@@ -2,6 +2,7 @@
 from math import ceil, floor
 
 from shared.contracts import clock_minutes
+from shared.taxonomy import matches_interest
 from .contracts import DINING, Taxonomy
 
 ORDER = {tag: index for index, tag in enumerate(Taxonomy)}
@@ -65,7 +66,7 @@ def allocate_demand(groups, dining, others):
             **allocate([g for g in groups if g.taxonomy not in DINING], others)}
 
 
-def select(scored, groups, quotas, limit):
+def select(scored, groups, quotas, limit, *, required_interests=()):
     ordered = sorted(scored, key=lambda p: (-p.recommendation.score.place_score, p.place_id))
     mandatory = [p for p in ordered if p.source.type == "user_requested"]
     selected = mandatory.copy()
@@ -97,6 +98,13 @@ def select(scored, groups, quotas, limit):
             moved -= shift
         selected.extend(chosen)
     optional = sorted(selected[len(mandatory):], key=lambda p: (-p.recommendation.score.place_score, p.place_id))
+    for tags in required_interests:
+        if len(mandatory) >= limit or any(matches_interest(p.taxonomy_tags, tags) for p in mandatory):
+            continue
+        match = next((p for p in ordered if matches_interest(p.taxonomy_tags, tags)), None)
+        if match is not None:
+            mandatory.append(match)
+            optional = [p for p in optional if p.place_id != match.place_id]
     result = sorted(mandatory + optional[:max(0, limit - len(mandatory))],
                     key=lambda p: (-p.recommendation.score.place_score, p.place_id))
     return result, adjusted

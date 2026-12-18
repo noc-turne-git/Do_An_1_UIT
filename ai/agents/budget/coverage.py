@@ -54,11 +54,12 @@ def availability(candidate, day, window, minutes):
     start, end = window
     if end - start < minutes:
         return "UNAVAILABLE"
-    if not hours.weekly_schedule and not special:
-        return "UNCONFIRMED"
+    if not hours.weekly_schedule and not special and not candidate.always_open:
+        return "UNAVAILABLE" if candidate.hours_known else "UNCONFIRMED"
     start_clock = f"{start // 60:02d}:{start % 60:02d}"
     end_clock = f"{end // 60:02d}:{end % 60:02d}"
-    return ("AVAILABLE" if longest_overlap(hours, day.isoweekday(), start_clock, end_clock, local_date=day)
+    return ("AVAILABLE" if longest_overlap(hours, day.isoweekday(), start_clock, end_clock,
+                                            local_date=day, always_open=candidate.always_open)
             >= minutes else "UNAVAILABLE")
 
 

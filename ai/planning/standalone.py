@@ -34,22 +34,10 @@ def analyze_hotels(selected, options, planning_input, draft):
                 from_last_minutes=planning_input.travel_time_matrix.values[indices[last]][indices[hotel.place_id]],
                 start_from_hotel=2 <= day.day <= planning_input.hotel_nights+1,
                 end_at_hotel=day.day <= planning_input.hotel_nights))
-        extra_transport = 0
-        for day in draft.itinerary.days if draft.metrics else []:
-            if not day.activities:
-                continue
-            pairs = []
-            if 2 <= day.day <= planning_input.hotel_nights+1:
-                pairs.append((hotel.place_id, day.activities[0].place_id))
-            if day.day <= planning_input.hotel_nights:
-                pairs.append((day.activities[-1].place_id, hotel.place_id))
-            extra_transport += sum((planning_input.travel_distance_matrix.values[indices[a]][indices[b]]*
-                planning_input.travel_cost_per_km+999)//1000 for a, b in pairs)
         stay = hotel.nightly_cost*planning_input.hotel_nights
-        projected = draft.metrics["total_cost"]["max"]+stay+extra_transport if draft.metrics else None
+        projected = draft.metrics["total_cost"]["max"]+stay if draft.metrics else None
         rows.append(dict(hotel_id=hotel.place_id, nightly_cost=hotel.nightly_cost, accommodation_cost=stay,
             score=hotel.score, breakfast_included=hotel.breakfast_included, estimated_legs=legs,
-            estimated_extra_transport_cost=extra_transport if draft.metrics else None,
             estimated_total_max=projected,
             estimated_remaining_budget=options.budget-projected if options.budget is not None and projected is not None else None,
             decision="Analysis only; retained in Phase 2, which freely reschedules all activities"))

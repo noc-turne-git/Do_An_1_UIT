@@ -2,16 +2,18 @@
 import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import UUID4, BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from app.api.auth import ChatPrincipal, get_chat_principal
 from app.db.models import (AnonymousSessionRecord, MessageRecord, ConversationTurnRecord,
-                           SupplementalOperationRecord, WorkflowRequestRecord)
+                           SupplementalOperationRecord, WorkflowRequestRecord, ConversationRecord,
+                           TripRecord, ArtifactRecord)
+from app.repositories.artifacts import ArtifactRepository
 from app.db.session import get_session
-from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence
+from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence, try_chat_turn_lock
 from shared.contracts import TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
 from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
 from ai.orchestration.graph_workflow import PlanningOutcome
@@ -79,6 +81,9 @@ class ChatTurnView(MessageView):
     readiness: str | None = None
     planning_outcome: PlanningOutcome | None = None
     itinerary: Itinerary | None = None
+    itinerary_id: UUID | None = None
+    saved_itinerary_id: UUID | None = None
+    trip_id: UUID | None = None
 
 
 def _planning_projection(run):
@@ -91,7 +96,15 @@ def _planning_projection(run):
         "readiness": handoff.readiness if isinstance(handoff, PlanningHandoff) else None,
         "planning_outcome": run.planning_outcome,
         "itinerary": run.final_result if run.planning_outcome == "completed" else None,
+        "itinerary_id": run.state.artifacts.itinerary_id if run.planning_outcome == "completed" else None,
     }
+
+
+def _saved_trip_projection(session, conversation):
+    if conversation.trip_id is None:
+        return {}
+    trip = session.get(TripRecord, conversation.trip_id)
+    return {"trip_id": conversation.trip_id, "saved_itinerary_id": trip.saved_itinerary_id}
 
 
 def _planning_answer(body, run, question):
@@ -190,6 +203,15 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         ConversationTurnRecord.response_payload.is_(None))) if postgres else None)
     if not resuming and pending is not None:
         raise StaleTurn('A previous turn is still being reconciled')
+    if postgres:
+        # The request-scoped lock outlives supplemental checkpoint commits and
+        # is released when the request transaction is committed or rolled back.
+        def claim_active_turn():
+            connection = session.info['chat_lock_connection']()
+            return try_chat_turn_lock(connection, conversation.conversation_id)
+
+        if not await run_in_threadpool(claim_active_turn):
+            raise StaleTurn('A previous turn is still being processed')
     persistence = (ConversationWorkflowPersistence(session, principal.user_id, conversation, receipt)
                    if principal.is_authenticated else None)
     previous_run = None
@@ -317,7 +339,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         destination_round=episode.destination_round if episode else 0,
         remaining_destination_rounds=max(0, episode.max_destination_rounds - episode.destination_round) if episode else 0,
         selection_policy=SelectionPolicy.model_validate(episode.model_dump(include=set(SelectionPolicy.model_fields))) if episode else None,
-        **_planning_projection(run))
+        **_planning_projection(run), **_saved_trip_projection(session, conversation))
     receipt.response_payload = response.model_dump(mode='json')
     session.flush()
     log_execution(event_type='chat.turn', phase='response_staged', step='chat.send_message', result={
@@ -353,6 +375,7 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
 class ConversationView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     conversation_id: UUID
+    title: str | None = None
     trip_id: UUID | None
     request_id: UUID | None
     trip_request: dict | None
@@ -381,12 +404,15 @@ class ChatCheckpointView(BaseModel):
     readiness: str | None = None
     planning_outcome: PlanningOutcome | None = None
     itinerary: Itinerary | None = None
+    itinerary_id: UUID | None = None
+    saved_itinerary_id: UUID | None = None
+    trip_id: UUID | None = None
 
 
 @router.get('/conversations/{conversation_id}/checkpoint', response_model=ChatCheckpointView)
 def current_checkpoint(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
                        session: Session = Depends(get_session)):
-    conversation = ConversationRepository(session, principal).get(conversation_id)
+    conversation = ConversationRepository(session, principal).get(conversation_id, share=principal.is_authenticated)
     if not principal.is_authenticated:
         run = GraphRun.model_validate(conversation.guest_graph_snapshot) if conversation.guest_graph_snapshot else None
         return ChatCheckpointView(revision=conversation.revision, **_planning_projection(run))
@@ -397,12 +423,89 @@ def current_checkpoint(conversation_id: UUID, principal: ChatPrincipal = Depends
     persistence = WorkflowPersistence(session, principal.user_id)
     if persistence.request(conversation.request_id).graph_snapshot is None:
         return ChatCheckpointView(revision=conversation.revision)
-    run = persistence.load_graph(conversation.request_id)
+    run = persistence.load_graph(conversation.request_id, read_only=True)
     return ChatCheckpointView(
         revision=conversation.revision, workflow_id=run.state.request_id,
         episode_id=conversation.active_episode_id, transitions=run.transitions,
         questions=run.pending_questions, **_planning_projection(run),
+        **_saved_trip_projection(session, conversation),
     )
+
+
+class ConversationListItem(BaseModel):
+    conversation_id: UUID
+    title: str
+    trip_id: UUID | None = None
+    trip_title: str | None = None
+    saved_itinerary_id: UUID | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+
+
+@router.get('/conversations', response_model=list[ConversationListItem])
+def list_conversations(principal: ChatPrincipal = Depends(get_chat_principal),
+                       session: Session = Depends(get_session)):
+    repo = ConversationRepository(session, principal)
+    first_message = (select(MessageRecord.content)
+        .where(MessageRecord.conversation_id == ConversationRecord.conversation_id, MessageRecord.role == 'user')
+        .order_by(MessageRecord.created_at, MessageRecord.message_id).limit(1).scalar_subquery())
+    last_message = (select(MessageRecord.created_at)
+        .where(MessageRecord.conversation_id == ConversationRecord.conversation_id)
+        .order_by(MessageRecord.created_at.desc()).limit(1).scalar_subquery())
+    saved_payload = (select(ArtifactRecord.payload)
+        .join(WorkflowRequestRecord, ArtifactRecord.request_id == WorkflowRequestRecord.request_id)
+        .where(ArtifactRecord.artifact_id == TripRecord.saved_itinerary_id,
+               WorkflowRequestRecord.trip_id == TripRecord.trip_id,
+               ArtifactRecord.artifact_type == 'itinerary').scalar_subquery())
+    rows = session.execute(select(ConversationRecord.conversation_id, ConversationRecord.title, first_message,
+                                  TripRecord.trip_id, TripRecord.title, TripRecord.saved_itinerary_id, saved_payload)
+        .outerjoin(TripRecord, ConversationRecord.trip_id == TripRecord.trip_id)
+        .where(repo._owner_clause(), first_message.is_not(None))
+        .order_by(func.coalesce(last_message, ConversationRecord.created_at).desc()))
+    items = []
+    for conversation_id, chat_title, message, trip_id, title, saved_id, itinerary in rows:
+        days = itinerary.get('days', []) if itinerary else []
+        items.append(ConversationListItem(
+            conversation_id=conversation_id, title=chat_title or (message[:80] if message else 'New chat'),
+            trip_id=trip_id if itinerary else None, trip_title=title if itinerary else None,
+            saved_itinerary_id=saved_id if itinerary else None,
+            start_date=days[0]['date'] if days else None, end_date=days[-1]['date'] if days else None))
+    return items
+
+
+class SaveTripInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    itinerary_id: UUID
+    expected_revision: int = Field(ge=0)
+
+
+@router.post('/conversations/{conversation_id}/save-trip', response_model=ChatCheckpointView)
+def save_conversation_trip(conversation_id: UUID, body: SaveTripInput,
+                           principal: ChatPrincipal = Depends(get_chat_principal),
+                           session: Session = Depends(get_session)):
+    if not principal.is_authenticated:
+        raise HTTPException(401, 'Sign in to save a trip')
+    conversation = ConversationRepository(session, principal).get(conversation_id, lock=True)
+    if conversation.revision != body.expected_revision or conversation.request_id is None:
+        raise StaleTurn('The itinerary has changed. Reload the conversation before saving.')
+    from app.services.persistence import WorkflowPersistence
+    persistence = WorkflowPersistence(session, principal.user_id)
+    run = persistence.load_graph(conversation.request_id, read_only=True)
+    if (run.planning_outcome != 'completed' or run.final_result is None
+            or run.state.artifacts.itinerary_id != body.itinerary_id):
+        raise StaleTurn('The itinerary is no longer available to save.')
+    repo = ArtifactRepository(session, principal.user_id)
+    if repo.accepted_itinerary_for_trip(conversation.trip_id, artifact_id=body.itinerary_id) is None:
+        raise StaleTurn('The itinerary has not passed validation.')
+    trip = repo.trip(conversation.trip_id)
+    trip.saved_itinerary_id = body.itinerary_id
+    trip.title = run.outputs['request_parser'].destination.city or trip.title
+    session.flush()
+    return ChatCheckpointView(
+        revision=conversation.revision, workflow_id=run.state.request_id,
+        episode_id=conversation.active_episode_id, transitions=run.transitions,
+        questions=run.pending_questions, **_planning_projection(run),
+        **_saved_trip_projection(session, conversation))
 
 
 @router.get('/conversations/{conversation_id}/workflows')
@@ -445,6 +548,37 @@ def create_conversation(principal: ChatPrincipal = Depends(get_chat_principal), 
 def get_conversation(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
                      session: Session = Depends(get_session)):
     return ConversationRepository(session, principal).get(conversation_id)
+
+
+class RenameConversation(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=120)
+
+
+@router.patch('/conversations/{conversation_id}', response_model=ConversationView)
+def rename_conversation(conversation_id: UUID, body: RenameConversation,
+                        principal: ChatPrincipal = Depends(get_chat_principal),
+                        session: Session = Depends(get_session)):
+    conversation = ConversationRepository(session, principal).get(conversation_id, lock=True)
+    conversation.title = body.title
+    session.flush()
+    return conversation
+
+
+@router.delete('/conversations/{conversation_id}')
+def delete_conversation(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
+                        session: Session = Depends(get_session)):
+    conversations = ConversationRepository(session, principal)
+    # Verify ownership before probing the lock. A guest's last-seen update
+    # must wait until after the probe so it cannot block behind an active turn.
+    with session.no_autoflush:
+        conversations.get(conversation_id)
+        if not try_chat_turn_lock(session, conversation_id):
+            raise StaleTurn('Wait for the current chat turn to finish before deleting.')
+    conversation = conversations.get(conversation_id, lock=True)
+    session.delete(conversation)
+    session.flush()
+    return {'conversation_id': conversation_id}
 
 
 @router.post('/conversations/{conversation_id}/prepare-trip', response_model=ConversationView)

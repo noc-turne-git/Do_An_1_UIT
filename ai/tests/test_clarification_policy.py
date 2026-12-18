@@ -20,7 +20,7 @@ def test_default_policy_is_incomplete_without_owner_preferences():
     assert policy.unconfigured_defaults == PREFERENCE_FIELDS
     assert policy.default_table == {'travelers.children': 0}
     assert not NEVER_DEFAULT.intersection(policy.default_table)
-    assert TRIP_NEVER_DEFAULT == {'trip.start_date', 'trip.end_date', 'travelers.adults'}
+    assert TRIP_NEVER_DEFAULT == {'trip.start_date', 'trip.end_date', 'travelers.adults', 'preferences.transport_modes'}
     assert DESTINATION_NEVER_DEFAULT == {'destination.city'}
 
 
@@ -66,6 +66,7 @@ def test_backend_env_inheritance_and_production_factory_wiring(monkeypatch):
     policy = get_clarification_policy(settings)
     assert policy.max_clarification_rounds == 4
     assert policy.default_table['preferences.pace'] == 'slow'
+    assert 'preferences.transport_modes' not in policy.default_table
     graph = build_orchestrator(settings)
     assert graph.clarification_policy == policy
     assert graph.limits.max_clarifications == policy.max_clarification_rounds

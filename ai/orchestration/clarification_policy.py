@@ -9,8 +9,7 @@ from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 
 DESTINATION_NEVER_DEFAULT = frozenset({'destination.city'})  # explicit destination branch
 NEVER_DEFAULT = TRIP_NEVER_DEFAULT | DESTINATION_NEVER_DEFAULT
-PREFERENCE_FIELDS = frozenset({'preferences.interests', 'preferences.pace',
-                               'preferences.transport_modes'})
+PREFERENCE_FIELDS = frozenset({'preferences.interests', 'preferences.pace'})
 
 
 class FrozenConfig(Model):
@@ -30,7 +29,8 @@ class ApprovedPreferenceDefaults(FrozenConfig):
     approved_by: NonEmpty
     interests: Annotated[tuple[NonEmpty, ...], Field(min_length=1)]
     pace: NonEmpty
-    transport_modes: Annotated[tuple[NonEmpty, ...], Field(min_length=1)]
+    # Accepted when loading legacy settings. Local transport requires a trip-level choice.
+    transport_modes: Annotated[tuple[NonEmpty, ...], Field(min_length=1)] | None = None
 
 
 class ClarificationPolicy(FrozenConfig):
@@ -66,5 +66,5 @@ class ClarificationPolicy(FrozenConfig):
         table = self.trip_request_defaults.model_dump(mode='json', by_alias=True)
         if self.preference_defaults is not None:
             table.update({f'preferences.{key}': value for key, value in
-                self.preference_defaults.model_dump(mode='json', exclude={'approved_by'}).items()})
+                self.preference_defaults.model_dump(mode='json', exclude={'approved_by', 'transport_modes'}).items()})
         return table

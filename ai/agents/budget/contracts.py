@@ -1,5 +1,5 @@
 ﻿"""Standalone contracts for evaluating Agent B candidates."""
-from datetime import date as LocalDate
+from datetime import date as LocalDate, datetime
 from enum import StrEnum
 from fractions import Fraction
 from typing import Annotated, Literal
@@ -7,8 +7,10 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_serializer, model_validator
 
+from ai.planning.place_references import match_place_references, required_place_references
 from shared.contracts import (
-    Contract, CostRange, DestinationResult, PlaceCandidate, RecommendationReport, TimeConstraints, TripRequest,
+    Contract, CostRange, DestinationResult, PlaceCandidate, RecommendationReport, RoomRequirement, TimeConstraints,
+    TripRequest, PublishedPriceStatus, PriceLimitStatus, Unit,
 )
 
 
@@ -23,27 +25,15 @@ class Group(StrEnum):
     TRANSPORT = "TRANSPORT"
 
 
+BUDGET_GROUPS = (Group.FOOD, Group.ACCOMMODATION, Group.SIGHTSEEING)
+
+
 class Priority(StrEnum):
     VERY_HIGH = "VERY_HIGH"
     HIGH = "HIGH"
     NORMAL = "NORMAL"
     LOW = "LOW"
     VERY_LOW = "VERY_LOW"
-
-
-class Unit(StrEnum):
-    MEAL = "VND_PER_PERSON_MEAL"
-    VISIT = "VND_PER_PERSON_VISIT"
-    NIGHT = "VND_PER_PERSON_NIGHT"
-    FREE = "VND_FREE"
-    DRINK = "VND_PER_PERSON_DRINK"
-    SNACK = "VND_PER_PERSON_SNACK"
-    TOUR = "VND_PER_PERSON_TOUR"
-    ROUND_TRIP = "VND_PER_PERSON_ROUND_TRIP"
-    MONUMENT = "VND_PER_PERSON_MONUMENT"
-    BOAT_TRIP = "VND_PER_PERSON_BOAT_TRIP"
-    ROOM_NIGHT = "VND_PER_ROOM_NIGHT"
-    GROUP_VISIT = "VND_PER_GROUP_VISIT"
 
 
 class PriceStatus(StrEnum):
@@ -62,7 +52,7 @@ PositiveCount = Annotated[StrictInt, Field(gt=0)]
 Confidence = Annotated[float, Field(ge=0, le=1)]
 PriceAmount = Annotated[StrictInt, Field(ge=0, le=2**63 - 1)]
 NonEmpty = Annotated[str, Field(min_length=1, pattern=r"\S")]
-PublishedStatus = Literal["VERIFIED_PRICE", "VERIFIED_FREE", "DOCUMENTED_PRICE", "ESTIMATED", "ESTIMATED_FREE", "UNKNOWN"]
+PublishedStatus = PublishedPriceStatus
 
 
 class PublishedReference(Model):
@@ -221,10 +211,15 @@ class BudgetInput(Model):
         if len(ids) != len(self.places) or not self.price_selections.keys() <= ids:
             raise ValueError("Duplicate place or selection for an absent place")
         if self.must_visit_resolutions is not None and (
-            not self.must_visit_resolutions.keys() <= set(self.request.destination.must_visit)
+            not self.must_visit_resolutions.keys() <= set(required_place_references(self.request))
             or set(self.must_visit_resolutions.values()) - {None} - ids
         ):
             raise ValueError("Must-visit resolutions must link a requested reference to an active place")
+        if self.must_visit_resolutions:
+            matches = match_place_references(self.must_visit_resolutions, self.places)
+            if any(identifier is not None and identifier not in matches[reference]
+                   for reference, identifier in self.must_visit_resolutions.items()):
+                raise ValueError("Must-visit resolution does not match the requested reference")
         days = self.time_constraints.days
         trip = self.request.trip
         if ((trip.start_date and trip.start_date != days[0].date)
@@ -271,6 +266,24 @@ class PreferenceAnalysis(Model):
     days: list[DayProposal]
     lodging_nights: Count
     special_needs: list[str]
+    room_requirement: RoomRequirement | None = None
+    room_allocation_unclear: StrictBool = False
+
+    @field_validator("room_requirement", mode="before")
+    @classmethod
+    def normalize_absent_room_requirement(cls, value):
+        if value == {"room_count": None, "occupancies": []}:
+            return None
+        return value
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        payload = handler(self)
+        if self.room_requirement is None:
+            payload.pop("room_requirement", None)
+        if not self.room_allocation_unclear:
+            payload.pop("room_allocation_unclear", None)
+        return payload
 
 
 class SpendingWeight(Model):
@@ -309,6 +322,7 @@ class CatalogPrice(Model):
     price: dict | None
     embedding: str | None = None
     embedding_model: str | None = None
+    updated_at: datetime | None = None
 
     @field_validator("price", mode="before")
     @classmethod
@@ -321,6 +335,8 @@ class Price(Model):
     price_max: int | float | None = None
     price_unit: Unit | None = None
     comparison_unit: Unit | None = None
+    charge_scope: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    charge_unit: Unit | None = Field(default=None, exclude_if=lambda value: value is None)
     price_status: PriceStatus = PriceStatus.UNKNOWN
     confidence: Confidence = 0
     source_urls: list[str] = Field(default_factory=list)
@@ -329,11 +345,22 @@ class Price(Model):
     shared_cost_key: str | None = None
     booking_total_vnd: int | None = None
     booking_max_total_vnd: int | None = None
+    room_occupancies: tuple[PositiveCount, ...] = ()
     price_estimation_evidence: PriceEstimate | None = None
     published_price: PublishedPrice | None = None
     price_source: Literal["SUPABASE", "LEGACY", "LLM"] | None = None
     price_fallback_reason: str | None = None
+    source_price_status: PriceStatus | None = Field(default=None, exclude_if=lambda value: value is None)
+    price_selection: PriceSelection | None = Field(default=None, exclude_if=lambda value: value is None)
+    catalog_price_updated_at: str | None = Field(default=None, exclude_if=lambda value: value is None)
     warnings: list[str] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        payload = handler(self)
+        if not self.room_occupancies:
+            payload.pop("room_occupancies", None)
+        return payload
 
 
 class BudgetRole(Model):
@@ -377,7 +404,7 @@ class TripBudget(Model):
     included_groups: list[Group]
     group_budgets: dict[Group, Count]
     unallocated_per_person: Count | None
-    transport_reserve_per_person: Count
+    transport_reserve_per_person: Count | None = None  # Historical evaluations only.
     accommodation_nights: Count
     demand_counts: dict[str, Count]
     known_must_visit_min_per_person: int | float
@@ -445,3 +472,16 @@ class BudgetEvaluation(Contract):
     must_visit_resolutions: dict[str, str | None] = Field(default_factory=dict)
     diagnostics: list[BudgetDiagnostic] = Field(default_factory=list)
     required_cost: RequiredCostAssessment | None = None
+    price_limit_results: dict[str, dict[str, PriceLimitStatus]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value)
+
+    @model_validator(mode="after")
+    def active_candidate_keys(self):
+        places = {item.place_id for item in self.places}
+        if len(places) != len(self.places) or any(item.place_id != item.candidate.place_id for item in self.places):
+            raise ValueError("Evaluation must contain one row per active candidate")
+        if (not set(self.must_visit_place_ids) <= places or
+                set(self.must_visit_resolutions.values()) - {None} - places or
+                any(not matches.keys() <= places for matches in self.price_limit_results.values())):
+            raise ValueError("Evaluation result points to an absent candidate")
+        return self

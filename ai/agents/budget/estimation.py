@@ -62,7 +62,7 @@ def similarity(place, catalog, unit, scope, sample):
     if (other.place_id == place.place_id or place_key(other.name) == place_key(place.name)
             or (sample.price.comparison_unit or sample.price.price_unit) != unit or sample.scope != scope):
         return 0
-    target_taxonomy = (catalog.primary_taxonomy if catalog else None) or place.category
+    target_taxonomy = (catalog.primary_taxonomy if catalog else None) or place.primary_taxonomy or place.category
     target_types = set(place.types) | set(catalog.types if catalog else ())
     other_types = set(other.types)
     target_segment, sample_segment = segment(place.name, target_types), segment(other.name, other_types)

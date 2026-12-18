@@ -10,6 +10,10 @@ def local_boundaries(trip, timezone):
                  for boundary in (trip.arrival, trip.departure))
 
 
+def _minutes(value, *, round_up=False):
+    return value.hour * 60 + value.minute + int(round_up and bool(value.second or value.microsecond))
+
+
 def effective_minutes(day, arrival, departure):
     window = day.activity_window
     start, end = clock_minutes(window.start.value), clock_minutes(window.end.value)
@@ -17,12 +21,12 @@ def effective_minutes(day, arrival, departure):
         if day.date < arrival.date():
             start = 1440
         elif day.date == arrival.date():
-            start = max(start, arrival.hour * 60 + arrival.minute + bool(arrival.second or arrival.microsecond))
+            start = max(start, _minutes(arrival, round_up=True))
     if departure:
         if day.date > departure.date():
             end = 0
         elif day.date == departure.date():
-            end = min(end, departure.hour * 60 + departure.minute)
+            end = min(end, _minutes(departure))
     return start, end
 
 
@@ -48,24 +52,24 @@ def clip_time_constraints(request, times):
     projections = []
     for day in times.days:
         start, end = effective_minutes(day, arrival, departure)
+        window = day.activity_window
+        hard_arrival = (arrival is not None and arrival.date() == day.date
+                        and request.meta.field_sources.get("trip.arrival.datetime") == "user")
+        hard_departure = (departure is not None and departure.date() == day.date
+                          and request.meta.field_sources.get("trip.departure.datetime") == "user")
+        if hard_arrival and not window.start.is_hard:
+            start = _minutes(arrival, round_up=True)
+        if hard_departure and not window.end.is_hard:
+            end = _minutes(departure)
         fields = [f"trip.{name}.datetime" for name, value, _ in boundaries if value.date() == day.date]
         if start >= end and fields:
             issues.append(PlannerIssue(code="trip_boundary_conflict", fields=fields, day=day.day,
                                        message="Trip boundary leaves no usable activity window"))
             continue
-        activity = day.activity_window.model_dump()
-        if start > clock_minutes(day.activity_window.start.value):
-            activity["start"] = {
-                "value": _clock(start),
-                "is_hard": day.activity_window.start.is_hard
-                or request.meta.field_sources.get("trip.arrival.datetime") == "user",
-            }
-        if end < clock_minutes(day.activity_window.end.value):
-            activity["end"] = {
-                "value": _clock(end),
-                "is_hard": day.activity_window.end.is_hard
-                or request.meta.field_sources.get("trip.departure.datetime") == "user",
-            }
+        activity = {
+            "start": {"value": _clock(start), "is_hard": window.start.is_hard or hard_arrival},
+            "end": {"value": _clock(end), "is_hard": window.end.is_hard or hard_departure},
+        }
         meals = []
         for meal in day.meal_windows:
             left, right = max(start, clock_minutes(meal.start)), min(end, clock_minutes(meal.end))

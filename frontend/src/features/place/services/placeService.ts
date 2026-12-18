@@ -1,4 +1,28 @@
 import type { Place } from '../types'
+import { apiRequest } from '../../../services/api/client'
+
+export type DiscoveryLocation = { city: string } | { latitude: number; longitude: number }
+
+export type DiscoveryPlace = {
+  id: string
+  name: string
+  category: string
+  city: string
+  address: string | null
+  rating: number | null
+  latitude: number
+  longitude: number
+  distance_km: number | null
+}
+
+export type DiscoveryResult = { city: string | null; places: DiscoveryPlace[] }
+
+export function discoverPlaces(location: DiscoveryLocation, signal: AbortSignal) {
+  const params = new URLSearchParams('city' in location
+    ? { city: location.city }
+    : { latitude: String(location.latitude), longitude: String(location.longitude) })
+  return apiRequest<DiscoveryResult>(`/api/v1/places/discover?${params}`, { signal })
+}
 
 const image = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=85`
 const explore: Place[] = [

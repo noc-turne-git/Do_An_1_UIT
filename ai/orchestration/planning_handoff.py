@@ -11,18 +11,23 @@ from ai.agents.budget.contracts import (
     BudgetDiagnostic, BudgetEvaluation, BudgetInput, Group, PositiveCount, PriceStatus, RequiredCostAssessment,
 )
 from ai.agents.budget.demand import normalize_input
+from ai.agents.budget.prices import requires_shared_purchase
 from ai.agents.budget.coverage import availability
+from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION, room_occupancies
 from ai.orchestration.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
 from ai.orchestration.interaction_contracts import RouteReason
 from ai.orchestration.interaction_policy import confirmed_overrun
 from ai.planning.endpoint_references import resolve_endpoint_days
-from ai.planning.place_references import resolve_budget_must_visits, resolve_places
+from ai.planning.place_references import bind_meal_requirements, bind_price_limits, match_place_references, resolve_budget_must_visits
+from ai.planning.meal_requirements import meal_matches, meal_service_fits
+from ai.planning.requirement_intent import unresolved_requirements
 from shared.contracts import (
     ArtifactReferences, Contract, CostRange, DestinationResult, Location, Minutes, Model, NonEmpty, TimeConstraints,
-    TripRequest,
+    PlaceMealRequirement, PlacePriceLimit, TripRequest,
 )
 from shared.errors import ApplicationError
 from shared.planning_endpoints import VIRTUAL_IDS
+from shared.taxonomy import place_taxonomies
 
 
 class HandoffLineage(Model):
@@ -65,6 +70,30 @@ class EndpointLocation(Location):
     address: str | None = None
 
 
+class SharedPurchaseExclusion(Model):
+    place_id: str
+    required: bool
+    reason_code: Literal["shared_purchase_unsupported"] = "shared_purchase_unsupported"
+    product_key: str | None
+    source_urls: list[str]
+    evidence_warnings: list[str]
+
+
+def shared_purchase_exclusions(evaluation, must, avoid):
+    exclusions = []
+    for item in evaluation.places:
+        if not requires_shared_purchase(item) or (item.place_id in avoid and item.place_id not in must):
+            continue
+        published = item.published_price
+        sources = [*item.source_urls, *(published.default_rate.source_urls if published else [])]
+        exclusions.append(SharedPurchaseExclusion(
+            place_id=item.place_id, required=item.place_id in must,
+            product_key=item.shared_cost_key or item.shared_product_key,
+            source_urls=list(dict.fromkeys(sources)), evidence_warnings=item.warnings,
+        ))
+    return exclusions
+
+
 class PlanningHandoff(Contract):
     trip_id: UUID
     request: TripRequest
@@ -82,6 +111,9 @@ class PlanningHandoff(Contract):
     blockers: list[str]
     conflicts: list[str]
     engine_blockers: list[str]
+    price_limits: list[PlacePriceLimit] = Field(default_factory=list, exclude_if=lambda value: not value)
+    meal_requirements: list[PlaceMealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
+    shared_purchase_exclusions: list[SharedPurchaseExclusion] = Field(default_factory=list, exclude_if=lambda value: not value)
     unresolved_must_visit: list[str] = Field(default_factory=list)
     must_visit_resolutions: dict[str, str | None] = Field(default_factory=dict)
     diagnostics: list[BudgetDiagnostic] = Field(default_factory=list)
@@ -92,12 +124,23 @@ class PlanningHandoff(Contract):
 
     @model_validator(mode="after")
     def validate_lodging(self):
-        if VIRTUAL_IDS & (self.endpoint_locations.keys() | {item.place_id for item in self.budget_evaluation.places}):
+        evaluated = {item.place_id: item for item in self.budget_evaluation.places}
+        if VIRTUAL_IDS & (self.endpoint_locations.keys() | evaluated.keys()):
             raise ValueError("Virtual endpoints cannot identify real handoff locations")
+        if (not (set(self.must_visit_place_ids) | set(self.avoid_place_ids)) <= evaluated.keys() or
+                set(self.must_visit_resolutions.values()) - {None} - evaluated.keys()):
+            raise ValueError("Handoff place references must point to evaluated candidates")
+        if self.scores != aggregate_scores(self.budget_evaluation.places, self.place_score_ceiling, self.score_weights):
+            raise ValueError("Handoff scores differ from the active evaluation")
+        budget = self.budget_evaluation.trip_budget
+        upstream = BudgetInput(request=self.request, destination=self.destination, time_constraints=self.time_constraints,
+                               places=[item.candidate for item in evaluated.values()])
+        expected_amount = normalize_input(upstream).total_group if budget.total_per_person is not None else None
+        if self.total_group_budget_vnd != expected_amount:
+            raise ValueError("Handoff group budget differs from the active request and evaluation")
         stay = self.lodging
         if stay is None:
             return self
-        evaluated = {item.place_id: item for item in self.budget_evaluation.places}
         if stay.nights != self.budget_evaluation.trip_budget.accommodation_nights:
             raise ValueError("Lodging nights differ from the active budget evaluation")
         dates = [day.date for day in self.time_constraints.days]
@@ -113,10 +156,11 @@ class PlanningHandoff(Contract):
             if (option.place_id in self.avoid_place_ids or item is None or item.group != Group.ACCOMMODATION
                     or item.place_id != item.candidate.place_id or item.candidate.hotel_stay is None
                     or not any(rating.role == "night" for rating in item.ratings)
-                    or sum(option.room_occupancies) != self.budget_evaluation.trip_budget.party_size
+                    or sum(option.room_occupancies) != budget.party_size
+                    or (item.room_occupancies and option.room_occupancies != item.room_occupancies)
                     or (option.group_per_night_vnd.min, option.group_per_night_vnd.max) !=
                     (item.booking_total_vnd, item.booking_max_total_vnd)
-                    or item.published_price is None):
+                    or item.published_price is None or item.price_status == PriceStatus.UNKNOWN):
                 raise ValueError("Lodging option differs from the active role, price or candidate")
             rate = item.published_price.default_rate
             rooms = len(option.room_occupancies)
@@ -126,8 +170,14 @@ class PlanningHandoff(Contract):
                     or (item.published_price.hotel_reference_occupancy is not None
                         and max(option.room_occupancies) > item.published_price.hotel_reference_occupancy)):
                 raise ValueError("Lodging allocation differs from the evaluated room-night price")
-        if self.scores != aggregate_scores(self.budget_evaluation.places, self.place_score_ceiling, self.score_weights):
-            raise ValueError("Lodging handoff scores differ from the active evaluation")
+            if item.room_occupancies and item.published_price.normalization_version == HOTEL_RATE_VERSION:
+                preference = budget.preference
+                requirement = self.request.trip.room_requirement or preference.room_requirement
+                if (preference.room_allocation_unclear
+                        or option.room_occupancies != room_occupancies(
+                            budget.party_size, item.published_price.hotel_reference_occupancy, requirement)
+                        or item.price_status != rate.price_status or item.source_urls != rate.source_urls):
+                    raise ValueError("Lodging estimate differs from the trip room requirement or source")
         return self
 
     @model_serializer(mode="wrap")
@@ -144,7 +194,7 @@ class PlanningHandoff(Contract):
 
 def project_lodging(upstream, evaluation, must, avoid, blockers):
     hotels = [item for item in evaluation.places if item.group == Group.ACCOMMODATION
-              and item.candidate.category == "hotel"]
+              and (item.candidate.primary_taxonomy or item.candidate.category) == "hotel"]
     trip = upstream.request.trip
     if not (hotels or trip.lodging_required is True or trip.lodging_nights is not None):
         return None
@@ -159,14 +209,14 @@ def project_lodging(upstream, evaluation, must, avoid, blockers):
     else:
         options = []
         for hotel in hotels:
-            selection = upstream.price_selections.get(hotel.place_id)
-            if (hotel.place_id in avoid or hotel.candidate.hotel_stay is None or not selection
-                    or not selection.room_occupancies or hotel.booking_total_vnd is None
+            if (hotel.place_id in avoid or hotel.candidate.hotel_stay is None
+                    or not hotel.room_occupancies or hotel.price_status == PriceStatus.UNKNOWN
+                    or hotel.booking_total_vnd is None
                     or hotel.booking_max_total_vnd is None or (hotel.published_price is None
                     or hotel.published_price.default_rate.unit != "VND_PER_ROOM_NIGHT")
                     or any(availability(hotel.candidate, day, None, 0) == "UNAVAILABLE" for day in dates[:nights])):
                 continue
-            options.append(LodgingOption(place_id=hotel.place_id, room_occupancies=selection.room_occupancies,
+            options.append(LodgingOption(place_id=hotel.place_id, room_occupancies=hotel.room_occupancies,
                                          group_per_night_vnd=CostRange(min=hotel.booking_total_vnd,
                                                                       max=hotel.booking_max_total_vnd)))
         if not options:
@@ -194,17 +244,47 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
     must.update(item.place_id for item in evaluation.places if item.must_visit)
     unresolved = list(dict.fromkeys([*(ref for ref, key in required.items() if key is None),
                                      *evaluation.unresolved_must_visit]))
-    avoid = {place_id for place_id in resolve_places(request.destination.avoid_places, places).values() if place_id}
+    avoid = {place_id for matches in match_place_references(request.destination.avoid_places, places).values()
+             for place_id in matches}
     warnings = [*(evaluation.recommendation_report.warnings if evaluation.recommendation_report else []), *budget.warnings]
     if evaluation.recommendation_report:
         warnings.extend(f"recommendation_group_exhausted:{group}" for group in evaluation.recommendation_report.exhausted_groups)
     blockers, conflicts = [], []
+    price_limits = bind_price_limits(request, places, required)
+    meal_requirements = bind_meal_requirements(upstream.time_constraints, places, required)
+    if issue := unresolved_requirements(request):
+        blockers.append(issue)
+    for limit in price_limits:
+        if not limit.is_hard:
+            continue
+        results = evaluation.price_limit_results.get(limit.id, {})
+        eligible = {key for key, status in results.items() if status == "MET"} - avoid
+        if limit.quantifier == "at_least" and len(eligible) < limit.minimum_count:
+            reasons = ",".join(sorted(set(results.values()))) or "NO_EVIDENCE"
+            blockers.append(f"price_limit_unmet:{limit.id}:{reasons}")
+        if limit.quantifier == "all" or limit.place_reference:
+            for key in (must & results.keys()) - eligible:
+                blockers.append(f"price_limit_unmet:{limit.id}:{key}:{results[key]}")
+    for requirement in meal_requirements:
+        if not requirement.is_hard or (not requirement.place_reference and not request.meal_requirements):
+            continue
+        slots = {(day.day, meal.type) for day in upstream.time_constraints.days for meal in day.meal_windows
+                 for item in evaluation.places if item.group == Group.FOOD and item.place_id not in avoid
+                 and any(rating.role == meal.type for rating in item.ratings)
+                 and meal_matches(requirement, day.day, meal.type, item.place_id,
+                                  place_taxonomies(item.candidate.primary_taxonomy or item.candidate.category,
+                                                   [*item.candidate.taxonomy_tags, *item.candidate.types]))
+                 and meal_service_fits(item.candidate, day, meal, item.candidate.visit_duration.typical_minutes)}
+        if len(slots) < requirement.minimum_count:
+            blockers.append(f"meal_service_unavailable:{requirement.place_reference or requirement.taxonomy}:{requirement.role}")
     conflicts.extend(f"unresolved_must_visit:{ref}" for ref in unresolved)
     conflicts.extend(f"must_visit_avoid_conflict:{key}" for key in sorted(must & avoid))
     if not places:
         blockers.append("no_candidates")
     if budget.total_per_person is None:
         blockers.append("per_person_budget_unavailable")
+    if "transport_budget_out_of_scope" in budget.warnings:
+        blockers.append("transport_budget_out_of_scope")
     for category in request.budget.includes:
         if f"unsupported_budget_category:{category}" in budget.warnings:
             blockers.append(f"unresolved_included_budget_category:{category}")
@@ -267,14 +347,14 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
                 target.append(f"{diagnostic.code.lower()}:{suffix}" if suffix else diagnostic.code.lower())
 
     scores = aggregate_scores(evaluation.places, ceiling, weights)
+    shared_exclusions = shared_purchase_exclusions(evaluation, must, avoid)
+    warnings.extend(f"{item.reason_code}:{item.place_id}" for item in shared_exclusions if not item.required)
     if places and not any(r.final_rank for place in scores for r in place.ratings):
         warnings.append("no_ranked_candidates")
-    readiness = ("USER_ACTION_REQUIRED" if conflicts else "INSUFFICIENT_DATA" if blockers else
+    readiness = ("USER_ACTION_REQUIRED" if conflicts or any(item.required for item in shared_exclusions) else "INSUFFICIENT_DATA" if blockers else
                  "READY_WITH_WARNINGS" if warnings else "READY")
-    engine_blockers = []
+    engine_blockers = [f"{item.reason_code}:{item.place_id}" for item in shared_exclusions if item.required]
     lodging = project_lodging(upstream, evaluation, must, avoid, engine_blockers)
-    if any(item.shared_cost_key for item in evaluation.places):
-        engine_blockers.append("planning_input_lacks_shared_costs")
     try:
         endpoint_days = resolve_endpoint_days(request, upstream.time_constraints, places)
     except ApplicationError as exc:
@@ -292,4 +372,6 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         readiness=readiness, warnings=list(dict.fromkeys(warnings)), blockers=list(dict.fromkeys(blockers)),
         conflicts=conflicts, engine_blockers=engine_blockers, unresolved_must_visit=unresolved,
         must_visit_resolutions=required, diagnostics=diagnostics, required_cost=cost, lineage=lineage, lodging=lodging,
+        shared_purchase_exclusions=shared_exclusions,
+        price_limits=price_limits, meal_requirements=meal_requirements,
     )

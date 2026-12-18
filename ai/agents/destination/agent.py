@@ -98,15 +98,17 @@ concrete reason in Vietnamese for each choice. Do not claim current prices or
 availability. Code owns authority, final selection and verification against the catalog."""
 
 
+def constraint_areas(description):
+    phrase = place_key(description)
+    return {key for alias, key in {**{area: area for area in AREA_CITIES}, **ALIASES}.items()
+            if re.search(rf"\b{re.escape(alias.replace('_', ' '))}\b", phrase)}
+
+
 def excluded_areas(request):
     excluded = {area_key(ref) for ref in request.destination.avoid_places}
     for constraint in request.additional_constraints:
         if constraint.is_hard and constraint.type == "avoid_region":
-            phrase = place_key(constraint.description)
-            for alias, key in {**{area: area for area in AREA_CITIES}, **ALIASES}.items():
-                name = alias.replace("_", " ")
-                if re.search(rf"\b{re.escape(name)}\b", phrase):
-                    excluded.add(key)
+            excluded.update(constraint_areas(constraint.description))
     return excluded
 
 
@@ -130,6 +132,9 @@ class CatalogDestinationAgent:
 
         available = set(await self.catalog.list_areas()) & AREA_CITIES.keys()
         eligible = available - excluded_areas(request)
+        for constraint in request.additional_constraints:
+            if constraint.is_hard and constraint.type == "require_region":
+                eligible &= constraint_areas(constraint.description)
         if context:
             eligible -= {area_key(item["city"]) for item in context.get("rejected_candidates", ())}
             delegated_ids = set(context.get("delegated_candidate_ids", ()))
@@ -147,7 +152,7 @@ class CatalogDestinationAgent:
                 return self._unavailable(request_type,
                     "Điểm đến đã chọn không có trong danh mục địa điểm được hỗ trợ.")
             if key not in eligible:
-                return self._unavailable(request_type, "Điểm đến đã chọn nằm trong danh sách loại trừ.")
+                return self._unavailable(request_type, "Điểm đến đã chọn không đáp ứng ràng buộc khu vực.")
             region = catalog_region(key)
             region.province = destination.province
             region.country = destination.country or region.country

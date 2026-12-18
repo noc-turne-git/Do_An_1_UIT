@@ -6,6 +6,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from ai.agents.destination.agent import excluded_areas
 from ai.agents.destination.catalog import AREA_CITIES, area_key
+from ai.planning.requirement_intent import unresolved_requirements
 from shared.contracts import DestinationResult, TripRequest
 
 
@@ -60,13 +61,14 @@ def planner_projection(request, destination, defaults):
     data = _request_payload(request)
     preferences = data["preferences"]
     # The planner only uses sources from preference/day fields that it reads.
-    source_prefixes = ("daily_preferences.", "preferences.pace", "preferences.transport_modes", "preferences.interests")
+    source_prefixes = ("daily_preferences.", "preferences.pace", "preferences.transport_modes", "preferences.interests",
+                       "trip.arrival.datetime", "trip.departure.datetime")
     sources = {key: value for key, value in request.meta.field_sources.items() if key.startswith(source_prefixes)}
     trip = data["trip"]
     return (
         destination, {name: trip[name] for name in ("start_date", "end_date", "timezone", "arrival", "departure")},
-        {name: preferences[name] for name in ("pace", "transport_modes", "interests")},
-        data["daily_preferences"], sources, defaults,
+        {name: preferences.get(name) for name in ("pace", "transport_modes", "interests", "taxonomy_interests")},
+        data["daily_preferences"], data.get("meal_requirements"), unresolved_requirements(request), sources, defaults,
     )
 
 
@@ -74,7 +76,7 @@ def recommendation_projection(request, destination, time_constraints, scope=None
     data = _request_payload(request)
     projection = (
         destination, time_constraints, scope, data["destination"], data["travelers"], data["budget"],
-        data["preferences"], data["must_do"], data["additional_constraints"],
+        data["preferences"], data["must_do"], data["additional_constraints"], data.get("price_limits"),
         " ".join(request.meta.raw_prompt.split()),
     )
     lodging = {key: value for key, value in data["trip"].items() if key.startswith("lodging_")}

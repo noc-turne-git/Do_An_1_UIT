@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react'
-import { MessageSquarePlus, MapPlus, Search } from 'lucide-react'
+import { useState } from 'react'
+import { MessageSquarePlus, MapPlus, MapPin, Search } from 'lucide-react'
+import { useConversations } from '../services/useConversations'
 import { useTrips } from '../../trip'
+import { useSearchParams } from 'react-router-dom'
+import { ConversationActions } from './ConversationActions'
 
 export function ChatsOverlay({
   onNavigate,
@@ -17,28 +20,18 @@ export function ChatsOverlay({
   // 2. Get trips
   // =========================
 
-  const { data: trips = [] } = useTrips()
+  const { data: conversations = [], isLoading, isError } = useConversations()
+  const { data: trips = [], isLoading: tripsLoading, isError: tripsError } = useTrips()
+  const [params] = useSearchParams()
+  const activeConversation = params.get('conversation_id') ?? params.get('chatTrip')
 
   // =========================
   // 3. Get chats from all trips
   // =========================
 
-  const chats = useMemo(() => {
-    return trips
-      .flatMap((trip) =>
-        trip.chats.map((chat) => ({
-          tripId: trip.id,
-          chatId: chat.id,
-          name: chat.name,
-          trip: trip.name,
-        })),
-      )
-      .filter((chat) =>
-        `${chat.name} ${chat.trip}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      )
-  }, [trips, query])
+  const chats = conversations.filter((chat) =>
+    `${chat.title} ${chat.trip_title ?? ''}`.toLowerCase().includes(query.toLowerCase()),
+  )
 
   // =========================
   // 4. Filter trips
@@ -107,6 +100,8 @@ export function ChatsOverlay({
           <span>New trip</span>
         </button>
       </div>
+      {isError && <p role="alert" className="text-xs text-red-600">Could not load chats. Please try again.</p>}
+      {isLoading && <p role="status" className="text-xs text-neutral-500">Loading…</p>}
 
       {/* =========================
           Trips
@@ -124,17 +119,18 @@ export function ChatsOverlay({
         >
           {/* Trip image */}
 
-          <img
-            src={trip.cover}
-            alt=""
-            className="h-9 w-9 shrink-0 rounded-lg object-cover"
-          />
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+            <MapPin size={18} aria-hidden="true" />
+          </span>
 
           {/* Trip name */}
 
           <span>{trip.name}</span>
         </button>
       ))}
+      {tripsError && <p role="alert" className="px-3 py-2 text-xs text-red-600">Could not load trips.</p>}
+      {tripsLoading && <p role="status" className="px-3 py-2 text-xs text-neutral-500">Loading trips…</p>}
+      {!tripsLoading && !tripsError && !visibleTrips.length && <p className="px-3 py-2 text-xs text-neutral-500">No saved trips yet</p>}
 
       {/* =========================
           Chats
@@ -145,26 +141,22 @@ export function ChatsOverlay({
       </h2>
 
       {chats.map((chat) => (
-        <button
-          key={`${chat.tripId}-${chat.chatId}`}
-          onClick={() =>
-            onNavigate(
-              `/trips/${chat.tripId}?chatId=${chat.chatId}`,
-            )
-          }
-          className="group flex w-full items-center rounded-xl px-3 py-2 text-left transition-colors hover:bg-neutral-200"
-        >
-          <div>
-            <span className="block text-md font-semibold text-neutral-900">
-              {chat.name}
+        <div key={chat.conversation_id} className="flex items-center rounded-xl px-2 hover:bg-neutral-100">
+          <button type="button" onClick={() => onNavigate(`/chats?conversation_id=${chat.conversation_id}`)}
+            className="min-w-0 flex-1 px-1 py-2 text-left">
+            <span className="block truncate text-md font-semibold text-neutral-900">
+              {chat.title}
             </span>
 
             <span className="mt-1 block text-xs font-normal text-neutral-500">
-              {chat.trip}
+              {chat.trip_title}
             </span>
-          </div>
-        </button>
+          </button>
+          <ConversationActions conversationId={chat.conversation_id} title={chat.title}
+            onDeleted={() => { if (activeConversation === chat.conversation_id) onNavigate('/chats') }} />
+        </div>
       ))}
+      {!isLoading && !chats.length && <p className="px-3 py-2 text-xs text-neutral-500">No chats yet</p>}
     </div>
   )
 }

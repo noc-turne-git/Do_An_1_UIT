@@ -2,24 +2,50 @@
 
 These models validate data shape, not the 14 business rules of the future Validator.
 """
+from collections import Counter
 from copy import deepcopy
 from datetime import date
+from enum import StrEnum
+from fractions import Fraction
+from hashlib import sha256
+from math import ceil, floor
 from uuid import UUID
 from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, StrictBool, field_validator, model_validator, model_serializer
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, StrictInt, StrictBool, field_validator, model_validator, model_serializer
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from shared.budget_scope import budget_category, canonical_budget_scope
 from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
+from shared.transport import selected_transport
+from shared.taxonomy import PLANNING_TAXONOMIES, Taxonomy
 
 Money = Annotated[StrictInt, Field(ge=0, le=9223372036854775807)]
 Minutes = Annotated[StrictInt, Field(ge=0, le=2147483647)]
 Confidence = Annotated[float, Field(ge=0, le=1)]
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 Step = Literal["request_parser", "destination_agent", "constraint_planner", "place_agent", "budget_module", "planning_input_builder", "planning_engine", "validator", "explainer"]
-PriceStatus = Literal["ESTIMATED", "UNKNOWN", "VERIFIED_FREE"]
+PriceStatus = Literal["ESTIMATED", "UNKNOWN", "VERIFIED_FREE", "ESTIMATED_FREE"]
+PublishedPriceStatus = Literal["VERIFIED_PRICE", "VERIFIED_FREE", "DOCUMENTED_PRICE", "ESTIMATED", "ESTIMATED_FREE", "UNKNOWN"]
+PriceLimitStatus = Literal["MET", "ABOVE_LIMIT", "UNKNOWN", "INCOMPATIBLE_UNIT", "INSUFFICIENT_EVIDENCE"]
 SolverStatus = Literal["feasible", "infeasible", "partial", "error"]
+MealRole = Literal["breakfast", "lunch", "dinner"]
+ServiceScope = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
+
+
+class Unit(StrEnum):
+    MEAL = "VND_PER_PERSON_MEAL"
+    VISIT = "VND_PER_PERSON_VISIT"
+    NIGHT = "VND_PER_PERSON_NIGHT"
+    FREE = "VND_FREE"
+    DRINK = "VND_PER_PERSON_DRINK"
+    SNACK = "VND_PER_PERSON_SNACK"
+    TOUR = "VND_PER_PERSON_TOUR"
+    ROUND_TRIP = "VND_PER_PERSON_ROUND_TRIP"
+    MONUMENT = "VND_PER_PERSON_MONUMENT"
+    BOAT_TRIP = "VND_PER_PERSON_BOAT_TRIP"
+    ROOM_NIGHT = "VND_PER_ROOM_NIGHT"
+    GROUP_VISIT = "VND_PER_GROUP_VISIT"
 
 
 class Model(BaseModel):
@@ -27,7 +53,7 @@ class Model(BaseModel):
 
 
 class Contract(Model):
-    schema_version: str = Field(default="1.0", pattern=r"^1\.\d+$")
+    schema_version: Literal["1.0", "1.1"] = "1.0"
 
 
 SelectionIntent = Literal["EXPLICIT", "USER_UNKNOWN", "ANY_DESTINATION",
@@ -38,7 +64,8 @@ QuestionKind = Literal["trip_request", "destination_info", "destination_choice",
 DestinationAction = Literal['none', 'delegate', 'suggest_again', 'refine']
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
 NonEmpty = Annotated[str, Field(min_length=1, pattern=r"\S")]
-TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'travelers.adults'})
+TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'travelers.adults',
+                                'preferences.transport_modes'})
 TRIP_COLLECTION_FIELDS = (
     'trip.start_date', 'trip.end_date', 'travelers.adults', 'travelers.children',
     'budget.amount', 'budget.scope', 'preferences.interests', 'preferences.pace',
@@ -119,6 +146,23 @@ class TripBoundary(Model):
     location: str | None
 
 
+class RoomRequirement(Model):
+    room_count: PositiveInt | None = None
+    occupancies: tuple[PositiveInt, ...] = ()
+
+    @model_validator(mode="after")
+    def consistent_count(self):
+        if not (self.room_count or self.occupancies):
+            raise ValueError("Room requirement needs a count or occupancies")
+        if self.room_count and self.occupancies and self.room_count != len(self.occupancies):
+            raise ValueError("Room count differs from the requested occupancies")
+        return self
+
+    def fits_party(self, party_size):
+        return bool(party_size and (sum(self.occupancies) == party_size if self.occupancies
+                                   else self.room_count <= party_size))
+
+
 class Trip(Model):
     start_date: date | None
     end_date: date | None
@@ -129,11 +173,12 @@ class Trip(Model):
     lodging_required: StrictBool | None = None
     lodging_nights: Minutes | None = None
     lodging_preferences: str | None = None
+    room_requirement: RoomRequirement | None = None
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
         payload = handler(self)
-        for key in ("lodging_required", "lodging_nights", "lodging_preferences"):
+        for key in ("lodging_required", "lodging_nights", "lodging_preferences", "room_requirement"):
             if payload.get(key) is None:
                 payload.pop(key, None)
         return payload
@@ -164,9 +209,15 @@ class Trip(Model):
 
 
 class Travelers(Model):
-    adults: Minutes | None
-    children: Minutes | None
-    children_ages: list[Minutes]
+    adults: Annotated[StrictInt, Field(ge=0)] | None
+    children: Annotated[StrictInt, Field(ge=0)] | None
+    children_ages: list[Annotated[StrictInt, Field(ge=0, le=17)]]
+
+    @model_validator(mode="after")
+    def ages_fit_party(self):
+        if self.children is not None and len(self.children_ages) > self.children:
+            raise ValueError("Child ages exceed the confirmed number of children")
+        return self
 
 
 class Budget(Model):
@@ -184,23 +235,58 @@ class Budget(Model):
     def canonical_categories(cls, values):
         return list(dict.fromkeys(budget_category(value) or value for value in values))
 
-    @field_validator("scope")
+    @field_validator("scope", mode="before")
     @classmethod
     def canonical_scope(cls, value):
-        return canonical_budget_scope(value) or value
+        return canonical_budget_scope(value) or value if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def strict_budget(self):
-        if self.flexibility == "strict" and self.max_overrun_percent != 0:
+        if self.flexibility in ("strict", "fixed", "hard", "cứng") and self.max_overrun_percent != 0:
             raise ValueError("strict budget requires max_overrun_percent = 0")
         return self
+
+
+class PlanningBudget(Budget):
+    """The limit used for one solve, in VND for the whole group and trip."""
+    currency: Literal["VND"]
+    scope: Literal["whole_trip"] | None
+    flexibility: Literal["strict", "fixed", "hard", "cứng", "flexible", "unspecified"]
+
+    @model_validator(mode="before")
+    @classmethod
+    def from_budget(cls, value):
+        return value.model_dump() if isinstance(value, Budget) and not isinstance(value, cls) else value
+
+    @model_validator(mode="after")
+    def valid_for_execution(self):
+        if (self.currency != "VND" or self.scope not in ("whole_trip", None)
+                or self.amount is not None and self.scope is None
+                or self.flexibility not in ("strict", "fixed", "hard", "cứng", "flexible", "unspecified")):
+            raise ValueError("Planning budget must be expressed in VND for the whole group and trip")
+        return self
+
+class TaxonomyInterest(Model):
+    text: NonEmpty
+    taxonomy_ids: list[Taxonomy] = Field(default_factory=list)
+    is_hard: StrictBool = False
 
 
 class Preferences(Model):
     interests: list[str] | None
     pace: str | None
     transport_modes: list[str] | None
+    taxonomy_interests: list[TaxonomyInterest] = Field(default_factory=list, exclude_if=lambda value: not value)
 
+    @model_validator(mode="after")
+    def active_taxonomy_interests(self):
+        active = set(self.interests or ())
+        self.taxonomy_interests = [interest for interest in self.taxonomy_interests if interest.text in active]
+        return self
+
+    @property
+    def has_unmapped_required_interest(self):
+        return any(interest.is_hard and not interest.taxonomy_ids for interest in self.taxonomy_interests)
 
 class DailyPreference(Model):
     day: Annotated[StrictInt, Field(ge=1)]
@@ -220,6 +306,65 @@ class AdditionalConstraint(Model):
     description: str
     type: str
     is_hard: StrictBool
+
+
+class RequirementProvenance(Model):
+    source: Literal["user", "inferred"]
+    evidence: NonEmpty
+
+
+class PriceLimit(Model):
+    id: Annotated[str, Field(min_length=1)]
+    taxonomy: Taxonomy | None = None
+    place_reference: str | None = None
+    service_scope: ServiceScope
+    amount: Money
+    currency: Literal["VND"]
+    unit: Unit
+    comparison: Literal["lte", "lt"] = "lte"
+    quantifier: Literal["at_least", "all"]
+    minimum_count: Annotated[StrictInt, Field(ge=1)] = 1
+    is_hard: StrictBool
+    provenance: RequirementProvenance
+
+    @model_validator(mode="after")
+    def identifiable_target(self):
+        if self.taxonomy is None and not self.place_reference:
+            raise ValueError("Price limit requires a taxonomy or place reference")
+        return self
+
+
+class MealRequirement(Model):
+    role: MealRole | Literal["any"]
+    place_reference: str | None = None
+    taxonomy: Taxonomy | None = None
+    first_day: Annotated[StrictInt, Field(ge=1)] | None = None
+    last_day: Annotated[StrictInt, Field(ge=1)] | None = None
+    minimum_count: Annotated[StrictInt, Field(ge=1)] = 1
+    is_hard: StrictBool
+    provenance: RequirementProvenance
+
+    @model_validator(mode="after")
+    def ordered_days(self):
+        if self.last_day is not None and (self.first_day is None or self.last_day < self.first_day):
+            raise ValueError("Meal day range requires an ordered first and last day")
+        return self
+
+    def applies_on(self, day: int) -> bool:
+        return self.first_day is None or self.first_day <= day <= (self.last_day or self.first_day)
+
+    @property
+    def requirement_id(self) -> str:
+        intent = self.model_dump_json(exclude={"place_id", "provenance"})
+        return "meal:" + sha256(intent.encode()).hexdigest()
+
+
+class PlacePriceLimit(PriceLimit):
+    place_id: str | None = None
+
+
+class PlaceMealRequirement(MealRequirement):
+    place_id: str | None = None
 
 
 class RequestMeta(Model):
@@ -275,8 +420,16 @@ class TripRequest(Contract):
     daily_preferences: list[DailyPreference]
     must_do: list[str]
     additional_constraints: list[AdditionalConstraint]
+    price_limits: list[PriceLimit] = Field(default_factory=list, exclude_if=lambda value: not value)
+    meal_requirements: list[MealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
     meta: RequestMeta
     missing_fields: list[str]
+
+    @model_validator(mode="after")
+    def unique_price_limits(self):
+        if len({limit.id for limit in self.price_limits}) != len(self.price_limits):
+            raise ValueError("Price limits require unique IDs")
+        return self
 
     @model_validator(mode='before')
     @classmethod
@@ -299,6 +452,11 @@ class TripRequest(Contract):
 
     def should_ask(self, path: str) -> bool:
         """Collection eligibility; executable planning data is checked separately."""
+        if path == "preferences.interests" and self.preferences.has_unmapped_required_interest:
+            return True
+        if path == "preferences.transport_modes" and self.preferences.transport_modes is not None:
+            return (selected_transport(self.preferences.transport_modes) is None
+                    or self.meta.field_decisions[path] == "UNASKED")
         if path in TRIP_COLLECTION_FIELDS:
             return self.meta.field_decisions[path] == 'UNASKED'
         if path.startswith('destination.'):
@@ -319,9 +477,13 @@ class TripRequest(Contract):
         old = previous.model_dump(mode='json')
         restored = False
         for path in TRIP_COLLECTION_FIELDS:
-            if self.should_ask(path) and not previous.should_ask(path):
+            if (self.should_ask(path) and not previous.should_ask(path)
+                    and not (path == "preferences.interests" and self.preferences.has_unmapped_required_interest)
+                    and not (path == "preferences.transport_modes" and self.preferences.transport_modes is not None)):
                 group, name = path.split('.')
                 data[group][name] = old[group][name]
+                if path == "preferences.interests":
+                    data[group]["taxonomy_interests"] = old[group].get("taxonomy_interests", [])
                 for key in ('field_decisions', 'field_sources', 'field_confidences'):
                     data['meta'][key].pop(path, None)
                     if path in old['meta'].get(key, {}):
@@ -368,7 +530,8 @@ class TripRequest(Contract):
                 decision = 'UNASKED'
             self.meta.field_decisions[path] = decision
         # Derived data, never trust a stale parser-provided list.
-        self.missing_fields = [path for path in TRIP_COLLECTION_FIELDS if self.should_ask(path)]
+        self.missing_fields = [path for path in TRIP_COLLECTION_FIELDS if self.meta.field_decisions[path] == "UNASKED"
+                               or path == "preferences.interests" and self.preferences.has_unmapped_required_interest]
         if self.should_ask('destination.selection_mode'):
             self.missing_fields.insert(0, 'destination.selection_mode')
         if self.meta.parser_status != 'error':
@@ -530,7 +693,7 @@ class ActivityCount(Model):
 
 
 class MealWindow(Model):
-    type: str
+    type: MealRole
     start: Clock
     end: Clock
     duration_minutes: Minutes
@@ -543,6 +706,10 @@ class MealWindow(Model):
         return self
 
 
+class InterestConstraint(Constraint[str]):
+    taxonomy_ids: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda value: not value)
+
+
 class TimeDay(Model):
     day: Annotated[StrictInt, Field(ge=1)]
     date: date
@@ -552,17 +719,21 @@ class TimeDay(Model):
     transport_mode: Constraint[list[str]]
     meal_windows: list[MealWindow]
     rest_minutes: Constraint[Minutes]
-    preferences: list[Constraint[str]]
+    preferences: list[InterestConstraint]
     start_location_id: str | None = Field(default=None, description="Explicit start; null delegates to the planning endpoint policy.")
     end_location_id: str | None = Field(default=None, description="Explicit end; null delegates to the planning endpoint policy.")
 
 
 class TimeConstraints(Contract):
     days: list[TimeDay]
+    required_interests: list[InterestConstraint] = Field(default_factory=list, exclude_if=lambda value: not value)
+    meal_requirements: list[MealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def consecutive(self):
         from datetime import timedelta
+        if any(not interest.is_hard for interest in self.required_interests):
+            raise ValueError("Trip-wide required interests must be hard")
         if not self.days:
             raise ValueError("at least one day required")
         for index, day in enumerate(self.days):
@@ -696,6 +867,8 @@ class PlaceCandidate(Contract):
     name: str
     category: str
     types: list[str]
+    primary_taxonomy: Taxonomy | None = Field(default=None, exclude_if=lambda value: value is None)
+    taxonomy_tags: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda value: not value)
     google_maps_url: str | None
     rating: Annotated[float, Field(ge=0, le=5)] | None
     user_rating_count: Minutes | None
@@ -703,6 +876,8 @@ class PlaceCandidate(Contract):
     photos: list[Photo]
     location: Location
     opening_hours: OpeningHours
+    hours_known: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
+    always_open: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
     visit_duration: VisitDuration
     suitability: Suitability
     constraints: PlaceConstraints
@@ -796,9 +971,70 @@ class BudgetResult(Contract):
     budget_reason: str
 
 
+class PriceSnapshot(Model):
+    """Agent C evidence plus normalized amounts for one activity or room-night booking."""
+    source_status: PublishedPriceStatus | Literal["VERIFIED", "UNVERIFIED"]
+    evaluated_status: PublishedPriceStatus | Literal["VERIFIED", "UNVERIFIED"]
+    party_size: PositiveInt
+    currency: Literal["VND"]
+    normalized_min: int | float | None
+    normalized_max: int | float | None
+    booking_cost: CostRange | None
+    confidence: Confidence
+    source_urls: list[str]
+    conditions: list[str]
+    evidence: dict[str, JsonValue]
+    evaluation_artifact_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def valid_amounts(self):
+        low, high = self.normalized_min, self.normalized_max
+        if (low is None) != (high is None) or (low is not None and not 0 <= low <= high):
+            raise ValueError("Normalized price requires ordered nonnegative bounds")
+        if self.evaluated_status == "UNKNOWN" and (low is not None or self.booking_cost is not None):
+            raise ValueError("Unknown evaluation cannot produce a booking cost")
+        return self
+
+    def matches_evaluation(self) -> bool:
+        evidence = self.evidence
+        exact_bounds = (evidence.get("booking_total_vnd"), evidence.get("booking_max_total_vnd"))
+        booking_matches = (None in exact_bounds if self.booking_cost is None
+                           else exact_bounds == (self.booking_cost.min, self.booking_cost.max))
+        published_price = evidence.get("published_price")
+        if published_price is not None and not isinstance(published_price, dict):
+            return False
+        published = (published_price or {}).get("default_rate") or {}
+        if not isinstance(published, dict):
+            return False
+        sources = evidence.get("source_urls") or published.get("source_urls") or []
+        conditions = evidence.get("conditions") or ([published["conditions"]] if "conditions" in published else [])
+        return (
+            booking_matches
+            and evidence.get("price_status") == self.evaluated_status
+            and (evidence.get("source_price_status") or self.evaluated_status) == self.source_status
+            and (evidence.get("price_min"), evidence.get("price_max")) == (self.normalized_min, self.normalized_max)
+            and evidence.get("confidence") == self.confidence
+            and self.source_urls == sources
+            and self.conditions == conditions
+        )
+
+    def group_cost(self) -> CostRange | None:
+        if self.booking_cost is not None:
+            return self.booking_cost
+        if self.normalized_min is None:
+            return None
+        return CostRange(
+            min=floor(Fraction(str(self.normalized_min)) * self.party_size),
+            max=ceil(Fraction(str(self.normalized_max)) * self.party_size),
+        )
+
+
 class PlanningPlace(Model):
     place_id: str
     types: list[str]
+    primary_taxonomy: Taxonomy | None = Field(default=None, exclude_if=lambda value: value is None)
+    taxonomy_tags: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda value: not value)
+    activity_role: Literal["meal", "visit"] | None = Field(default=None, exclude_if=lambda value: value is None)
     score_places: Annotated[StrictInt, Field(ge=0, le=100)]
     visit_duration_typical: Minutes
     estimated_total_cost: CurrencyCostRange
@@ -808,9 +1044,19 @@ class PlanningPlace(Model):
     longitude: Annotated[float, Field(ge=-180, le=180)]
     cluster_id: int | None
     opening_hours: OpeningHours
+    hours_known: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
+    always_open: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
+    constraints: PlaceConstraints | None = Field(default=None, exclude_if=lambda value: value is None)
+    data_quality: DataQuality | None = Field(default=None, exclude_if=lambda value: value is None)
+    budget_category: Literal["food", "attraction_tickets"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    meal_scores: dict[
+        MealRole, Annotated[StrictInt, Field(ge=0, le=100)]
+    ] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def price_integrity(self):
+        if self.primary_taxonomy == Taxonomy.hotel or self.primary_taxonomy is None and "hotel" in self.types:
+            raise ValueError("Hotels must enter PlanningInput through hotel_candidates")
         if self.price_status == "UNKNOWN":
             raise ValueError("UNKNOWN prices cannot enter PlanningInput")
         validate_price(self.price_status, self.estimated_total_cost, self.price_confidence_score)
@@ -822,6 +1068,8 @@ class EstimatedRoutingProvenance(Model):
     method: Literal["HAVERSINE"] = "HAVERSINE"
     road_distance_factor: Annotated[float, Field(ge=1)]
     speed_kmh: Annotated[float, Field(gt=0)]
+    auxiliary_minutes: Minutes = Field(default=0, exclude_if=lambda value: value == 0)
+    daily_distance_limit_m: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class TravelMatrix(Model):
@@ -862,6 +1110,10 @@ class Optimization(Model):
     allow_optional_places_to_be_skipped: StrictBool
     cost_basis_hard_limit: Literal["max"]
     cost_basis_objective: Literal["midpoint"]
+    prefer_meals: StrictBool = Field(default=False, exclude_if=lambda value: not value)
+    target_budget_percent: Annotated[StrictInt, Field(ge=1, le=100)] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
 
 
 class SolverConfig(Model):
@@ -869,6 +1121,16 @@ class SolverConfig(Model):
     random_seed: int
     max_retries: Minutes
     num_workers: Annotated[StrictInt, Field(ge=1, le=64)] = 1
+
+
+class PlanningRoomRate(Model):
+    room_occupancies: tuple[PositiveInt, ...] = Field(min_length=1)
+    group_per_night: CostRange
+    price_status: Literal["VERIFIED_PRICE", "VERIFIED_FREE", "DOCUMENTED_PRICE", "ESTIMATED", "ESTIMATED_FREE"]
+    confidence: Confidence
+    source_urls: list[str]
+    evidence_type: NonEmpty
+    dataset_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 
 
 class PlanningHotel(Model):
@@ -886,9 +1148,19 @@ class PlanningHotel(Model):
     breakfast_start: Clock
     breakfast_end: Clock
     breakfast_duration_minutes: Annotated[StrictInt, Field(gt=0)]
+    room_rate: PlanningRoomRate | None = None
+
+    @model_serializer(mode="wrap")
+    def compatible_payload(self, handler):
+        payload = handler(self)
+        if self.room_rate is None:
+            payload.pop("room_rate", None)
+        return payload
 
     @model_validator(mode="after")
     def breakfast_fits(self):
+        if self.room_rate is not None and self.nightly_cost != self.room_rate.group_per_night.max:
+            raise ValueError("Hotel charge must match the room-rate estimate")
         if clock_minutes(self.breakfast_end) - clock_minutes(self.breakfast_start) < self.breakfast_duration_minutes:
             raise ValueError("hotel breakfast must fit its service window")
         return self
@@ -896,7 +1168,7 @@ class PlanningHotel(Model):
 
 class PlanningInput(Contract):
     trip_id: UUID
-    budget: Budget
+    budget: PlanningBudget
     candidate_places: list[PlanningPlace]
     must_visit_place_ids: list[str]
     avoid_place_ids: list[str]
@@ -908,13 +1180,40 @@ class PlanningInput(Contract):
     solver_config: SolverConfig
     hotel_candidates: list[PlanningHotel] = Field(default_factory=list)
     hotel_nights: Minutes = 0
-    travel_cost_per_km: Money = 0
+    travel_cost_per_km: Money | None = None  # Historical solver inputs only.
     hotel_service_minutes: Annotated[StrictInt, Field(gt=0)] = 15
     interest_types: dict[str, list[str]] = Field(default_factory=dict)
     target_activities_per_day: Minutes | None = None
+    price_snapshots: dict[str, PriceSnapshot] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    price_limits: list[PlacePriceLimit] = Field(default_factory=list, exclude_if=lambda value: not value)
+    meal_requirements: list[PlaceMealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
+
+    @field_validator("interest_types")
+    @classmethod
+    def valid_interest_mappings(cls, value):
+        for interest, tags in value.items():
+            if not set(tags) <= PLANNING_TAXONOMIES:
+                raise ValueError(f"Invalid taxonomy mapping for {interest}")
+        return value
+
+    def check_execution_contract(self):
+        PlanningBudget.model_validate(self.budget)
+        nested = self.time_constraints.meal_requirements
+        if nested:
+            expected = Counter(item.model_dump_json() for item in nested)
+            bound = Counter(MealRequirement.model_validate(item.model_dump(exclude={"place_id"})).model_dump_json()
+                            for item in self.meal_requirements)
+            if expected != bound:
+                raise ValueError("Planning meal requirements differ from TimeConstraints")
+        if len({cap.id for cap in self.price_limits}) != len(self.price_limits):
+            raise ValueError("Planning price limit IDs must be unique")
+        for requirement in [*self.meal_requirements, *self.price_limits]:
+            if requirement.place_id is not None and not requirement.place_reference:
+                raise ValueError("Planning requirement has an invalid place binding")
 
     @model_validator(mode="after")
     def consistent(self):
+        self.check_execution_contract()
         times, distances = self.travel_time_matrix, self.travel_distance_matrix
         if times.unit != "minutes" or distances.unit != "m":
             raise ValueError("matrix units must be minutes and m respectively")
@@ -1022,6 +1321,12 @@ class Diagnostics(Model):
     native_solver_status: Literal["OPTIMAL", "FEASIBLE", "INFEASIBLE", "UNKNOWN", "MODEL_INVALID"] | None = None
 
 
+class RoutingEstimate(Model):
+    mode: str
+    total_distance_m: Money
+    provenance: EstimatedRoutingProvenance
+
+
 class Itinerary(Contract):
     trip_id: UUID
     status: SolverStatus
@@ -1033,6 +1338,10 @@ class Itinerary(Contract):
     diagnostics: Diagnostics
     selected_hotel_id: str | None = None
     hotel_nights: Minutes = 0
+    routing_estimate: RoutingEstimate | None = Field(default=None, exclude_if=lambda value: value is None)
+    price_snapshots: dict[str, PriceSnapshot] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    budget_cost_categories: list[Literal["food", "accommodation", "attraction_tickets", "local_transport"]] | None = Field(
+        default=None, exclude_if=lambda value: value is None)
 
 
     @model_validator(mode="after")
@@ -1078,6 +1387,18 @@ class ValidationResult(Contract):
     checked_rules: list[str]
     recomputed: Recomputed
     suggested_action: Literal["accept", "replan", "ask_user", "fail"]
+    requirement_results: dict[str, Literal["satisfied", "violated", "unknown", "not_applicable"]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value)
+
+    def covers_required_conditions(self, planning_input):
+        return (
+            all(self.requirement_results.get(item.requirement_id) == "satisfied"
+                for item in planning_input.meal_requirements if item.is_hard)
+            and all(self.requirement_results.get(f"price:{item.id}") == "satisfied"
+                    or (item.quantifier == "all" and not item.place_reference and
+                        self.requirement_results.get(f"price:{item.id}") == "not_applicable")
+                    for item in planning_input.price_limits if item.is_hard)
+        )
 
     @model_validator(mode="after")
     def findings_consistent(self):
@@ -1155,7 +1476,7 @@ class PendingQuestion(Model):
                         raise ValueError(f"duplicate option {key}")
             elif self.options:
                 raise ValueError("only destination_choice has candidate options")
-            if self.constraint_proposal and (self.kind != "destination_info" or not set(self.constraint_proposal.fields) <= set(self.fields)):
+            if self.constraint_proposal and (self.kind not in {"destination_info", "trip_request"} or not set(self.constraint_proposal.fields) <= set(self.fields)):
                 raise ValueError("constraint proposal must belong to destination_info fields")
         return self
 
@@ -1376,11 +1697,11 @@ def validate_price(status, cost, confidence):
             raise ValueError("UNKNOWN price must remain null")
     elif cost is None:
         raise ValueError("known price requires cost range")
-    elif status == "VERIFIED_FREE":
+    elif status in {"VERIFIED_FREE", "ESTIMATED_FREE"}:
         if cost.min != 0 or cost.max != 0:
-            raise ValueError("VERIFIED_FREE requires zero cost")
+            raise ValueError("Free status requires zero cost")
     elif cost.max == 0:
-        raise ValueError("zero cost requires VERIFIED_FREE")
+        raise ValueError("zero cost requires a free status")
     if status == "ESTIMATED" and confidence is None:
         raise ValueError("ESTIMATED price requires confidence")
 
@@ -1391,8 +1712,8 @@ def validate_cost_status(status, cost):
             raise ValueError("UNKNOWN cost must be null")
     elif cost is None:
         raise ValueError("known cost requires range")
-    elif status == "VERIFIED_FREE":
+    elif status in {"VERIFIED_FREE", "ESTIMATED_FREE"}:
         if cost.min != 0 or cost.max != 0:
-            raise ValueError("VERIFIED_FREE requires zero cost")
+            raise ValueError("Free status requires zero cost")
     elif cost.max == 0:
         raise ValueError("ESTIMATED cost requires a positive upper bound")

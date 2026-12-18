@@ -6,6 +6,31 @@ type Props = {
   submit: (label: string, action: PlanningAction) => void
 }
 
+const gardenScope = 'scenic_garden_admission'
+const gardenTicketLabel = 'Vé tham quan cơ bản'
+const useGardenTicket = 'Dùng vé tham quan cơ bản'
+
+export function asksForBasicGardenTicket(question: Props['question']) {
+  const { evidence, fields, issue } = question
+  const scopes = evidence.service_scopes
+  return issue === 'PRICE_FACTS' && Array.isArray(scopes) && scopes.length === 1 && scopes[0] === gardenScope
+    && fields.includes('service_scope') && fields.every((field) => field === 'service_scope' || field === 'rate_index')
+    && (!Array.isArray(evidence.rate_indexes) || evidence.rate_indexes.length === 0)
+}
+
+const serviceLabels: Record<string, string> = {
+  [gardenScope]: gardenTicketLabel,
+  admission: 'Vé vào cửa',
+  museum_admission: 'Vé vào bảo tàng',
+  basic_park_admission: 'Vé vào công viên',
+  basic_heritage_admission: 'Vé tham quan di sản',
+  private_boat: 'Thuê thuyền riêng',
+  shared_boat_experience: 'Đi thuyền ghép',
+  main_dish_meal: 'Bữa ăn với món chính',
+  shared_dish_meal: 'Bữa ăn gọi món dùng chung',
+  shared_seafood_meal: 'Bữa hải sản dùng chung',
+}
+
 const calculationFields: Record<string, { label: string; type: 'number' | 'text' | 'boolean' }> = {
   actual_riders: { label: 'Số khách trên thuyền', type: 'number' },
   actual_riders_on_boat: { label: 'Số khách thực tế trên thuyền', type: 'number' },
@@ -23,13 +48,25 @@ const calculationFields: Record<string, { label: string; type: 'number' | 'text'
 
 export function PlanningFactForm({ question, disabled, submit }: Props) {
   const { evidence, fields, issue } = question
+  const { place_id, tariff_fingerprint } = evidence
+  if (asksForBasicGardenTicket(question) && typeof place_id === 'string' && typeof tariff_fingerprint === 'string') {
+    return (
+      <button type="button" disabled={disabled} className="self-start rounded-lg bg-black px-3 py-1.5 text-sm text-white"
+        onClick={() => submit(useGardenTicket, {
+          kind: 'confirm_price_facts', place_id, tariff_fingerprint, selection: { service_scope: gardenScope },
+        })}>
+        {useGardenTicket}
+      </button>
+    )
+  }
   const nights = issue === 'REQUIRED_AVAILABILITY' && fields.includes('accommodation_nights')
+  const roomRequirement = issue === 'REQUIRED_AVAILABILITY' && fields.includes('trip.room_requirement')
   const price = issue === 'PRICE_FACTS'
-  if (!nights && !price) return null
+  if (!nights && !price && !roomRequirement) return null
 
   const scopes = Array.isArray(evidence.service_scopes) ? evidence.service_scopes as string[] : []
   const rates = Array.isArray(evidence.rate_indexes) ? evidence.rate_indexes as number[] : []
-  const roomField = fields.includes('room_occupancies')
+  const roomField = roomRequirement || fields.includes('room_occupancies')
   const attendeesField = fields.includes('actual_attendees')
   const scopeField = fields.includes('service_scope') && scopes.length > 0
   const rateField = fields.includes('rate_index') && rates.length > 0
@@ -60,6 +97,14 @@ export function PlanningFactForm({ question, disabled, submit }: Props) {
       const scope = values.get('service_scope')
       const rate = values.get('rate_index')
       const room = values.get('room_occupancies')?.toString().trim()
+      if (roomRequirement && room) {
+        submit('Xác nhận cách phân phòng cho cả đoàn', {
+          kind: 'confirm_request_patch',
+          changes: [{ field: 'trip.room_requirement', previous: question.current_values['trip.room_requirement'],
+            value: { occupancies: room.split(/[ ,]+/).map(Number) } }],
+        })
+        return
+      }
       const attendees = values.get('actual_attendees')
       if (scope) selection.service_scope = scope
       if (rate) selection.rate_index = Number(rate)
@@ -73,18 +118,20 @@ export function PlanningFactForm({ question, disabled, submit }: Props) {
         inputs[field] = type === 'number' ? Number(value) : type === 'boolean' ? value === 'yes' : value
       }
       if (Object.keys(inputs).length) selection.calculation_inputs = inputs
-      if (!Object.keys(selection).length || typeof evidence.place_id !== 'string'
-        || typeof evidence.tariff_fingerprint !== 'string') return
+      if (!Object.keys(selection).length || typeof place_id !== 'string' || typeof tariff_fingerprint !== 'string') return
       submit('Xác nhận thông tin áp dụng biểu giá', {
-        kind: 'confirm_price_facts', place_id: evidence.place_id,
-        tariff_fingerprint: evidence.tariff_fingerprint, selection,
+        kind: 'confirm_price_facts', place_id, tariff_fingerprint, selection,
       })
     }}>
       {nights && <input name="nights" aria-label="Số đêm lưu trú" placeholder="Số đêm lưu trú"
         type="number" min={0} step={1} required className={inputClass} />}
-      {scopeField && <select name="service_scope" aria-label="Dịch vụ" className={inputClass}>
+      {scopeField && <select name="service_scope" aria-label="Dịch vụ" required={fields.length === 1} className={inputClass}>
         <option value="">Chọn dịch vụ</option>
-        {scopes.map((value) => <option key={value} value={value}>{value}</option>)}
+        {scopes.map((value, index) => (
+          <option key={value} value={value}>
+            {Object.hasOwn(serviceLabels, value) ? serviceLabels[value] : `Dịch vụ ${index + 1}`}
+          </option>
+        ))}
       </select>}
       {rateField && <select name="rate_index" aria-label="Mức giá" className={inputClass}>
         <option value="">Chọn mức giá</option>

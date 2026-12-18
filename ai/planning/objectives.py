@@ -1,8 +1,12 @@
-"""Section 7.3 utility as exact rational coefficients, scaled to integers once."""
+"""Planning utility as exact rational coefficients, scaled to integers once."""
+from collections import defaultdict
 from fractions import Fraction
 from math import lcm
 
-from ai.planning.constraints import budget_limit, unlimited_cost_reference
+from ai.planning.constraints import (
+    MEALS, MISSED_MEAL_WEIGHT, REPEATED_RESTAURANT_WEIGHT,
+    budget_limit, budget_target_twice, unlimited_cost_reference,
+)
 
 
 def clipped(model, expression, maximum, name):
@@ -22,10 +26,15 @@ def add_objective(built):
     window_den = sum(b-a for a, b in built.windows)
     limit = budget_limit(p.budget)
     cost_den = unlimited_cost_reference(p) if p.budget.amount is None else p.budget.amount
+    target_twice = budget_target_twice(p)
+    cost = built.cost_midpoint_twice
+    if target_twice is not None:
+        cost = m.new_int_var(0, max(target_twice, 2*built.cost_upper_bound), "budget_target_deviation")
+        m.add_abs_equality(cost, built.cost_midpoint_twice-target_twice)
     components = {
         "S_places": [(clipped(m, built.score, score_den, "S_places_numerator"), score_den)],
         "T_travel": [(clipped(m, built.travel, window_den, "T_travel_numerator"), window_den)],
-        "C_total": [(built.cost_midpoint_twice, 2*cost_den)],
+        "C_total": [(cost, 2*cost_den)],
         "P_soft": [],
     }
     for index, day in enumerate(p.time_constraints.days):
@@ -63,8 +72,29 @@ def add_objective(built):
         m.add_max_equality(excess, [0, built.cost_max-p.budget.amount])
         components["P_soft"].append((excess*len(built.nodes), limit-p.budget.amount))
     components["P_soft"] = [(expr, denominator*5*len(built.nodes)) for expr, denominator in components["P_soft"]]
+    weights = {"S_places": w.alpha, "T_travel": -w.beta, "C_total": -w.gamma, "P_soft": -w.delta}
+    if p.optimization.prefer_meals:
+        scheduled_meals = []
+        restaurant_uses = defaultdict(list)
+        for nodes in built.nodes:
+            for node in nodes:
+                if node.kind in {"meal", "hotel_breakfast"}:
+                    scheduled_meals.append(node.present)
+                if node.kind == "meal":
+                    restaurant_uses[node.place_id].append(node.present)
+        repeats = []
+        for place_id, uses in restaurant_uses.items():
+            if len(uses) > 1:
+                used = m.new_bool_var(f"restaurant_used[{place_id}]")
+                m.add_max_equality(used, uses)
+                repeats.append(sum(uses)-used)
+        slots = sum(len(day.meal_windows) for day in p.time_constraints.days)
+        meal_den = len(MEALS)*len(built.nodes)
+        components["M_missing"] = [(slots-sum(scheduled_meals), meal_den)]
+        components["M_repeat"] = [(sum(repeats), meal_den)]
+        weights.update(M_missing=-MISSED_MEAL_WEIGHT, M_repeat=-REPEATED_RESTAURANT_WEIGHT)
     terms = []
-    for key, weight in zip(("S_places", "T_travel", "C_total", "P_soft"), (w.alpha, -w.beta, -w.gamma, -w.delta)):
+    for key, weight in weights.items():
         for expr, denominator in components[key]:
             if denominator and weight:
                 terms.append((expr, Fraction(str(weight))/denominator))
@@ -75,7 +105,10 @@ def add_objective(built):
     built.objective_components = components
     built.utility = utility_integer
     built.utility_scale = scale
-    built.objective_info = dict(formula="alpha*S_places - beta*T_travel - gamma*C_total - delta*P_soft",
+    formula = "alpha*S_places - beta*T_travel - gamma*C_total - delta*P_soft"
+    if p.optimization.prefer_meals:
+        formula += f" - {MISSED_MEAL_WEIGHT}*M_missing - {REPEATED_RESTAURANT_WEIGHT}*M_repeat"
+    built.objective_info = dict(formula=formula,
         integer_utility_scale=scale, weights=w.model_dump(), score_denominator=score_den,
         travel_denominator_minutes=window_den, cost_denominator=cost_den, cost_basis="midpoint", hard_cost_basis="max",
         cost_denominator_source="input_cost_reference" if p.budget.amount is None else "user_budget_amount",
@@ -87,3 +120,5 @@ def add_objective(built):
         tie_break="Among exactly equal utility, minimize sum of activity start minutes", tie_multiplier=tie_bound,
         score_budget="Not used, as specified by section 7.3",
         unlimited_budget="Cost denominator is a safe input-derived envelope; no hard budget is invented")
+    if target_twice is not None:
+        built.objective_info.update(cost_basis="absolute midpoint deviation from target", budget_target_vnd=target_twice//2)

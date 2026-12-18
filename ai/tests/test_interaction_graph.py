@@ -14,7 +14,7 @@ from ai.orchestration.mock_workflow import fixture, mock_components
 from ai.orchestration.request_parser import Change, ParserOutput, apply_changes
 from ai.orchestration.score_aggregation import ScoreWeights
 from ai.orchestration.turns import ParsedTurn, StaleTurn
-from shared.contracts import AnswerHistory, BudgetResult, Destination, DestinationResult, TripRequest
+from shared.contracts import AnswerHistory, BudgetResult, Destination, DestinationResult, MealRequirement, TripRequest
 from test_planning_handoff import build, candidate, evaluated, graph_data
 from test_budget_prices import published_payload
 
@@ -30,6 +30,70 @@ def anyio_backend():
 async def start(graph):
     request = TripRequest.model_validate(fixture("trip_request"))
     return (await graph.run_turn(request, current_date=TODAY)).run
+
+
+@pytest.mark.anyio
+async def test_chat_collects_budget_when_reusing_time_constraints(graph_data):
+    run = await start(build(graph_data, interactions_enabled=True, stop_after='constraint_planner'))
+    graph = build(graph_data, interactions_enabled=True, execute_handoff=True)
+    request = run.outputs['request_parser']
+    payload = request.model_dump()
+    for path in ('budget.amount', 'budget.scope'):
+        payload['budget'][path.split('.')[1]] = None
+        payload['meta']['field_decisions'][path] = 'UNASKED'
+    missing_budget = TripRequest.model_validate(payload)
+
+    # The budget edit retains the time-constraint artifact.
+    assert {'budget.amount', 'budget.scope'} <= set(missing_budget.missing_fields)
+    graph._outcome(run, 'request_parser', missing_budget)
+
+    question, = run.pending_questions
+    assert question.fields == ['budget.amount']
+    assert run.solver_input is None
+
+
+@pytest.mark.anyio
+async def test_budget_input_resolves_hard_meal_place_from_typed_request(graph_data):
+    graph = build(graph_data, interactions_enabled=True)
+    run = await start(graph)
+    name = run.outputs["place_agent"][0].name
+    request = run.outputs["request_parser"].model_copy(deep=True)
+    request.destination.must_visit = []
+    request.meal_requirements = [MealRequirement(
+        place_reference=name, role="lunch", is_hard=True,
+        provenance={"source": "user", "evidence": f"Lunch at {name}"},
+    )]
+    outputs = run.outputs | {"request_parser": request}
+    data = graph._budget_input(run, outputs)
+    assert data.must_visit_resolutions == {name: run.outputs["place_agent"][0].place_id}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("reply,expected", [("Có", True), ("Không", False)])
+async def test_transport_budget_confirmation_preserves_request_until_user_decides(graph_data, reply, expected):
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
+    original = TripRequest.model_validate(fixture("trip_request"))
+    original.budget.includes = ["food", "local_transport"]
+    first = (await graph.run_turn(original, current_date=TODAY)).run
+    assert first.state.status == "clarifying"
+    assert set(first.outputs) == {"request_parser"}
+    assert first.outputs["request_parser"].budget.includes == original.budget.includes
+    question, = first.pending_questions
+    assert question.constraint_proposal.reason == "transport_budget_out_of_scope"
+    resumed = GraphRun.model_validate_json(first.model_dump_json())
+    result = (await graph.run_turn(previous=resumed, content=reply, current_date=TODAY,
+        episode_id=question.episode_id, question_id=question.question_id)).run
+    budget = result.outputs["request_parser"].budget
+    assert budget.amount == original.budget.amount
+    assert result.answers_history[-1].constraint_confirmed is expected
+    if expected:
+        assert budget.includes == ["food"]
+        assert budget.excludes == [*original.budget.excludes, "local_transport"]
+        assert "budget_module" in result.outputs
+    else:
+        assert budget == original.budget
+        assert result.state.status == "awaiting_relaxation"
+        assert set(result.outputs) == {"request_parser"}
 
 
 def typed_answer(question, action, option_id=None):
@@ -82,7 +146,7 @@ async def test_versioned_graph_handoff_and_dependency_edits(graph_data):
 @pytest.mark.anyio
 @pytest.mark.parametrize("edit,planner_reruns", [
     ("adult_count", False), ("must_visit", False), ("avoid_place", False), ("activity_window", True),
-    ("interests", True),
+    ("interests", True), ("planner_defaults", True),
 ])
 async def test_edit_reuses_only_compatible_upstream_refs(graph_data, edit, planner_reruns):
     components, budget = graph_data
@@ -97,6 +161,9 @@ async def test_edit_reuses_only_compatible_upstream_refs(graph_data, edit, plann
         request.destination.avoid_places = ["outside-fixture"]
     elif edit == "interests":
         request.preferences.interests = ["history"]
+    elif edit == "planner_defaults":
+        graph.defaults["activity_start"] = "08:00"
+        request.budget.amount += 1
     else:
         request.daily_preferences[0].activity_start = "09:30"
     after = (await graph.run_turn(request, current_date=TODAY, previous=before, answer_raw=edit)).run
@@ -303,6 +370,23 @@ async def test_local_boundary_answer_reuses_destination_and_clips_the_b_input(gr
     assert planner_output == passed_to_b == result.outputs["planning_input_builder"].time_constraints
     assert planner_output.days[0].activity_window.start.value == "09:16"
     components.destination_agent.select.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_hard_trip_boundaries_outside_soft_defaults_reach_handoff(graph_data):
+    payload = fixture("trip_request")
+    trip = payload["trip"]
+    trip["arrival"]["datetime"] = f"{trip['start_date']}T08:14:01+07:00"
+    trip["departure"]["datetime"] = f"{trip['end_date']}T21:05:59+07:00"
+    payload["daily_preferences"] = []
+    payload["meta"]["field_sources"].update({"trip.arrival.datetime": "user", "trip.departure.datetime": "user"})
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
+    result = (await graph.run_turn(TripRequest.model_validate(payload), current_date=TODAY)).run
+    assert not result.errors
+    times = result.outputs["constraint_planner"]
+    assert times == result.outputs["planning_input_builder"].time_constraints
+    assert times.days[0].activity_window.start.model_dump() == {"value": "08:15", "is_hard": True}
+    assert times.days[-1].activity_window.end.model_dump() == {"value": "21:05", "is_hard": True}
 
 
 @pytest.mark.anyio
@@ -723,3 +807,115 @@ async def test_price_confirmation_reuses_a_planner_and_b_and_re_evaluates_only_c
     assert budget.evaluate.await_args.args[0].price_selections["required"].conditions_confirmed
     components.place_agent.find.assert_awaited_once()
     components.planning_engine.plan.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("modes", [None, ["đi bộ", "xe đạp"], ["helicopter"]])
+async def test_routed_chat_asks_for_one_supported_transport(graph_data, modes):
+    graph = build(graph_data, interactions_enabled=True, execute_handoff=True)
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.preferences.transport_modes = modes
+    first = (await graph.run_turn(request, current_date=TODAY)).run
+    question, = first.pending_questions
+    assert question.fields == ["preferences.transport_modes"]
+    assert first.solver_input is None
+    _, budget = graph_data
+    budget.evaluate.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("reply,remaining", [("Có", []), ("Không", ["required"])])
+async def test_shared_ticket_recovery_uses_explicit_confirmation(graph_data, reply, remaining):
+    components, budget = graph_data
+    evaluate = budget.evaluate.side_effect
+
+    async def shared_cost(data):
+        result = await evaluate(data)
+        item = next(item for item in result.places if item.place_id == "required")
+        item.must_visit = "required" in data.request.destination.must_visit
+        item.shared_cost_key = "paired-entry"
+        item.source_urls = ["https://example.com/pass"]
+        return result
+
+    async def places(request, *args, **kwargs):
+        return [candidate("required"), candidate("optional", .98)]
+
+    components.place_agent.find.side_effect = places
+    budget.evaluate.side_effect = shared_cost
+    graph = build(graph_data, interactions_enabled=True, execute_handoff=True)
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.destination.must_visit = ["required"]
+    turn = await graph.run_turn(request, current_date=TODAY)
+    assert turn.error is None
+    first = turn.run
+    question, = first.pending_questions
+    assert first.planning_outcome == "shared_purchase_unsupported"
+    assert first.solver_input is None and first.final_result is None
+    assert question.constraint_proposal.current_values == {"destination.must_visit": ["required"]}
+    assert question.constraint_proposal.reason == "shared_purchase_unsupported"
+    handoff = first.outputs["planning_input_builder"]
+    exclusion, = handoff.shared_purchase_exclusions
+    assert exclusion.required and exclusion.product_key == "paired-entry" and exclusion.source_urls
+
+    restored = GraphRun.model_validate_json(first.model_dump_json())
+    result = (await graph.run_turn(previous=restored, content=reply, current_date=TODAY,
+                                   episode_id=question.episode_id, question_id=question.question_id)).run
+    assert result.outputs["request_parser"].destination.must_visit == remaining
+    assert result.answers_history[-1].constraint_confirmed is (not remaining)
+    if remaining:
+        assert result.state.status == "awaiting_relaxation" and result.final_result is None
+        assert result.planning_outcome == "shared_purchase_unsupported"
+    else:
+        assert result.planning_outcome != "shared_purchase_unsupported"
+
+
+@pytest.mark.anyio
+async def test_shared_ticket_offer_can_confirm_a_separate_catalog_price(graph_data):
+    from ai.agents.budget.contracts import PriceSelection, PublishedPrice, Unit
+    from ai.agents.budget.prices import resolve_published_price
+
+    components, budget = graph_data
+    evaluate = budget.evaluate.side_effect
+    place = candidate("required").model_copy(update={"category": "museum", "types": ["museum"]})
+    components.place_agent.find.side_effect = None
+    components.place_agent.find.return_value = [place]
+    payload = published_payload(unit=Unit.VISIT, service_scope="monument_pass",
+                                shared_cost_key="paired-entry", requires_conditions=True)
+    payload["resolution"]["conditional_rates"] = [{
+        "min_vnd": 20_000, "max_vnd": 20_000, "currency": "VND", "unit": Unit.VISIT,
+        "price_status": "VERIFIED_PRICE", "conditions": ["Single venue entry"],
+        "source_urls": ["https://example.com/single"], "service_scope": "admission",
+    }]
+    published = PublishedPrice.model_validate(payload)
+
+    async def with_tariff(data):
+        evaluation = await evaluate(data)
+        item, = evaluation.places
+        selection = (data.price_selections or {}).get(item.place_id, PriceSelection())
+        price = resolve_published_price(published, item.place_id, "museum", Unit.VISIT, selection, 0, 2, required=True)
+        evaluation.places = [type(item).model_validate(
+            item.model_dump() | price.model_dump() | {"must_visit": True, "price_selection": selection}
+        )]
+        return evaluation
+
+    budget.evaluate.side_effect = with_tariff
+    graph = build(graph_data, interactions_enabled=True, execute_handoff=True)
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.destination.must_visit = ["required"]
+    first = (await graph.run_turn(request, current_date=TODAY)).run
+    assert first.pending_questions, (first.state.status, first.errors, first.planning_outcome,
+                                     first.interaction.decision, first.history[-2:])
+    question, = first.pending_questions
+    assert first.final_result is None
+    assert question.kind == "planning_interaction"
+    option = next(option for option in question.interaction["options"]
+                  if option["option_id"] == "standalone_ticket_0")
+    assert "vé riêng" in option["label"]
+    answer = typed_answer(question, option["action"], option["option_id"])
+    revised = (await graph.run_turn(previous=first, current_date=TODAY,
+        question_id=question.question_id, episode_id=question.episode_id, answer=answer)).run
+    assert revised.outputs["request_parser"].destination.must_visit == ["required"]
+    item, = revised.outputs["budget_module"].places
+    assert item.price_status == "VERIFIED_PRICE" and item.shared_cost_key is None
+    assert item.price_min == 20_000
+    assert revised.planning_outcome != "shared_purchase_unsupported"

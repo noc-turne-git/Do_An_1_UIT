@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
 from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION
+from ai.agents.budget.prices import profile, requires_shared_purchase, resolve_published_price
 from ai.agents.budget.published_conditions import uses_reviewed_child_age_tariff
 
 from ai.orchestration.dependency_invalidation import fingerprint
@@ -12,8 +13,8 @@ from ai.orchestration.interaction_contracts import (
     ReferenceEvidence, RequiredCostEvidence, RouteReason, ScopeEvidence, Unknown,
 )
 from ai.orchestration.interaction_policy import QuestionOpportunity, confirmed_overrun
-from ai.planning.place_references import match_place_references, place_key
-from shared.contracts import TripRequest
+from ai.planning.place_references import match_place_references, place_key, required_place_references
+from shared.contracts import RoomRequirement, TripRequest
 
 
 @dataclass(frozen=True)
@@ -45,10 +46,14 @@ _PRICE_FIELDS = {
     "pier": "bến",
 }
 _BUDGET_FIELDS = ["budget.amount", "budget.max_overrun_percent"]
+_ROOM_FIELD = "trip.room_requirement"
 _COUNTS = {"actual_attendees", "actual_riders", "actual_riders_on_boat", "boat_capacity",
            "boat_count", "selected_paid_monuments", "booking_total_vnd"}
 _BOOLEANS = {"eligible_audience", "tariff_confirmed"}
 _TEXT = {"ticket_kind", "service_kind", "route", "pier"}
+_GARDEN_TICKET_CONDITIONS = (
+    "Một lượt ngắm cảnh/chụp ảnh cơ bản của người lớn, tách thuê đồ, đồ uống gọi thêm và xe đưa đón."
+)
 
 
 def draft_question(workflow_id, revision, issue, evidence, fields, reason, prompt, *, basis, options=(),
@@ -67,7 +72,51 @@ def draft_question(workflow_id, revision, issue, evidence, fields, reason, promp
 
 
 def price_context_key(request, times, destination):
-    return fingerprint((request.trip, request.travelers, times, destination.selected_region))
+    trip = request.trip.model_copy(update={"room_requirement": None})
+    return fingerprint((trip, request.travelers, times, destination.selected_region))
+
+
+def standalone_ticket_questions(workflow_id, revision, evaluation, data):
+    context = price_context_key(data.request, data.time_constraints, data.destination)
+    fields = ["conditions_confirmed", "rate_index", "service_scope"]
+    for item in evaluation.places:
+        published = item.published_price
+        prior = item.price_selection
+        if not item.must_visit or not requires_shared_purchase(item) or published is None or prior is None:
+            continue
+        candidate = item.candidate
+        _, role, unit = profile(candidate.category, candidate.types, candidate.name, published=published)
+        tariff = fingerprint(published)
+        options, scopes, indexes = [], set(), []
+        for index, rate in enumerate(published.resolution.conditional_rates):
+            scope = rate.get("service_scope")
+            if not isinstance(scope, str):
+                continue
+            selection = {"service_scope": scope, "rate_index": index, "conditions_confirmed": True}
+            resolved = resolve_published_price(
+                published, item.place_id, role, unit, prior.model_copy(update=selection | {"pass_purchase": None}),
+                data.request.travelers.children, evaluation.trip_budget.party_size, required=True,
+            )
+            if resolved.price_min is None or requires_shared_purchase(resolved):
+                continue
+            scopes.add(scope)
+            indexes.append(index)
+            options.append(InteractionOption(
+                option_id=f"standalone_ticket_{index}",
+                label=f"Xác nhận dùng vé riêng {resolved.price_min:,}–{resolved.price_max:,} VND "
+                      f"({' '.join(resolved.conditions)})",
+                action=ConfirmPriceFacts(place_id=item.place_id, tariff_fingerprint=tariff, selection=selection),
+            ))
+        if options:
+            yield draft_question(
+                workflow_id, revision, "PRICE_FACTS",
+                PriceEvidence(place_id=item.place_id, tariff_fingerprint=tariff, fact_keys=fields,
+                              service_scopes=sorted(scopes), rate_indexes=indexes,
+                              party_size=evaluation.trip_budget.party_size),
+                fields, RouteReason.REQUIRED_PRICE_FACTS,
+                f"{candidate.name} có vé chung. Bạn có đáp ứng điều kiện của một biểu giá vé riêng bên dưới không?",
+                basis=context, options=options,
+            )
 
 
 def budget_questions(workflow_id, revision, evaluation, data):
@@ -85,19 +134,16 @@ def budget_questions(workflow_id, revision, evaluation, data):
         ))
     places = {place.place_id: place for place in evaluation.places}
     context = price_context_key(data.request, data.time_constraints, data.destination)
-    lodging_required = data.request.trip.lodging_required is True or any(
-        diagnostic.required and diagnostic.role == "night" for diagnostic in evaluation.diagnostics)
-    acceptable_hotel_price = any(
-        place.candidate.category == "hotel" and place.booking_total_vnd is not None
-        and any(rating.role == "night" and rating.budget_status != "ABOVE_REFERENCE" for rating in place.ratings)
-        for place in places.values()
-    )
-    room_candidates = sorted(
-        (place for place in places.values() if place.candidate.category == "hotel"
-         and "published_room_allocation_required" in place.warnings),
-        key=lambda place: (place.must_visit is False, -(place.place_score or 0), place.place_id),
-    )
-    room_candidate = room_candidates[0].place_id if room_candidates and not acceptable_hotel_price else None
+    budget = evaluation.trip_budget
+    if data.confirmed_nights and budget.party_size and budget.preference.room_allocation_unclear:
+        drafts.append(draft_question(
+            workflow_id, revision, "REQUIRED_AVAILABILITY", ReferenceEvidence(reference=_ROOM_FIELD),
+            [_ROOM_FIELD], RouteReason.REQUIRED_PRICE_FACTS,
+            f"Bạn muốn chia {budget.party_size} khách vào từng phòng như thế nào?",
+            basis=(context, budget.preference.room_requirement, data.request.trip.lodging_preferences),
+            current_values={_ROOM_FIELD: data.request.trip.model_dump(mode="json").get("room_requirement")},
+            allow_decline=False,
+        ))
     asked_nights = False
     for diagnostic in evaluation.diagnostics:
         if (
@@ -117,7 +163,8 @@ def budget_questions(workflow_id, revision, evaluation, data):
         if diagnostic.code != "PRICE_UNAVAILABLE" or len(diagnostic.place_ids) != 1:
             continue
         place = places.get(diagnostic.place_ids[0])
-        if place is None or place.published_price is None:
+        if (place is None or place.published_price is None
+                or place.published_price.normalization_version == HOTEL_RATE_VERSION):
             continue
         fact_keys = _PRICE_FIELDS.keys() & set(diagnostic.facts_to_confirm)
         travelers = data.request.travelers
@@ -136,11 +183,6 @@ def budget_questions(workflow_id, revision, evaluation, data):
             fact_keys.add("service_scope")
         fields = sorted("travelers.children_ages" if key == "children_ages" else key for key in fact_keys)
         tariff = fingerprint(place.published_price)
-        indicative = place.published_price.normalization_version == HOTEL_RATE_VERSION
-        if indicative and ("room_occupancies" not in fact_keys or not data.confirmed_nights
-                           or evaluation.trip_budget.party_size is None
-                           or not (place.must_visit or place.place_id == room_candidate)):
-            continue
         choices = []
         if "conditions_confirmed" in fact_keys:
             choices.append(InteractionOption(
@@ -156,19 +198,27 @@ def budget_questions(workflow_id, revision, evaluation, data):
         conditional = place.published_price.resolution.conditional_rates
         scopes = sorted({scope for rate in conditional if isinstance(scope := rate.get("service_scope"), str)}
                         | {place.published_price.default_rate.service_scope})
+        garden_ticket = (
+            scopes == ["scenic_garden_admission"] and not conditional
+            and "service_scope" in fact_keys and fact_keys <= {"service_scope", "rate_index"}
+        )
+        name = place.candidate.name
+        if garden_ticket:
+            prompt = f"Bạn muốn dùng vé tham quan cơ bản tại {name} chứ?"
+            if conditions in {_GARDEN_TICKET_CONDITIONS,
+                              _GARDEN_TICKET_CONDITIONS + " Chỉ cộng một lần cho cùng vé và cùng khách."}:
+                conditions = "Vé dành cho người lớn, gồm ngắm cảnh và chụp ảnh. Thuê đồ, đồ uống và xe đưa đón tính riêng."
+        else:
+            prompt = f"Để tính chi phí tại {name}, bạn cho mình biết {labels} được không?"
+        if conditions and fact_keys != {"children_ages"}:
+            prompt += f"\n{conditions}"
         drafts.append(draft_question(
             workflow_id, revision, "PRICE_FACTS",
             PriceEvidence(place_id=place.place_id, tariff_fingerprint=tariff, fact_keys=sorted(fact_keys),
                           service_scopes=scopes, rate_indexes=list(range(len(conditional))),
                           party_size=evaluation.trip_budget.party_size),
-            fields, RouteReason.REQUIRED_PRICE_FACTS
-            if diagnostic.required or indicative and lodging_required else RouteReason.PRICED_ALTERNATIVE,
-            ("Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn"
-             if indicative else
-             f"Bạn có thể xác nhận {labels} tại {place.candidate.name} không? Điều kiện công bố: {conditions}"),
-            basis=hotel_price_context(context, data.confirmed_nights, data.request.budget) if indicative else context,
-            options=() if indicative else choices, allow_decline=not indicative,
-            required=diagnostic.required or indicative and lodging_required,
+            fields, RouteReason.REQUIRED_PRICE_FACTS if diagnostic.required else RouteReason.PRICED_ALTERNATIVE,
+            prompt, basis=context, options=choices, required=diagnostic.required, allow_decline=not garden_ticket,
             current_values={"travelers.children_ages": data.request.travelers.children_ages}
             if "children_ages" in fact_keys else None,
         ))
@@ -284,6 +334,18 @@ def apply_budget_answer(answer, issued, data, evaluation, facts, answer_id):
             visit_change = issued.issue == "MUST_VISIT_CONFLICT" and answer.option_id is not None and (
                 owner == "destination" and key in {"must_visit", "avoid_places"})
             age_change = issued.issue == "PRICE_FACTS" and change.field == "travelers.children_ages"
+            room_change = (issued.issue == "REQUIRED_AVAILABILITY" and change.field == _ROOM_FIELD
+                           and isinstance(issued.evidence, ReferenceEvidence) and issued.evidence.reference == _ROOM_FIELD)
+            if room_change:
+                room = RoomRequirement.model_validate(change.value)
+                if (request.trip.model_dump(mode="json").get("room_requirement") != change.previous
+                        or not room.fits_party(evaluation.trip_budget.party_size)):
+                    raise ValueError("Room allocation must cover the current trip party")
+                values[owner][key] = room.model_dump()
+                values["meta"]["field_sources"][change.field] = "user"
+                values["meta"]["field_confidences"].pop(change.field, None)
+                values["meta"].setdefault("field_decisions", {})[change.field] = "SPECIFIED"
+                continue
             if (not (budget_change or visit_change or age_change) or values[owner][key] != change.previous
                 or (budget_change and type(change.value) not in (int, float))):
                 raise ValueError("request patch differs from the issued budget basis")
@@ -298,7 +360,7 @@ def apply_budget_answer(answer, issued, data, evaluation, facts, answer_id):
             values["meta"].setdefault("field_decisions", {})[change.field] = "SPECIFIED"
         return TripRequest.model_validate(values), facts
     if isinstance(action, ConfirmIdentity):
-        if (action.reference not in request.destination.must_visit
+        if (action.reference not in required_place_references(request)
             or action.place_id not in {place.place_id for place in data.places}):
             raise ValueError("place is outside the requested reference or active pool")
         facts.must_visit_resolutions[action.reference] = action.place_id
@@ -361,6 +423,8 @@ def apply_budget_answer(answer, issued, data, evaluation, facts, answer_id):
     previous = facts.price_selections.get(action.place_id)
     values = previous.model_dump() if previous else {}
     values.update(selected_fields)
+    if answer.option_id and answer.option_id.startswith("standalone_ticket_"):
+        values["pass_purchase"] = None
     if calculations:
         values["calculation_inputs"] = (previous.calculation_inputs if previous else {}) | calculations
     facts.price_selections[action.place_id] = type(selection).model_validate(values)
@@ -381,10 +445,10 @@ def effective_budget_facts(facts, request, times, destination, places):
               if identifier in ids and (receipt := facts.provenance.get(f"price:{identifier}"))
               and (receipt.dependency_fingerprint == context or
                    identifier in hotels and receipt.dependency_fingerprint == hotel_context)}
-    matches = match_place_references(request.destination.must_visit, places)
+    matches = match_place_references(required_place_references(request), places)
     resolved = {ref: ids[0] if len(ids) == 1 else None for ref, ids in matches.items()}
     resolved.update({ref: identifier for ref, identifier in facts.must_visit_resolutions.items()
-                     if ref in matches and identifier in ids})
+                     if ref in matches and identifier in matches[ref]})
     return {
         "price_selections": prices,
         "accommodation_nights": nights,

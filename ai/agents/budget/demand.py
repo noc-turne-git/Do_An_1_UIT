@@ -2,11 +2,12 @@
 from collections import Counter
 from dataclasses import dataclass
 from ai.planning.time_boundaries import effective_minutes, local_boundaries
+from ai.planning.meal_requirements import MEAL_POLICY
 
-from shared.budget_scope import budget_category, budget_label, canonical_budget_scope
+from shared.budget_scope import budget_category, budget_label, canonical_budget_scope, category_selected, requests_transport_cost
 from shared.contracts import clock_minutes
 
-from .contracts import ActivityDemand, DayProposal, Group, GroupPriority, PreferenceAnalysis, Priority, confirmed_lodging_nights
+from .contracts import BUDGET_GROUPS, ActivityDemand, DayProposal, Group, GroupPriority, PreferenceAnalysis, Priority, confirmed_lodging_nights
 from .prices import FOOD_ROLES, MEALS
 
 GROUP_BY_CATEGORY = {
@@ -15,7 +16,8 @@ GROUP_BY_CATEGORY = {
     "attraction_tickets": Group.SIGHTSEEING,
     "local_transport": Group.TRANSPORT,
 }
-DEFAULT_MEALS = {"breakfast": (360, 570, 25), "lunch": (660, 825, 40), "dinner": (1020, 1260, 40)}
+DEFAULT_MEALS = {role: (clock_minutes(meal.start), clock_minutes(meal.end), meal.duration_minutes)
+                 for role, meal in MEAL_POLICY.items()}
 
 
 def budget_group(value):
@@ -40,9 +42,12 @@ def normalize_input(data):
     travelers = data.request.travelers
     included = set(Group) if not budget.includes else {budget_group(x) for x in budget.includes}
     excluded = {budget_group(x) for x in budget.excludes}
-    groups = [group for group in Group if group in included and group not in excluded]
+    groups = [group for category, group in GROUP_BY_CATEGORY.items()
+              if group in BUDGET_GROUPS and category_selected(budget, category)]
     warnings = [f"unsupported_budget_category:{x}" for x in dict.fromkeys(budget.includes + budget.excludes)
-                if budget_group(x) is None]
+                if budget_group(x) is None and x != "all"]
+    if requests_transport_cost(budget):
+        warnings.append("transport_budget_out_of_scope")
     if (included & excluded) - {None}:
         warnings.append("budget_exclusions_take_precedence")
     scope = canonical_budget_scope(budget.scope)
@@ -61,7 +66,7 @@ def normalize_input(data):
     if scope is None:
         warnings.append("budget_scope_unknown" if budget.scope is None else f"unsupported_budget_scope:{budget.scope}")
         total = None
-    if None in excluded:
+    if any(budget_group(x) is None and x != "all" for x in budget.excludes):
         total = None
     if total is not None and period == "DAY":
         total *= len(data.time_constraints.days)
@@ -79,7 +84,7 @@ def normalize_input(data):
     for key, value in (budget.preferences or {}).items():
         group = budget_group(key)
         level = budget_label(value).replace(" ", "_").upper()
-        if group and level in Priority.__members__:
+        if group in BUDGET_GROUPS and level in Priority.__members__:
             locked[group] = Priority(level)
     return Context(groups, basis, size, per_person, nights, locked, warnings, period, total_group)
 
@@ -123,8 +128,9 @@ def day_limits(data):
                     meal_options[role] = interval
                 if meal.required:
                     required.add(role)
-        for role, interval in DEFAULT_MEALS.items():
-            meal_options.setdefault(role, interval)
+        if not data.time_constraints.meal_requirements:
+            for role, interval in DEFAULT_MEALS.items():
+                meal_options.setdefault(role, interval)
         meal_options = {role: (max(start, lo), min(end, hi), duration)
                         for role, (lo, hi, duration) in meal_options.items()
                         if role in required or min(end, hi) - max(start, lo) >= duration}
@@ -151,7 +157,7 @@ def time_left(limit, meals):
 def preference_issue(preference, context, limits, durations, config):
     priorities = {row.group: row.level for row in preference.priorities}
     days = {row.day: row for row in preference.days}
-    if (len(preference.priorities) != len(Group) or set(priorities) != set(Group)
+    if (len(preference.priorities) != len(BUDGET_GROUPS) or priorities.keys() != set(BUDGET_GROUPS)
             or any(priorities[group] != level for group, level in context.locked_priorities.items())):
         return "priority_coverage"
     if len(days) != len(preference.days) or set(days) != {limit.day for limit in limits}:
@@ -176,13 +182,30 @@ def preference_issue(preference, context, limits, durations, config):
     return None
 
 
-def fallback_preference(context, limits, durations, needs):
+def fallback_preference(context, limits, durations, needs, *, meal_requirements=()):
     days = []
     ordered = sorted(durations, key=lambda role: (durations[role], role))
+    chosen = {limit.day: list(limit.required) for limit in limits}
+    for requirement in meal_requirements:
+        if not requirement.is_hard:
+            continue
+        covered = sum(requirement.role in {"any", role}
+                      for limit in limits if requirement.applies_on(limit.day) for role in chosen[limit.day])
+        for limit in limits:
+            if not requirement.applies_on(limit.day):
+                continue
+            for role in MEALS:
+                if covered >= requirement.minimum_count:
+                    break
+                meals = chosen[limit.day]
+                if (requirement.role in {"any", role} and role in limit.meal_windows
+                        and role not in meals and time_left(limit, [*meals, role]) >= 0):
+                    meals.append(role)
+                    covered += 1
     for limit in limits:
-        meals = []
+        meals = chosen[limit.day] if meal_requirements else []
         for role in sorted(limit.meal_windows, key=lambda role: (role not in limit.required, MEALS.index(role))):
-            if time_left(limit, [*meals, role]) >= 0:
+            if role not in meals and time_left(limit, [*meals, role]) >= 0:
                 meals.append(role)
         remaining = max(0, time_left(limit, meals))
         activities = Counter()
@@ -196,7 +219,7 @@ def fallback_preference(context, limits, durations, needs):
         days.append(DayProposal(day=limit.day, meals=meals, snack=0, cafe=0,
                                 activities=[ActivityDemand(role=key, count=n) for key, n in activities.items()]))
     return PreferenceAnalysis(priorities=[GroupPriority(group=group, level=context.locked_priorities.get(group, Priority.NORMAL))
-                                          for group in Group], days=days, lodging_nights=context.nights,
+                                          for group in BUDGET_GROUPS], days=days, lodging_nights=context.nights,
                               special_needs=needs)
 
 
@@ -211,3 +234,26 @@ def demand_counts(preference, nights):
         for activity in day.activities:
             counts[activity.role] = counts.get(activity.role, 0) + activity.count
     return counts
+
+
+def include_required_visit(preference, roles, context, limits, durations, config):
+    """Reserve one use in the estimate when a hard cap otherwise has no rated visit."""
+    if not roles or any(row.role in roles for day in preference.days for row in day.activities):
+        return preference
+    for day in reversed(preference.days):
+        replaceable = sorted(day.activities, key=lambda row: (-durations[row.role], row.role))
+        for role in sorted(roles, key=lambda role: (durations[role], role)):
+            new_use = ActivityDemand(role=role, count=1)
+            options = [[*day.activities, new_use]]
+            for old in replaceable:
+                options.append([row for row in day.activities if row.role != old.role]
+                               + ([old.model_copy(update={"count": old.count - 1})] if old.count > 1 else [])
+                               + [new_use])
+            for activities in options:
+                changed = day.model_copy(update={"activities": activities})
+                result = preference.model_copy(update={"days": [
+                    changed if entry.day == day.day else entry for entry in preference.days
+                ]})
+                if preference_issue(result, context, limits, durations, config) is None:
+                    return result
+    return preference

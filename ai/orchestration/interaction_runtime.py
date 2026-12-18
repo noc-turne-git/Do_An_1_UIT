@@ -2,7 +2,7 @@
 from ai.agents.budget.contracts import BudgetEvaluation
 from ai.agents.destination.catalog import area_key
 from ai.orchestration.budget_interactions import (
-    budget_questions, identity_question, must_visit_conflict_question, scope_question,
+    budget_questions, identity_question, must_visit_conflict_question, scope_question, standalone_ticket_questions,
 )
 from ai.orchestration.dependency_invalidation import fingerprint
 from ai.orchestration.interaction_contracts import (
@@ -13,7 +13,7 @@ from ai.orchestration.search_quota import reserve_search
 from ai.orchestration.search_targets import build_search_targets, empty_pool_target, work_key
 
 
-def collect_interactions(run, budget_input, agent, limits):
+def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_limit=False):
     interaction = run.interaction
     refs = run.state.artifacts
     outputs = run.outputs
@@ -60,6 +60,8 @@ def collect_interactions(run, budget_input, agent, limits):
         if not outputs["place_agent"]:
             targets.append(empty_pool_target(revision, area, capabilities))
         if evaluation:
+            if shared_purchase_limit:
+                drafts.extend(standalone_ticket_questions(run.state.request_id, revision, evaluation, budget_input))
             drafts.extend(budget_questions(run.state.request_id, revision, evaluation, budget_input))
             targets.extend(build_search_targets(evaluation, budget_input, area, revision, capabilities,
                                                 aliases=interaction.aliases))

@@ -1,5 +1,6 @@
 """Business artifacts and application graph snapshots; not a LangGraph checkpointer."""
 from uuid import uuid4
+from pydantic import ValidationError
 from sqlalchemy import select
 from app.db.models import (ClarificationRoundRecord, PendingItemRecord, SolverAttemptRecord,
     WorkflowErrorRecord, WorkflowArtifactRecord)
@@ -247,19 +248,32 @@ class WorkflowPersistence(OwnedRepository):
                 'status': run.state.status, 'completed_steps': run.state.completed_steps,
                 'graph_snapshot': row.graph_snapshot})
 
-    def load_graph(self, request_id):
+    def load_graph(self, request_id, *, read_only=False):
         from ai.orchestration.graph_workflow import GraphRun
         from shared.errors import ApplicationError
-        row = self.request(request_id)
+        # Writers hold the workflow row lock while updating the snapshot, episode
+        # and question ledger. Read all of them under the same lock boundary.
+        row = self.request(request_id, lock=not read_only, share=read_only)
         if row.graph_snapshot is None:
             raise ApplicationError("not_found", "No graph snapshot; legacy sequential requests cannot resume as graphs")
-        run = GraphRun.model_validate(row.graph_snapshot)
+        try:
+            run = GraphRun.model_validate(row.graph_snapshot)
+        except ValidationError as exc:
+            raise ApplicationError("workflow_snapshot_conflict", "Stored workflow uses an incompatible contract") from exc
         if run.state.request_id != request_id or run.state.trip_id != row.trip_id or run.state.status != row.status:
-            raise ApplicationError("planning_input_inconsistent", "Graph snapshot and request differ")
-        if row.active_episode_id:
-            self._validate_canonical(run)
+            raise ApplicationError("workflow_snapshot_conflict", "Graph snapshot and request differ")
+        try:
+            if row.active_episode_id:
+                self._validate_canonical(run)
+            elif run.state.destination_episode is not None:
+                raise ApplicationError("planning_input_inconsistent", "Workflow snapshot has no canonical episode")
+            if run.interaction:
+                self._validate_active_graph_refs(run)
+        except ApplicationError as exc:
+            if exc.code != "planning_input_inconsistent":
+                raise
+            raise ApplicationError("workflow_snapshot_conflict", exc.message) from exc
         if run.interaction:
-            self._validate_active_graph_refs(run)
             from app.repositories.supplemental_operations import SupplementalOperationRepository
 
             charges = SupplementalOperationRepository(self.session, self.user_id).charges(request_id)
@@ -272,7 +286,7 @@ class WorkflowPersistence(OwnedRepository):
         # without refunding either counter or changing destination-agent choices.
         from ai.orchestration.clarification_questions import askable_fields
         collected = run.outputs.get('request_parser')
-        if collected is not None and run.state.status == 'clarifying' and any(
+        if not read_only and collected is not None and run.state.status == 'clarifying' and any(
                 question.kind != 'planning_interaction'
                 and askable_fields(collected, question.kind, question.fields,
                     constraint_proposal=question.constraint_proposal,

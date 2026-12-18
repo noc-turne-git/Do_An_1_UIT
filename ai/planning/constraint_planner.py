@@ -1,5 +1,6 @@
 """Deterministic normalization only; no scheduling or external services."""
 from datetime import timedelta
+from shared.taxonomy import interest_taxonomies
 
 from pydantic import Field, ValidationError
 
@@ -8,6 +9,9 @@ from shared.contracts import (
     Clock, DestinationResult, MealWindow, Minutes, Model, TimeConstraints,
     TripRequest, clock_minutes,
 )
+from ai.planning.meal_requirements import meal_windows_for_day, planner_meal_requirements
+from ai.planning.requirement_intent import ROOM_CLARIFICATION, unresolved_requirements
+from ai.planning.time_boundaries import clip_time_constraints
 
 
 class PlannerDefaults(Model):
@@ -19,7 +23,7 @@ class PlannerDefaults(Model):
     max_activities: Minutes | None = None
     rest_minutes: Minutes | None = None
     pace: str | None = None
-    transport_modes: list[str] | None = None
+    transport_modes: list[str] | None = None  # Legacy configuration only.
     interests: list[str] | None = None
     meal_windows: list[MealWindow] = Field(default_factory=list)
     # Orchestrator sets this only after clarification is exhausted/accepted.
@@ -74,6 +78,10 @@ class DeterministicConstraintPlanner:
         return self.plan(request, PlannerDefaults.model_validate(defaults))
 
     def plan(self, request: TripRequest, defaults: PlannerDefaults) -> TimeConstraints:
+        if issue := unresolved_requirements(request):
+            if issue == ROOM_CLARIFICATION:
+                raise ApplicationError(issue, "Clarify the mandatory room count and nights before planning")
+            raise ApplicationError(issue, "Clarify the mandatory price or meal requirement before planning")
         issues: list[PlannerIssue] = []
 
         def issue(code, fields, message, day=None):
@@ -86,8 +94,18 @@ class DeterministicConstraintPlanner:
         if issues:
             raise ConstraintPlanningError(issues)
         duration = (trip.end_date - trip.start_date).days + 1
+        meal_requirements = planner_meal_requirements(request)
         by_day = {pref.day: (index, pref) for index, pref in enumerate(request.daily_preferences)}
         sources = request.meta.field_sources
+        interest_details = {item.text: item for item in request.preferences.taxonomy_interests}
+        required_interests = [
+            {"value": item.text, "is_hard": True, "taxonomy_ids": item.taxonomy_ids}
+            for item in interest_details.values() if item.is_hard
+        ]
+        if any(not item["taxonomy_ids"] for item in required_interests):
+            issue("missing_required_field", ["preferences.interests"],
+                  "Hãy làm rõ loại hoạt động bắt buộc trong chuyến đi.")
+            raise ConstraintPlanningError(issues)
         days = []
 
         def resolve(value, path, default, *, preference=False, day=None):
@@ -132,15 +150,25 @@ class DeterministicConstraintPlanner:
                 pace = resolve(daily.pace_override, f"daily_preferences.{index}.pace_override", None, day=number)
             else:
                 pace = resolve(request.preferences.pace, "preferences.pace", defaults.pace, preference=True, day=number)
+            if pace:
+                # Pace describes a preference. The concrete windows, counts and rest
+                # constraints carry the enforceable scheduling terms.
+                pace["is_hard"] = False
             transport = resolve(request.preferences.transport_modes, "preferences.transport_modes",
-                                defaults.transport_modes, preference=True, day=number)
+                                None, preference=True, day=number)
             interests = resolve(request.preferences.interests, "preferences.interests", defaults.interests,
                                 preference=True, day=number)
             if not all([start, end, rest, pace, transport, interests, *counts.values()]):
                 continue
             meals = []
-            for meal in defaults.meal_windows:
-                left, right = max(start["value"], meal.start), min(end["value"], meal.end)
+            meal_config = (meal_windows_for_day(defaults.meal_windows, meal_requirements, number, duration)
+                           if meal_requirements else defaults.meal_windows)
+            # A local arrival/departure can replace a soft default on the first/last day.
+            meal_start = None if number == 1 and trip.arrival.datetime and not start["is_hard"] else start["value"]
+            meal_end = None if number == duration and trip.departure.datetime and not end["is_hard"] else end["value"]
+            for meal in meal_config:
+                left = max(meal_start or meal.start, meal.start)
+                right = min(meal_end or meal.end, meal.end)
                 fits = left <= right and clock_minutes(right) - clock_minutes(left) >= meal.duration_minutes
                 if meal.required and not fits:
                     hard_left = max(start["value"], meal.start) if start["is_hard"] else meal.start
@@ -160,12 +188,30 @@ class DeterministicConstraintPlanner:
                          "activity_window": {"start": start, "end": end}, "target_activity_count": counts,
                          "pace": pace, "transport_mode": transport, "meal_windows": meals,
                          "rest_minutes": rest,
-                         "preferences": [{"value": interest, "is_hard": interests["is_hard"]}
-                                         for interest in interests["value"]]})
+                         "preferences": [
+                             {"value": interest, "is_hard": False,
+                              "taxonomy_ids": (interest_details[interest].taxonomy_ids
+                                               if interest in interest_details else interest_taxonomies(interest))}
+                             for interest in interests["value"]
+                             if interest not in interest_details or not interest_details[interest].is_hard
+                         ]})
         if issues:
             raise ConstraintPlanningError(issues)
         try:
-            return TimeConstraints(days=days)
+            times = clip_time_constraints(request, TimeConstraints(
+                days=days, required_interests=required_interests, meal_requirements=meal_requirements,
+            ))
+            if meal_requirements:
+                for requirement in meal_requirements:
+                    opportunities = sum(
+                        requirement.role in {meal.type, "any"}
+                        for day in times.days if requirement.applies_on(day.day) for meal in day.meal_windows
+                    )
+                    if requirement.is_hard and opportunities < requirement.minimum_count:
+                        issue("meal_window_unavailable", ["meal_requirements"], "Required meal does not fit the trip window")
+                if issues:
+                    raise ConstraintPlanningError(issues)
+            return times
         except ValidationError as exc:
             raise ConstraintPlanningError([
                 PlannerIssue(code="conflicting_constraints", fields=[".".join(map(str, error["loc"]))],
