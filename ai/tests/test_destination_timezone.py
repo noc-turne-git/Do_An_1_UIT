@@ -29,10 +29,11 @@ def test_timezone_for_handoff(saved_timezone, expected, source):
 def test_invalid_timezone_from_parser_does_not_enter_trip_request(saved_timezone):
     data = request("EXPLICIT")
     data["trip"]["timezone"] = saved_timezone
-    parsed = apply_changes(TripRequest.model_validate(data), RequestPatch(changes=[
-        Change(path="trip.timezone", value_json=json.dumps("Asia/Invalid"), decision="SPECIFIED")]))
-    updated = apply_destination_timezone(parsed, Region(city="Đà Lạt"))
-    assert updated.trip.timezone == (saved_timezone or "Asia/Ho_Chi_Minh")
+    original = TripRequest.model_validate(data)
+    with pytest.raises(ValueError, match="trip.timezone"):
+        apply_changes(original, RequestPatch(changes=[
+            Change(path="trip.timezone", value_json=json.dumps("Asia/Invalid"), decision="SPECIFIED")]))
+    assert original.trip.timezone == saved_timezone
 
 
 def test_unknown_region_cannot_receive_vietnam_timezone_by_default():

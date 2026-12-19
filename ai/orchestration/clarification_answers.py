@@ -93,6 +93,11 @@ def validate_bindings(question, args, raw):
     question.require_actionable()
     items = {i.no: set(i.fields) for i in question.items} or {1: set(question.fields)}
     changes = {change.path: change for change in args.changes}
+    supported_paths = set(changes)
+    if question.kind == 'destination_choice' and args.selected_option_id is not None:
+        if not any(option.option_id == args.selected_option_id for option in question.options):
+            raise InvalidAnswer('selected_option_id must belong to the active destination options')
+        supported_paths.add('destination.city')
     seen = set()
     # Keep dates and decimal prices intact. Also accept "Câu 2:0" and "3)0".
     markers = list(_MARKER.finditer(raw)) if len(items) > 1 else []
@@ -103,6 +108,16 @@ def validate_bindings(question, args, raw):
             raise InvalidAnswer('Unknown or repeated item number')
         end = markers[index + 1].start() if index + 1 < len(markers) else len(raw)
         numbered[no] = (raw[match.start():end].strip(' ,;\n'), raw[match.end():end].strip(' ,;\n'))
+    # A trip reply can volunteer other collection facts in the same quote.
+    # Reserve every issued field (including its alternatives) for its own item.
+    extras = set()
+    if question.kind == 'trip_request' and not question.constraint_proposal:
+        extras = set(TRIP_COLLECTION_FIELDS) - set(question.fields)
+        if 'trip.end_date' not in question.fields:
+            extras.add('trip.duration_days')
+        if 'budget.amount' not in question.fields:
+            extras.add('budget.currency')
+        extras.difference_update(question.fields)
     bound_paths = set()
     for binding in args.bindings:
         no = binding.item_no
@@ -111,16 +126,29 @@ def validate_bindings(question, args, raw):
             fields.add('trip.duration_days')
         if 'destination.selection_mode' in fields:
             fields.add('destination.city')
+        if question.kind == 'trip_request' and 'budget.amount' in fields:
+            fields.add('budget.currency')
         source, body = numbered.get(no, ('', '') if numbered else (raw, raw))
-        if (no in seen or not set(binding.paths) <= fields & changes.keys() or not body
+        # A verbatim quote may include the item number and stop before an
+        # additional preference in the same item. The number alone is not evidence.
+        includes_prefix = (numbered and source.startswith(binding.evidence)
+                           and len(binding.evidence.rstrip()) > len(source) - len(body))
+        paths = set(binding.paths)
+        allowed = fields | extras if fields.intersection(TRIP_COLLECTION_FIELDS) else fields
+        if (not paths & fields or not paths <= allowed & supported_paths or paths & bound_paths):
+            raise InvalidAnswer(
+                f'Item {no} must bind an issued field from {sorted(fields)}. '
+                'Use paths from changes only, once each. Bind other issued fields to their '
+                'own items and keep extra facts in changes. Retry plan_trip with corrected bindings.')
+        if (no in seen or not body
                 or binding.evidence not in source
-                or (binding.evidence not in body and body not in binding.evidence)):
+                or (binding.evidence not in body and body not in binding.evidence and not includes_prefix)):
             raise InvalidAnswer('Answer does not match the issued field or source text')
         if numbered and body.isdecimal():
-            for path in set(binding.paths) & {'travelers.adults', 'travelers.children', 'trip.duration_days'}:
+            for path in paths & {'travelers.adults', 'travelers.children', 'trip.duration_days'}:
                 if changes[path].value_json.strip() != body:
                     raise InvalidAnswer('The supplied count differs from the numbered answer')
-        bound_paths.update(binding.paths)
+        bound_paths.update(paths)
         seen.add(no)
     if len(items) > 1:
         if raw.strip().isdigit():

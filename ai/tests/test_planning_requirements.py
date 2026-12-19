@@ -51,8 +51,15 @@ def test_legacy_room_requirements(description, nights, typed, expected):
                                       budget_agent=budget, interactions_enabled=True, execute_handoff=True)
         turn = asyncio.run(graph.run_turn(normalized, current_date=date(2026, 11, 4)))
         run = turn.run
-        assert run.state.status == "awaiting_relaxation"
-        assert "số phòng" in run.explanation
+        if normalized.trip.room_requirement is None:
+            assert run.state.status == "clarifying"
+            question, = run.pending_questions
+            assert question.kind == "trip_request" and question.question_id and question.episode_id
+            assert "trip.room_requirement" in question.fields
+            assert ("trip.lodging_nights" in question.fields) == (nights is None)
+        else:
+            assert run.state.status == "awaiting_relaxation"
+            assert "số phòng" in run.explanation
         assert "số phòng" in turn.reply
         assert "budget_module" not in run.outputs
         assert run.final_result is None

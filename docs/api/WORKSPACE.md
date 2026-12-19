@@ -25,7 +25,7 @@ Danh sách chuyến, request, chat, tin nhắn và địa điểm có `limit` v�
 
 | Phương thức và đường dẫn | Hành vi |
 |---|---|
-| GET, POST /trips | Liệt kê hoặc tạo chuyến. Dùng scope=shared cho chuyến được mời, archived=true cho chuyến lưu trữ. |
+| GET, POST /trips | Liệt kê hoặc tạo chuyến. Dùng `scope=library` để lấy chuyến tạo thủ công, chuyến đã lưu và chuyến được mời, trừ bản nháp tự tạo bởi Chat. `scope=shared` chỉ lấy chuyến được mời. `archived=true` lấy chuyến lưu trữ. |
 | GET, PATCH, DELETE /trips/{id} | Đọc, sửa từng trường hoặc xóa chuyến. cover_url nhận URL HTTP(S) hoặc data URL ảnh PNG, JPEG, WebP tối đa 256 KiB sau giải mã. Chủ chuyến có thể gửi archived=true hoặc false để lưu trữ hoặc khôi phục. |
 | GET /trips/{id}/requests | Danh sách workflow của chủ chuyến. |
 | POST /trips/{id}/duplicate | Sao chép thông tin và nội dung hiển thị. Chat, workflow, thành viên và link thuộc chuyến gốc. |
@@ -51,9 +51,9 @@ Ví dụ PATCH workspace lần đầu
 
 Giữ lại các UUID `id` do server trả khi sửa phần tử. Để xóa, gửi lại danh sách đã bỏ phần tử đó. Bỏ qua khóa để giữ nguyên danh sách. `expected_revision` lấy từ `revision` lần đọc gần nhất. Nếu nhận 409, tải lại trước khi gộp thay đổi. Các trường trong JSON là dữ liệu chung của nhóm, bao gồm bình luận. Các thành viên đều có thể sửa chúng. Gắn `place_id` thật cho ý tưởng và hoạt động để đưa lên bản đồ. Không gửi cả hai giờ để đánh dấu hoạt động cả ngày. Trạng thái tùy chọn là `suggested`, `accepted`, `dismissed`.
 
-Khi chưa chỉnh `activities`, workspace dùng lịch trình gốc. Gửi `activities: []` để để trống lịch thủ công hoặc `reset_activities: true` để quay về lịch gốc. Dữ liệu chỉnh tay không làm thay đổi artifact và không tự chạy lại AI.
+Khi chưa chỉnh `activities`, workspace ưu tiên lịch người dùng đã lưu vào chuyến. Lập lịch lại trong Chat giữ nguyên lịch này đến khi chủ chuyến lưu bản mới. Gửi `activities: []` để để trống lịch thủ công hoặc `reset_activities: true` để quay về lịch gốc. Dữ liệu chỉnh tay không làm thay đổi artifact và không tự chạy lại AI.
 
-Frontend Calendar và Itinerary cùng đọc `GET /trips/{id}/workspace`. Calendar mặc định chỉ xem; Edit tạo bản nháp, Cancel bỏ bản nháp, Save gửi riêng `activities` và `expected_revision`. Sau khi server xác nhận, cả hai dùng phản hồi mới. Lỗi lưu giữ bản nháp; 409 yêu cầu bỏ bản nháp và tải lại trước khi sửa tiếp. Hoạt động cả ngày vẫn được giữ khi lưu các hoạt động có giờ. Trang chuyến thật có hai tab này, thay cho việc chỉ hiển thị artifact gốc.
+Chủ chuyến mở bản đã lưu và chọn Edit workspace để chỉnh sửa. Thành viên mở thẳng workspace. Trong workspace, Calendar và Itinerary cùng đọc `GET /trips/{id}/workspace`. Calendar mặc định chỉ xem; Edit tạo bản nháp, Cancel bỏ bản nháp, Save gửi riêng `activities` và `expected_revision`. Sau khi server xác nhận, cả hai dùng phản hồi mới. Lỗi lưu giữ bản nháp; 409 yêu cầu bỏ bản nháp và tải lại trước khi sửa tiếp. Hoạt động cả ngày vẫn được giữ khi lưu các hoạt động có giờ.
 
 Các chuyến mẫu ở frontend chưa có UUID trong DB. Save lần đầu tạo chuyến trong tài khoản đang đăng nhập, lưu hoạt động rồi chuyển đến URL UUID của chuyến thật; danh sách chuyến đọc thêm các chuyến đã lưu từ API. Calendar của chuyến mẫu và Itinerary dùng chung danh sách hoạt động ban đầu.
 
@@ -72,8 +72,8 @@ Chủ chuyến gọi POST `/trips/{id}/links` với `{"kind":"view","expires_in_
 
 Backend dùng `LLM_PROVIDER=openai`, `OPENAI_MODEL`, `OPENAI_API_KEY` hoặc bộ khóa LLM tương ứng cùng catalog PostgreSQL, dữ liệu giá và dịch vụ embedding đã cấu hình. Khi bỏ trống biến PLACE_RECOMMENDATION_ENABLED, backend dùng catalog. Đặt rõ false sẽ tắt các API chạy AI. Không có endpoint mock trong ứng dụng.
 
-1. Gọi POST `/trips/{id}/requests` rồi POST `/requests/{request_id}/run` với `trip_request` đúng contract, hoặc gửi chat. GET `/requests/{request_id}/run` đọc trạng thái. Khi có câu hỏi, gửi câu trả lời gắn đúng episode_id, question_id và expected_transitions.
+1. Gọi POST `/trips/{id}/requests` rồi POST `/requests/{request_id}/run` với `trip_request` đúng contract. Với [chat tương tác](CHAT_API.md#planning-interaction), tiếp tục bằng tin nhắn có phiên bản hiện hành. Các bước dưới đây mô tả API có cấu trúc. GET `/requests/{request_id}/run` đọc trạng thái. Khi có câu hỏi, gửi câu trả lời gắn đúng episode_id, question_id và expected_transitions.
 2. Khi graph trả `PlanningHandoff`, xem `outputs.planning_input_builder` để kiểm tra blockers, conflicts và danh sách địa điểm. Backend giữ nguyên artifact của bước này. Cần giải quyết thiếu dữ liệu hoặc xung đột trước khi lập lịch.
 3. Gọi POST `/requests/{request_id}/solve` với `handoff_id` từ `state.artifacts.planning_input_id`, `place_ids`, `endpoints` gồm start_location_id và end_location_id cho từng ngày, `travel_time_matrix`, `travel_distance_matrix`, `travel_cost_per_km`. Hai ma trận có cùng danh sách locations theo thứ tự, mode và mảng values vuông có đường chéo bằng 0. Đơn vị lần lượt là minutes và m. Cần dữ liệu di chuyển từ phía gọi. Có thể gửi `interest_types` để ánh xạ sở thích sang loại địa điểm khi catalog chưa đủ thông tin.
-4. Bộ chuyển đổi hiện hỗ trợ chi phí VND theo người cho lượt tham quan và bữa ăn, nhân theo số người, làm tròn lên. Chỉ sử dụng giá đã xác minh hoặc ước tính. Chưa ghép giá phòng, vé chung hoặc chi phí dùng chung. Chọn tối đa 100 địa điểm và 31 ngày, số ngày nhân bình phương số điểm tối đa 100. CP-SAT dùng một worker, 15 giây mỗi lần, tối đa một lần thử lại. Trọng số điểm địa điểm, di chuyển, chi phí và phạt mềm lần lượt 0,55, 0,15, 0,15, 0,15.
+4. API dùng chung `build_planning_input` với Chat. Bộ chuyển đổi kiểm tra giá, giới hạn theo dịch vụ, yêu cầu bữa ăn và lưu trú trên handoff, sau đó giữ tập địa điểm hợp lệ đã chọn. Phải có ngân sách nhóm bằng VND và số người. Chọn tối đa 100 địa điểm và 31 ngày, số ngày nhân bình phương số điểm tối đa 100.000. CP-SAT dùng một worker, 15 giây mỗi lần, tối đa một lần thử lại. Trọng số điểm địa điểm, di chuyển, chi phí và phạt mềm lần lượt 0,55, 0,15, 0,15, 0,15.
 5. GET `/requests/{request_id}/result` trả kết quả khi trạng thái completed. GET `/requests/{request_id}/artifacts/{artifact_type}` đọc dữ liệu từng bước. Solver và validator thuộc gói AI hiện có. Backend đảm nhiệm ghép dữ liệu, kiểm tra quyền, gọi graph và lưu kết quả.

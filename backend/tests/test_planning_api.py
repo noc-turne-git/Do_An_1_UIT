@@ -135,3 +135,26 @@ def test_handoff_to_solver_and_manual_schedule(database):
             'expected_revision': 2, 'reset_activities': True}).json()['activities'] == workspace['activities']
         assert client.delete(trip_path).status_code == 204
         assert client.get(path + '/result').status_code == 404
+
+
+def test_route_subset_keeps_bound_price_limits_and_evidence():
+    from app.services.planning import planning_input, RouteData
+    from orchestrator_support import chat, planning_call
+    from shared.contracts import TripRequest
+
+    request = one_day_request()
+    request['price_limits'] = [dict(id='ticket', place_reference='park-a', service_scope='admission',
+        amount=25, currency='VND', unit='VND_PER_PERSON_VISIT', quantifier='all', is_hard=True,
+        provenance={'source': 'user', 'evidence': 'Admission up to 25'})]
+    turn = chat(graph(), 'Lập lịch', planning_call(), seed=TripRequest.model_validate(request))
+    assert turn.tool_status == 'HANDOFF_READY'
+    data = route_data(turn.handoff_id)
+    data['place_ids'] = ['park-a']
+    for name in ('travel_time_matrix', 'travel_distance_matrix'):
+        data[name].update(locations=['park-a', 'station'], values=[[0, 10], [10, 0]])
+    scenario = planning_input(turn.run, RouteData.model_validate(data))
+    assert [item.place_id for item in scenario.candidate_places] == ['park-a']
+    limit, = scenario.price_limits
+    assert limit.place_id == 'park-a' and limit.amount == 25
+    assert scenario.price_snapshots['park-a'].evaluation_artifact_id == turn.run.state.artifacts.costed_candidates_id
+    assert scenario.time_constraints.days[0].start_location_id == 'station'

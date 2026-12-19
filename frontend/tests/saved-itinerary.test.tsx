@@ -68,6 +68,8 @@ it('shows the same saved days, times and place names after a fresh page mount', 
     expect(await screen.findByText(/save places from explore/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
     expect(screen.getByText(itinerary.days[0].date)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Edit workspace' }).getAttribute('href'))
+      .toBe(route + '?workspace=edit&tab=Calendar')
     view.unmount()
     client.clear()
   }

@@ -31,12 +31,13 @@ export type PlanningAnswer = {
 }
 
 export type ChatQuestion = {
+  kind?: string
   question_id: string | null
   episode_id: string | null
   status: string
   question: string
   fields: string[]
-  options: unknown[]
+  options: Array<{ option_id: string; city: string; rank: number }>
   items?: Array<{ no: number; fields: string[]; text: string }>
   interaction?: {
     question_id: string
@@ -91,6 +92,7 @@ export type ChatTurn = ChatMessage & ChatCheckpoint & {
 
 export type ChatTurnContext = {
   input_id: string
+  destination_option_id?: string
   workflow_id?: string
   episode_id?: string
   question_id?: string
@@ -171,7 +173,8 @@ async function request<T>(path: string, body?: unknown, onProgress?: (stage: Cha
         ...(progressId ? { 'X-Chat-Progress-ID': progressId } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(path === '/messages' ? CHAT_TURN_TIMEOUT_MS : 90_000),
+      signal: path === '/messages' && import.meta.env.VITE_DISABLE_EXECUTION_TIMEOUTS === 'true'
+        ? undefined : AbortSignal.timeout(path === '/messages' ? CHAT_TURN_TIMEOUT_MS : 90_000),
     })
     if (!response.ok) {
       console.error('chat.request_failed', { status: response.status, requestId: response.headers.get('X-Request-ID') })
@@ -220,6 +223,7 @@ export const chatApi = {
     workflow_id: context?.workflow_id,
     episode_id: context?.episode_id,
     question_id: context?.question_id,
+    destination_option_id: context?.destination_option_id,
     expected_revision: context?.expected_revision,
     expected_transitions: context?.expected_transitions,
     expected_input_revision: context?.expected_input_revision,

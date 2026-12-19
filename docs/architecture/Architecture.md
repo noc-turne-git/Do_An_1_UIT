@@ -12,7 +12,10 @@ flowchart TD
     Chat[Chat API] --> Context[Context Manager]
     Context --> LLM[LLM Orchestrator]
     LLM -->|Chọn tên và tham số| Registry[ToolRegistry và ToolExecutor]
+    Registry -->|recommend_destination| Consult[Tư vấn và xác minh theo catalog]
+    Consult --> Result
     Registry -->|plan_trip| Plan[PlanTripService]
+    Plan -->|Chọn điểm đến trước khi lập lịch| Consult
     Registry -->|Tool chỉ khai báo| Stub[NOT_IMPLEMENTED]
     Stub --> Router[Response Router]
     Structured[HTTP /run] --> Plan
@@ -36,13 +39,14 @@ flowchart TD
     Result -->|Cần dừng| Router
     LLM -->|Kết thúc| Router
     Router -->|NEEDS_INPUT| Builder[Question Builder hiển thị nhóm đã lưu]
-    Router -->|Kết quả hoặc tư vấn| Composer[LLM Composer]
+    Router -->|Trò chuyện| Direct[Phản hồi trực tiếp từ Orchestrator]
+    Router -->|Kết quả hoặc tư vấn thông tin| Composer[LLM Composer]
     Router -->|Lỗi hoặc chờ dữ liệu hệ thống| Notice[Thông báo bằng code]
     Builder -->|Lượt trả lời tiếp theo| Chat
 ```
 
 Mỗi lượt chat có tối đa 4 bước suy luận thông thường, 3 lần gọi tool và một lần ghi
-thành công qua `plan_trip`. Mỗi bước nhận một lời gọi. Orchestrator có thể chạy thêm
+thành công qua `plan_trip` hoặc `recommend_destination`. Mỗi bước nhận một lời gọi. Orchestrator có thể chạy thêm
 một bước để sửa lỗi kiểm tra đầu ra. Sau `COMPLETED`, model có thể đọc lại kết quả
 hoặc kết thúc. Sau `DESTINATION_RESOLVED`, router hỏi người dùng muốn làm gì tiếp.
 Các trạng thái cần chờ, lỗi và câu hỏi dừng ngay tại runtime. Đọc lại và
@@ -52,8 +56,9 @@ gửi lại cùng lời gọi không làm tăng counter. Xem [contract chat](../
 | --- | --- |
 | Context Manager | Kiểm tra quyền, phiên bản và liên kết câu trả lời trước lượt model. Chiếu lịch sử, form, yêu cầu, ngày và câu hỏi đang mở. |
 | LLM Orchestrator | Chọn tool và tham số hoặc trả FinishDecision. Với câu trả lời khớp chính xác câu hỏi đang mở, có thể tiếp tục `plan_trip` ngay từ bước đầu. AgentHarness giữ lịch sử tool, giới hạn và kiểm soát gọi lặp. |
+| recommend_destination | Trước khi có workflow, Orchestrator xếp hạng tối đa ba ID từ catalog. `destination_consultation.consult` kiểm tra lựa chọn, ràng buộc và tạo câu hỏi. Agent A vẫn xếp hạng khi cần tư vấn phức tạp hoặc được ủy quyền. |
 | plan_trip | Kiểm tra các thay đổi có cấu trúc, gộp với TripRequest cũ, tiếp tục graph hoặc đọc kết quả. |
-| Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. Composer riêng chỉ nhận dữ kiện đã kiểm tra khi tổng hợp kết quả. |
+| Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. Trò chuyện dùng nguyên văn FinishDecision.reply sau khi kiểm tra schema. Composer nhận dữ kiện đã kiểm tra khi tổng hợp kết quả hoặc diễn đạt thông tin. |
 | Destination Agent A | Resolve địa danh, đề xuất candidate hoặc trả điểm đến đã chọn theo intent/authority. Một candidate không tự cấp quyền chọn thay user. |
 | Constraint Planner | Dùng request và defaults tường minh để tạo TimeConstraints; không gọi LLM để tối ưu lịch hoặc tự nới ràng buộc cứng. |
 | Place Agent B | Đọc catalog, tìm kiếm và chấm mức phù hợp; dữ liệu giờ mở cửa, thời lượng và ID được chuyển tiếp cho các bước sau. |
@@ -64,9 +69,26 @@ gửi lại cùng lời gọi không làm tăng counter. Xem [contract chat](../
 | Explainer | Diễn đạt kết quả đã được chấp nhận. HTTP hiện dùng AcceptedSummary trả summary_message của itinerary. |
 
 Trong chat, `selected_option_id` được đối chiếu với danh sách lựa chọn đang mở.
+Khi chưa lập lịch, `conversations.trip_request` giữ dữ kiện chuyến đi và
+`guest_graph_snapshot.destination_consultation` giữ trạng thái tư vấn của cả tài khoản
+và khách. `chat_context.load_consultation` nhận diện bản ghi này qua khóa riêng.
+Nút chọn gửi `destination_option_id` cùng phiên bản hội thoại, episode và câu hỏi.
+Sau khi kiểm tra các ID, runtime gọi tool trực tiếp. Câu trả lời văn bản đi qua Orchestrator.
+Khi bắt đầu lập lịch, graph nhận yêu cầu và ngữ cảnh tư vấn. Checkpoint của workflow
+thay thế trạng thái tư vấn trong cùng giao dịch.
+Danh sách ID hỗ trợ trong prompt lấy từ định nghĩa catalog. Việc đọc PostgreSQL
+để xác minh còn dữ liệu chỉ diễn ra khi tool điểm đến chạy. Lượt chào hỏi dùng
+một lần gọi Orchestrator và không truy vấn catalog.
 Điểm đến đã được xác minh và `itinerary_requested` là hai trạng thái riêng. Khi
 người dùng đã yêu cầu lập lịch, graph tiếp tục hỏi các thông tin còn thiếu sau khi
 chốt điểm đến. Nếu chỉ tư vấn, router hỏi bước tiếp theo và graph giữ điểm đến.
+`LangGraphOrchestrator._collect_trip_request` dùng cùng quy tắc khi nhận yêu cầu,
+khi Agent A xác định điểm đến và khi tiếp tục từ checkpoint. Agent A có thể tư vấn
+trước khi biết ngày và số người. Với yêu cầu lập lịch, graph hỏi phần ngày, số người
+và thông tin phòng còn thiếu theo điều kiện. Chat tự lập lịch gom phương tiện, ngân
+sách và các sở thích còn thiếu theo `missing_planner_preferences` (nhịp độ, hoạt động)
+trước khi Constraint Planner dựng ràng buộc từng ngày. Các câu hỏi chuyên biệt của B, C và
+Planning Engine vẫn đi qua cơ chế tương tác gắn với phiên bản đầu vào.
 
 Chat đi qua `ai/interface.py:run_turn` và `orchestrate`. Đầu vào có cấu trúc và
 tool dùng chung `PlanTripService.run` và `LangGraphOrchestrator.run_turn`.
@@ -88,7 +110,7 @@ bỏ qua model. Các bước sau vẫn có thể gọi model tùy kết quả to
 | Tình huống | Hành vi |
 | --- | --- |
 | Thiếu dữ liệu có thể hỏi hoặc cần lựa chọn điểm đến | Phát câu hỏi có identity, dừng chờ; câu trả lời phải thuộc đúng request/episode/question còn hiệu lực. |
-| Builder trả PlanningHandoff | Dừng trước Engine; caller xử lý blockers/conflicts và gửi handoff_id, place_ids, endpoints cùng ma trận thời gian/khoảng cách qua `/solve`. |
+| Builder trả PlanningHandoff | Chat xử lý câu hỏi, dựng ma trận và gọi Engine khi đủ dữ liệu. Với đầu vào HTTP có cấu trúc, caller xử lý blockers/conflicts và gửi handoff_id, place_ids, endpoints cùng ma trận thời gian/khoảng cách qua `/solve`. |
 | Component yêu cầu dữ liệu upstream bằng DataRequirement | Làm mới provider đứng trước nó và dựng lại output phụ thuộc; không hỗ trợ phụ thuộc tiến tùy ý. |
 | Engine infeasible/partial có đề xuất nới ràng buộc | `awaiting_relaxation`; cần user chấp thuận, không tự đổi hard constraints. |
 | Engine infeasible/partial không có đề xuất | Route về Places để mở rộng ứng viên theo giới hạn; đường catalog có thể dừng lại ở handoff mới. |
@@ -150,7 +172,7 @@ automatic provider retry/reconciliation và không bảo đảm external exactly
 | Chat | `backend/app/api/chat.py:send_message`, `ai/interface.py:run_turn` | Xác thực, khóa lượt, khôi phục ngữ cảnh và gọi LLM Orchestrator. |
 | Chuyến đi, chia sẻ, danh mục | `backend/app/api/workspace.py`, `backend/app/repositories/workspace.py`, `backend/app/api/catalog.py` | Chủ chuyến quản lý metadata, link và thành viên. Thành viên cùng sửa workspace theo revision. Nội dung chỉnh tay lưu riêng với artifact. |
 | Workflow HTTP | `backend/app/api/workflows.py:persist_run`, `backend/app/services/workflow_factory.py:get_graph_orchestrator` | Kiểm tra quyền, nạp snapshot, gắn WorkflowPersistence và chạy graph với catalog cùng Agent C. |
-| Tiếp tục lập lịch | `backend/app/api/workflows.py:solve_request`, `backend/app/services/planning.py:planning_input` | Kiểm tra ID PlanningHandoff, ghép dữ liệu di chuyển và giá, tiếp tục graph với CP-SAT và validator. |
+| Tiếp tục lập lịch | `backend/app/api/workflows.py:solve_request`, `backend/app/services/planning.py:planning_input` | Kiểm tra ID PlanningHandoff và ma trận của caller. Dùng chung `build_planning_input` với Chat để ghép giá, điều kiện và tập địa điểm được chọn rồi chạy CP-SAT và Validator. |
 | Tiến độ chat | `backend/app/api/chat.py:chat_progress`, `frontend/src/features/chat/services/chatApi.ts` | Graph báo bước đang chạy qua `ai/orchestration/progress.py`. Frontend đọc trạng thái tạm trong tiến trình backend bằng mã riêng của lượt gửi. |
 | Danh sách Chat và Trip đã lưu | `backend/app/api/chat.py:list_conversations/save_conversation_trip`, `backend/app/api/workflows.py:list_saved_trips` | Liệt kê hội thoại và Trip theo chủ sở hữu. Trip do workflow tạo là bản nháp cho tới khi người dùng lưu một artifact itinerary đã được Validator chấp nhận. |
 | Discover trong Chat | `frontend/src/features/chat/components/DiscoverPanel.tsx`, `backend/app/api/places.py:discover`, `backend/app/repositories/place_catalog.py:discover_places` | Đọc Trip đã lưu và truy vấn catalog theo Location của profile hoặc tọa độ được người dùng cho phép. |
@@ -166,7 +188,7 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 | --- | --- |
 | `shared/taxonomy.py` | Sở hữu 12 mã taxonomy catalog, nhãn, alias, quy tắc đối chiếu sở thích và tương thích snapshot. Các bước truy xuất và lập lịch giữ taxonomy chính, tag phụ và vai trò hoạt động trong các trường riêng. |
 | `shared/contracts.py` | Hợp đồng `TripRequest`, `WorkflowState`, câu hỏi, câu trả lời, episode và provenance. `TripRequest.clear_declined_values`, `daily_days` và `RequestMeta.normalize_decisions` còn chuẩn hóa dữ liệu cũ, suy ra collection state, `missing_fields` và `parser_status` khi validate. |
-| `backend/app/services/chat_context.py`, `ai/orchestration/context.py` | `load_chat_context`, `resume_context`, `TurnContext.model_input` kiểm tra và chiếu dữ liệu từng lượt. |
+| `backend/app/api/chat.py`, `backend/app/services/chat_context.py`, `ai/orchestration/context.py` | `send_message` kiểm tra phiên bản và câu hỏi. `resume_context` khôi phục tham chiếu cho client. `TurnContext.model_input` chuẩn bị ngữ cảnh cho Orchestrator. |
 | `ai/orchestration/llm_orchestrator.py`, `business_tools.py`, `orchestrator_contracts.py` | `orchestrate`, `business_tools`, `ChatToolPolicy` và schema tool. |
 | `ai/orchestration/plan_trip.py`, `request_updates.py` | `PlanTripTool.execute`, `PlanTripService.update/run/solve`, `apply_changes`, `project_result`. |
 | `ai/orchestration/response_router.py`, `clarification_questions.py`, `composer.py` | `route_response`, `prepare_question`, `render_question` và `compose`. |
@@ -175,7 +197,7 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 | `ai/agents/recommendation/agent.py`, `backend/app/repositories/place_catalog.py` | `GoogleRecommendationAgent.find` lập nhóm taxonomy, lấy và chấm điểm địa điểm. `PlaceCatalog` đọc catalog PostgreSQL và tìm kiếm embedding. `backend/app/services/workflow_factory.py` gắn các thành phần cho HTTP. `ai/interface.py:build_orchestrator` phục vụ caller Python riêng. |
 | `ai/planning/engine.py`, `solvers/cp_sat.py`, `validator.py` | `CPSATPlanningEngine` và `ItineraryValidator` thực thi tối ưu và kiểm định qua CatalogGraph. `mock_data.py` chỉ phục vụ adapter kiểm thử, `standalone.py` sở hữu hai phase và logging độc lập. |
 | `ai/agents/recommendation/agent.py`, `backend/app/repositories/place_catalog.py` | `GoogleRecommendationAgent.find` lập nhóm taxonomy, lấy và chấm điểm địa điểm; `PlaceCatalog` đọc catalog PostgreSQL và tìm kiếm embedding. `ai/interface.py:build_orchestrator` gắn agent khi bật `place_recommendation_enabled`; `backend/app/services/workflow_factory.py` cung cấp catalog. |
-| `ai/agents/budget/hotel_prices.py`, `ai/orchestration/planning_handoff.py` | Agent C lấy yêu cầu phân phòng cấp chuyến đi từ phân tích sở thích và tính phương án cho từng sức chứa tham chiếu. Orchestrator tiếp nhận câu trả lời cấp chuyến đi nếu yêu cầu cần làm rõ. Handoff chuyển phương án đã tính, khoảng giá, điểm và lineage sang adapter lập lịch. |
+| `ai/agents/budget/contracts.py:confirmed_lodging_nights`, `hotel_prices.py`, `ai/orchestration/planning_handoff.py` | Agent C và tương tác ngân sách dùng chung số đêm hiệu lực. Ưu tiên lựa chọn không cần lưu trú, số đêm trong TripRequest, câu trả lời tương tác còn hiệu lực, rồi mặc định số ngày trừ một. Giá trị mặc định không ghi đè TripRequest và được tính lại khi đổi ngày. Agent C lấy yêu cầu phân phòng cấp chuyến đi từ phân tích sở thích và tính phương án cho từng sức chứa tham chiếu. Handoff chuyển phương án, khoảng giá, điểm và lineage sang adapter lập lịch. |
 | `ai/planning/handoff_adapter.py`, `ai/planning/routing_matrix.py`, `shared/planning_endpoints.py` | Adapter đối chiếu endpoint chỉ định với pool và `endpoint_locations`. Provider dựng hai ma trận cho vị trí thực. Adapter bổ sung đầu mở vào ma trận mô hình. Hợp đồng chung xác định endpoint mặc định cho Engine, extraction và Validator. |
 | `ai/planning/engine.py`, `solvers/cp_sat.py`, `validator.py` | `CPSATPlanningEngine` thực thi Protocol Engine hiện có. Builder sở hữu biến, circuit, ràng buộc và objective mục 7.3. `ItineraryValidator` tính lại từ input và output. `standalone.py` sở hữu hai phase và logging cho CLI. |
 | `backend/app/services/workflow_factory.py`, `ai/orchestration/planning_response.py` | Factory chat bật phần tiếp tục từ PlanningHandoff. Orchestrator lưu PlanningInput hiệu lực trong snapshot, cùng artifact lịch, kết quả Validator và attempt. Module trình bày dùng tên địa điểm và giờ từ lịch đã kiểm để soạn tin nhắn. Các caller yêu cầu checkpoint dừng ở bước đã chọn. |
@@ -231,7 +253,9 @@ Với lỗi theo một run cụ thể, dùng quy trình trace trong `AGENTS.md` 
 
 ## Phần frontend còn áp dụng
 
-Khi người dùng chọn Save as trip, API khóa hội thoại, đối chiếu revision và ID artifact của lịch hiện hành, rồi ghi `trips.saved_itinerary_id`. Danh sách Trips đọc trực tiếp các Trip có tham chiếu này. Khi tải lại một Trip đã lưu, API dùng artifact được tham chiếu để đọc lịch và tên địa điểm lịch sử. Lịch mới do workflow tạo có thể tiếp tục xuất hiện trong Chat, người dùng chọn Save updated itinerary để cập nhật tham chiếu của Trip. API hội thoại cho phép đổi tiêu đề và xóa cuộc hội thoại cùng tin nhắn, giữ Trip đã lưu và các artifact của workflow.
+Khi người dùng chọn Save as trip, API khóa hội thoại, đối chiếu revision và ID artifact của lịch hiện hành, rồi ghi `trips.saved_itinerary_id`. Danh sách Trips dùng `GET /trips?scope=library` để lấy chuyến tạo thủ công, chuyến đã lưu và chuyến người dùng tham gia. Danh sách bỏ qua bản nháp tự tạo trong Chat (`is_chat_draft`). Bộ lọc `saved_only=true` vẫn chỉ lấy lịch đã lưu của chủ sở hữu. Khi tải lại một Trip đã lưu, API dùng artifact được tham chiếu để đọc lịch và tên địa điểm lịch sử. Lịch mới do workflow tạo có thể tiếp tục xuất hiện trong Chat, người dùng chọn Save updated itinerary để cập nhật tham chiếu của Trip. API hội thoại cho phép đổi tiêu đề và xóa cuộc hội thoại cùng tin nhắn, giữ Trip đã lưu và các artifact của workflow.
+
+Chủ chuyến mở bản đã lưu theo mặc định và chuyển sang chỉnh sửa qua `?workspace=edit&tab=…`. Thành viên mở workspace trực tiếp. Khi chưa có hoạt động chỉnh tay, workspace, bản đồ và liên kết xem dùng lịch đã lưu nếu có. Chỉnh tay và lưu lịch từ Chat là hai thao tác riêng.
 
 Frontend dùng React, TypeScript, Vite, React Router, TanStack Query và Zustand. `app/` giữ router/providers; `pages/` ghép feature; `features/` giữ UI và nghiệp vụ theo domain; `components/` và `hooks/` ở gốc dành cho phần dùng chung; `services/api/` là HTTP client. Giữ trạng thái UI cục bộ ở component, dữ liệu server trong TanStack Query và trạng thái client chia sẻ trong store khi cần. Feature gọi API qua service/hook; phần dùng chung không phụ thuộc ngược vào page/feature. Đây là nguyên tắc điều hướng, không phải bảo đảm mọi file hiện tại đều tuân thủ.
 

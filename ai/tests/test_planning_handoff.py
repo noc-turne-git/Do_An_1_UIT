@@ -124,6 +124,23 @@ def build(graph_data, **kwargs):
     return LangGraphOrchestrator(components, budget_agent=budget_agent, defaults=fixture('planner_defaults'), **kwargs)
 
 
+def test_missing_lodging_inventory_does_not_reask_default_nights(graph_data):
+    from ai.agents.budget.contracts import BudgetDiagnostic, Group
+    from ai.orchestration.budget_interactions import budget_questions
+    graph = build(graph_data)
+    run = execute(graph)
+    data = graph._budget_input(run, run.outputs)
+    evaluation = run.outputs['budget_module'].model_copy(deep=True)
+    evaluation.diagnostics = [BudgetDiagnostic(
+        code='MISSING_CANDIDATES', severity='BLOCKER', required=True,
+        group=Group.ACCOMMODATION, role='night', facts_to_confirm=['lodging_inventory'])]
+    original = evaluation.model_dump()
+    drafts = budget_questions(run.state.request_id, 0, evaluation, data)
+    assert data.confirmed_nights == 2
+    assert all('accommodation_nights' not in draft.question.fields for draft in drafts)
+    assert evaluation.model_dump() == original
+
+
 def execute(graph, request=None, **kwargs):
     return asyncio.run(graph.run(request or TripRequest.model_validate(fixture('trip_request')),
                                  current_date=date(2026, 11, 4), **kwargs))
@@ -456,7 +473,8 @@ def test_chat_blocked_handoff_is_not_composed_as_a_schedule(graph_data):
     graph_data[0].planning_engine.plan.assert_not_awaited()
 
 
-def test_chat_missing_group_budget_is_a_question_not_a_route_request(graph_data):
+@pytest.mark.parametrize('declined', [False, True])
+def test_chat_missing_group_budget_is_a_question_not_a_route_request(graph_data, declined):
     from orchestrator_support import chat, planning_call, MockLLMAdapter
     _, agent = graph_data
     evaluate = agent.evaluate.side_effect
@@ -471,10 +489,26 @@ def test_chat_missing_group_budget_is_a_question_not_a_route_request(graph_data)
     for field in ('amount', 'scope'):
         request['budget'][field] = None
         request['meta']['field_sources'].pop('budget.' + field, None)
+        request['meta'].setdefault('field_decisions', {})['budget.' + field] = (
+            'DECLINED' if declined else 'UNASKED')
     composer = MockLLMAdapter([])
     turn = chat(build(graph_data), 'Lập lịch', planning_call(), composer=composer,
                 seed=TripRequest.model_validate(request))
-    assert turn.tool_status == 'NEEDS_INPUT', turn.run.errors
-    assert turn.run.pending_questions[0].fields == ['budget.amount', 'budget.scope']
-    assert turn.reply.endswith(turn.run.pending_questions[0].question)
-    assert not turn.handoff_id and not composer.requests
+    assert not turn.run.errors
+    assert not composer.requests
+    if declined:
+        assert turn.request.budget.amount == 6_000_000
+        assert turn.request.budget.scope == 'whole_trip'
+        assert turn.request.meta.field_sources['budget.amount'] == 'default'
+        assert 'mặc định' in turn.reply
+        assert turn.tool_status == 'BLOCKED'
+        assert not turn.run.pending_questions
+        assert 'per_person_budget_unavailable' in turn.run.outputs['planning_input_builder'].blockers
+        assert turn.request.meta.field_decisions['budget.amount'] == 'DECLINED'
+        assert turn.handoff_id
+    else:
+        assert turn.request.budget.amount is None and turn.request.budget.scope is None
+        assert turn.tool_status == 'NEEDS_INPUT', turn.run.errors
+        assert turn.run.pending_questions[0].fields == ['budget.amount', 'budget.scope']
+        assert turn.reply.endswith(turn.run.pending_questions[0].question)
+        assert not turn.handoff_id

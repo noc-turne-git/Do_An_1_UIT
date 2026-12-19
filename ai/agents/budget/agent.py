@@ -272,7 +272,7 @@ class BudgetAgent:
         definition = AgentDefinition(
             name=f"budget_{task}", description=task.replace("_", " "), system_prompt=prompt, output_schema=schema,
             limits=ExecutionLimits(max_steps=1, max_tool_calls=0, max_retries=0,
-                                   timeout=timeout + 2, llm_timeout=timeout),
+                                   timeout=self.settings.execution_timeout(timeout + 2), llm_timeout=self.settings.execution_timeout(timeout)),
         )
         try:
             harness = create_agent_harness(definition, self.settings, llm=self.llm)

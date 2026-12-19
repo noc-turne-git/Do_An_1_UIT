@@ -2,7 +2,7 @@
 import re
 import unicodedata
 
-from shared.contracts import DestinationResult, TripRequest
+from shared.contracts import CandidateRegion, DestinationResult, TripRequest
 from shared.errors import ApplicationError
 from ai.agents.destination.catalog import area_key
 
@@ -102,8 +102,8 @@ def authorize_selection(request, result, *, user_choice=False, candidates=(),
                 continue
             if expected and actual != expected:
                 reject('Validated destination differs from the explicit user destination')
-        result.selected_candidate_id = None
-        result.candidate_regions = []
+        if result.selected_candidate_id is not None and not user_choice:
+            reject('Explicit verification cannot select an unissued ID')
         source, method = 'USER', 'USER_CHOICE' if user_choice else 'USER_EXPLICIT'
     elif can_select(destination, delegated_candidate_ids=delegated_candidate_ids):
         if not matches_region_constraints(destination, region):
@@ -118,8 +118,58 @@ def authorize_selection(request, result, *, user_choice=False, candidates=(),
         source = method = 'AGENT_DELEGATED'
     else:
         reject('Destination selection requires a user choice or a subsequent delegation')
+    if result.destination_source not in {None, 'user' if source == 'USER' else source} or (
+            result.selection_method not in {None, method}):
+        reject('Destination metadata conflicts with the authorized selection')
     return DestinationResult.model_validate(result.model_dump() | dict(
         destination_source=source, selection_method=method))
+
+
+def validate_destination_output(request, result, conversation):
+    """Check against the current issued list before recording any decision."""
+    from ai.orchestration.clarification_questions import specifications
+
+    result.require_canonical_recovery()
+    if result.selection_status == 'selected':
+        candidate = next((c for c in conversation.candidates
+            if region_key(c) == region_key(result.selected_region)
+            and all(not getattr(c, field) or getattr(c, field) == getattr(result.selected_region, field)
+                    for field in ('province', 'country'))), None)
+        choice = request.destination.selection_intent == 'EXPLICIT' and candidate is not None
+        selected = authorize_selection(request, result, user_choice=choice,
+            candidates=conversation.candidates, delegated_candidate_ids=conversation.delegated_candidate_ids)
+        if choice:
+            if result.selected_candidate_id not in {None, candidate.candidate_id}:
+                reject('Selected candidate ID conflicts with the issued destination')
+            selected.selected_candidate_id = candidate.candidate_id
+        return selected
+    if result.selected_candidate_id or result.destination_source or result.selection_method:
+        reject('Unresolved destinations cannot carry selection metadata')
+    if request.destination.selection_intent == 'EXPLICIT' and result.candidate_regions:
+        reject('Explicit destination verification cannot offer replacements')
+    if result.selection_status == 'needs_user_choice':
+        if not can_offer_choice(request.destination):
+            reject('Destination candidates require a consultation intent')
+        excluded = {region_key(c) for c in conversation.rejected_candidates}
+        for candidate in result.candidate_regions:
+            key = region_key(candidate)
+            if not candidate.city.strip() or not candidate.reason.strip() or not candidate.candidate_id or not candidate.rank:
+                reject('Each candidate needs a city, reason, unique ID and rank')
+            if key in excluded or not matches_region_constraints(request.destination, candidate, allow_missing=True):
+                reject('Candidate duplicates a city, was rejected, or conflicts with region constraints')
+            excluded.add(key)
+    for spec in specifications(result):
+        if spec.constraint_proposal:
+            from ai.orchestration.clarification_answers import read_path
+            data = request.model_dump(mode='json')
+            for path, expected in spec.constraint_proposal.current_values.items():
+                try:
+                    current = read_path(data, path)
+                except (KeyError, IndexError, TypeError, ValueError):
+                    reject('Unknown constraint proposal field')
+                if current != expected:
+                    reject('Constraint proposal does not match the current request')
+    return result
 
 
 def apply_resolved_destination(request: TripRequest, result: DestinationResult) -> TripRequest:
@@ -139,4 +189,32 @@ def apply_resolved_destination(request: TripRequest, result: DestinationResult) 
     data['meta']['field_sources']['destination.city'] = 'user' if source == 'user' else 'inferred'
     if source == 'AGENT_DELEGATED':
         data['meta']['field_confidences']['destination.city'] = 1.0
+    return TripRequest.model_validate(data)
+
+
+def apply_destination_action(request, conversation, action, provenance, *, new_explicit, resolved):
+    """Bind delegation and rejection to the offer from this conversation only."""
+    data = request.model_dump()
+    if action == 'suggest_again' and not new_explicit:
+        rejected = {region_key(c): c for c in conversation.rejected_candidates}
+        rejected.update({region_key(c): c for c in conversation.candidates})
+        if resolved:
+            selected = resolved.selected_region
+            rejected[region_key(selected)] = CandidateRegion(**selected.model_dump(),
+                reason='Người dùng muốn một điểm đến khác.')
+        conversation.rejected_candidates = list(rejected.values())
+        conversation.candidates = []
+        data['destination'].update(selection_intent='USER_UNKNOWN', selection_authority='USER',
+            destination_source=None, selection_mode='ambiguous', city=None,
+            selection_provenance=provenance)
+        clear_region_fields(data, [field for field in ('province', 'country')
+            if data['meta']['field_sources'].get(f'destination.{field}') != 'user'])
+        data['meta']['field_decisions']['destination.city'] = 'UNKNOWN'
+    elif (conversation.phase != 'resolved' and conversation.candidates
+          and action == 'delegate'
+          and not new_explicit):
+        conversation.delegated_candidate_ids = [c.candidate_id for c in conversation.candidates]
+        data['destination'].update(selection_intent='DELEGATE_SELECTION', selection_authority='AGENT',
+            destination_source=None, selection_mode='implicit', city=None,
+            selection_provenance=provenance)
     return TripRequest.model_validate(data)

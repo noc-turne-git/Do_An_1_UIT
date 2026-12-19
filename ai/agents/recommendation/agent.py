@@ -294,14 +294,14 @@ class GoogleRecommendationAgent:
         if area_key(region.city) in excluded_areas(request):
             raise ApplicationError("place_destination_excluded", "Điểm đến đã chọn nằm trong danh sách loại trừ.")
         llm = OpenAILLMAdapter(model=model, api_key=key.get_secret_value(), base_url=settings.openai_base_url,
-                               timeout=settings.llm_timeout_seconds,
+                               timeout=settings.execution_timeout(settings.llm_timeout_seconds),
                                include_encrypted_reasoning=settings.openai_include_encrypted_reasoning)
         options = {"issues": []} if typed else {}
         try:
             if self.catalog is not None:
                 return await self._find(llm, None, request, region, time_constraints.days, max_candidates,
                                         set(exclude_place_ids), **options)
-            async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds, trust_env=True) as client:
+            async with httpx.AsyncClient(timeout=settings.execution_timeout(settings.llm_timeout_seconds), trust_env=True) as client:
                 return await self._find(llm, client, request, region, time_constraints.days, max_candidates,
                                         set(exclude_place_ids), **options)
         finally:

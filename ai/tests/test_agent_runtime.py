@@ -99,6 +99,58 @@ def test_timeouts_and_cancellation():
         with pytest.raises(asyncio.CancelledError): await task
         assert len(cleaned) == 3
     asyncio.run(check())
+
+
+def test_disabled_timeouts_wait_for_llm_tools_and_preserve_manual_cancellation():
+    from ai.config import AISettings
+    settings = AISettings(_env_file=None, disable_execution_timeouts=True,
+        llm_timeout_seconds=.001, plan_trip_timeout_seconds=.001,
+        orchestrator_timeout_seconds=.001, composer_timeout_seconds=.001)
+    for field in ('llm_timeout_seconds', 'plan_trip_timeout_seconds',
+                  'orchestrator_timeout_seconds', 'composer_timeout_seconds'):
+        assert settings.execution_timeout(getattr(settings, field)) is None
+    assert AISettings(_env_file=None).execution_timeout(5) == 5
+
+    async def check():
+        async def slow_tool(value):
+            await asyncio.sleep(.02)
+            return value
+        registry = ToolRegistry()
+        registry.register(ToolDefinition(name='echo', description='Echo', input_schema=Output,
+            output_schema=Output, handler=slow_tool, timeout=None))
+        adapter = MockLLMAdapter([
+            {'kind': 'tools', 'tool_calls': [
+                {'id': 'a', 'name': 'echo', 'arguments': {'value': 7}}]},
+            {'kind': 'final', 'output': {'value': 7}}])
+        class Slow:
+            async def respond(self, request):
+                await asyncio.sleep(.02)
+                return await adapter.respond(request)
+        limits = ExecutionLimits(timeout=None, llm_timeout=None, tool_timeout=None)
+        ctx = AgentContext(request_id='r', input_data={})
+        harness = AgentHarness(Slow(), tools=registry)
+        result = await harness.run(definition(allowed_tools={'echo'}, limits=limits), ctx)
+        assert result.status == AgentStatus.SUCCESS and result.output.value == 7
+        # One bounded layer still applies if only the other is disabled.
+        executor = ToolExecutor(registry)
+        result = await executor.execute('echo', {'value': 1}, allowed_tools={'echo'},
+                                        call_id='b', timeout=.001)
+        assert result.error.code == 'TOOL_TIMEOUT'
+        registry.lookup('echo').timeout = .001
+        result = await executor.execute('echo', {'value': 1}, allowed_tools={'echo'},
+                                        call_id='c', timeout=None)
+        assert result.error.code == 'TOOL_TIMEOUT'
+        started = asyncio.Event()
+        class Hanging:
+            async def respond(self, request):
+                started.set()
+                await asyncio.Event().wait()
+        task = asyncio.create_task(AgentHarness(Hanging()).run(definition(limits=limits), ctx))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    asyncio.run(check())
 from ai.agents.skills import SkillDefinition, SkillRegistry, SkillLoader, SkillActivationError
 
 def test_skills_loading_permissions_and_injection():

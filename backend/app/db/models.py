@@ -56,6 +56,7 @@ class TripRecord(Base):
                                                server_onupdate=sa.FetchedValue())
     workspace: Mapped[dict] = mapped_column(JSONB, server_default=sa.text("'{}'"))
     workspace_revision: Mapped[int] = mapped_column(sa.Integer, server_default=sa.text('0'))
+    is_chat_draft: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, server_default=sa.false())
     saved_itinerary_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), sa.ForeignKey('workflow_artifacts.artifact_id', ondelete='SET NULL',
                                            use_alter=True, name='trip_saved_itinerary_fk'), nullable=True)

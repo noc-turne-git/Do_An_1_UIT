@@ -22,3 +22,25 @@ it('shows only trips returned for the authenticated account', async () => {
   expect(trips.map((trip) => trip.id)).toEqual(['own'])
   expect(trips[0]).toMatchObject({ chats: [], travelers: [], destination: '', budget: '', when: '' })
 })
+
+
+it('preserves trip metadata and loads the shared library for the signed-in account', async () => {
+  getSession.mockResolvedValue({ data: { session: { user: { id: 'owner' } } } })
+  workspaceRequest.mockResolvedValue([{ trip_id: 'shared', user_id: 'friend', title: 'Shared trip',
+    destination: 'Hội An', start_date: '2026-12-01', end_date: '2026-12-03',
+    budget: 500, currency: 'USD', travelers: ['Sam'], cover_url: 'https://example.org/trip.jpg' }])
+  expect(await tripService.list('another-account')).toEqual([])
+  expect(workspaceRequest).not.toHaveBeenCalled()
+  expect(await tripService.list('owner')).toMatchObject([{ id: 'shared', ownerId: 'friend',
+    destination: 'Hội An', startDate: '2026-12-01', endDate: '2026-12-03', budget: '500 USD',
+    travelers: ['Sam'], cover: 'https://example.org/trip.jpg' }])
+  expect(workspaceRequest.mock.calls[0][0]).toContain('scope=library')
+})
+
+it('creates a read-only link for the public trip page', async () => {
+  workspaceRequest.mockResolvedValue({ token: 'view-token' })
+  expect(await tripService.viewLink('trip')).toBe(window.location.origin + '/shared-trips/view-token')
+  expect(workspaceRequest).toHaveBeenCalledWith('/trips/trip/links', {
+    method: 'POST', body: JSON.stringify({ kind: 'view' }),
+  })
+})

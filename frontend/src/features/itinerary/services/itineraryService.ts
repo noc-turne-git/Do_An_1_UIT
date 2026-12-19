@@ -64,16 +64,12 @@ async function tripRequestInit(userId: string, signal: AbortSignal) {
   return { signal, headers: { Authorization: `Bearer ${data.session.access_token}` } }
 }
 
-export async function listSavedTrips(userId: string, signal: AbortSignal) {
-  const init = await tripRequestInit(userId, signal)
-  return apiRequest<{ trip_id: string; title: string | null; start_date: string | null; end_date: string | null }[]>(
-    '/api/v1/trips?saved_only=true', init)
-}
-
 export async function getSavedTrip(tripId: string, userId: string, signal: AbortSignal) {
   const path = `/api/v1/trips/${tripId}`
   const init = await tripRequestInit(userId, signal)
   const trip = await apiRequest<StoredTrip & { user_id: string; conversation_id?: string | null }>(path, init)
+  // Members edit the shared workspace. The owner's planning history is private.
+  if (trip.user_id && trip.user_id !== userId) return { ...trip, saved: null, conversationId: null }
   const saved = await apiRequest<SavedItinerary>(`${path}/itinerary?include_details=true`, init).catch((error: unknown) => {
     if (error && typeof error === 'object' && 'status' in error && error.status === 404) return null
     throw error

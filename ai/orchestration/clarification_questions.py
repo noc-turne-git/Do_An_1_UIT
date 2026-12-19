@@ -129,6 +129,31 @@ def _proposal_text(proposal):
     return 'Bạn có đồng ý đổi ' + ', '.join(changes) + '?'
 
 
+COLLECTION_GROUPS = (
+    (('travelers.adults', 'travelers.children'),
+     'Chuyến đi có bao nhiêu người lớn (tính cả bạn) và bao nhiêu trẻ em?'),
+    (('budget.amount', 'budget.scope'),
+     'Bạn dự kiến ngân sách bao nhiêu, bằng đơn vị tiền nào, cho cả nhóm hay mỗi người?'),
+)
+
+
+def collection_groups(fields):
+    """Keep related missing fields in the same numbered item."""
+    groups, assigned = [], set()
+    for path in fields:
+        if path in assigned:
+            continue
+        related, wording = next(((paths, text) for paths, text in COLLECTION_GROUPS if path in paths),
+                                ((path,), LABELS.get(path, f'Bạn có thể bổ sung thông tin về {path} không?')))
+        members = tuple(field for field in fields if field in related)
+        assigned.update(members)
+        text = wording if len(members) > 1 else LABELS.get(path, wording)
+        groups.append((members, text))
+        if len(groups) == 3:
+            break
+    return groups
+
+
 def prepare_question(spec: QuestionSpec) -> PendingQuestion:
     """One immutable issuance with up to three independently answerable items."""
     if spec.wording is not None:
@@ -137,6 +162,8 @@ def prepare_question(spec: QuestionSpec) -> PendingQuestion:
         groups = [(spec.fields, 'Bạn muốn chọn điểm đến nào, nhờ mình chọn hay xem gợi ý khác?')]
     elif spec.constraint_proposal:
         groups = [(spec.fields, _proposal_text(spec.constraint_proposal))]
+    elif spec.kind == 'trip_request':
+        groups = collection_groups(spec.fields)
     else:
         groups = [((path,), LABELS.get(path, f'Bạn có thể bổ sung thông tin về {path} không?'))
                   for path in spec.fields[:3]]

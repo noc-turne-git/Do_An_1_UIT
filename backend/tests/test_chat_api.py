@@ -162,3 +162,72 @@ def test_guest_tool_question_restores_context_and_replays_exact_receipt():
                                               **(refs | dict(question_id=str(uuid4())))))
         assert conflict.status_code == 409
         assert len(llm.requests) == 1 and not composer.requests
+
+
+def test_authenticated_offer_reload_and_button_use_no_workflow_or_extra_llm():
+    from unittest.mock import AsyncMock
+    from ai.agents.destination.agent import CatalogDestinationAgent
+    from ai.interface import run_turn
+    from ai.orchestration.mock_workflow import mock_components
+    from orchestrator_support import MockLLMAdapter
+    from test_graph_workflow import workflow
+
+    app, session, _ = setup_client()
+    components = mock_components()
+    catalog = AsyncMock()
+    catalog.list_areas.return_value = ['da_lat']
+    components.destination_agent = CatalogDestinationAgent(app.state.settings, catalog)
+    app.dependency_overrides[get_graph_orchestrator] = lambda: workflow(components)
+    llm = MockLLMAdapter([dict(kind='tools', tool_calls=[dict(id='offer', name='recommend_destination',
+        arguments=dict(changes=[], destination_action='none',
+                       ranked_areas=[dict(area_id='da_lat', reason='Mát mẻ')]))])])
+
+    async def scripted(*args, **kwargs):
+        return await run_turn(*args, llm=llm, composer_llm=MockLLMAdapter([]), **kwargs)
+
+    with patch('app.api.chat.run_turn', side_effect=scripted), TestClient(app) as client:
+        path = '/api/v1/chat/messages'
+        first = client.post(path, json={'content': 'Đi đâu để nghỉ ngơi?'}).json()
+        row = next(call.args[0] for call in session.add.call_args_list if isinstance(call.args[0], ConversationRecord))
+        row.trip_details = {}
+        session.scalar.return_value = row
+        url = '/api/v1/chat/conversations/' + first['conversation_id']
+        refs = client.get(url).json()['turn_context']
+        assert client.get(url + '/checkpoint').json()['questions'] == first['questions']
+        assert first['workflow_id'] is None and row.trip_id is None
+        payload = dict(content='Đà Lạt', conversation_id=first['conversation_id'],
+                       destination_option_id='da_lat', **refs)
+        assert client.post(path, json=payload | {'destination_option_id': 'hue'}).status_code == 409
+        result = client.post(path, json=payload).json()
+        assert result['tool_status'] == 'DESTINATION_RESOLVED'
+        assert client.get(url + '/checkpoint').json()['questions'] == []
+        assert row.request_id is None and row.trip_id is None
+        assert row.trip_request['destination']['city'] == 'Đà Lạt'
+        assert len(llm.requests) == 1
+
+
+def test_context_includes_interaction_revision_even_when_zero():
+    from types import SimpleNamespace
+    from app.api.chat import conversation_view
+    app, session, user = setup_client()
+    snapshot = dict(state=dict(request_id=str(uuid4())), interaction={'input_revision': 0})
+    repo = MagicMock()
+    repo.request.return_value = SimpleNamespace(graph_snapshot=snapshot)
+    row = ConversationRecord(conversation_id=uuid4(), user_id=user, request_id=uuid4(),
+                             trip_details={}, revision=3)
+    refs = conversation_view(repo, row).turn_context
+    assert refs.expected_input_revision == 0
+    snapshot['interaction']['input_revision'] = 5
+    assert conversation_view(repo, row).turn_context.expected_input_revision == 5
+
+
+def test_delete_during_supplemental_search_returns_conflict():
+    from types import SimpleNamespace
+    app, session, user = setup_client()
+    session.bind = SimpleNamespace(dialect=SimpleNamespace(name='postgresql'))
+    row = ConversationRecord(conversation_id=uuid4(), user_id=user)
+    session.scalar.side_effect = [row, False]
+    with TestClient(app) as client:
+        response = client.delete(f'/api/v1/chat/conversations/{row.conversation_id}')
+    assert response.status_code == 409
+    session.delete.assert_not_called()

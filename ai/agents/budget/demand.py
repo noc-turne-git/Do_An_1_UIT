@@ -77,9 +77,8 @@ def normalize_input(data):
             per_person = total // size if size else None
         else:
             total_group = total * size if size else None
-    nights = confirmed_lodging_nights(data.request.trip, data.accommodation_nights)
-    if nights is None:
-        nights = len(data.time_constraints.days) - 1
+    nights = confirmed_lodging_nights(
+        data.request.trip, data.accommodation_nights, trip_days=len(data.time_constraints.days))
     locked = {}
     for key, value in (budget.preferences or {}).items():
         group = budget_group(key)

@@ -1,7 +1,8 @@
 import { IdeaBoard } from '../../idea'
 import { TripSchedule } from '../../itinerary/components/TripSchedule'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { tripService } from '../services/tripService'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { loadWorkspace, workspaceRequest, type Workspace, type WorkspaceChanges } from '../../itinerary/services/workspaceService'
 import { TripActions, type TripAction } from './TripActions'
@@ -34,8 +35,9 @@ export function TripWorkspace({ trip, savedTrip }: {
 
   const share = async () => {
     try {
-      await navigator.clipboard.writeText(new URL(`/trips/${trip.id}`, window.location.origin).href)
-      setShareStatus('Trip link copied.')
+      const url = await tripService.viewLink(trip.id)
+      await navigator.clipboard.writeText(url)
+      setShareStatus('View-only link copied. It expires in 7 days.')
     } catch {
       setShareStatus('Could not copy trip link.')
     }
@@ -66,6 +68,7 @@ export function TripWorkspace({ trip, savedTrip }: {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {shareStatus && <span role="status" className="text-xs text-slate-500">{shareStatus}</span>}
           {savedTrip ? <>
+            <Link to={`/trips/${trip.id}?workspace=edit&tab=${encodeURIComponent(tab)}`} className="text-xs font-medium text-slate-600 underline">Edit workspace</Link>
             <Button onClick={() => void share()} className="!h-8 !rounded-full !px-3.5 !text-xs"><Share2 size={14} /> Share</Button>
             <Button onClick={exportItinerary} disabled={!saved} className="!h-8 !rounded-full !px-3.5 !text-xs"><Download size={14} /> Export</Button>
           </> : <>
@@ -153,6 +156,7 @@ export function EditableTripWorkspace({ trip, generated, duration, canManage = t
     <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 sm:px-8">
       <div className="flex items-center gap-3 text-slate-400"><span className="hidden h-7 w-7 items-center justify-center rounded-full border border-slate-200 sm:flex"><ChevronDown className="h-4 w-4 -rotate-90" /></span><div className="flex -space-x-2" aria-label={`${trip.travelers.length} trip members`}>{trip.travelers.slice(0, 3).map((traveler, index) => <span key={`${traveler}-${index}`} className={`grid h-7 w-7 place-items-center rounded-full border-2 border-white text-[9px] font-bold ${['bg-amber-100 text-amber-800', 'bg-emerald-100 text-emerald-800', 'bg-indigo-100 text-indigo-800'][index % 3]}`}>{traveler.slice(0, 2)}</span>)}</div><span className="hidden items-center gap-1 text-xs font-medium text-slate-500 sm:inline-flex"><Users className="h-3.5 w-3.5" /> {trip.travelers.length}</span></div>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        {generated && <Link to={`/trips/${tripId}`} className="text-xs font-medium text-slate-600 underline">View saved itinerary</Link>}
         {canManage && <Button onClick={() => setAction('invite')} className="!h-8 !rounded-full !border-slate-200 !px-3.5 !text-xs"><Plus className="mr-1 h-3.5 w-3.5"/>Invite</Button>}
         {canManage && <Button onClick={() => setAction('share')} className="!h-8 !rounded-full !border-slate-200 !px-3.5 !text-xs"><Share2 className="mr-1 h-3.5 w-3.5"/>Share</Button>}
         <TripNoteComposer open={noteOpen} note={note} saving={update.isPending}

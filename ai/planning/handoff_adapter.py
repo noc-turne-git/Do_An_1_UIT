@@ -114,7 +114,8 @@ def _check_hard_intent(handoff, request, candidates):
 def build_planning_input(handoff, *, weights, optimization, solver_config,
                          travel_time_matrix=None, travel_distance_matrix=None,
                          routing_provider: RoutingMatrixProvider | None = None,
-                         interest_types=None, evaluation_artifact_id=None):
+                         interest_types=None, evaluation_artifact_id=None,
+                         selected_place_ids: set[str] | None = None, travel_cost_per_km=None):
     """Project priced, compatible roles without fabricating schedule, cost or route evidence."""
     handoff = PlanningHandoff.model_validate(handoff.model_dump())
     request = normalize_requirement_intent(handoff.request)
@@ -175,6 +176,8 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             raise ApplicationError("lodging_unmodelable", "The active stay requires a single hotel with dated room costs")
         for option in stay.options:
             key = option.place_id
+            if selected_place_ids is not None and key not in selected_place_ids:
+                continue
             if key in excluded or required_hotels and key not in required_hotels:
                 continue
             item = evaluated[key]
@@ -205,6 +208,8 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     activities = []
     required_activities = must - required_hotels
     for key, item in evaluated.items():
+        if selected_place_ids is not None and key not in selected_place_ids:
+            continue
         if key in avoid or item.group not in {Group.FOOD, Group.SIGHTSEEING}:
             continue
         if key in excluded or item.price_min is None or item.price_max is None:
@@ -274,7 +279,10 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     if (transport_mode(travel_time_matrix.mode) != selected or transport_mode(travel_distance_matrix.mode) != selected
             or any(not transport_mode_allowed(day, travel_time_matrix.mode) for day in times.days)):
         raise ApplicationError("unsupported_transport_mode", "Routing data does not cover the requested transport mode")
-    ids = endpoint_ids | {item.place_id for item in [*activities, *hotels]}
+    modeled = {item.place_id for item in [*activities, *hotels]}
+    if selected_place_ids is not None and modeled != selected_place_ids:
+        raise ApplicationError("invalid_place_selection", "Selected places must have eligible prices and scores")
+    ids = endpoint_ids | modeled
     if not (ids <= set(travel_time_matrix.locations) and ids <= set(travel_distance_matrix.locations)):
         raise ApplicationError("missing_matrix_locations", "Matrices must cover activities, hotels and day endpoints")
     overrides = interest_types or {}
@@ -303,6 +311,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         avoid_place_ids=sorted(avoid), travel_time_matrix=travel_time_matrix,
         travel_distance_matrix=travel_distance_matrix, weights=weights, optimization=optimization,
         solver_config=solver_config, hotel_candidates=hotels, hotel_nights=nights,
+        travel_cost_per_km=travel_cost_per_km,
         hotel_service_minutes=next(iter(service_lengths), 15),
         interest_types=mapped_interests, price_snapshots=snapshots,
         price_limits=handoff.price_limits, meal_requirements=handoff.meal_requirements,

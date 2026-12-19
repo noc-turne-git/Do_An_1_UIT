@@ -8,7 +8,16 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn())
   localStorage.clear()
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+
+it.each(['true', 'false'])('respects the local chat deadline toggle %s', async (disabled) => {
+  vi.stubEnv('VITE_DISABLE_EXECUTION_TIMEOUTS', disabled)
+  vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ message_id: 'm1' })))
+  await chatApi.send('Tiếp tục', 't1', { input_id: 'input-1' })
+  const signal = vi.mocked(fetch).mock.calls[0][1]?.signal
+  if (disabled === 'true') expect(signal).toBeUndefined()
+  else expect(signal).toBeInstanceOf(AbortSignal)
+})
 
 it('sends authenticated text and uses the existing conversation for subsequent messages', async () => {
   vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ message_id: 'm1', conversation_id: 't1' })))
@@ -17,6 +26,18 @@ it('sends authenticated text and uses the existing conversation for subsequent m
     method: 'POST', body: JSON.stringify({ content: 'Đi Đà Lạt', conversation_id: 't1', input_id: 'input-1' }),
     headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
   }))
+})
+
+it('sends an issued destination option before a workflow exists', async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ message_id: 'accepted' })))
+  const refs = {
+    input_id: 'input-1', episode_id: 'episode-1', question_id: 'question-1',
+    expected_revision: 2, destination_option_id: 'da_lat',
+  }
+  await chatApi.send('Đà Lạt', 'chat-1', refs)
+  expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string)).toEqual({
+    content: 'Đà Lạt', conversation_id: 'chat-1', ...refs,
+  })
 })
 
 it('reads stages for the active turn and stops polling after chat returns', async () => {

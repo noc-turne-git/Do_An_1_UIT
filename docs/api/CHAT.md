@@ -8,7 +8,7 @@ its messages and turn receipt. Advice and ordinary conversation preserve the cur
 planning state. Reloading the URL restores the latest 100 messages and the active
 workflow can be restored from its relational state plus GraphRun snapshot.
 
-Chat uses `load_chat_context` and `TurnContext` before calling the orchestrator.
+The `send_message` handler loads the active workflow and checks references before orchestration.
 The conversation row lock, revision and workflow transition count serialize writes.
 A stale workflow, episode or question reference returns 409 before a model call.
 The model sees up to 12 messages, the form, prior TripRequest, current date in the
@@ -31,14 +31,15 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
 
 - POST `/api/v1/chat/conversations` creates an empty conversation (201) with optional title and trip_id.
 - GET `/api/v1/chat/conversations` lists conversations and accepts trip_id, limit and offset.
-- PATCH or DELETE `/api/v1/chat/conversations/{id}` changes the title or deletes a chat.
+- PATCH or DELETE `/api/v1/chat/conversations/{id}` changes the title (1–250 characters) or deletes a chat.
+  DELETE returns 204 on success and 409 while a turn is in progress. Saved trips are retained.
 - POST `/api/v1/chat/messages`: `{ "input_id": "<uuid>", "content": "Đi Đà Lạt",
   "conversation_id": null, "workflow_id": null, "episode_id": null,
-  "question_id": null, "expected_revision": null, "expected_transitions": null }`.
+  "question_id": null, "expected_revision": null, "expected_input_revision": null, "expected_transitions": null }`.
   Omitting conversation_id creates one atomically with the first message (201).
   Response: `{ message_id, conversation_id, role, content, created_at, assistant,
   trip_id, trip_summary, parser_status, missing_fields, error_code, tool_status, handoff_id,
-  input_id, revision, workflow_id,
+  input_id, revision, input_revision, workflow_id,
   episode_id, workflow_status, questions, clarification_round, destination_round,
   remaining_destination_rounds, selection_policy, transitions }`. The full issued
   question/options snapshot and selection authority are returned for the UI. A response
@@ -52,6 +53,8 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
 - GET `/api/v1/chat/conversations/{id}`: `{ conversation_id, trip_id, request_id,
   active_episode_id, revision, trip_request, trip_details, turn_context }`.
   Copy `turn_context` fields into the next POST and generate a fresh `input_id`.
+  For interactive planning, send the returned `input_revision` as `expected_input_revision`
+  on free-text turns. Typed answers carry it as `planning_answer.expected_input_revision`.
   A timeout retry must repeat the entire original payload. Reload on a 409.
 - GET `/api/v1/chat/conversations/{id}/workflows`: returns current and historical
   workflow identities, active episode identities and statuses for this chat.
@@ -118,14 +121,26 @@ Configure `LLM_PROVIDER=openai`, `OPENAI_MODEL` and `OPENAI_API_KEY` (or
 the place catalog. `OPENAI_BASE_URL` optionally selects a compatible provider.
 The chat orchestrator always uses AgentHarness. Default timeouts are 75 seconds
 for the orchestrator including tools, 60 for plan_trip, and 10 for the composer.
+For local experiments, `DISABLE_EXECUTION_TIMEOUTS=true` disables these execution
+deadlines and LLM/embedding client HTTP timeouts. Manual cancellation still works.
+Set it back to false to restore the configured deadlines. External providers and
+proxies may still impose their own time limits.
+Set `VITE_DISABLE_EXECUTION_TIMEOUTS=true` in the root `.env.local` to also
+disable the browser chat-message request deadline. Progress polling retains its
+short request timeout and does not cancel the chat turn.
 Configure `ORCHESTRATOR_TIMEOUT_SECONDS`, `PLAN_TRIP_TIMEOUT_SECONDS` and
 `COMPOSER_TIMEOUT_SECONDS` respectively.
 
-The model selects one tool at a time. Only `plan_trip` executes business logic.
+The model selects one tool at a time. Before a catalog-backed chat starts planning,
+`recommend_destination` accepts up to three ranked area IDs and their reasons.
+An offer may have an episode and open question while `workflow_id` is null.
+To select an option directly, send `destination_option_id`, its city as `content`,
+and the current `expected_revision`, `episode_id` and `question_id` with a new input ID.
+Text replies and combined selection and planning requests use the regular chat path.
 The schema-only tools `search_places(query, area?)`, `get_place_details(place_id)`
 and `estimate_place_cost(place_ids, party_size)` immediately stop with
 `error_code=tool_status=NOT_IMPLEMENTED` and preserve the previous planning state.
-A final decision has `kind` (conversation, information or compose_results) and
+A final decision has `kind` (conversation, information, compose_results or destination_next_step) and
 `focus`. A result claim without verified tool data is rejected.
 
 The following example shows internal `PlanTripArgs` for “3. 0, 1. 14/11/2027”.
@@ -156,10 +171,11 @@ requires an empty patch. See `ai/orchestration/orchestrator_contracts.py`.
 | tool_status | Chat behavior |
 | --- | --- |
 | NEEDS_INPUT | Display the saved question, numbered items and optional lettered choices. No composer. |
-| HANDOFF_READY | Wait for validated RouteData via the authenticated [solve endpoint](WORKSPACE.md). Only an authenticated response exposes handoff_id. |
+| HANDOFF_READY | Structured workflows accept RouteData via the [solve endpoint](WORKSPACE.md). Continue interactive workflows through [chat](CHAT_API.md#planning-interaction). Only authenticated responses expose handoff_id. |
 | BLOCKED, CHECKPOINT, AWAITING_RELAXATION, FAILED | Deterministic notice. An unresolved input or failed plan cannot be presented as a schedule. |
-| COMPLETED, DESTINATION_RESOLVED | The orchestrator may continue. A separate composer gets verified facts. Only a feasible itinerary accepted by the validator qualifies for COMPLETED. |
-| null | No tool result. General information and conversation can use the composer without updating the trip. |
+| DESTINATION_RESOLVED | Confirm the destination and ask what to do next. |
+| COMPLETED | The composer receives verified facts from a feasible itinerary accepted by the validator. |
+| null | No tool result. Conversation returns the validated FinishDecision.reply directly. Information uses the composer. |
 
 `questions[0].items` holds up to three objects with `no`, `fields` and `text`.
 One persisted question consumes one round. An accepted partial response produces

@@ -29,6 +29,32 @@ class PlannerDefaults(Model):
     # Orchestrator sets this only after clarification is exhausted/accepted.
     allow_preference_defaults: bool = False
 
+    def permits_preference_default(self, source):
+        return self.allow_preference_defaults or source == "user"
+
+
+def missing_planner_preferences(request: TripRequest, defaults: PlannerDefaults) -> list[str]:
+    """Trip-wide preferences needed before building the daily constraints."""
+    trip = request.trip
+    duration = trip.duration_days
+    if trip.start_date and trip.end_date:
+        duration = (trip.end_date - trip.start_date).days + 1
+    daily_paces = sum(day.pace_override is not None for day in request.daily_preferences)
+    fields = []
+    for name in ("pace", "interests"):
+        path = f"preferences.{name}"
+        if name == "pace" and duration and daily_paces == duration:
+            continue
+        if name == "interests" and request.preferences.has_unmapped_required_interest:
+            fields.append(path)
+            continue
+        if getattr(request.preferences, name) is not None:
+            continue
+        if getattr(defaults, name) is None or not defaults.permits_preference_default(
+                request.meta.field_sources.get(path)):
+            fields.append(path)
+    return fields
+
 
 class PlannerIssue(Model):
     code: str
@@ -102,7 +128,7 @@ class DeterministicConstraintPlanner:
             {"value": item.text, "is_hard": True, "taxonomy_ids": item.taxonomy_ids}
             for item in interest_details.values() if item.is_hard
         ]
-        if any(not item["taxonomy_ids"] for item in required_interests):
+        if request.preferences.has_unmapped_required_interest:
             issue("missing_required_field", ["preferences.interests"],
                   "Hãy làm rõ loại hoạt động bắt buộc trong chuyến đi.")
             raise ConstraintPlanningError(issues)
@@ -115,7 +141,7 @@ class DeterministicConstraintPlanner:
                     issue("missing_source", [path], f"Missing field_sources entry for {path}", day)
                 return {"value": value, "is_hard": source == "user"}
             # A user-declared unknown isn't asked again, but still needs an explicit usable default.
-            permitted = not preference or defaults.allow_preference_defaults or source == "user"
+            permitted = not preference or defaults.permits_preference_default(source)
             if default is None or not permitted:
                 code = "unknown_required_value" if source == "user" else "missing_required_field"
                 issue(code, [path], f"No authorized default for {path}", day)

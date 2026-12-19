@@ -67,7 +67,7 @@ async def search_supplemental(agent, request):
     quota = request.quota.provider_attempts_remaining
     allowance = TripAllowance(limit=quota, trip_id=str(request.trip_id) if request.trip_id else None,
                              shared_trip_limit=request.provider_trip_limit)
-    async with httpx.AsyncClient(timeout=agent.settings.llm_timeout_seconds, trust_env=True) as client:
+    async with httpx.AsyncClient(timeout=agent.settings.execution_timeout(agent.settings.llm_timeout_seconds), trust_env=True) as client:
         provider = GooglePlacesProvider(GoogleHTTP(client, agent.settings, agent.limiter, allowance, supplemental=True),
                                         request.request.trip.timezone, agent.settings.place_min_rating)
         return await _search(agent, request, provider=provider, allowance=allowance)

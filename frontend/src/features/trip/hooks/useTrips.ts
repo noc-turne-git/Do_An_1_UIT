@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { tripService } from '../services/tripService'
 import { useAuthStore } from '../../auth/store/useAuthStore'
-import { listSavedTrips } from '../../itinerary/services/itineraryService'
 import type { Trip } from '../types'
 
 export const tripKeys = { all: ['trips'] as const, detail: (id: string) => ['trips', id] as const }
@@ -12,15 +11,7 @@ export function useTrips() {
     queryKey: ['trips', 'saved', userId],
     queryFn: async ({ signal }): Promise<Trip[]> => {
       if (!userId) return []
-      const trips = await listSavedTrips(userId, signal)
-      return trips.map((trip) => {
-        const title = trip.title ?? 'Trip'
-        const dates = [trip.start_date, trip.end_date].filter(Boolean).join(' – ')
-        return {
-          id: trip.trip_id, name: title, destination: title, duration: dates, when: dates,
-          budget: '', cover: '', travelers: [], chats: [],
-        }
-      })
+      return tripService.list(userId, signal)
     },
     enabled: ready,
     retry: false,

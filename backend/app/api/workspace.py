@@ -62,7 +62,7 @@ def read_notification(notification_id: UUID, user: User, session: DB):
 
 
 @router.get('/trips', response_model=list[TripView] | list[SavedTripListItem])
-def list_trips(user: User, session: DB, archived: bool = False, scope: Literal['own', 'shared'] = 'own',
+def list_trips(user: User, session: DB, archived: bool = False, scope: Literal['own', 'shared', 'library'] = 'own',
                limit: Limit = 50, offset: Offset = 0, saved_only: bool = False):
     if saved_only:
         return list_saved_trips(session, user, limit=limit, offset=offset)

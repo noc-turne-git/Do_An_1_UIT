@@ -260,6 +260,8 @@ def solve_request(request_id: UUID, body: RouteData, user: UUID = Depends(get_cu
     trip = WorkspaceRepository(session, user).accessible(row.trip_id, edit=True, owner_only=True)
     graph.persistence.request(request_id, lock=True)
     run = graph.persistence.load_graph(request_id)
+    if run.interaction is not None:
+        raise HTTPException(409, 'Resume this workflow through its chat conversation')
     data = planning_input(run, body)
     solved = asyncio.run(PlanTripService(graph).solve(run, data, datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date()))
     if solved.state.status == 'completed' and 'activities' not in trip.workspace:

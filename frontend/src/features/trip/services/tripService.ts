@@ -4,7 +4,7 @@ import { supabase } from '../../../lib/supabase'
 import { workspaceRequest } from '../../itinerary/services/workspaceService'
 
 export type StoredTrip = {
-  trip_id: string; title: string | null; destination: string | null
+  trip_id: string; user_id?: string; title: string | null; destination: string | null
   start_date: string | null; end_date: string | null; cover_url: string | null
   budget: number | null; currency: string; travelers: string[]
 }
@@ -12,7 +12,7 @@ export type StoredTrip = {
 export function toTrip(item: StoredTrip): Trip {
   const when = [item.start_date, item.end_date].filter(Boolean).join(' – ')
   return {
-    id: item.trip_id, name: item.title ?? 'Trip', destination: item.destination ?? '',
+    id: item.trip_id, ownerId: item.user_id, name: item.title ?? 'Trip', destination: item.destination ?? '',
     startDate: item.start_date, endDate: item.end_date,
     when, duration: when, budget: item.budget == null ? '' : `${item.budget.toLocaleString()} ${item.currency}`,
     travelers: item.travelers ?? [], cover: item.cover_url ?? '', chats: [],
@@ -20,16 +20,22 @@ export function toTrip(item: StoredTrip): Trip {
 }
 
 export const tripService = {
-  async list(): Promise<Trip[]> {
+  async list(userId?: string, signal?: AbortSignal): Promise<Trip[]> {
     const session = supabase ? await supabase.auth.getSession() : null
-    if (!session?.data.session) return []
+    if (!session?.data.session || (userId && session.data.session.user.id !== userId)) return []
     const stored: StoredTrip[] = []
     for (let offset = 0; ; offset += 100) {
-      const page = await workspaceRequest<StoredTrip[]>(`/trips?limit=100&offset=${offset}`)
+      const page = await workspaceRequest<StoredTrip[]>(`/trips?scope=library&limit=100&offset=${offset}`, { signal })
       stored.push(...page)
       if (page.length < 100) break
     }
     return stored.map(toTrip)
+  },
+  async viewLink(id: string) {
+    const { token } = await workspaceRequest<{ token: string }>(`/trips/${id}/links`, {
+      method: 'POST', body: JSON.stringify({ kind: 'view' }),
+    })
+    return new URL(`/shared-trips/${token}`, window.location.origin).href
   },
   remove: (id: string) => workspaceRequest<void>('/trips/' + id, { method: 'DELETE' }),
   async get(id: string) { return toTrip(await workspaceRequest<StoredTrip>(`/trips/${id}`)) },

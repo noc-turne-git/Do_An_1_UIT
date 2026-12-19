@@ -59,6 +59,11 @@ Giới hạn dừng thu thập thông tin, không tước quyền chọn hoặc 
 
 ## Tư vấn, lựa chọn và hết lượt thông tin
 
+Khi nhịp độ có quyết định DECLINED, dùng mặc định “thư thả” với nguồn default.
+Giữ quyết định DECLINED và đầu ra LLM gốc trong trace. Cấu hình preference_defaults
+tường minh vẫn được ưu tiên. Mặc định này chỉ áp dụng sau khi xử lý câu hỏi đang mở,
+không dùng cho nhịp độ chưa được hỏi hoặc giá trị người dùng đã chốt.
+
 Hết lượt destination_info không cho phép tự chọn rank 1, kể cả ANY_DESTINATION hoặc
 chỉ có một candidate. Code từ chối `authorize_selection(..., final=True)`.
 Khi không được hỏi thông tin thêm, graph giữ cơ hội user chọn/ủy quyền qua
@@ -86,7 +91,11 @@ và xử lý dữ liệu tương thích. Runtime tư vấn hiện tại không d
 resolve để cấp quyền chọn. Không dùng claim lịch sử làm căn cứ chọn tự động.
 
 TripRequest hết lượt chỉ áp defaults đã cấu hình: children=0, preferences theo
-config; budget.amount giữ null nếu chưa biết. start_date/end_date, adults và city
+config. Ngân sách chưa chốt hoặc hết lượt hỏi dùng mặc định 1.000.000 VND/người/ngày
+khi đã biết ngày và số người. Quy đổi đúng scope hiện có, hoặc whole_trip nếu
+scope trống. Giữ quyết định DECLINED, ghi nguồn default và hiển thị là ngân sách
+mặc định tạm tính. Không áp mức VND cho ngoại tệ. Ngân sách người dùng cung cấp
+được ưu tiên, mặc định tính lại theo ngày và số người. start_date/end_date, adults và city
 explicit không default; declared_unknown không bỏ qua các field bắt buộc này.
 Collection dùng UNASKED/SPECIFIED/DECLINED; các quyết định legacy như UNKNOWN,
 FLEXIBLE/AI_DECIDE/NO_PREFERENCE/DEFERRED được chuẩn hóa cho collection.
@@ -124,8 +133,22 @@ phải dùng budget đã biết, không reset budget legacy để tiếp tục h
 `StateMachine.issue_question` kiểm tra các field thực sự cần hỏi rồi gọi
 `clarification_questions.prepare_question`. Một PendingQuestion có một identity,
 một kind, tối đa ba `items` liên tiếp và một bản văn đã đánh số 1., 2., 3.
-Mỗi item lưu `no`, `fields` và `text`. Field chỉ thuộc một item. Các mục
-cùng đợt dùng chung một lượt hỏi của counter tương ứng. Lựa chọn destination
+Mỗi item lưu `no`, `fields` và `text`. Field chỉ thuộc một item. Câu hỏi
+thu thập mới được gộp theo nhóm. Số người lớn và số trẻ em nằm
+trong một mục người đi cùng. Số tiền và phạm vi ngân sách nằm trong một mục
+ngân sách; binding của số tiền cũng cho phép đơn vị tiền tệ. Giới hạn ba mục
+tính theo nhóm. Khi trả lời một phần, câu tiếp theo chỉ hỏi các trường còn thiếu.
+Chat lập lịch gộp các mục còn thiếu về ngày, người đi cùng, phương tiện, ngân sách,
+nhịp độ và sở thích trước khi chọn tối đa ba mục. Không hỏi nhịp độ chung khi
+mọi ngày đã có nhịp độ riêng. Còn hai mục thì hỏi cả hai trong
+cùng lượt; còn bốn mục thì hỏi ba mục trước và mục còn lại ở lượt tiếp theo.
+Các câu hỏi đã phát trước thay đổi giữ nguyên số mục, nội dung và ID khi tải lại.
+Khi chưa có lựa chọn lưu trú, số đêm mặc định bằng số ngày trừ một, tối thiểu
+không đêm (3 ngày thành 2 đêm). Agent C, kiểm tra giá và tương tác dùng cùng
+quy tắc này. Không hỏi lại số đêm chỉ vì thiếu ứng viên khách sạn. Lựa chọn
+không cần lưu trú, số đêm cụ thể và câu trả lời tương tác còn hiệu lực được
+ưu tiên trước mặc định. Không ghi mặc định thành dữ kiện do người dùng cung cấp.
+Các mục cùng đợt dùng chung một lượt hỏi của counter tương ứng. Lựa chọn destination
 dùng một câu với phương án A, B, C… và ID trong snapshot. Đề xuất thay hard
 constraint là một câu riêng, lưu `current_values` và `proposed_values` trong
 `constraint_proposal`. Phản hồi phải xác nhận hoặc từ chối đúng proposal.

@@ -88,13 +88,17 @@ def test_non_planning_turn_answers_without_changing_trip(intent, text, reply, st
                 if state == 'collecting' else complete())
     before = previous.model_dump(mode='json')
     composer = MockLLMAdapter([dict(kind='final', output=dict(text=reply))])
-    result = chat(workflow(), text, finish('information' if intent == 'travel_advice' else intent),
+    decision = finish('information' if intent == 'travel_advice' else intent)
+    if intent == 'conversation':
+        decision['output']['reply'] = reply
+    result = chat(workflow(), text, decision,
                   composer=composer, seed=previous)
     assert result.error is None and result.reply == reply and result.run is None
     request = result.request
     assert request.model_dump(mode='json') == before
     assert previous.model_dump(mode='json') == before
     assert request is not previous
+    assert len(composer.requests) == (0 if intent == 'conversation' else 1)
 
 
 def test_harness_invalid_output_and_provider_failure():

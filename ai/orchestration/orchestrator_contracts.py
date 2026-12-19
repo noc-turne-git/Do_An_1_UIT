@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import Field, StrictBool, StrictInt, model_validator
 
 from ai.orchestration.request_updates import RequestPatch
+from ai.agents.destination.agent import RankedArea
 from shared.contracts import DestinationAction, Model, NonEmpty
 
 
@@ -15,6 +16,11 @@ class AnswerBinding(Model):
 class ProposalResponse(Model):
     proposal_id: NonEmpty
     confirmed: StrictBool
+
+
+class RecommendDestinationArgs(RequestPatch):
+    ranked_areas: list[RankedArea] = Field(max_length=3)
+    destination_action: Literal['none', 'suggest_again', 'refine']
 
 
 class PlanTripArgs(RequestPatch):
@@ -52,6 +58,15 @@ class PlanTripResult(Model):
 class FinishDecision(Model):
     kind: Literal['conversation', 'information', 'compose_results', 'destination_next_step']
     focus: str = Field(max_length=500)
+    reply: NonEmpty | None = Field(default=None, max_length=6000)
+
+    @model_validator(mode='after')
+    def conversation_reply(self):
+        if self.kind == 'conversation' and (self.reply is None or not self.reply.strip()):
+            raise ValueError('conversation requires a nonblank reply')
+        if self.kind != 'conversation' and self.reply is not None:
+            raise ValueError('reply is only supported for conversation')
+        return self
 
 
 class ComposerOutput(Model):

@@ -90,8 +90,7 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
                 value is None or isinstance(value, str) and not value.strip()):
             raise ValueError('SPECIFIED requires a valid value')
         if change.path == 'trip.timezone' and value is not None and not timezone_or_none(value):
-            # Invalid model/user text cannot erase a valid saved timezone.
-            continue
+            raise ValueError('trip.timezone must be an IANA time zone')
         # Deferring a destination-selection answer is intentionally a no-op for
         # the current selection state.  In particular, do not erase an existing
         # selection_mode merely because the user wants to settle it later.
@@ -132,6 +131,13 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
                             metadata[path] = old[prior]
                         elif key == 'field_sources':
                             metadata[path] = 'user'
+    if any(path == 'preferences.taxonomy_interests' or path.startswith('preferences.taxonomy_interests.')
+           for path in seen):
+        interests = payload['preferences']['interests'] or []
+        tags = payload['preferences'].get('taxonomy_interests')
+        if isinstance(tags, list) and any(isinstance(item, dict) and item.get('text') not in interests
+                                          for item in tags):
+            raise ValueError('preferences.taxonomy_interests must refer to active preferences.interests')
     normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
     # An unresolved date expression cannot erase an established answer/refusal.
     ambiguous = {path for issue in normalized.issues if issue.reason == 'ambiguous'

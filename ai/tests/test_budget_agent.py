@@ -1,13 +1,13 @@
 import asyncio
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from ai.agents.budget.agent import BudgetAgent
 from ai.agents.budget.contracts import BudgetEvaluation, BudgetInput
-from ai.agents.budget.demand import day_limits
+from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.scoring import fit_score
 from ai.agents.llm import MockLLMAdapter
 from ai.config import AISettings
@@ -28,6 +28,40 @@ class UnitCatalog:
 def make_input(places):
     return BudgetInput(request=fixture("trip_request"), destination=fixture("destination_result"),
                        time_constraints=fixture("time_constraints"), places=places)
+
+
+@pytest.mark.parametrize("days,explicit,confirmed,required,expected", [
+    (1, None, None, None, 0), (3, None, None, None, 2), (5, None, None, None, 4),
+    (3, 1, None, None, 1), (3, 0, None, None, 0),
+    (3, None, 0, None, 0), (3, None, 1, None, 1),
+    (3, 1, 2, None, 1), (3, None, 2, False, 0),
+])
+def test_lodging_default_agrees_with_budget_and_preserves_explicit_choices(
+        days, explicit, confirmed, required, expected):
+    data = make_input([])
+    template = data.time_constraints.days[0]
+    data.time_constraints.days = [
+        template.model_copy(update={"day": n + 1, "date": template.date + timedelta(days=n)})
+        for n in range(days)]
+    data.request.trip.end_date = data.time_constraints.days[-1].date
+    data.request.trip.duration_days = days
+    data.request.daily_preferences = [day for day in data.request.daily_preferences if day.day <= days]
+    data.request.trip.lodging_nights = explicit
+    data.request.trip.lodging_required = required
+    data.accommodation_nights = confirmed
+    original = data.model_dump()
+    assert data.confirmed_nights == normalize_input(data).nights == expected
+    assert data.model_dump() == original
+    restored = BudgetInput.model_validate_json(data.model_dump_json())
+    assert restored.confirmed_nights == expected
+
+
+def test_default_nights_recompute_after_trip_days_change():
+    data = make_input([])
+    assert data.confirmed_nights == 2
+    data.time_constraints.days = data.time_constraints.days[:1]
+    assert data.confirmed_nights == normalize_input(data).nights == 0
+    assert data.request.trip.lodging_nights is None
 
 
 # The helper is shared only among tests.

@@ -142,6 +142,8 @@ export function ChatsHome() {
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] })
       void queryClient.invalidateQueries({ queryKey: ['trips', 'saved', authUserId] })
       void queryClient.invalidateQueries({ queryKey: ['saved-trip', result.trip_id] })
+      void queryClient.invalidateQueries({ queryKey: ['trip-workspace', result.trip_id] })
+      void queryClient.invalidateQueries({ queryKey: ['trip-map', result.trip_id] })
     },
     onError: (error, variables) => {
       if ('status' in error && error.status === 409) {
@@ -159,9 +161,9 @@ export function ChatsHome() {
     }
   }
 
-  const sendTurn = async (content: string, planningAnswer?: PlanningAnswer) => {
+  const sendTurn = async (content: string, planningAnswer?: PlanningAnswer, destinationOptionId?: string) => {
     if (!content || sending || saveItinerary.isPending || history.isFetching || checkpoint.isFetching) return
-    const signature = JSON.stringify([authUserId, conversationId, content, planningAnswer])
+    const signature = JSON.stringify([authUserId, conversationId, content, planningAnswer, destinationOptionId])
     const retryContext = retryTurn?.signature === signature ? retryTurn.context : null
     const active = checkpoint.data
     const context = retryContext ?? {
@@ -173,6 +175,7 @@ export function ChatsHome() {
       expected_transitions: active?.transitions ?? undefined,
       expected_input_revision: active?.input_revision ?? undefined,
       planning_answer: planningAnswer,
+      destination_option_id: destinationOptionId,
     }
     setPendingMessage({
       message_id: `pending-${crypto.randomUUID()}`,
@@ -212,7 +215,7 @@ export function ChatsHome() {
       const status = error instanceof Error && 'status' in error ? error.status : undefined
       const canRetry = typeof status !== 'number' || status >= 500 || (status === 409 && retryContext !== null)
       setRetryTurn(canRetry ? { context, signature } : null)
-      if (!planningAnswer) setPrompt((draft) => draft || content)
+      if (!planningAnswer && !destinationOptionId) setPrompt((draft) => draft || content)
       setChatError(error instanceof DOMException && error.name === 'TimeoutError'
         ? 'Lượt lập lịch mất nhiều thời gian. Bạn có thể thử lại để lấy kết quả của lượt này.'
         : error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
@@ -312,6 +315,17 @@ export function ChatsHome() {
                     </article>
                   )
                 })}
+                {openQuestion?.kind === 'destination_choice' && (
+                  <div className="flex flex-wrap gap-2 pl-11">
+                    {[...openQuestion.options].sort((a, b) => a.rank - b.rank).map((option) => (
+                      <button key={option.option_id} type="button" disabled={sending}
+                        className="rounded-full border border-[#ddd] px-3 py-1.5 text-sm"
+                        onClick={() => sendTurn(option.city, undefined, option.option_id)}>
+                        {option.city}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {interaction && (
                   <section aria-label="Trả lời câu hỏi lập kế hoạch" className="flex flex-col gap-2 pl-11">
                     {(asksRoomOccupancy || asksGardenTicket) && <PlanningFactForm question={interaction} disabled={sending} submit={sendPlanningAnswer} />}

@@ -172,10 +172,16 @@ class PriceSelection(Model):
     outside_standard_scope: bool = False
 
 
-def confirmed_lodging_nights(trip, accommodation_nights):
+def confirmed_lodging_nights(trip, accommodation_nights, *, trip_days=None):
     if trip.lodging_required is False:
         return 0
-    return trip.lodging_nights if trip.lodging_nights is not None else accommodation_nights
+    if trip.lodging_nights is not None:
+        return trip.lodging_nights
+    if accommodation_nights is not None:
+        return accommodation_nights
+    # Approved default for an otherwise unspecified stay. Keep the request
+    # unchanged so later date edits recompute this value.
+    return max(trip_days - 1, 0) if trip_days is not None else None
 
 
 class BudgetInput(Model):
@@ -203,7 +209,8 @@ class BudgetInput(Model):
 
     @property
     def confirmed_nights(self):
-        return confirmed_lodging_nights(self.request.trip, self.accommodation_nights)
+        return confirmed_lodging_nights(
+            self.request.trip, self.accommodation_nights, trip_days=len(self.time_constraints.days))
 
     @model_validator(mode="after")
     def contract_matches(self):

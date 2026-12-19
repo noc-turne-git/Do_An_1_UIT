@@ -41,14 +41,15 @@ def trip_facts(request: TripRequest) -> dict[str, str]:
         ('travelers.children', people.children, 'trẻ em')) if known(path, value)]
     if travelers:
         facts['travelers'] = ', '.join(travelers)
-    if known('budget.amount', budget.amount):
+    default_budget = request.meta.field_sources.get('budget.amount') == 'default'
+    if known('budget.amount', budget.amount) or default_budget and budget.amount is not None:
         text = f"{budget.amount:,}".replace(',', '.')
-        if known('budget.currency', budget.currency):
+        if default_budget or known('budget.currency', budget.currency):
             text += ' ' + budget.currency
-        if known('budget.scope', budget.scope):
+        if default_budget or known('budget.scope', budget.scope):
             text += ' — ' + {'total': 'cả nhóm', 'per_person': 'mỗi người',
                             'group': 'cả nhóm', 'whole_trip': 'toàn chuyến đi'}.get(budget.scope, budget.scope)
-        facts['budget'] = text
+        facts['budget'] = text + (' (mặc định tạm tính)' if default_budget else '')
     for key, path, value in [('interests', 'preferences.interests', preferences.interests),
                              ('pace', 'preferences.pace', preferences.pace),
                              ('transport', 'preferences.transport_modes', preferences.transport_modes)]:

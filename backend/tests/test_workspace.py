@@ -65,7 +65,7 @@ def test_generated_activity_uses_catalog_name_photo_and_price(monkeypatch):
     session.execute.return_value = [PlaceRecord(
         place_id='p', name='Museum', category='Culture', photos=[{'url': 'https://example.org/m.jpg'}],
         price=dict(min=60000, max=60000, currency='VND', price_status='ESTIMATED'))]
-    trip = SimpleNamespace(trip_id=uuid4(), user_id=uuid4(), workspace_revision=0, workspace={})
+    trip = SimpleNamespace(trip_id=uuid4(), user_id=uuid4(), workspace_revision=0, workspace={}, saved_itinerary_id=None)
     activity, = workspace_view(session, trip).activities
     assert activity.name == 'Museum' and activity.category == 'Culture'
     assert str(activity.image) == 'https://example.org/m.jpg'
@@ -163,6 +163,7 @@ def test_workspace_edit_share_join_revoke(accounts):
     assert client.post(join, json=invite).status_code == 200
     assert client.post(join, json=invite).status_code == 404
     assert len(client.get('/api/v1/trips?scope=shared').json()) == 1
+    assert path.split('/')[-1] in {t['trip_id'] for t in client.get('/api/v1/trips?scope=library').json()}
     assert client.patch(edit, json={'expected_revision': 1, 'ideas': []}).json()['revision'] == 2
     assert len(client.get(path + '/members').json()) == 2
     assert client.delete(path).status_code == 404
@@ -242,6 +243,8 @@ def test_multiple_chats_and_cleanup(accounts):
     ids = [client.post(url, json=body).json()['conversation_id'] for _ in range(2)]
     assert len(client.get(url, params={'trip_id': trip_id}).json()) == 2
     first = url + '/' + ids[0]
+    assert client.patch(first, json={'title': 'a' * 250}).json()['title'] == 'a' * 250
+    assert client.patch(first, json={'title': 'a' * 251}).status_code == 422
     assert client.patch(first, json={'title': 'Đồ ăn'}).json()['title'] == 'Đồ ăn'
     login(other)
     assert client.post(url, json=body).status_code == 404
@@ -344,3 +347,21 @@ def test_cover_and_idea_without_coordinates(accounts, database):
     data = client.get(path + '/map').json()
     assert pid not in data['places']
     assert data['place_details'][pid] == {'rating': 4.2, 'minutes': 55}
+
+
+def test_workspace_uses_the_pinned_itinerary_even_after_replanning(monkeypatch):
+    from app.repositories import workspace
+
+    pinned = uuid4()
+    trip = SimpleNamespace(trip_id=uuid4(), user_id=uuid4(), workspace_revision=2,
+                           workspace={}, saved_itinerary_id=pinned)
+    artifact = SimpleNamespace(artifact_id=pinned, payload={})
+    accepted = Mock(return_value=(artifact, {}))
+    monkeypatch.setattr(workspace.ArtifactRepository, 'accepted_itinerary_for_trip', accepted)
+    monkeypatch.setattr(workspace.ArtifactRepository, 'latest_itinerary_for_trip', Mock(side_effect=AssertionError))
+    monkeypatch.setattr(workspace.Itinerary, 'model_validate', lambda payload: SimpleNamespace(days=[]))
+    assert workspace_view(Mock(), trip).activities == []
+    accepted.assert_called_once_with(trip.trip_id, artifact_id=pinned)
+    trip.workspace = {'activities': []}
+    workspace_view(Mock(), trip)
+    assert accepted.call_count == 1

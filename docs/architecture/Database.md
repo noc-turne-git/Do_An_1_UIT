@@ -112,7 +112,7 @@ Upscale thành `trips.budget`. Chat hiện chưa tự đọc profile để đi�
 
 | Bảng | Dữ liệu và quy tắc |
 | --- | --- |
-| `trips` | UUID `trip_id`, chủ sở hữu `user_id`, title, destination, start_date/end_date, budget BIGINT không âm, currency mặc định VND, travelers TEXT[], cover_url, archived_at, created_at/updated_at. Ngày có thể thiếu khi đang lên kế hoạch; end_date không trước start_date. |
+| `trips` | UUID `trip_id`, chủ sở hữu `user_id`, title, destination, start_date/end_date, budget BIGINT không âm, currency mặc định VND, travelers TEXT[], cover_url, archived_at, created_at/updated_at, `is_chat_draft` đánh dấu bản nháp do Chat tạo, `saved_itinerary_id` trỏ đến lịch đã lưu. Ngày có thể thiếu khi đang lên kế hoạch; end_date không trước start_date. |
 | `trips.workspace` | JSONB chứa ideas, notes, preferences, activities do người dùng chỉnh tay; `workspace_revision` là số phiên bản để tránh ghi đè đồng thời. |
 | `saved_places` | PK ghép user_id/place_id và saved_at; place_id phải tồn tại trong catalog. |
 | `trip_members` | PK ghép trip_id/user_id và joined_at; thành viên có thể sửa workspace theo quyền API. |
@@ -130,7 +130,7 @@ Chi tiết payload và xử lý revision 409 nằm ở [WORKSPACE.md](../api/WOR
 | Bảng | Vai trò |
 | --- | --- |
 | `anonymous_sessions` | anonymous_session_id, created_at, expires_at, last_seen_at; danh tính chat khách. |
-| `conversations` | UUID, chủ tài khoản hoặc anonymous_session_id, trip_id tùy chọn, title, request_id, trip_details JSONB lưu các lựa chọn trong Chats, trip_request JSONB, guest_graph_snapshot, active_episode_id, revision và timestamps. |
+| `conversations` | UUID, chủ tài khoản hoặc anonymous_session_id, trip_id tùy chọn, title TEXT (API tối đa 250 ký tự), request_id, trip_details JSONB lưu các lựa chọn trong Chats, trip_request JSONB, guest_graph_snapshot, active_episode_id, revision và timestamps. |
 | `messages` | message_id, conversation_id, role, content, created_at; trip_id nullable để tương thích. Tin nhắn mới dùng conversation_id. |
 | `conversation_turns` | input_id, conversation_id, input_payload, response_payload, request_id, message_id; receipt dùng trả lại kết quả của retry đã commit. |
 

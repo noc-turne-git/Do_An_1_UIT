@@ -19,6 +19,7 @@ class AISettings(BaseSettings):
     max_planning_questions: int = Field(default=3, ge=0, le=3)
     clarification_defaults: TripRequestDefaults = Field(default_factory=TripRequestDefaults)
     clarification_preference_defaults: ApprovedPreferenceDefaults | None = None
+    default_budget_vnd_per_person_per_day: int = Field(default=1_000_000, gt=0)
     graph_max_revisions: int = Field(default=8, ge=0)
     graph_max_repair_rounds: int = Field(default=3, ge=0)
     graph_max_retries: int = Field(default=3, ge=0)
@@ -36,9 +37,11 @@ class AISettings(BaseSettings):
     openai_model: str | None = None
     openai_include_encrypted_reasoning: bool = False
     llm_timeout_seconds: float = Field(default=30, gt=0)
+    disable_execution_timeouts: bool = False
     orchestrator_timeout_seconds: float = Field(default=75, gt=0)
     plan_trip_timeout_seconds: float = Field(default=60, gt=0)
     composer_timeout_seconds: float = Field(default=10, gt=0)
+
     place_recommendation_enabled: bool = False
     google_maps_api_key: SecretStr | None = None
     google_maps_rate_limit_per_minute: int = Field(default=30, gt=0, le=30)
@@ -99,12 +102,16 @@ class AISettings(BaseSettings):
                 raise ValueError("Recommendation B requires OPENAI_MODEL or LLM_MODEL")
         return self
 
+    def execution_timeout(self, seconds: float) -> float | None:
+        return None if self.disable_execution_timeouts else seconds
+
     def build_clarification_policy(self) -> ClarificationPolicy:
         # Revalidate and detach configuration, including nested values.
         return ClarificationPolicy.model_validate(dict(
             max_clarification_rounds=self.graph_max_clarifications,
             max_destination_rounds=self.max_destination_rounds,
             max_planning_questions=self.max_planning_questions,
+            default_budget_vnd_per_person_per_day=self.default_budget_vnd_per_person_per_day,
             trip_request_defaults=self.clarification_defaults.model_dump(by_alias=True),
             preference_defaults=(self.clarification_preference_defaults.model_dump()
                                  if self.clarification_preference_defaults is not None else None)))

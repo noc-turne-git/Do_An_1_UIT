@@ -1,13 +1,24 @@
 """Turn envelopes and lifecycle seeds shared by every transport."""
 from dataclasses import dataclass
+from uuid import UUID, uuid4
 
-from shared.contracts import TripRequest, Destination
+from pydantic import Field
+from shared.contracts import (TripRequest, Destination, DestinationConversation, DestinationResult,
+                              Model, PendingQuestion)
 from shared.errors import ApplicationError
 
 
 class StaleTurn(ApplicationError, ValueError):
     def __init__(self, message):
         super().__init__('stale_turn', message)
+
+
+class DestinationConsultation(Model):
+    """Conversation-local offer, before a planning workflow exists."""
+    episode_id: UUID = Field(default_factory=uuid4)
+    conversation: DestinationConversation = Field(default_factory=DestinationConversation)
+    question: PendingQuestion | None = None
+    resolved: DestinationResult | None = None
 
 
 @dataclass
@@ -20,9 +31,10 @@ class TurnResult:
     tool_status: str | None = None
     handoff_id: str | None = None
     diagnostic_run_id: str | None = None
+    consultation: DestinationConsultation | None = None
 
 
-def check_reference(previous, *, workflow_id=None, episode_id=None, question_id=None,
+def check_reference(previous, *, consultation=None, workflow_id=None, episode_id=None, question_id=None,
                     answer=None, expected_transitions=None):
     """Run before any model sees the message, including explicit-input turns."""
     if expected_transitions is not None and (
@@ -36,6 +48,19 @@ def check_reference(previous, *, workflow_id=None, episode_id=None, question_id=
         if episode_id is not None and episode_id != answer.episode_id:
             raise StaleTurn('Conflicting episode references')
         question_id, episode_id = answer.question_id, answer.episode_id
+    if consultation is not None:
+        if previous is not None or (episode_id is not None and consultation.episode_id != episode_id):
+            raise StaleTurn('Response belongs to another consultation')
+        question = consultation.question
+        if question_id is not None and (question is None or question.question_id != question_id
+                or episode_id != question.episode_id or question.status != 'open'):
+            raise StaleTurn('Destination choice has changed')
+        if answer is not None:
+            try:
+                answer.validate_for(question)
+            except ValueError as exc:
+                raise StaleTurn(str(exc)) from exc
+        return question
     if episode_id is not None and (previous is None or not previous.state.destination_episode
             or previous.state.destination_episode.episode_id != episode_id):
         raise StaleTurn('Response belongs to another episode')

@@ -30,7 +30,9 @@ from shared.contracts import (AnswerHistory, Attempt, Model, TripRequest, Workfl
                               RecommendationReport, CandidateRegion,
                               DestinationConversation, Itinerary, PlanningInput, ValidationResult,
                               TRIP_COLLECTION_FIELDS, ConstraintProposal)
-from ai.planning.constraint_planner import ConstraintPlanningError, actionable_time_fields
+from ai.planning.constraint_planner import (
+    ConstraintPlanningError, PlannerDefaults, actionable_time_fields, missing_planner_preferences,
+)
 from ai.planning.time_boundaries import clip_time_constraints
 from ai.planning.place_references import resolve_places
 from ai.planning.requirement_intent import (
@@ -40,9 +42,8 @@ from ai.orchestration.workflow_state import InteractionState, OUTPUTS, REFS, STE
 from ai.orchestration.clarification_policy import ClarificationPolicy
 from ai.orchestration.clarification_questions import QuestionSpec
 from ai.orchestration.trip_request_defaults import apply_trip_defaults, MissingTripData
-from ai.orchestration.destination_resolution import (apply_resolved_destination,
-    authorize_selection, can_offer_choice, can_select, clear_region_fields, delegates_destination,
-    matches_region_constraints, region_key, reject)
+from ai.orchestration.destination_resolution import (apply_destination_action, apply_resolved_destination,
+    delegates_destination, validate_destination_output)
 from ai.orchestration.destination_response import render_confirmation
 from ai.orchestration.clarification_answers import accept_answer, option_request, selected_option, InvalidAnswer
 from ai.agents.destination.catalog import area_key
@@ -236,7 +237,6 @@ class GraphState(TypedDict):
     destination_action: str
     destination_input_applied: bool
     user_changed_fields: list[str]
-    destination_choice_context: bool
 
 
 class LangGraphOrchestrator:
@@ -1106,6 +1106,7 @@ class LangGraphOrchestrator:
             if self._has_resolved_destination(r, request):
                 return r.resolved_destination.model_copy(deep=True)
             context = r.destination_conversation.model_dump(mode='json')
+            context['can_ask_more'] = r.state.destination_round < r.state.max_destination_rounds
             select = c.destination_agent.select
             stage_input('destination_agent', {'request': request, 'context': context})
             if 'context' in signature(select).parameters:
@@ -1233,7 +1234,6 @@ class LangGraphOrchestrator:
             and request.destination.city
             and (request.destination.city != (previous_request.destination.city if previous_request else None)
                  or 'destination.city' in state.get('user_changed_fields', ())))
-        data = request.model_dump()
         provenance = dict(source='user', evidence=raw)
         episode = r.state.destination_episode
         if episode:
@@ -1242,29 +1242,8 @@ class LangGraphOrchestrator:
                 if a.episode_id == episode.episode_id and a.answer_raw == raw), None)
             if answered:
                 provenance['question_id'] = answered.question_id
-        if action == 'suggest_again' and not new_explicit:
-            rejected = {region_key(c): c for c in conversation.rejected_candidates}
-            rejected.update({region_key(c): c for c in conversation.candidates})
-            if r.resolved_destination:
-                selected = r.resolved_destination.selected_region
-                rejected[region_key(selected)] = CandidateRegion(**selected.model_dump(),
-                    reason='Người dùng muốn một điểm đến khác.')
-            conversation.rejected_candidates = list(rejected.values())
-            conversation.candidates = []
-            data['destination'].update(selection_intent='USER_UNKNOWN', selection_authority='USER',
-                destination_source=None, selection_mode='ambiguous', city=None,
-                selection_provenance=provenance)
-            clear_region_fields(data, [field for field in ('province', 'country')
-                if data['meta']['field_sources'].get(f'destination.{field}') != 'user'])
-            data['meta']['field_decisions']['destination.city'] = 'UNKNOWN'
-        elif (conversation.phase != 'resolved' and conversation.candidates
-              and delegates_destination(raw, destination_context=state.get('destination_choice_context', False))
-              and not new_explicit):
-            conversation.delegated_candidate_ids = [c.candidate_id for c in conversation.candidates]
-            data['destination'].update(selection_intent='DELEGATE_SELECTION', selection_authority='AGENT',
-                destination_source=None, selection_mode='implicit', city=None,
-                selection_provenance=provenance)
-        request = TripRequest.model_validate(data)
+        request = apply_destination_action(request, conversation, action, provenance,
+                                           new_explicit=new_explicit, resolved=r.resolved_destination)
         if not self._has_resolved_destination(r, request):
             r.resolved_destination = None
             conversation.phase = 'consulting'
@@ -1272,26 +1251,16 @@ class LangGraphOrchestrator:
         return request
 
     def _destination_selection(self, r, value):
-        value.require_canonical_recovery()
         request = r.outputs['request_parser']
         conversation = r.destination_conversation
         if self._has_resolved_destination(r, request) and value == r.resolved_destination:
             return value
-        value = DestinationResult.model_validate(value.model_dump() | dict(
-            destination_source=None, selection_method=None))
-        allowed = can_select(request.destination,
-            delegated_candidate_ids=conversation.delegated_candidate_ids)
-        if value.selection_status == 'selected' and allowed:
-            candidate = next((c for c in conversation.candidates
-                if region_key(c) == region_key(value.selected_region)
-                and all(not getattr(c, field) or getattr(c, field) == getattr(value.selected_region, field)
-                        for field in ('province', 'country'))), None)
-            selected = authorize_selection(request, value,
-                user_choice=request.destination.selection_intent == 'EXPLICIT' and candidate is not None,
-                candidates=conversation.candidates,
-                delegated_candidate_ids=conversation.delegated_candidate_ids)
-            if selected.destination_source == 'user' and candidate is not None:
-                selected.selected_candidate_id = candidate.candidate_id
+        try:
+            value = validate_destination_output(request, value, conversation)
+        except (ApplicationError, ValueError) as exc:
+            raise ApplicationError('llm_output_invalid', str(exc)) from exc
+        if value.selection_status == 'selected':
+            selected = value
             resolved_request = apply_resolved_destination(request, selected)
             if self.require_destination_timezone:
                 resolved_request = apply_destination_timezone(resolved_request, selected.selected_region)
@@ -1303,48 +1272,11 @@ class LangGraphOrchestrator:
             conversation.decision_source = selected.destination_source
             conversation.delegated_candidate_ids = []
             return selected
-        if request.destination.selection_intent == 'EXPLICIT':
-            if value.candidate_regions or value.selection_status == 'needs_user_choice':
-                reject('Explicit destination verification cannot offer replacements')
-            return value
-        if value.selection_status == 'selected':
-            # A premature model selection becomes an offer, never a decision.
-            from hashlib import sha256
-            candidates = list(value.candidate_regions)
-            if not any(region_key(c) == region_key(value.selected_region) for c in candidates):
-                candidates.append(CandidateRegion(**value.selected_region.model_dump(),
-                    reason=value.selection_reason or 'Phù hợp với yêu cầu hiện có.',
-                    candidate_id=sha256(region_key(value.selected_region).encode()).hexdigest()[:16],
-                    rank=max((c.rank or 0 for c in candidates), default=0) + 1))
-            value = DestinationResult.model_validate(value.model_dump() | dict(
-                selection_status='needs_user_choice', selected_region=None, selected_candidate_id=None,
-                candidate_regions=[c.model_dump() for c in candidates], missing_fields=[]))
         if value.selection_status == 'needs_user_choice':
-            from hashlib import sha256
-            rejected = {region_key(c) for c in conversation.rejected_candidates}
-            candidates, seen = [], set()
-            for candidate in sorted(value.candidate_regions, key=lambda c: c.rank or 10**6):
-                key = region_key(candidate)
-                if (key in rejected or key in seen
-                        or not matches_region_constraints(request.destination, candidate, allow_missing=True)):
-                    continue
-                seen.add(key)
-                if not candidate.city.strip() or not candidate.reason.strip():
-                    reject('Destination candidate requires a city and a suitability reason')
-                candidates.append(candidate.model_copy(update={
-                    'candidate_id': candidate.candidate_id or sha256(key.encode()).hexdigest()[:16],
-                    'rank': len(candidates) + 1}))
-            value = DestinationResult.model_validate(value.model_dump() | dict(
-                candidate_regions=[c.model_dump() for c in candidates],
-                selection_status='needs_user_choice' if candidates else 'no_valid_candidate',
-                selection_reason=value.selection_reason if candidates else
-                    'Mình chưa tìm được điểm đến mới phù hợp với các yêu cầu hiện tại. '
-                    'Bạn có thể bổ sung nhu cầu hoặc điều chỉnh yêu cầu để mình gợi ý tiếp.'))
-            if candidates:
-                conversation.candidates = deepcopy(candidates)
-                conversation.candidate_batches.append(deepcopy(candidates))
-                conversation.delegated_candidate_ids = []
-                conversation.phase = 'awaiting_choice'
+            conversation.candidates = deepcopy(value.candidate_regions)
+            conversation.candidate_batches.append(deepcopy(value.candidate_regions))
+            conversation.delegated_candidate_ids = []
+            conversation.phase = 'awaiting_choice'
         return value
 
     def _ask_destination(self, r, spec, request):
@@ -1373,69 +1305,91 @@ class LangGraphOrchestrator:
                     StateMachine(r).update(status='awaiting_relaxation', pending_questions=[], pending_fields=[])
                     return
                 r.destination_info_fields = list(dict.fromkeys([*r.destination_info_fields, *spec.fields]))
-            if spec.constraint_proposal:
-                from ai.orchestration.clarification_answers import read_path
-                data = request.model_dump(mode='json')
-                if any(read_path(data, path) != spec.constraint_proposal.current_values[path]
-                       for path in spec.constraint_proposal.fields):
-                    reject('Constraint proposal does not match the current request')
         StateMachine(r, self.persistence).issue_question(spec, request=request)
 
-    def _consultation_collection(self, r, value):
-        sm = StateMachine(r)
-        step = 'request_parser'
-        blocking_fields = []
-        if (step == 'request_parser' and not r.itinerary_requested
-                and self._has_resolved_destination(r, value)):
+    def _collect_trip_request(self, run, request):
+        """Use the same collection policy on entry, after A and on checkpoint resume."""
+        sm = StateMachine(run, self.persistence)
+        required = {'trip.start_date': request.trip.start_date, 'trip.end_date': request.trip.end_date,
+                    'travelers.adults': request.travelers.adults, 'travelers.children': request.travelers.children}
+        missing = [path for path, value in required.items() if value is None]
+        if not self._has_resolved_destination(run, request):
+            if (run.itinerary_requested and not missing and request.destination.selection_intent == 'EXPLICIT'
+                    and request.destination.city and requests_transport_cost(request.budget)):
+                self._ask_budget_scope(run, request)
+            elif request.destination.selection_intent == 'UNSPECIFIED':
+                fields = [path for path in request.missing_fields if path.startswith('destination.')]
+                if fields:
+                    sm.clarify(fields, request=request)
+            # Agent A can consult with a partial request. It owns any additional
+            # information needed to choose a destination.
+            return
+        if not run.itinerary_requested:
             sm.update(status='clarifying', pending_questions=[], pending_fields=[])
             return
-        if (step == 'request_parser' and value.destination.selection_intent != 'UNSPECIFIED'
-                and not self._has_resolved_destination(r, value)):
-            # Consultation can use a partial TripRequest. Destination Agent
-            # decides whether any missing preference is useful before suggesting.
-            return
-        if step == 'request_parser' and value.destination.selection_intent == 'UNSPECIFIED':
-            # Until the user chooses the kind of destination decision, trip
-            # collection cannot be a prerequisite for this turn's action.
-            blocking_fields = [path for path in value.missing_fields
-                               if path.startswith('destination.')]
-        elif step == 'request_parser' and self._has_resolved_destination(r, value):
-            # Only executable itinerary inputs block planning here. Optional
-            # collection fields remain in missing_fields for the UI and may be
-            # requested later by a component that actually needs them.
-            planning_fields = ('trip.start_date', 'trip.end_date',
-                               'travelers.adults', 'travelers.children')
-            for path in (*planning_fields, *r.trip_request_fields):
-                if path not in value.missing_fields or path in r.destination_info_fields:
-                    continue
-                # A duration needs just one calendar anchor. Keep both dates
-                # required for planning, but don't ask for the duration again.
-                if (path == 'trip.end_date' and value.trip.duration_days is not None
-                        and value.trip.start_date is None):
-                    continue
-                if (path in planning_fields
-                        and getattr(getattr(value, path.split('.')[0]), path.split('.')[1]) is not None):
-                    continue
-                # An exhausted collection can plan with an approved default.
-                # Its user decision remains UNASKED and missing_fields stays derived.
-                group, name = path.split('.')
-                if (r.state.clarification_round >= r.state.max_clarification_rounds
-                        and value.meta.field_sources.get(path) == 'default'
-                        and path in self.clarification_policy.default_table
-                        and getattr(getattr(value, group), name) == self.clarification_policy.default_table[path]):
-                    continue
-                if path not in blocking_fields:
-                    blocking_fields.append(path)
-        if step == 'request_parser' and blocking_fields:
-            StateMachine(r, self.persistence).clarify(blocking_fields, request=value)
-        elif step == 'request_parser':
-            required = [path for path in ('trip.start_date', 'trip.end_date',
-                                         'travelers.adults', 'travelers.children')
-                        if getattr(getattr(value, path.split('.')[0]), path.split('.')[1]) is None]
-            if required:
-                sm.cannot_plan(required)
-            elif value.travelers.adults + value.travelers.children < 1:
-                sm.fail(step, 'invalid_travelers', 'At least one traveler is required')
+
+        fields = []
+        for path in dict.fromkeys([*missing, *run.trip_request_fields]):
+            if path not in request.missing_fields or path in run.destination_info_fields:
+                continue
+            if path == 'trip.end_date' and request.trip.duration_days is not None and not request.trip.start_date:
+                continue  # One calendar anchor is enough to derive the other date.
+            if path in required and path not in missing:
+                continue
+            if (run.state.clarification_round >= run.state.max_clarification_rounds
+                    and request.meta.field_sources.get(path) == 'default'
+                    and path in self.clarification_policy.default_table
+                    and getattr(getattr(request, path.split('.')[0]), path.split('.')[1])
+                    == self.clarification_policy.default_table[path]):
+                continue
+            fields.append(path)
+        if self.execute_handoff:
+            transport = 'preferences.transport_modes'
+            if (selected_transport(request.preferences.transport_modes) is None
+                    or request.meta.field_sources.get(transport) == 'default'):
+                if request.should_ask(transport):
+                    fields.append(transport)
+            if run.state.clarification_round < run.state.max_clarification_rounds:
+                fields.extend(self._missing_budget_fields(run, request))
+                fields.extend(path for path in missing_planner_preferences(
+                    request, PlannerDefaults.model_validate(self.defaults)) if request.should_ask(path))
+        fields = list(dict.fromkeys(fields))
+        if fields:
+            sm.clarify(fields, request=request)
+        elif missing:
+            sm.cannot_plan(missing)
+        elif request.travelers.adults + request.travelers.children < 1:
+            sm.fail('request_parser', 'invalid_travelers', 'At least one traveler is required')
+        elif unresolved_room_booking(request):
+            room_fields = [path for path, value in (
+                ('trip.room_requirement', request.trip.room_requirement),
+                ('trip.lodging_nights', request.trip.lodging_nights),
+            ) if value is None and request.should_ask(path)]
+            if room_fields and run.state.clarification_round < run.state.max_clarification_rounds:
+                sm.clarify(room_fields, request=request, wording=ROOM_BOOKING_QUESTION)
+            else:
+                run.explanation = ROOM_BOOKING_QUESTION
+                sm.update(status='awaiting_relaxation', pending_questions=[], pending_fields=[])
+        elif requests_transport_cost(request.budget):
+            self._ask_budget_scope(run, request)
+        elif self.execute_handoff:
+            transport = 'preferences.transport_modes'
+            if (selected_transport(request.preferences.transport_modes) is None
+                    or request.meta.field_sources.get(transport) == 'default'):
+                sm.clarify([transport], request=request)
+
+    @staticmethod
+    def _missing_budget_fields(run, request):
+        if run.state.clarification_round >= run.state.max_clarification_rounds:
+            return []
+        return [path for path in ('budget.amount', 'budget.scope')
+                if request.should_ask(path) and getattr(request.budget, path.split('.')[1]) is None]
+
+    def _collect_budget(self, run, request):
+        fields = self._missing_budget_fields(run, request)
+        if fields:
+            StateMachine(run, self.persistence).clarify(fields, request=request)
+
     def _ask_budget_scope(self, run, request):
         budget = request.budget
         policy = ("Ngân sách lập lịch có thể tính lưu trú, ăn uống, tham quan và hoạt động. "
@@ -1471,72 +1425,26 @@ class LangGraphOrchestrator:
 
     def _outcome(self, r, step, value):
         sm, o = StateMachine(r), r.outputs
-        if step == 'request_parser' and r.itinerary_requested and unresolved_room_booking(value):
-            r.explanation = ROOM_BOOKING_QUESTION
-            sm.update(status="awaiting_relaxation", pending_questions=[], pending_fields=[])
-            return
-        if step == 'request_parser' and r.itinerary_requested and requests_transport_cost(value.budget):
-            self._ask_budget_scope(r, value)
-            return
-        if step == 'request_parser' and not r.itinerary_requested and self._has_resolved_destination(r, value):
-            sm.update(status='clarifying', pending_questions=[], pending_fields=[])
-            return
-        transport_field = "preferences.transport_modes"
-        if (step == "request_parser" and self.execute_handoff and r.itinerary_requested
-                and self._has_resolved_destination(r, value)
-                and (selected_transport(value.preferences.transport_modes) is None
-                     or value.meta.field_sources.get(transport_field) == "default")):
-            StateMachine(r, self.persistence).clarify([transport_field], request=value)
-            return
-        if (step == "request_parser" and r.interaction and self.execute_handoff and r.itinerary_requested
-                and "constraint_planner" in o):
-            # Budget fields do not invalidate the time constraints. Collection still
-            # has to run when a resumed turn reuses the planner's output.
-            budget_fields = [field for field in ("budget.amount", "budget.scope")
-                             if field in value.missing_fields and value.should_ask(field)
-                             and getattr(value.budget, field.removeprefix("budget.")) is None]
-            if budget_fields:
-                self._ask_planner(r, budget_fields)
-                return
-        if step == 'request_parser' and not r.interaction:
-            self._consultation_collection(r, value)
-            return
-        if (step == 'request_parser' and 'destination.city' in value.missing_fields
-              and (value.destination.selection_intent == 'EXPLICIT'
-                   or (value.destination.selection_intent == 'USER_UNKNOWN'
-                       and not value.destination.candidate_cities
-                       and not getattr(self.components.destination_agent, 'suggests_without_candidates', False)))):
-            # ``USER_UNKNOWN`` is deliberately not delegation.  Ask the
-            # destination owner for a city when the adapter cannot supply
-            # candidates. Catalog-backed suggestions preserve USER authority.
-            self._ask_destination(r, QuestionSpec('destination_info', ('destination.city',)), value)
+        if step == 'request_parser':
+            self._collect_trip_request(r, value)
         elif step == "destination_agent":
             request = r.outputs['request_parser']
             if value.selection_status == 'selected' and value.destination_source in {'user', 'AGENT_DELEGATED'}:
                 # The destination can become resolved in this node. Apply the
                 # same planning blockers used when it was resolved earlier.
-                self._outcome(r, 'request_parser', request)
+                self._collect_trip_request(r, request)
                 return
             from ai.orchestration.clarification_questions import specifications
             specs = specifications(value)
             if not specs:
                 sm.update(status='awaiting_relaxation', pending_questions=[], pending_fields=[])
                 return
-            if value.selection_status == 'needs_user_choice' and not can_offer_choice(request.destination):
-                reject('Destination candidates require a consultation intent')
             spec = specs[0]
             if value.selection_status == 'needs_more_info':
                 fields = tuple(dict.fromkeys(field for item in specs if item.kind == spec.kind
                                              for field in item.fields))
                 spec = QuestionSpec(spec.kind, fields)
             self._ask_destination(r, spec, request)
-        elif step == "constraint_planner" and r.interaction:
-            request = o["request_parser"]
-            missing = [field for field in request.missing_fields
-                       if not field.startswith('destination.')
-                       and getattr(getattr(request, field.split('.')[0]), field.split('.')[1]) is None]
-            if missing:
-                self._ask_planner(r, missing)
         elif step == "place_agent":
             if self.budget_agent is not None:
                 return  # Carry shortages and unresolved places into the handoff.
@@ -1568,11 +1476,8 @@ class LangGraphOrchestrator:
         elif step == "planning_input_builder" and isinstance(value, PlanningHandoff):
             # A missing amount is actionable. A catalog price or a missing route is not.
             request = o['request_parser']
-            if ('per_person_budget_unavailable' in value.blockers
-                    and request.budget.amount is None and request.budget.currency == 'VND'
-                    and request.should_ask('budget.amount')
-                    and r.state.clarification_round < r.state.max_clarification_rounds):
-                StateMachine(r, self.persistence).clarify(['budget.amount', 'budget.scope'], request=request)
+            if 'per_person_budget_unavailable' in value.blockers and request.budget.currency == 'VND':
+                self._collect_budget(r, request)
         elif step == "planning_engine":
             if value.status in {"infeasible", "partial"}:
                 self._attempt(r, "infeasible", value.diagnostics.unsatisfied_constraints)
@@ -1613,12 +1518,13 @@ class LangGraphOrchestrator:
                        requested_action='itinerary_planning', destination_action='none',
                        user_changed_fields=(), from_chat=False, workflow_id=None, episode_id=None,
                        question_id=None, expected_transitions=None, answer=None,
-                       answer_raw=None, trip_id=None, request_id=None, legacy=False):
+                       answer_raw=None, trip_id=None, request_id=None, legacy=False, consultation=None):
         params = dict(current_date=current_date, previous=previous,
             requested_action=requested_action, destination_action=destination_action,
             user_changed_fields=user_changed_fields, from_chat=from_chat, workflow_id=workflow_id,
             episode_id=episode_id, question_id=question_id, expected_transitions=expected_transitions,
-            answer=answer, answer_raw=answer_raw, trip_id=trip_id, request_id=request_id, legacy=legacy)
+            answer=answer, answer_raw=answer_raw, trip_id=trip_id, request_id=request_id, legacy=legacy,
+            consultation=consultation)
         transaction = getattr(self.persistence, 'graph_transaction', nullcontext)
         if not current_diagnostic_identity().get('run_id'):
             # Direct/offline graph callers have no HTTP envelope. Give every
@@ -1645,7 +1551,7 @@ class LangGraphOrchestrator:
 
     async def _run_turn(self, request, *, current_date, previous, requested_action, destination_action,
                         user_changed_fields, from_chat, workflow_id, episode_id, question_id,
-                        expected_transitions, answer, answer_raw, trip_id, request_id, legacy):
+                        expected_transitions, answer, answer_raw, trip_id, request_id, legacy, consultation=None):
         from ai.orchestration.turns import check_reference, TurnResult, StaleTurn, seed_after_failed
         question = check_reference(previous, workflow_id=workflow_id, episode_id=episode_id,
             question_id=question_id, answer=answer, expected_transitions=expected_transitions)
@@ -1741,7 +1647,7 @@ class LangGraphOrchestrator:
                 StateMachine(previous).update(destination_episode=episode, destination_round=0,
                     max_destination_rounds=episode.max_destination_rounds)
         raw = answer_raw or ''
-        if (previous and previous.destination_conversation.phase != 'resolved'
+        if (not from_chat and previous and previous.destination_conversation.phase != 'resolved'
                 and previous.destination_conversation.candidates
                 and delegates_destination(raw, destination_context=destination_choice_context)
                 and destination_action != 'suggest_again'):
@@ -1754,11 +1660,10 @@ class LangGraphOrchestrator:
                 selected_option_id=option_id)
         run = await self._execute(request, current_date=current_date, previous=previous,
             answer_raw=answer_raw, answer=answer, trip_id=trip_id, request_id=request_id,
-            parsed_input=from_chat, canonical=not legacy,
+            parsed_input=from_chat, canonical=not legacy, consultation=consultation,
             requested_action=requested_action,
             destination_action=destination_action,
-            user_changed_fields=user_changed_fields,
-            destination_choice_context=destination_choice_context)
+            user_changed_fields=user_changed_fields)
         value = run.outputs.get('request_parser', request)
         if run.pending_questions:
             messages = []
@@ -1879,8 +1784,7 @@ class LangGraphOrchestrator:
                   answer_raw: str | None = None, answer: AnswerHistory | None = None,
                   trip_id=None, request_id=None, parsed_input=False, canonical=False,
                   requested_action='itinerary_planning',
-                  destination_action='none', user_changed_fields=(),
-                  destination_choice_context=False):
+                  destination_action='none', user_changed_fields=(), consultation=None):
         validate_trip_request(request.model_dump(mode='json'))
         if answer is not None:
             answer = AnswerHistory.model_validate(answer.model_dump())
@@ -1897,6 +1801,10 @@ class LangGraphOrchestrator:
             max_clarification_rounds=self.clarification_policy.max_clarification_rounds,
             max_destination_rounds=self.clarification_policy.max_destination_rounds,
             pending_fields=[], retry_count=0))
+        if consultation is not None and previous is None:
+            r.destination_conversation = consultation.conversation.model_copy(deep=True)
+            if consultation.resolved and consultation.resolved.destination_source == 'AGENT_DELEGATED':
+                r.resolved_destination = consultation.resolved.model_copy(deep=True)
         if (previous is None and canonical and self.interactions_enabled and self.budget_agent is not None
             and (self.persistence is not None or not self.interactions_account_only)):
             r.interaction = InteractionState(
@@ -1904,7 +1812,8 @@ class LangGraphOrchestrator:
                 planning_question_limit=self.clarification_policy.limit_for("planning_interaction"),
             )
         if requested_action == 'destination_recommendation':
-            r.itinerary_requested = False
+            r.itinerary_requested = bool(previous and previous.state.status != 'completed'
+                                         and previous.itinerary_requested)
         elif requested_action in {'itinerary_planning', 'itinerary_modification'} and (not previous or parsed_input):
             r.itinerary_requested = True
         elif previous is None and requested_action in {'destination_selection', 'selection_delegation'}:
@@ -2033,7 +1942,6 @@ class LangGraphOrchestrator:
                 parsed_input=parsed_input,
                 destination_action=destination_action, destination_input_applied=False,
                 user_changed_fields=list(user_changed_fields),
-                destination_choice_context=destination_choice_context,
                 resume_pending=bool(previous and previous.interaction and previous.interaction.pending_search
                                     and answer_raw is None)),
                 config={"recursion_limit": self.limits.max_transitions + 3})

@@ -146,7 +146,8 @@ def test_model_choice_is_resolved_from_the_active_options_and_conflicts_are_reje
     bad = chat(graph, 'A đi', conflict, conflict, previous=first)
     assert bad.error == 'INVALID_ANSWER' and bad.run == first
     assert 'chưa xử lý được' in bad.reply
-    llm = MockLLMAdapter([planning_call(action='destination_selection', selected_option_id=first_option.option_id)])
+    llm = MockLLMAdapter([planning_call(action='destination_selection', selected_option_id=first_option.option_id,
+        bindings=[dict(item_no=1, paths=['destination.city'], evidence='A')])])
     composer = MockLLMAdapter([])
     selected = chat(graph, 'A đi', llm=llm, composer=composer, previous=first)
     assert selected.run.answers_history[-1].selected_option_id == first_option.option_id
@@ -165,7 +166,7 @@ def test_invalid_option_and_schema_can_be_retried_by_the_originating_agent(bad_i
     components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
     previous = chat(graph, 'Gợi ý', planning_call(action='destination_recommendation'),
                     seed=TripRequest.model_validate(request('USER_UNKNOWN'))).run
-    option = previous.pending_questions[0].options[0]
+    option = min(previous.pending_questions[0].options, key=lambda item: item.rank)
     llm = MockLLMAdapter([planning_call(action='destination_selection', selected_option_id=bad_id),
         planning_call(action='destination_selection', selected_option_id=option.option_id, call_id='repair')])
     chosen = chat(graph, 'Mình chọn điểm đầu', llm=llm, previous=previous)
@@ -187,6 +188,30 @@ def test_invalid_finish_schema_can_be_retried_without_a_tool():
     assert feedback['previous_output']['focus'] == 42
 
 
+def test_blank_conversation_reply_gets_one_retry_and_keeps_original_output():
+    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', focus='', reply=' ')),
+                         finish('conversation')])
+    result = chat(workflow(), 'Chào bạn', llm=llm)
+    assert result.reply == 'OK' and result.error is None
+    assert len(llm.requests) == 2
+    assert llm.requests[1].messages[-1]['content']['previous_output']['reply'] == ' '
+
+
+def test_failure_notice_uses_latest_error_and_names_missing_input():
+    from types import SimpleNamespace
+    from ai.orchestration.response_router import _planning_notice
+    from ai.orchestration.orchestrator_contracts import PlanTripResult
+
+    old = SimpleNamespace(message='[missing_required_fields] No authorized value/default for: preferences.pace')
+    run = SimpleNamespace(errors=[old])
+    notice = _planning_notice(run, PlanTripResult(status='AWAITING_RELAXATION'))
+    assert 'Bạn muốn đi thư thả' in notice
+    run.errors.append(SimpleNamespace(message='[place_embedding_not_configured] private provider error'))
+    notice = _planning_notice(run, PlanTripResult(status='FAILED'))
+    assert 'PLACE_EMBEDDING_API_KEY' in notice
+    assert 'private provider error' not in notice and 'Bạn muốn đi thư thả' not in notice
+
+
 def test_openai_invalid_json_is_resent_to_the_same_agent():
     from ai.agents.llm.openai import OpenAILLMAdapter
     from test_openai_infrastructure import FakeClient, response
@@ -196,8 +221,25 @@ def test_openai_invalid_json_is_resent_to_the_same_agent():
                               content=[dict(type='output_text', text=body, annotations=[])])])
 
     client = FakeClient([final_message('invalid JSON'),
-                         final_message('{"kind":"conversation","focus":"greeting"}')])
+                         final_message('{"kind":"conversation","focus":"greeting","reply":"OK"}')])
     turn = chat(workflow(), 'Chào bạn', llm=OpenAILLMAdapter(model='test-model', client=client))
     assert not turn.error and len(client.requests) == 2
     feedback = client.requests[-1]['input'][-1]['content']
     assert 'INVALID_LLM_RESPONSE' in feedback and 'invalid JSON' in feedback
+
+
+@pytest.mark.parametrize('invalid', [
+    change('trip.timezone', 'Asia/Invalid'),
+    change('preferences.taxonomy_interests', [dict(text='Unknown topic', taxonomy_ids=[], is_hard=True)]),
+])
+def test_invalid_typed_trip_change_is_retried_without_partial_commit(invalid):
+    seed = TripRequest.model_validate(request('USER_UNKNOWN'))
+    llm = MockLLMAdapter([
+        planning_call(invalid, change('budget.amount', 1), action='destination_recommendation'),
+        planning_call(call_id='retry', action='destination_recommendation'),
+    ])
+    turn = chat(workflow(), 'Gợi ý điểm đến', llm=llm, seed=seed)
+    assert turn.tool_status == 'NEEDS_INPUT' and turn.request.budget.amount == seed.budget.amount
+    assert len(llm.requests) == 2
+    assert invalid['path'] in llm.requests[1].messages[-1]['output']['validation_error']
+    assert turn.run.state.destination_round == 1

@@ -19,8 +19,7 @@ class FrozenConfig(Model):
 class TripRequestDefaults(FrozenConfig):
     """Closed table: never-default and destination fields cannot be configured here.
 
-    Unknown budget remains null outside this default table. Preferences are
-    configured separately with explicit owner approval.
+    Monetary defaults are calculated separately from party size and trip days.
     """
     children: Annotated[StrictInt, Field(ge=0, le=0)] = Field(default=0, alias='travelers.children')
 
@@ -39,6 +38,8 @@ class ClarificationPolicy(FrozenConfig):
     max_planning_questions: Annotated[StrictInt, Field(ge=0, le=3)] = 3
     trip_request_defaults: TripRequestDefaults = Field(default_factory=TripRequestDefaults)
     preference_defaults: ApprovedPreferenceDefaults | None = None
+    declined_pace: NonEmpty = 'thư thả'
+    default_budget_vnd_per_person_per_day: Annotated[StrictInt, Field(gt=0)] = 1_000_000
 
     @staticmethod
     def counter_for(kind: QuestionKind) -> Literal['clarification_round', 'destination_round', 'planning_question_round']:

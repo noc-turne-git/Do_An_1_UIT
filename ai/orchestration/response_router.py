@@ -1,6 +1,6 @@
 """Map verified outcomes to exactly one response path."""
 from ai.agents.contracts import AgentStatus
-from ai.orchestration.clarification_questions import render_question
+from ai.orchestration.clarification_questions import LABELS, render_question
 from ai.orchestration.composer import compose
 from ai.orchestration.destination_response import render_confirmation
 from ai.orchestration.turns import TurnResult
@@ -16,6 +16,14 @@ def _route(branch, reason, **data):
 
 
 def _error_message(code):
+    if code == 'place_embedding_not_configured':
+        return ('Chưa thể tìm địa điểm vì dịch vụ tìm kiếm chưa được cấu hình. '
+                'Quản trị viên cần bổ sung PLACE_EMBEDDING_API_KEY và PLACE_EMBEDDING_BASE_URL. '
+                'Yêu cầu chuyến đi đã được lưu.')
+    if code in {'place_embedding_unavailable', 'places_db_unavailable'}:
+        return 'Dịch vụ tìm kiếm địa điểm đang không khả dụng. Yêu cầu đã được lưu, bạn vui lòng thử lại sau.'
+    if code == 'no_valid_candidate':
+        return 'Mình chưa tìm thấy điểm đến phù hợp trong danh mục. Bạn muốn điều chỉnh yêu cầu nào?'
     if code == 'NOT_IMPLEMENTED':
         return 'Tính năng này chưa được triển khai. Mình chưa thực hiện thao tác này.'
     if code == 'INVALID_ANSWER':
@@ -26,6 +34,20 @@ def _error_message(code):
 
 
 def _planning_notice(run, result):
+    latest = run.errors[-1] if run and run.errors else None
+    # WorkflowError preserves a code envelope for compatibility with stored runs.
+    # Show only known notices, never provider payloads or exception text.
+    reason = latest.message.partition(']')[0].removeprefix('[') if latest else None
+    if reason in {'place_embedding_not_configured', 'place_embedding_unavailable', 'places_db_unavailable'}:
+        return _error_message(reason)
+    if reason == 'missing_required_fields':
+        prefix = '[missing_required_fields] No authorized value/default for: '
+        paths = latest.message.removeprefix(prefix).split(', ') if latest.message.startswith(prefix) else []
+        questions = [LABELS[path] for path in paths if path in LABELS]
+        if questions:
+            return ('Chưa thể lập lịch vì còn thiếu thông tin và chưa có giá trị mặc định phù hợp. '
+                    'Bạn có thể bổ sung để tiếp tục.\n\n' + '\n'.join(questions))
+        return 'Chưa thể lập lịch vì thiếu dữ liệu bắt buộc. Bạn có thể bổ sung thông tin để tiếp tục.'
     if result.status == 'HANDOFF_READY':
         return 'Đã chuẩn bị danh sách địa điểm và chi phí. Cần dữ liệu di chuyển để xếp lịch.'
     if result.status == 'BLOCKED':
@@ -38,9 +60,7 @@ def _planning_notice(run, result):
         return 'Chưa đủ dữ liệu về địa điểm, thời gian hoặc giá để xếp lịch.'
     if result.status == 'CHECKPOINT':
         return 'Đã lưu tiến độ lập lịch.'
-    if run and run.errors and '[missing_required_fields]' in run.errors[-1].message:
-        return 'Chưa thể lập lịch vì thiếu dữ liệu bắt buộc. Mình đã giữ các lựa chọn của bạn.'
-    if run and any(e.message.startswith('[place_reference_conflict]') for e in run.errors):
+    if reason == 'place_reference_conflict':
         return 'Có địa điểm vừa được yêu cầu ghé vừa nằm trong danh sách cần tránh.'
     if result.status == 'AWAITING_RELAXATION':
         if run.explanation:
@@ -68,11 +88,12 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
         turn.handoff_id = result.handoff_id
         if result.status == 'NEEDS_INPUT':
             _route('question_builder', 'pending_question', composer_skipped=True)
-            question = turn.run.pending_questions[0]
-            prefix = turn.run.destination_confirmation if not turn.error and turn.run is not context.previous else None
+            question = turn.consultation.question if turn.consultation else turn.run.pending_questions[0]
+            prefix = (turn.run.destination_confirmation
+                      if turn.run and not turn.error and turn.run is not context.previous else None)
             if tool.needs_item_number:
                 prefix = 'Bạn ghi kèm số câu để mình biết thông tin nào còn bỏ ngỏ, ví dụ “1. chưa biết”.'
-            elif result.validation_error:
+            elif result.validation_error and question.kind == 'destination_choice':
                 prefix = 'Mình chưa xử lý được lựa chọn này. Bạn có thể trả lời lại câu hỏi bên dưới.'
             with trace_span('question_builder.render'):
                 turn.reply = ((prefix + '\n\n') if prefix else '') + render_question(question)
@@ -82,27 +103,36 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
             return turn
         if turn.error:
             _route('notice', turn.error)
-            turn.reply = _error_message(turn.error)
+            turn.reply = (_planning_notice(turn.run, result) if turn.run and result.status == 'FAILED'
+                          else _error_message(turn.error))
             return turn
         if result.status == 'DESTINATION_RESOLVED':
             _route('question_builder', 'destination_next_step', composer_skipped=True)
-            confirmation = render_confirmation(turn.request, turn.run.resolved_destination,
+            resolved = turn.consultation.resolved if turn.consultation else turn.run.resolved_destination
+            confirmation = render_confirmation(turn.request, resolved,
                                                itinerary_requested=False)
             turn.reply = confirmation + '\n\n' + DESTINATION_NEXT_STEP
             return turn
         if result.status != 'COMPLETED':
             _route('notice', result.status)
             turn.reply = _planning_notice(turn.run, result)
+            if turn.request.meta.field_sources.get('budget.amount') == 'default' and 'budget' in result.facts:
+                turn.reply = f"Mình đang dùng ngân sách {result.facts['budget']}.\n\n" + turn.reply
             turn.error = result.error_code
             return turn
         # A successful write remains authoritative if a later model step fails.
         purpose = 'compose_results'
-    elif (decision and decision.kind == 'destination_next_step' and context.previous
-          and context.previous.resolved_destination and not context.previous.itinerary_requested):
+    elif (decision and decision.kind == 'destination_next_step' and (
+          (context.consultation and context.consultation.resolved) or
+          (context.previous and context.previous.resolved_destination and not context.previous.itinerary_requested))):
         _route('question_builder', 'destination_next_step', composer_skipped=True)
         turn.reply = DESTINATION_NEXT_STEP
         return turn
-    elif decision and decision.kind in {'conversation', 'information'}:
+    elif decision and decision.kind == 'conversation':
+        _route('orchestrator_reply', 'conversation', composer_skipped=True)
+        turn.reply = decision.reply
+        return turn
+    elif decision and decision.kind == 'information':
         purpose = decision.kind
     else:
         _route('notice', agent.error.code if agent.error else 'NO_VERIFIED_TOOL_RESULT')

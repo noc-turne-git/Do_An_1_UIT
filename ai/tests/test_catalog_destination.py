@@ -5,6 +5,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from ai.agents.destination.agent import AreaRanking, CatalogDestinationAgent
+from ai.agents.llm import MockLLMAdapter
+from ai.orchestration.turns import DestinationConsultation, StaleTurn
 from ai.config import AISettings
 from ai.orchestration.request_updates import Change, RequestPatch, apply_changes
 from ai.schemas.runtime import AgentResult, AgentStatus
@@ -33,6 +35,87 @@ def resolver(monkeypatch, ranked):
     monkeypatch.setattr(module, "create_agent_harness", lambda *args: harness)
     agent = CatalogDestinationAgent(AISettings(), Catalog())
     return agent, harness
+
+
+def recommendation(*ids, action='none', call_id='offer'):
+    return dict(kind='tools', tool_calls=[dict(name='recommend_destination', id=call_id,
+        arguments=dict(changes=[change('trip.duration_days', 3)], destination_action=action,
+                       ranked_areas=[dict(area_id=key, reason='Đi chơi nhẹ nhàng') for key in ids]))])
+
+
+def test_greeting_uses_one_llm_and_never_reads_the_catalog():
+    components = mock_components()
+    catalog = AsyncMock()
+    catalog.list_areas.side_effect = AssertionError('Greeting must not read catalog')
+    components.destination_agent = CatalogDestinationAgent(AISettings(_env_file=None), catalog)
+    reply = 'Chào bạn! Mình có thể giúp bạn lên kế hoạch du lịch.'
+    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', focus='chào hỏi', reply=reply))])
+    composer = MockLLMAdapter([])
+    result = chat(workflow(components), 'hello, bạn giúp gì được', llm=llm, composer=composer)
+    assert result.reply == reply and result.run is None and result.error is None
+    assert len(llm.requests) == 1 and not composer.requests
+    catalog.list_areas.assert_not_awaited()
+
+
+def test_recommendation_verifies_live_catalog_and_retries_without_replacing_the_ranking():
+    components = mock_components()
+    catalog = AsyncMock()
+    catalog.list_areas.return_value = ['hoi_an']
+    components.destination_agent = CatalogDestinationAgent(AISettings(_env_file=None), catalog)
+    llm = MockLLMAdapter([recommendation('da_lat'), recommendation('hoi_an', call_id='repair')])
+    result = chat(workflow(components), 'Đi đâu?', llm=llm)
+    assert result.consultation.question.options[0].option_id == 'hoi_an'
+    assert len(llm.requests) == 2 and catalog.list_areas.await_count == 2
+    assert llm.requests[1].messages[-2]['tool_calls'][0]['arguments']['ranked_areas'][0]['area_id'] == 'da_lat'
+
+
+def test_consultation_round_trip_and_direct_choice_without_planning(monkeypatch):
+    components = mock_components()
+    components.destination_agent, ranker = resolver(monkeypatch, [])
+    graph = workflow(components)
+    llm = MockLLMAdapter([recommendation('da_lat', 'hoi_an')])
+    first = chat(graph, 'Đi đâu 3 ngày?', llm=llm)
+    assert first.run is None and first.tool_status == 'NEEDS_INPUT'
+    assert len(llm.requests) == 1
+    state = DestinationConsultation.model_validate_json(first.consultation.model_dump_json())
+    refs = dict(seed=first.request, consultation=state, episode_id=state.episode_id,
+                question_id=state.question.question_id)
+    with pytest.raises(StaleTurn):
+        chat(graph, 'Huế', destination_option_id='hue', **refs)
+    direct = MockLLMAdapter([])
+    choice = chat(graph, 'Đà Lạt', destination_option_id='da_lat', llm=direct, **refs)
+    assert not direct.requests and choice.run is None
+    assert choice.tool_status == 'DESTINATION_RESOLVED' and choice.consultation.question is None
+    assert choice.consultation.resolved.selected_candidate_id == 'da_lat'
+    assert choice.request.trip.duration_days == 3
+    plan = chat(graph, 'Lên lịch nhé', planning_call(), seed=choice.request, consultation=choice.consultation)
+    assert plan.run.itinerary_requested and plan.request.destination.city == 'Đà Lạt'
+    assert plan.run.pending_questions[0].kind == 'trip_request'
+    ranker.run.assert_not_awaited()
+
+
+def test_consultation_rejects_repeated_options_and_accepts_combined_planning(monkeypatch):
+    components = mock_components()
+    components.destination_agent, ranker = resolver(monkeypatch, [])
+    graph = workflow(components)
+    first = chat(graph, 'Đi đâu?', recommendation('da_lat'))
+    llm = MockLLMAdapter([recommendation('da_lat', action='suggest_again'),
+                          recommendation('hoi_an', action='suggest_again', call_id='repair')])
+    second = chat(graph, 'Chỗ khác', seed=first.request, consultation=first.consultation, llm=llm)
+    assert len(llm.requests) == 2
+    assert second.consultation.question.options[0].option_id == 'hoi_an'
+    assert len(second.consultation.conversation.candidate_batches) == 2
+    assert first.consultation.question.options[0].option_id == 'da_lat'
+    with pytest.raises(StaleTurn):
+        chat(graph, 'Đà Lạt', seed=second.request, consultation=second.consultation,
+             question_id=first.consultation.question.question_id, episode_id=first.consultation.episode_id)
+    plan = chat(graph, 'A, lên lịch nhé', planning_call(selected_option_id='hoi_an',
+        bindings=[dict(item_no=1, paths=['destination.city'], evidence='A')]),
+        seed=second.request, consultation=second.consultation, episode_id=second.consultation.episode_id,
+        question_id=second.consultation.question.question_id)
+    assert plan.run.itinerary_requested and plan.request.destination.city == 'Hội An'
+    assert plan.run.pending_questions[0].kind == 'trip_request'
+    ranker.run.assert_not_awaited()
 
 
 def test_explicit_alias_and_unknown_city_are_checked_against_database_scope(monkeypatch):
@@ -67,7 +150,7 @@ def test_ranker_cannot_introduce_excluded_unknown_or_duplicate_ids(monkeypatch, 
     data["destination"]["avoid_places"] = ["Đà Lạt"]
     with pytest.raises(ApplicationError) as caught:
         asyncio.run(agent.select(TripRequest.model_validate(data)))
-    assert caught.value.code == "destination_llm_output_invalid"
+    assert caught.value.code == "llm_output_invalid"
 
 
 def test_no_suitable_rank_has_no_fixture_replacement(monkeypatch):
@@ -218,3 +301,21 @@ def test_edit_after_unavailable_destination_keeps_workflow_and_new_turn_edits(mo
     assert resumed.outputs["destination_agent"].selected_region.city == "Hội An"
     assert resumed.outputs["request_parser"].preferences.interests == ["photography"]
     assert failed.outputs["request_parser"].destination.city == "Atlantis"
+
+
+def test_catalog_ranker_can_retry_ineligible_id_once(monkeypatch):
+    from ai.agents.llm import MockLLMAdapter
+    from ai.agents.runtime.harness import AgentHarness
+
+    def ranking(key):
+        return dict(kind='final', output=dict(ranked_areas=[dict(area_id=key, reason='Hợp sở thích')]))
+
+    llm = MockLLMAdapter([ranking('outside'), ranking('hoi_an')])
+    monkeypatch.setattr('ai.agents.destination.agent.create_agent_harness', lambda *_: AgentHarness(llm))
+    agent = CatalogDestinationAgent(AISettings(_env_file=None), Catalog())
+    result = asyncio.run(agent.select(TripRequest.model_validate(request('USER_UNKNOWN'))))
+    assert result.candidate_regions[0].candidate_id == 'hoi_an'
+    assert len(llm.requests) == 2
+    feedback = llm.requests[1].messages[-1]['content']
+    assert feedback['previous_output'] == ranking('outside')['output']
+    assert 'eligible' in feedback['issues'][0]['msg']
