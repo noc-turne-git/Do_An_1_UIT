@@ -295,7 +295,9 @@ def test_edit_after_unavailable_destination_keeps_workflow_and_new_turn_edits(mo
     assert failed.state.status == "awaiting_relaxation"
 
     resumed = chat(graph, "Đổi sang Hội An để chụp ảnh", planning_call(
-        change('destination.city', 'Hội An'), change('preferences.interests', ['photography'])),
+        change('destination.city', 'Hội An'), change('preferences.interests', ['photography']),
+        change('preferences.taxonomy_interests', [dict(text='photography', taxonomy_ids=['photo_spot'],
+                                                      origin='explicit', query='địa điểm chụp ảnh')])),
         previous=failed).run
     assert resumed.state.request_id == failed.state.request_id
     assert resumed.outputs["destination_agent"].selected_region.city == "Hội An"

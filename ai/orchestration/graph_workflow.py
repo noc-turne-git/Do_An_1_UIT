@@ -846,10 +846,10 @@ class LangGraphOrchestrator:
                     r.recommendation_report = raw.report
                     if getattr(self.components.place_agent, 'catalog', None) is not None:
                         r.mode = "catalog_place_recommendation"
-                        r.notice = "Place recommendations use PostgreSQL and LLM."
+                        r.notice = "Place recommendations use PostgreSQL."
                     else:
                         r.mode = "google_places_recommendation"
-                        r.notice = "Place recommendations use Google Places and LLM."
+                        r.notice = "Place recommendations use Google Places."
                 raw = (raw.model_dump() if isinstance(raw, BaseModel) else
                        [v.model_dump() if isinstance(v, BaseModel) else v for v in raw]
                        if isinstance(raw, list) else raw)
@@ -1525,6 +1525,7 @@ class LangGraphOrchestrator:
             episode_id=episode_id, question_id=question_id, expected_transitions=expected_transitions,
             answer=answer, answer_raw=answer_raw, trip_id=trip_id, request_id=request_id, legacy=legacy,
             consultation=consultation)
+        from ai.agents.recommendation.features import verification_turn
         transaction = getattr(self.persistence, 'graph_transaction', nullcontext)
         if not current_diagnostic_identity().get('run_id'):
             # Direct/offline graph callers have no HTTP envelope. Give every
@@ -1536,7 +1537,7 @@ class LangGraphOrchestrator:
                     result={'direct_graph_call': True, 'has_previous_run': previous is not None,
                             'user_input': answer_raw})
                 try:
-                    with transaction():
+                    with transaction(), verification_turn():
                         result = await self._run_turn(request, **params)
                     log_execution(step='run_turn', event_type='run_turn', phase='completed',
                         result={'status': result.run.state.status if result.run else 'not_scheduled',
@@ -1546,7 +1547,7 @@ class LangGraphOrchestrator:
                     log_execution(step='run_turn', event_type='run_turn', phase='failed',
                                   error=exc)
                     raise
-        with transaction():
+        with transaction(), verification_turn():
             return await self._run_turn(request, **params)
 
     async def _run_turn(self, request, *, current_date, previous, requested_action, destination_action,

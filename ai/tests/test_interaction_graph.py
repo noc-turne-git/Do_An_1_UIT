@@ -143,12 +143,15 @@ async def test_versioned_graph_handoff_and_dependency_edits(graph_data):
     assert second.interaction.input_revision == 1
     assert second.state.artifacts.destination_result_id == refs.destination_result_id
     assert second.state.artifacts.time_constraints_id == refs.time_constraints_id
-    assert second.state.artifacts.candidates_id != refs.candidates_id
+    assert second.state.artifacts.candidates_id == refs.candidates_id
+    assert second.state.artifacts.costed_candidates_id != refs.costed_candidates_id
+    assert GraphRun.model_validate_json(second.model_dump_json()) == second
     assert second.outputs["planning_input_builder"].request.budget.amount == request.budget.amount
     assert refs.planning_input_id in second.artifacts
     components, budget = graph_data
     components.planning_engine.plan.assert_not_called()
-    assert components.place_agent.find.await_count == budget.evaluate.await_count == 2
+    assert components.place_agent.find.await_count == 1
+    assert budget.evaluate.await_count == 2
 
 
 @pytest.mark.anyio

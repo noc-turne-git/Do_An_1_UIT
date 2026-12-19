@@ -36,6 +36,18 @@ TERMS = {
 }
 
 CANONICAL_IDS = frozenset(tag.value for tag in Taxonomy)
+
+
+class ServiceTag(str, Enum):
+    """Only expose services with a retrieval path and a planning predicate."""
+    cafe = "cafe"
+
+
+SERVICE_TYPES = {ServiceTag.cafe: ("cafe", "coffee_shop")}
+
+
+def place_services(place):
+    return tuple(tag for tag, types in SERVICE_TYPES.items() if set(types).intersection(place.types))
 DINING = frozenset({Taxonomy.local_food, Taxonomy.restaurant})
 
 # Historical recommendation groups. These remain provider/service labels.
@@ -88,7 +100,7 @@ def place_taxonomies(primary: str | None, tags) -> tuple[Taxonomy, ...]:
 
 def planning_interest(preference, overrides):
     """Resolve an interest, including exact legacy mappings from PlanningInput."""
-    canonical = getattr(preference, "taxonomy_ids", ())
+    canonical = [*getattr(preference, "taxonomy_ids", ()), *getattr(preference, "service_tags", ())]
     if preference.value in overrides:
         tags = overrides[preference.value]
         if not set(tags) <= PLANNING_TAXONOMIES:
@@ -99,6 +111,7 @@ def planning_interest(preference, overrides):
 
 def planning_place_tags(place):
     legacy = tuple(tag for tag in place.types if tag in LEGACY_GROUPS) if not place.primary_taxonomy else ()
+    legacy = tuple(dict.fromkeys((*legacy, *place_services(place))))
     if place.taxonomy_tags or place.primary_taxonomy:
         return (*place_taxonomies(place.primary_taxonomy, place.taxonomy_tags), *legacy)
     return (*place_taxonomies(None, place.types), *legacy)

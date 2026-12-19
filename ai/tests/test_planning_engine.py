@@ -129,6 +129,20 @@ def test_abc_six_permutation_oracle(dataset):
     assert result.metrics["objective_components"]["P_soft"] == 0
 
 
+def test_venue_feature_minimum_checked_by_solver_and_validator(dataset):
+    from shared.contracts import RequiredPlaceGroup
+    p = problem(dataset, "A", optional_places="B C")
+    p.required_place_groups = [RequiredPlaceGroup(constraint_id="feature", place_ids=["B", "C"], min_count=2)]
+    result = solve(p)
+    assert {"B", "C"} <= set(result.metrics["visited_ids"])
+    altered = result.itinerary.model_copy(deep=True)
+    altered.days[0].activities = [a for a in altered.days[0].activities if a.place_id != "B"]
+    report = ItineraryValidator().check(altered, p)
+    assert any("Required venue group" in v.message for v in report.validation.violations)
+    p.avoid_place_ids = ["C"]
+    assert CPSATPlanningEngine().solve(p).native_status == "INFEASIBLE"
+
+
 def test_asymmetric_matrix_oracle(dataset):
     p = problem(dataset)
     weights(p)

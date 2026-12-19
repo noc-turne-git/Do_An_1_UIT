@@ -14,6 +14,62 @@
         "is_hard": {
           "title": "Is Hard",
           "type": "boolean"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "enum": [
+                "destination",
+                "activity",
+                "meal",
+                "lodging",
+                "service",
+                "place"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scope"
+        },
+        "taxonomy_ids": {
+          "items": {
+            "$ref": "#/$defs/Taxonomy"
+          },
+          "title": "Taxonomy Ids",
+          "type": "array"
+        },
+        "service_tags": {
+          "items": {
+            "$ref": "#/$defs/ServiceTag"
+          },
+          "title": "Service Tags",
+          "type": "array"
+        },
+        "quantifier": {
+          "default": "all",
+          "enum": [
+            "all",
+            "at_least"
+          ],
+          "title": "Quantifier",
+          "type": "string"
+        },
+        "min_count": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Count"
         }
       },
       "required": [
@@ -907,6 +963,14 @@
       "title": "SelectionProvenance",
       "type": "object"
     },
+    "ServiceTag": {
+      "description": "Only expose services with a retrieval path and a planning predicate.",
+      "enum": [
+        "cafe"
+      ],
+      "title": "ServiceTag",
+      "type": "string"
+    },
     "Taxonomy": {
       "enum": [
         "local_food",
@@ -940,6 +1004,44 @@
           },
           "title": "Taxonomy Ids",
           "type": "array"
+        },
+        "service_tags": {
+          "items": {
+            "$ref": "#/$defs/ServiceTag"
+          },
+          "title": "Service Tags",
+          "type": "array"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "enum": [
+                "explicit",
+                "inferred"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
         },
         "is_hard": {
           "default": false,

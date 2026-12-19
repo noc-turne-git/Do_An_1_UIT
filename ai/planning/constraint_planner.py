@@ -125,7 +125,8 @@ class DeterministicConstraintPlanner:
         sources = request.meta.field_sources
         interest_details = {item.text: item for item in request.preferences.taxonomy_interests}
         required_interests = [
-            {"value": item.text, "is_hard": True, "taxonomy_ids": item.taxonomy_ids}
+            {"value": item.text, "is_hard": True, "taxonomy_ids": item.taxonomy_ids,
+             "service_tags": item.service_tags}
             for item in interest_details.values() if item.is_hard
         ]
         if request.preferences.has_unmapped_required_interest:
@@ -216,6 +217,7 @@ class DeterministicConstraintPlanner:
                          "rest_minutes": rest,
                          "preferences": [
                              {"value": interest, "is_hard": False,
+                              "service_tags": interest_details[interest].service_tags if interest in interest_details else [],
                               "taxonomy_ids": (interest_details[interest].taxonomy_ids
                                                if interest in interest_details else interest_taxonomies(interest))}
                              for interest in interests["value"]

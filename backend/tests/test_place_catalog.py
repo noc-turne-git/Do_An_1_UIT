@@ -4,7 +4,40 @@ import asyncio
 import pytest
 from sqlalchemy import text
 
-from app.repositories.place_catalog import PlaceCatalog
+from app.repositories.place_catalog import PlaceCatalog, _compatible_models
+
+
+def test_catalog_model_alias_is_specific_to_the_migrated_encoder():
+    encoder = "nvidia/nemotron-3.5-embed-1b:free"
+    assert _compatible_models(encoder) == _compatible_models("openrouter/" + encoder) == [
+        encoder, "openrouter/" + encoder]
+    assert _compatible_models("openrouter/other") == ["openrouter/other"]
+    assert _compatible_models("other/" + encoder) == ["other/" + encoder]
+
+
+def test_cafe_service_search_uses_catalog_evidence_and_returns_vector_similarity():
+    from shared.taxonomy import place_services
+
+    catalog = PlaceCatalog(None)
+    row = dict(place_id="p", google_place_id=None, name="Coffee Garden", types=["restaurant", "food"],
+               primary_taxonomy="restaurant", taxonomy_tags=["restaurant"], business_status="OPERATIONAL",
+               rating=4.5, user_rating_count=15, latitude=12., longitude=108., address="Đà Lạt",
+               opening_hours=None, visit_duration=None, query_distance=.18)
+    assert not place_services(catalog._places([row], "Asia/Ho_Chi_Minh")[0])
+
+    async def query(statement, **params):
+        assert params["service_types"] == ["cafe", "coffee_shop"]
+        assert set(statement.compile().params) == set(params)
+        assert "AS query_distance" in str(statement)
+        return [row | {"description": "Quán cà phê trong vườn"}]
+
+    catalog._query = query
+    found, = asyncio.run(catalog.fetch_candidates_by_taxonomy(
+        "Đà Lạt", "Asia/Ho_Chi_Minh", "cafe", limit=3, excluded=[], banned_types=[],
+        min_rating=3, embedding=[1., 0.], embedding_model="test", vector_schema="public"))
+    assert place_services(found) == ("cafe",)
+    assert found.primary_type == "restaurant"
+    assert found.semantic_relevance == pytest.approx(.82)
 
 
 @pytest.mark.postgres

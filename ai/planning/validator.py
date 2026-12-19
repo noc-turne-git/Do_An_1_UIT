@@ -116,6 +116,12 @@ class ItineraryValidator:
             fail("must_visit", "Avoided hotel was selected", pid=hotel.place_id)
         if itinerary.hotel_nights != (p.hotel_nights if hotel else 0):
             fail("hotel", "Incorrect number of nights", actual=itinerary.hotel_nights, expected=p.hotel_nights if hotel else 0)
+        visited = {activity.place_id for day in itinerary.days for activity in day.activities}
+        for group in p.required_place_groups:
+            count = len(visited.intersection(group.place_ids))
+            if count < group.min_count:
+                fail("activity_count", f"Required venue group not served: {group.constraint_id}",
+                     actual=count, expected=group.min_count)
         for pref in p.time_constraints.required_interests:
             try:
                 tags = planning_interest(pref, p.interest_types)

@@ -8,7 +8,7 @@ from ai.orchestration.destination_timezone import VIETNAM_TIMEZONE, timezone_or_
 from ai.orchestration.graph_workflow import GraphRun
 from ai.orchestration.request_updates import empty_request
 from ai.orchestration.turns import DestinationConsultation, StaleTurn, check_reference
-from shared.contracts import AnswerHistory, PendingQuestion, TripRequest
+from shared.contracts import AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, TripRequest
 
 
 @lru_cache(maxsize=1)
@@ -141,5 +141,5 @@ class TurnContext:
             destination_phase=(run.destination_conversation.phase if run else
                                self.consultation.conversation.phase if self.consultation else None),
             workflow_status=run.state.status if run else None,
-            trip_request_schema=_field_guide().copy())
+            trip_request_schema=_field_guide().copy(), constraint_scopes=CONSTRAINT_SCOPES.copy())
         return {k: v for k, v in projection.items() if v is not None and v != {}}

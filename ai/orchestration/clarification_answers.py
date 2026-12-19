@@ -113,6 +113,8 @@ def validate_bindings(question, args, raw):
     extras = set()
     if question.kind == 'trip_request' and not question.constraint_proposal:
         extras = set(TRIP_COLLECTION_FIELDS) - set(question.fields)
+        if 'preferences.interests' in changes and 'preferences.interests' not in question.fields:
+            extras.add('preferences.taxonomy_interests')
         if 'trip.end_date' not in question.fields:
             extras.add('trip.duration_days')
         if 'budget.amount' not in question.fields:
@@ -124,6 +126,8 @@ def validate_bindings(question, args, raw):
         fields = set(items.get(no, ()))
         if 'trip.end_date' in fields:
             fields.add('trip.duration_days')
+        if 'preferences.interests' in fields and 'preferences.interests' in binding.paths:
+            fields.add('preferences.taxonomy_interests')
         if 'destination.selection_mode' in fields:
             fields.add('destination.city')
         if question.kind == 'trip_request' and 'budget.amount' in fields:

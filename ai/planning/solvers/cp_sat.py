@@ -307,6 +307,15 @@ def build_model(planning_input):
             m.add(waiting >= day.rest_minutes.value)
         b.arcs.append(arcs)
         b.edge_data.append(data)
+    for group in p.required_place_groups:
+        distinct = []
+        for pid in group.place_ids:
+            visits = [node.present for nodes in b.nodes for node in nodes if node.place_id == pid]
+            if visits:
+                used = m.new_bool_var(f"feature[{group.constraint_id},{pid}]")
+                m.add_max_equality(used, visits)
+                distinct.append(used)
+        m.add(sum(distinct) >= group.min_count)
     for pref in p.time_constraints.required_interests:
         types = planning_interest(pref, p.interest_types)
         if not types:

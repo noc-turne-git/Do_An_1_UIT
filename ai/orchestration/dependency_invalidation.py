@@ -75,9 +75,9 @@ def planner_projection(request, destination, defaults):
 def recommendation_projection(request, destination, time_constraints, scope=None):
     data = _request_payload(request)
     projection = (
-        destination, time_constraints, scope, data["destination"], data["travelers"], data["budget"],
+        destination, time_constraints, scope, data["destination"], data["travelers"],
         data["preferences"], data["must_do"], data["additional_constraints"], data.get("price_limits"),
-        " ".join(request.meta.raw_prompt.split()),
+        data.get("meal_requirements"),
     )
     lodging = {key: value for key, value in data["trip"].items() if key.startswith("lodging_")}
     return (*projection, lodging) if lodging else projection

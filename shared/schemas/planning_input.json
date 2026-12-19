@@ -273,6 +273,13 @@
           },
           "title": "Taxonomy Ids",
           "type": "array"
+        },
+        "service_tags": {
+          "items": {
+            "$ref": "#/$defs/ServiceTag"
+          },
+          "title": "Service Tags",
+          "type": "array"
         }
       },
       "required": [
@@ -1361,6 +1368,38 @@
       "title": "PriceSnapshot",
       "type": "object"
     },
+    "RequiredPlaceGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "constraint_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Constraint Id",
+          "type": "string"
+        },
+        "place_ids": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Place Ids",
+          "type": "array"
+        },
+        "min_count": {
+          "exclusiveMinimum": 0,
+          "title": "Min Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "constraint_id",
+        "place_ids",
+        "min_count"
+      ],
+      "title": "RequiredPlaceGroup",
+      "type": "object"
+    },
     "RequirementProvenance": {
       "additionalProperties": false,
       "properties": {
@@ -1385,6 +1424,14 @@
       ],
       "title": "RequirementProvenance",
       "type": "object"
+    },
+    "ServiceTag": {
+      "description": "Only expose services with a retrieval path and a planning predicate.",
+      "enum": [
+        "cafe"
+      ],
+      "title": "ServiceTag",
+      "type": "string"
     },
     "SolverConfig": {
       "additionalProperties": false,
@@ -1785,6 +1832,13 @@
       ],
       "title": "Schema Version",
       "type": "string"
+    },
+    "required_place_groups": {
+      "items": {
+        "$ref": "#/$defs/RequiredPlaceGroup"
+      },
+      "title": "Required Place Groups",
+      "type": "array"
     },
     "trip_id": {
       "format": "uuid",

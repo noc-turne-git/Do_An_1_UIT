@@ -128,6 +128,9 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     assert set(guide) == set(TripRequest.model_fields) - {'meta', 'schema_version', 'missing_fields'}
     assert 'duration_days:integer' in guide['trip'] and 'selection_authority' not in guide['destination']
     assert 'day:integer' in guide['daily_preferences'] and 'is_hard:boolean' in guide['additional_constraints']
+    assert 'service_tags:[cafe]' in guide['preferences']
+    assert 'service' in context['constraint_scopes']['place_feature']
+    assert context['constraint_scopes']['avoid_region'] == ['destination']
     assert len(wire) < len(json.dumps(TripRequest.model_json_schema())) // 3
 
 
@@ -230,6 +233,8 @@ def test_openai_invalid_json_is_resent_to_the_same_agent():
 
 @pytest.mark.parametrize('invalid', [
     change('trip.timezone', 'Asia/Invalid'),
+    change('additional_constraints', [dict(type='place_feature', scope='destination',
+                                           description='Phòng đọc riêng', is_hard=True)]),
     change('preferences.taxonomy_interests', [dict(text='Unknown topic', taxonomy_ids=[], is_hard=True)]),
 ])
 def test_invalid_typed_trip_change_is_retried_without_partial_commit(invalid):

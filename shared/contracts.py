@@ -19,7 +19,7 @@ from shared.budget_scope import budget_category, canonical_budget_scope
 from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
 from shared.transport import selected_transport
-from shared.taxonomy import PLANNING_TAXONOMIES, Taxonomy
+from shared.taxonomy import PLANNING_TAXONOMIES, ServiceTag, Taxonomy
 
 Money = Annotated[StrictInt, Field(ge=0, le=9223372036854775807)]
 Minutes = Annotated[StrictInt, Field(ge=0, le=2147483647)]
@@ -270,7 +270,18 @@ class PlanningBudget(Budget):
 class TaxonomyInterest(Model):
     text: NonEmpty
     taxonomy_ids: list[Taxonomy] = Field(default_factory=list)
+    service_tags: list[ServiceTag] = Field(default_factory=list, exclude_if=lambda v: not v)
+    query: Annotated[NonEmpty, Field(max_length=400)] | None = Field(default=None, exclude_if=lambda v: v is None)
+    origin: Literal["explicit", "inferred"] | None = Field(default=None, exclude_if=lambda v: v is None)
     is_hard: StrictBool = False
+
+    @model_validator(mode="after")
+    def valid_intent(self):
+        if self.is_hard and self.origin == "inferred":
+            raise ValueError("An inferred interest cannot be mandatory")
+        if self.is_hard and self.taxonomy_ids and self.service_tags:
+            raise ValueError("Use separate mandatory interests for taxonomy and service requirements")
+        return self
 
 
 class Preferences(Model):
@@ -282,12 +293,14 @@ class Preferences(Model):
     @model_validator(mode="after")
     def active_taxonomy_interests(self):
         active = set(self.interests or ())
+        if len({item.text for item in self.taxonomy_interests}) != len(self.taxonomy_interests):
+            raise ValueError("Supply one taxonomy_interests entry per distinct interest")
         self.taxonomy_interests = [interest for interest in self.taxonomy_interests if interest.text in active]
         return self
 
     @property
     def has_unmapped_required_interest(self):
-        return any(interest.is_hard and not interest.taxonomy_ids for interest in self.taxonomy_interests)
+        return any(i.is_hard and not (i.taxonomy_ids or i.service_tags) for i in self.taxonomy_interests)
 
 class DailyPreference(Model):
     day: Annotated[StrictInt, Field(ge=1)]
@@ -303,10 +316,46 @@ class DailyPreference(Model):
     pace_override: str | None
 
 
+CONSTRAINT_SCOPES = {
+    "avoid_region": ("destination",), "require_region": ("destination",),
+    "avoid_place_type": ("place",), "lodging_requirement": ("lodging",),
+    "place_feature": ("activity", "meal", "lodging", "service", "place"),
+}
+
+
 class AdditionalConstraint(Model):
     description: str
     type: str
     is_hard: StrictBool
+    scope: Literal["destination", "activity", "meal", "lodging", "service", "place"] | None = Field(
+        default=None, exclude_if=lambda v: v is None)
+    taxonomy_ids: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda v: not v)
+    service_tags: list[ServiceTag] = Field(default_factory=list, exclude_if=lambda v: not v)
+    quantifier: Literal["all", "at_least"] = Field(default="all", exclude_if=lambda v: v == "all")
+    min_count: PositiveInt | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def valid_scope(self):
+        if self.scope is None:
+            if (self.type == "place_feature" or self.taxonomy_ids or self.service_tags
+                    or self.quantifier != "all" or self.min_count is not None):
+                raise ValueError("Structured constraints require scope")
+            return self  # Existing checkpoints predate scoped conditions.
+        if self.scope not in CONSTRAINT_SCOPES.get(self.type, ()) or not self.description.strip():
+            raise ValueError("Unsupported type/scope pair. Use typed fields for prices, meals and time")
+        if bool(self.service_tags) != (self.scope == "service"):
+            raise ValueError("Only service scope requires service_tags")
+        if bool(self.taxonomy_ids) != (self.type == "avoid_place_type"):
+            raise ValueError("Only avoid_place_type requires taxonomy_ids")
+        if (self.quantifier == "at_least") != (self.min_count is not None):
+            raise ValueError("min_count is required only for at_least")
+        if self.min_count and (self.type != "place_feature" or self.scope in {"place", "lodging"} or not self.is_hard):
+            raise ValueError("at_least requires a mandatory activity, meal or service feature")
+        return self
+
+    @property
+    def constraint_id(self):
+        return sha256(self.model_dump_json().encode()).hexdigest()
 
 
 class RequirementProvenance(Model):
@@ -709,6 +758,7 @@ class MealWindow(Model):
 
 class InterestConstraint(Constraint[str]):
     taxonomy_ids: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda value: not value)
+    service_tags: list[ServiceTag] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class TimeDay(Model):
@@ -838,7 +888,15 @@ class PlaceScore(Model):
     place_score: float
 
 
+class FeatureCheck(Model):
+    constraint_id: NonEmpty
+    place_id: NonEmpty
+    status: Literal["supported", "violated", "unknown"]
+    evidence_ids: list[NonEmpty]
+
+
 class PlaceRecommendation(Model):
+    feature_checks: list[FeatureCheck] = Field(default_factory=list, exclude_if=lambda v: not v)
     score: PlaceScore
     indoor_outdoor: Literal["indoor", "outdoor", "mixed", "unknown"]
     suitable_time_slots: list[Literal["morning", "afternoon", "evening"]]
@@ -1167,7 +1225,14 @@ class PlanningHotel(Model):
         return self
 
 
+class RequiredPlaceGroup(Model):
+    constraint_id: NonEmpty
+    place_ids: list[NonEmpty]
+    min_count: PositiveInt
+
+
 class PlanningInput(Contract):
+    required_place_groups: list[RequiredPlaceGroup] = Field(default_factory=list, exclude_if=lambda v: not v)
     trip_id: UUID
     budget: PlanningBudget
     candidate_places: list[PlanningPlace]
@@ -1223,6 +1288,10 @@ class PlanningInput(Contract):
         if times.provenance != distances.provenance:
             raise ValueError("matrix provenance must agree")
         ids = [place.place_id for place in self.candidate_places]
+        for group in self.required_place_groups:
+            if (not set(group.place_ids) <= set(ids) or len(set(group.place_ids)) != len(group.place_ids)
+                    or len(group.place_ids) < group.min_count):
+                raise ValueError("Required group lacks distinct eligible places")
         if len(set(ids)) != len(ids) or set(ids) & VIRTUAL_IDS or not set(ids) <= set(times.locations):
             raise ValueError("candidate IDs must be unique and present in matrices")
         if not set(self.must_visit_place_ids) <= set(ids):

@@ -137,6 +137,13 @@
           },
           "title": "Taxonomy Ids",
           "type": "array"
+        },
+        "service_tags": {
+          "items": {
+            "$ref": "#/$defs/ServiceTag"
+          },
+          "title": "Service Tags",
+          "type": "array"
         }
       },
       "required": [
@@ -304,6 +311,14 @@
       ],
       "title": "RequirementProvenance",
       "type": "object"
+    },
+    "ServiceTag": {
+      "description": "Only expose services with a retrieval path and a planning predicate.",
+      "enum": [
+        "cafe"
+      ],
+      "title": "ServiceTag",
+      "type": "string"
     },
     "Taxonomy": {
       "enum": [

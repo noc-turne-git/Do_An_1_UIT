@@ -142,7 +142,7 @@ class PlanTripService:
             result={'question_id': question.question_id if question else None,
                     'bindings': args.bindings, 'changes': args.changes})
         try:
-            request = apply_changes(base, args, current_date=context.current_date)
+            request = apply_changes(base, args, current_date=context.current_date, model_patch=True)
             if args.action == 'destination_recommendation':
                 request = recommendation_request(request, current_date=context.current_date)
         except ValidationError as exc:
@@ -208,7 +208,7 @@ class PlanTripTool:
     async def recommend(self, args: RecommendDestinationArgs) -> PlanTripResult:
         context = self.context
         try:
-            request = apply_changes(context.update_base(), args, current_date=context.current_date)
+            request = apply_changes(context.update_base(), args, current_date=context.current_date, model_patch=True)
             request = recommendation_request(request, current_date=context.current_date)
             request.meta.raw_prompt = context.content
             if any(c.path == 'destination.city' and c.decision == 'SPECIFIED' for c in args.changes):

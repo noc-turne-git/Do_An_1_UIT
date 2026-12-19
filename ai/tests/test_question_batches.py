@@ -347,7 +347,10 @@ def test_trip_answers_keep_extra_dates_and_interests_across_reload(together):
     reply = f'1. {budget} 2. {text}' if together else '1. ' + text
     final = chat(graph, reply, planning_call(*changes,
         change('preferences.pace', 'thư thả, không xếp quá dày'),
-        change('preferences.interests', interests), bindings=[*bindings,
+        change('preferences.interests', interests),
+        change('preferences.taxonomy_interests', [
+            dict(text=i, query=i, origin='explicit', service_tags=['cafe'] if i == 'cà phê' else [])
+            for i in interests]), bindings=[*bindings,
             dict(item_no=2 if together else 1, paths=['preferences.pace', 'preferences.interests'], evidence=text)]),
         previous=restored)
     assert final.run.answers_history[-1].resolved_fields == (

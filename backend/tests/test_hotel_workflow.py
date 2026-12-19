@@ -236,8 +236,20 @@ def test_two_partial_offers_do_not_cover_one_stay(dataset, snapshot):
     assert handoff.lodging.options == []
 
 
+def test_unspecified_stay_matches_explicit_two_nights_without_reasking(dataset, snapshot):
+    inferred, agent = hotel_fixture(dataset, snapshot, nights=None)
+    explicit, reference = hotel_fixture(dataset, snapshot, nights=2)
+    output = asyncio.run(agent.evaluate(inferred))
+    expected = asyncio.run(reference.evaluate(explicit))
+    assert len(inferred.time_constraints.days) == 3
+    assert output.trip_budget.accommodation_nights == 2
+    assert output.places[0].booking_total_vnd == expected.places[0].booking_total_vnd == 600_000
+    assert output.required_cost.known_min_vnd == expected.required_cost.known_min_vnd == 1_200_000
+    assert not budget_questions(uuid4(), 0, output, inferred)
+    assert inferred.request.trip.lodging_nights is None and inferred.accommodation_nights is None
+
+
 @pytest.mark.parametrize("rooms,nights,field", [
-    (None, None, "accommodation_nights"),
     ((2,), 2, "trip.room_requirement"),
     ((3,), 2, None),
 ])

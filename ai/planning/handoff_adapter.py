@@ -5,6 +5,7 @@ from ai.agents.budget.contracts import Group, Price, PriceStatus
 from ai.agents.destination.agent import constraint_areas
 from ai.agents.destination.catalog import area_key
 from ai.agents.recommendation.agent import banned_place_types, classifier_constraints, _hotel_amenity_requirements
+from ai.agents.recommendation.features import applies, supported
 from ai.orchestration.planning_handoff import PlanningHandoff, shared_purchase_exclusions
 from ai.planning.constraints import DINING_TYPES, MEALS, cost_in_scope, transport_mode_allowed
 from ai.planning.endpoint_references import resolve_endpoint_days
@@ -82,6 +83,9 @@ def _check_hard_intent(handoff, request, candidates):
     region = handoff.destination.selected_region
     selected_area = area_key(region.city or "") if region else None
     for constraint in request.additional_constraints:
+        if (constraint.is_hard and constraint.type == "place_feature" and constraint.quantifier == "all"
+                and any(applies(constraint, p) and not supported(p, constraint) for p in candidates)):
+            raise ApplicationError("place_feature_unverified", "Refresh venue evidence before planning")
         if not constraint.is_hard or constraint.type not in {"require_region", "avoid_region"}:
             continue
         areas = constraint_areas(constraint.description)
@@ -136,6 +140,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             or handoff.price_limits != expected_prices or handoff.meal_requirements != expected_meals
             or any(item not in handoff.time_constraints.meal_requirements for item in planner_meal_requirements(request))
             or any(not any(pref.is_hard and pref.value == item.text and pref.taxonomy_ids == item.taxonomy_ids
+                           and pref.service_tags == item.service_tags
                            for pref in handoff.time_constraints.required_interests)
                    for item in request.preferences.taxonomy_interests if item.is_hard)):
         raise ApplicationError("requirements_need_refresh", "Refresh or clarify the saved price and meal requirements")
@@ -252,6 +257,15 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         ))
     if not required_activities <= {place.place_id for place in activities}:
         raise ApplicationError("required_place_unmodelable", "A required place lacks a compatible solver price or score")
+    required_groups = []
+    active_ids = {p.place_id for p in activities}
+    for rule in request.additional_constraints:
+        if rule.type == "place_feature" and rule.min_count:
+            ids = sorted(p.place_id for p in candidates if p.place_id in active_ids
+                         and applies(rule, p) and supported(p, rule))
+            if len(ids) < rule.min_count:
+                raise ApplicationError("place_feature_unverified", "Not enough priced venues with verified features")
+            required_groups.append(dict(constraint_id=rule.constraint_id, place_ids=ids, min_count=rule.min_count))
 
     times = resolve_endpoint_days(handoff.request, handoff.time_constraints,
                                   [item.candidate for item in evaluated.values()])
@@ -306,6 +320,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     for pref in times.required_interests:
         map_interest(pref, "Trip")
     return PlanningInput(
+        required_place_groups=required_groups,
         trip_id=handoff.trip_id, budget=budget, time_constraints=times,
         candidate_places=activities, must_visit_place_ids=sorted(required_activities),
         avoid_place_ids=sorted(avoid), travel_time_matrix=travel_time_matrix,

@@ -43,7 +43,7 @@ class RequestPatch(Model):
     changes: list[Change]
 
 
-def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=None):
+def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=None, model_patch=False):
     payload = deepcopy(previous.model_dump(mode='json'))
     payload['meta'].setdefault('field_decisions', {})
     date_updates = {}
@@ -108,7 +108,11 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
         if change.path in DESTINATION_SELECTION_PATHS:
             destination_changes[change.path] = (decision, value)
         payload['meta']['field_decisions'][change.path] = decision
-        payload['meta']['field_sources'][change.path] = 'user'
+        if parts[:2] == ['preferences', 'taxonomy_interests']:
+            # Each entry has its own origin. A mixed list has no single user source or confidence.
+            payload['meta']['field_sources'].pop(change.path, None)
+        else:
+            payload['meta']['field_sources'][change.path] = 'user'
         payload['meta']['field_confidences'].pop(change.path, None)
         if change.path == 'daily_preferences' and isinstance(value, list):
             # Planner reads leaf provenance to distinguish hard windows from defaults.
@@ -138,6 +142,9 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
         if isinstance(tags, list) and any(isinstance(item, dict) and item.get('text') not in interests
                                           for item in tags):
             raise ValueError('preferences.taxonomy_interests must refer to active preferences.interests')
+        if isinstance(tags, list) and any(isinstance(t, dict) and t.get('origin') for t in tags):
+            if any(not any(isinstance(t, dict) and t.get("text") == i for t in tags) for i in interests):
+                raise ValueError('Include a taxonomy_interests entry for every active interest')
     normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
     # An unresolved date expression cannot erase an established answer/refusal.
     ambiguous = {path for issue in normalized.issues if issue.reason == 'ambiguous'
@@ -224,6 +231,16 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
                 selection_authority=None, destination_source=None, selection_provenance=None)
     payload['meta']['parser_status'] = 'clarifying'
     request = TripRequest.model_validate(payload)
+    if model_patch:
+        # Preserve old artifacts when resuming. Check only newly supplied tool data.
+        if any(p.split('.')[0] == 'additional_constraints' for p in seen):
+            if any(c.scope is None and c not in previous.additional_constraints
+                   for c in request.additional_constraints):
+                raise ValueError("New additional_constraints require a type and scope from constraint_scopes")
+        if 'preferences.interests' in seen or 'preferences.taxonomy_interests' in seen:
+            mapped = {i.text for i in request.preferences.taxonomy_interests if i.query and i.origin}
+            if set(request.preferences.interests or ()) - mapped:
+                raise ValueError("Provide preferences.taxonomy_interests with text, query and origin for each interest")
     request.meta.parser_status = 'clarifying' if request.missing_fields else 'ready'
     return request
 

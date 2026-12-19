@@ -33,7 +33,22 @@ item keys even null. Never supply meta, destination selection provenance, author
 contact or sensitive data. For price_limits and meal_requirements use the typed
 lists and include their required provenance with source and verbatim evidence.
 Keep room counts or occupancies in trip.room_requirement and nights in trip.lodging_nights.
-Include matching preferences.interests when adding preferences.taxonomy_interests.
+Whenever interests change, send both preferences.interests and preferences.taxonomy_interests.
+Use one entry per active interest with identical text, taxonomy_ids, service_tags, query,
+origin and is_hard. Keep other active entries. Use only IDs listed in trip_request_schema.
+Use [] for unmapped IDs. query is a short destination-independent Vietnamese search phrase.
+Explicit categories use origin=explicit. Suggested search ideas such as nature_scenery for
+stress relief use origin=inferred, is_hard=false. Only an explicit requirement can be hard.
+For cafes use service_tags=["cafe"], not a taxonomy. Keep mandatory service and taxonomy
+interests separate. Search metadata is not a new answer. Bind only the asked fields.
+Use additional_constraints only for extra conditions. Use a type and its allowed scope from
+constraint_scopes. Never supply an agent or tool name as a routing decision.
+avoid_region/require_region use destination. avoid_place_type uses place with taxonomy_ids.
+For a venue feature use type=place_feature and scope=activity, meal, lodging, service (requires
+service_tags) or place (every venue). Use quantifier=all and min_count=null, or at_least with
+a positive min_count for mandatory activity, meal or service features. Use empty arrays for
+unused IDs. Use typed trip, price_limits, meal_requirements and daily_preferences for their
+own conditions. Do not represent scheduling or cost constraints as venue features.
 Never weaken hard constraints. Include conflicting must_visit and avoid_places.
 avoid_region uses additional_constraints with region description and is_hard=true.
 destination.city: SPECIFIED for chosen city, otherwise null with UNKNOWN (chưa biết),
