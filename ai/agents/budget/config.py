@@ -3,12 +3,12 @@ from math import isfinite
 
 from pydantic import Field, model_validator
 
-from .contracts import Group, Model
+from .contracts import BUDGET_GROUPS, Group, Model
 
 
 class BudgetConfig(Model):
     base_weights: dict[Group, float] = Field(default_factory=lambda: {
-        Group.FOOD: .30, Group.ACCOMMODATION: .35, Group.SIGHTSEEING: .25, Group.TRANSPORT: .10,
+        Group.FOOD: .30, Group.ACCOMMODATION: .35, Group.SIGHTSEEING: .25,
     })
     min_strategy_weight: float = Field(default=.25, gt=0, le=1)
     max_strategy_weight: float = Field(default=4, ge=1)
@@ -22,7 +22,7 @@ class BudgetConfig(Model):
 
     @model_validator(mode="after")
     def valid_config(self):
-        if (self.base_weights.keys() != set(Group)
+        if (not set(BUDGET_GROUPS) <= self.base_weights.keys()
                 or any(not isfinite(w) or w < 0 for w in self.base_weights.values())
                 or self.minimum_references > self.reference_limit):
             raise ValueError("Invalid budget weights or reference limits")

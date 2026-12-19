@@ -205,7 +205,7 @@ def option_request(request, question, selected, *, previous=None):
 
 
 def accept_answer(previous, parsed, question, raw, supplied=None, *, destination_action='none',
-                  user_changed_fields=()):
+                  user_changed_fields=(), allow_asked_time_edit=False):
     question.require_actionable()
     selected = supplied.selected_option_id if supplied else (
         raw.strip() if question.kind == 'destination_choice'
@@ -216,6 +216,11 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
         parsed = option_request(parsed, question, selected, previous=previous)
         # The resolver subsequently validates this exact option region.
     before, data = previous.model_dump(mode='json'), parsed.model_dump(mode='json')
+    time_edits = []
+    if allow_asked_time_edit and question.kind == "trip_request":
+        daily_field = r"daily_preferences\.\d+\.(?:activity_start|activity_end|return_by|rest_minutes)"
+        time_edits = [path for path in question.fields if data["meta"]["field_sources"].get(path) == "user"
+                      and (path in {"trip.arrival.datetime", "trip.departure.datetime"} or re.fullmatch(daily_field, path))]
     # A direct user edit can refine a suggestion without accepting a proposal
     # invented by the agent. A specific active proposal still needs confirmation.
     changed = any(before[group] != data[group] for group in (
@@ -261,6 +266,12 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
         'budget.flexibility', 'budget.max_overrun_percent']
     for path in protected:
         old = read_path(before, path)
+        if time_edits and path in {"trip.arrival", "trip.departure", "daily_preferences"}:
+            allowed = deepcopy(before)
+            for field in time_edits:
+                if field.startswith(path + "."):
+                    write_path(allowed, field, read_path(data, field))
+            old = read_path(allowed, path)
         if old is not None and old != read_path(data, path) and not (
                 proposal and confirmed and path in proposal.fields) and not (
                 any(changed_path == path or changed_path.startswith(path + '.')
@@ -315,7 +326,8 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
                 'unanswered_fields': [p for p in question.fields if p not in resolved + unknown],
                 'answer': answer, 'persistence_status': 'not_committed'})
     if parsed.destination.selection_authority is not None and any(
-            path.startswith('destination.') for path in question.fields):
+            path.startswith('destination.') and path not in {'destination.must_visit', 'destination.avoid_places'}
+            for path in question.fields):
         data = parsed.model_dump()
         provenance = data['destination']['selection_provenance'] or dict(source='user', evidence=raw)
         provenance.update(episode_id=question.episode_id, question_id=question.question_id)

@@ -45,6 +45,10 @@ class CatalogGraph(LangGraphOrchestrator):
 
 
 def get_graph_orchestrator(request: Request):
+    return _catalog_graph(request, execute_handoff=request.url.path == '/api/v1/chat/messages')
+
+
+def _catalog_graph(request: Request, *, execute_handoff: bool):
     settings = request.app.state.settings
     key = settings.openai_api_key or settings.llm_api_key
     model = settings.openai_model or settings.llm_model
@@ -60,11 +64,16 @@ def get_graph_orchestrator(request: Request):
     providers = Providers(StructuredInput(), CatalogDestinationAgent(settings, catalog),
         DeterministicConstraintPlanner(), GoogleRecommendationAgent(settings, catalog=catalog),
         CPSATPlanningEngine(), ItineraryValidator(), AcceptedSummary())
-    defaults = PlannerDefaults(activity_start='09:00', activity_end='20:00', min_activities=0,
+    from ai.planning.meal_requirements import MEAL_POLICY
+
+    defaults = PlannerDefaults(activity_start='08:00' if execute_handoff else '09:00', activity_end='20:00', min_activities=0,
         target_activities=2, max_activities=4, rest_minutes=60,
-        meal_windows=[dict(type='dinner', start='17:30', end='19:30', duration_minutes=60, required=False)])
+        meal_windows=list(MEAL_POLICY.values()) if execute_handoff else [
+            dict(type='dinner', start='17:30', end='19:30', duration_minutes=60, required=False)])
     return CatalogGraph(providers, defaults=defaults.model_dump(),
         clarification_policy=settings.build_clarification_policy(), require_destination_timezone=True,
         budget_agent=build_budget_agent(settings, catalog=catalog), score_weights=settings.score_aggregation_weights,
+        execute_handoff=execute_handoff, interactions_enabled=execute_handoff and settings.planning_interactions_enabled,
+        interactions_account_only=True, search_limits=settings.planning_search_limits,
         place_score_ceiling=sum(settings.place_score_weights) + settings.place_score_must_visit_bonus,
         limits=GraphLimits(**{name: getattr(settings, 'graph_' + name) for name in GraphLimits.model_fields}))

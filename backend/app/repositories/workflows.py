@@ -21,13 +21,13 @@ class OwnedRepository:
             raise ApplicationError("not_found", "Trip not found")
         return row
 
-    def request(self, request_id: UUID, *, lock: bool = False, snapshot: bool = True) -> WorkflowRequestRecord:
+    def request(self, request_id: UUID, *, lock: bool = False, snapshot: bool = True, share: bool = False) -> WorkflowRequestRecord:
         query = select(WorkflowRequestRecord).join(TripRecord).where(
             WorkflowRequestRecord.request_id == request_id, TripRecord.user_id == self.user_id)
         if not snapshot:
             query = query.options(defer(WorkflowRequestRecord.graph_snapshot))
-        if lock:
-            query = query.with_for_update(of=WorkflowRequestRecord).execution_options(populate_existing=True)
+        if lock or share:
+            query = query.with_for_update(of=WorkflowRequestRecord, read=share).execution_options(populate_existing=True)
         row = self.session.scalar(query)
         if row is None:
             raise ApplicationError("not_found", "Request not found")
@@ -62,6 +62,10 @@ class RequestRepository(OwnedRepository):
             raise ApplicationError("planning_input_inconsistent", "Trip and request differ")
         if row.status == 'failed' and state.status != 'failed':
             raise ApplicationError('planning_input_inconsistent', 'Failed workflow is terminal')
+        if state.status == 'failed' and row.status != 'failed':
+            # The former checkpoint describes a resumable state. The database
+            # allows the first terminal snapshot to be written after this update.
+            row.graph_snapshot = None
         if row.active_episode_id:
             from app.repositories.clarifications import ClarificationRepository
             repo = ClarificationRepository(self.session, self.user_id)

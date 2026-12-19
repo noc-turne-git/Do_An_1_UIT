@@ -133,8 +133,9 @@
       "anyOf": [
         {
           "enum": [
-            "USER",
-            "AGENT_DELEGATED"
+            "user",
+            "AGENT_DELEGATED",
+            "SYSTEM_DEFAULT"
           ],
           "type": "string"
         },

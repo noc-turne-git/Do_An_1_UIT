@@ -13,11 +13,7 @@ from app.db.session import Database
 ROOT = Path(__file__).parents[1]
 
 
-@pytest.fixture(scope='session')
-def database():
-    url = os.getenv('TEST_DATABASE_URL')
-    if not url:
-        pytest.skip('Set TEST_DATABASE_URL to a dedicated empty LOCAL disposable database')
+def bootstrap_database(url):
     parsed = make_url(url)
     assert parsed.host in {'localhost', '127.0.0.1', '::1'}, 'Refusing non-local test database'
     assert parsed.database and 'test' in parsed.database.lower(), 'Database name must contain test'
@@ -42,6 +38,17 @@ def database():
     from alembic.config import Config
     config = Config(str(ROOT / 'alembic.ini'))
     config.attributes['database_url'] = parsed.render_as_string(hide_password=False)
+    return db, config
+
+
+@pytest.fixture(scope='session')
+def database():
+    url = os.getenv('TEST_DATABASE_URL')
+    if not url:
+        pytest.skip('Set TEST_DATABASE_URL to a dedicated empty LOCAL disposable database')
+    from alembic import command
+
+    db, config = bootstrap_database(url)
     command.upgrade(config, '20261105_canonical_baseline')
     legacy_user, legacy_trip, legacy_request = uuid4(), uuid4(), uuid4()
     with db.engine.begin() as connection:

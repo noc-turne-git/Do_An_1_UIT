@@ -17,7 +17,7 @@ CREATE TRIGGER trips_updated BEFORE UPDATE ON public.trips
 
 ALTER TABLE public.conversations
     DROP CONSTRAINT conversations_trip_id_key,
-    ADD COLUMN title text,
+    ADD COLUMN IF NOT EXISTS title text,
     ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
 UPDATE public.conversations c SET updated_at = COALESCE(
     (SELECT max(m.created_at) FROM public.messages m WHERE m.conversation_id = c.conversation_id), c.created_at);

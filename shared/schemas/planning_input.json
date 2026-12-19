@@ -38,88 +38,6 @@
       "title": "ActivityWindow",
       "type": "object"
     },
-    "Budget": {
-      "additionalProperties": false,
-      "properties": {
-        "amount": {
-          "anyOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Amount"
-        },
-        "currency": {
-          "title": "Currency",
-          "type": "string"
-        },
-        "scope": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Scope"
-        },
-        "includes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Includes",
-          "type": "array"
-        },
-        "excludes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Excludes",
-          "type": "array"
-        },
-        "flexibility": {
-          "title": "Flexibility",
-          "type": "string"
-        },
-        "max_overrun_percent": {
-          "minimum": 0,
-          "title": "Max Overrun Percent",
-          "type": "number"
-        },
-        "preferences": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Preferences"
-        }
-      },
-      "required": [
-        "amount",
-        "currency",
-        "scope",
-        "includes",
-        "excludes",
-        "flexibility",
-        "max_overrun_percent"
-      ],
-      "title": "Budget",
-      "type": "object"
-    },
     "Constraint_Annotated_int__Strict_strict_True___FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_0___Le_le_2147483647_____": {
       "additionalProperties": false,
       "properties": {
@@ -202,6 +120,29 @@
       "title": "Constraint[str]",
       "type": "object"
     },
+    "CostRange": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Min",
+          "type": "integer"
+        },
+        "max": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Max",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "CostRange",
+      "type": "object"
+    },
     "CurrencyCostRange": {
       "additionalProperties": false,
       "properties": {
@@ -230,10 +171,218 @@
       "title": "CurrencyCostRange",
       "type": "object"
     },
+    "DataQuality": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "opening_hours_verified": {
+          "title": "Opening Hours Verified",
+          "type": "boolean"
+        },
+        "last_verified_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Verified At"
+        }
+      },
+      "required": [
+        "source",
+        "opening_hours_verified",
+        "last_verified_at"
+      ],
+      "title": "DataQuality",
+      "type": "object"
+    },
+    "EstimatedRoutingProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "ESTIMATED",
+          "default": "ESTIMATED",
+          "title": "Status",
+          "type": "string"
+        },
+        "method": {
+          "const": "HAVERSINE",
+          "default": "HAVERSINE",
+          "title": "Method",
+          "type": "string"
+        },
+        "road_distance_factor": {
+          "minimum": 1,
+          "title": "Road Distance Factor",
+          "type": "number"
+        },
+        "speed_kmh": {
+          "exclusiveMinimum": 0,
+          "title": "Speed Kmh",
+          "type": "number"
+        },
+        "auxiliary_minutes": {
+          "default": 0,
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Auxiliary Minutes",
+          "type": "integer"
+        },
+        "daily_distance_limit_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Daily Distance Limit M"
+        }
+      },
+      "required": [
+        "road_distance_factor",
+        "speed_kmh"
+      ],
+      "title": "EstimatedRoutingProvenance",
+      "type": "object"
+    },
+    "InterestConstraint": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "taxonomy_ids": {
+          "items": {
+            "$ref": "#/$defs/Taxonomy"
+          },
+          "title": "Taxonomy Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "value",
+        "is_hard"
+      ],
+      "title": "InterestConstraint",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "MealRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "title": "Role"
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "first_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Day"
+        },
+        "last_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Day"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        }
+      },
+      "required": [
+        "role",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "MealRequirement",
+      "type": "object"
+    },
     "MealWindow": {
       "additionalProperties": false,
       "properties": {
         "type": {
+          "enum": [
+            "breakfast",
+            "lunch",
+            "dinner"
+          ],
           "title": "Type",
           "type": "string"
         },
@@ -319,6 +468,25 @@
           "const": "midpoint",
           "title": "Cost Basis Objective",
           "type": "string"
+        },
+        "prefer_meals": {
+          "default": false,
+          "title": "Prefer Meals",
+          "type": "boolean"
+        },
+        "target_budget_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Budget Percent"
         }
       },
       "required": [
@@ -330,9 +498,340 @@
       "title": "Optimization",
       "type": "object"
     },
+    "PlaceConstraints": {
+      "additionalProperties": false,
+      "properties": {
+        "reservation_required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reservation Required"
+        },
+        "accessibility_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Accessibility Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reservation_required",
+        "accessibility_notes"
+      ],
+      "title": "PlaceConstraints",
+      "type": "object"
+    },
+    "PlaceMealRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "title": "Role"
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "first_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Day"
+        },
+        "last_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Day"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        },
+        "place_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Id"
+        }
+      },
+      "required": [
+        "role",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "PlaceMealRequirement",
+      "type": "object"
+    },
+    "PlacePriceLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "service_scope": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Service Scope",
+          "type": "string"
+        },
+        "amount": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Amount",
+          "type": "integer"
+        },
+        "currency": {
+          "const": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "comparison": {
+          "default": "lte",
+          "enum": [
+            "lte",
+            "lt"
+          ],
+          "title": "Comparison",
+          "type": "string"
+        },
+        "quantifier": {
+          "enum": [
+            "at_least",
+            "all"
+          ],
+          "title": "Quantifier",
+          "type": "string"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        },
+        "place_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Id"
+        }
+      },
+      "required": [
+        "id",
+        "service_scope",
+        "amount",
+        "currency",
+        "unit",
+        "quantifier",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "PlacePriceLimit",
+      "type": "object"
+    },
+    "PlanningBudget": {
+      "additionalProperties": false,
+      "description": "The limit used for one solve, in VND for the whole group and trip.",
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount"
+        },
+        "currency": {
+          "const": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "const": "whole_trip",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scope"
+        },
+        "includes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Includes",
+          "type": "array"
+        },
+        "excludes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Excludes",
+          "type": "array"
+        },
+        "flexibility": {
+          "enum": [
+            "strict",
+            "fixed",
+            "hard",
+            "cứng",
+            "flexible",
+            "unspecified"
+          ],
+          "title": "Flexibility",
+          "type": "string"
+        },
+        "max_overrun_percent": {
+          "minimum": 0,
+          "title": "Max Overrun Percent",
+          "type": "number"
+        },
+        "preferences": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferences"
+        }
+      },
+      "required": [
+        "amount",
+        "currency",
+        "scope",
+        "includes",
+        "excludes",
+        "flexibility",
+        "max_overrun_percent"
+      ],
+      "title": "PlanningBudget",
+      "type": "object"
+    },
     "PlanningHotel": {
       "additionalProperties": false,
-      "description": "Standalone hotel data; not an Agent B/C output.",
+      "description": "One option in the solver, with a fixed nightly cost for the entire modeled party.",
       "properties": {
         "place_id": {
           "title": "Place Id",
@@ -398,6 +897,17 @@
           "exclusiveMinimum": 0,
           "title": "Breakfast Duration Minutes",
           "type": "integer"
+        },
+        "room_rate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanningRoomRate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -432,6 +942,40 @@
           "title": "Types",
           "type": "array"
         },
+        "primary_taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "taxonomy_tags": {
+          "items": {
+            "$ref": "#/$defs/Taxonomy"
+          },
+          "title": "Taxonomy Tags",
+          "type": "array"
+        },
+        "activity_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "meal",
+                "visit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Activity Role"
+        },
         "score_places": {
           "maximum": 100,
           "minimum": 0,
@@ -451,7 +995,8 @@
           "enum": [
             "ESTIMATED",
             "UNKNOWN",
-            "VERIFIED_FREE"
+            "VERIFIED_FREE",
+            "ESTIMATED_FREE"
           ],
           "title": "Price Status",
           "type": "string"
@@ -494,6 +1039,92 @@
         },
         "opening_hours": {
           "$ref": "#/$defs/OpeningHours"
+        },
+        "hours_known": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hours Known"
+        },
+        "always_open": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Always Open"
+        },
+        "constraints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "data_quality": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataQuality"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "budget_category": {
+          "anyOf": [
+            {
+              "enum": [
+                "food",
+                "attraction_tickets"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Category"
+        },
+        "meal_scores": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "propertyNames": {
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Meal Scores"
         }
       },
       "required": [
@@ -510,6 +1141,249 @@
         "opening_hours"
       ],
       "title": "PlanningPlace",
+      "type": "object"
+    },
+    "PlanningRoomRate": {
+      "additionalProperties": false,
+      "properties": {
+        "room_occupancies": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Room Occupancies",
+          "type": "array"
+        },
+        "group_per_night": {
+          "$ref": "#/$defs/CostRange"
+        },
+        "price_status": {
+          "enum": [
+            "VERIFIED_PRICE",
+            "VERIFIED_FREE",
+            "DOCUMENTED_PRICE",
+            "ESTIMATED",
+            "ESTIMATED_FREE"
+          ],
+          "title": "Price Status",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Urls",
+          "type": "array"
+        },
+        "evidence_type": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence Type",
+          "type": "string"
+        },
+        "dataset_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Dataset Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "room_occupancies",
+        "group_per_night",
+        "price_status",
+        "confidence",
+        "source_urls",
+        "evidence_type",
+        "dataset_sha256"
+      ],
+      "title": "PlanningRoomRate",
+      "type": "object"
+    },
+    "PriceSnapshot": {
+      "additionalProperties": false,
+      "description": "Agent C evidence plus normalized amounts for one activity or room-night booking.",
+      "properties": {
+        "source_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "VERIFIED_PRICE",
+                "VERIFIED_FREE",
+                "DOCUMENTED_PRICE",
+                "ESTIMATED",
+                "ESTIMATED_FREE",
+                "UNKNOWN"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "VERIFIED",
+                "UNVERIFIED"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Source Status"
+        },
+        "evaluated_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "VERIFIED_PRICE",
+                "VERIFIED_FREE",
+                "DOCUMENTED_PRICE",
+                "ESTIMATED",
+                "ESTIMATED_FREE",
+                "UNKNOWN"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "VERIFIED",
+                "UNVERIFIED"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Evaluated Status"
+        },
+        "party_size": {
+          "exclusiveMinimum": 0,
+          "title": "Party Size",
+          "type": "integer"
+        },
+        "currency": {
+          "const": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "normalized_min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Normalized Min"
+        },
+        "normalized_max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Normalized Max"
+        },
+        "booking_cost": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CostRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Urls",
+          "type": "array"
+        },
+        "conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "evidence": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Evidence",
+          "type": "object"
+        },
+        "evaluation_artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evaluation Artifact Id"
+        }
+      },
+      "required": [
+        "source_status",
+        "evaluated_status",
+        "party_size",
+        "currency",
+        "normalized_min",
+        "normalized_max",
+        "booking_cost",
+        "confidence",
+        "source_urls",
+        "conditions",
+        "evidence"
+      ],
+      "title": "PriceSnapshot",
+      "type": "object"
+    },
+    "RequirementProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "user",
+            "inferred"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "evidence"
+      ],
+      "title": "RequirementProvenance",
       "type": "object"
     },
     "SolverConfig": {
@@ -604,12 +1478,33 @@
       "title": "SpecialHours",
       "type": "object"
     },
+    "Taxonomy": {
+      "enum": [
+        "local_food",
+        "restaurant",
+        "beach",
+        "nature_scenery",
+        "island_boat_tour",
+        "culture_history",
+        "temple_religious",
+        "museum",
+        "shopping_market",
+        "theme_park_entertainment",
+        "photo_spot",
+        "hotel"
+      ],
+      "title": "Taxonomy",
+      "type": "string"
+    },
     "TimeConstraints": {
       "additionalProperties": false,
       "properties": {
         "schema_version": {
           "default": "1.0",
-          "pattern": "^1\\.\\d+$",
+          "enum": [
+            "1.0",
+            "1.1"
+          ],
           "title": "Schema Version",
           "type": "string"
         },
@@ -618,6 +1513,20 @@
             "$ref": "#/$defs/TimeDay"
           },
           "title": "Days",
+          "type": "array"
+        },
+        "required_interests": {
+          "items": {
+            "$ref": "#/$defs/InterestConstraint"
+          },
+          "title": "Required Interests",
+          "type": "array"
+        },
+        "meal_requirements": {
+          "items": {
+            "$ref": "#/$defs/MealRequirement"
+          },
+          "title": "Meal Requirements",
           "type": "array"
         }
       },
@@ -664,7 +1573,7 @@
         },
         "preferences": {
           "items": {
-            "$ref": "#/$defs/Constraint_str_"
+            "$ref": "#/$defs/InterestConstraint"
           },
           "title": "Preferences",
           "type": "array"
@@ -679,6 +1588,7 @@
             }
           ],
           "default": null,
+          "description": "Explicit start; null delegates to the planning endpoint policy.",
           "title": "Start Location Id"
         },
         "end_location_id": {
@@ -691,6 +1601,7 @@
             }
           ],
           "default": null,
+          "description": "Explicit end; null delegates to the planning endpoint policy.",
           "title": "End Location Id"
         }
       },
@@ -712,6 +1623,7 @@
       "additionalProperties": false,
       "properties": {
         "locations": {
+          "description": "Canonical locations and optional reserved open boundaries. Open boundary rows and columns use model zeros.",
           "items": {
             "type": "string"
           },
@@ -741,6 +1653,17 @@
           },
           "title": "Values",
           "type": "array"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EstimatedRoutingProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -751,6 +1674,24 @@
       ],
       "title": "TravelMatrix",
       "type": "object"
+    },
+    "Unit": {
+      "enum": [
+        "VND_PER_PERSON_MEAL",
+        "VND_PER_PERSON_VISIT",
+        "VND_PER_PERSON_NIGHT",
+        "VND_FREE",
+        "VND_PER_PERSON_DRINK",
+        "VND_PER_PERSON_SNACK",
+        "VND_PER_PERSON_TOUR",
+        "VND_PER_PERSON_ROUND_TRIP",
+        "VND_PER_PERSON_MONUMENT",
+        "VND_PER_PERSON_BOAT_TRIP",
+        "VND_PER_ROOM_NIGHT",
+        "VND_PER_GROUP_VISIT"
+      ],
+      "title": "Unit",
+      "type": "string"
     },
     "WeeklyHours": {
       "additionalProperties": false,
@@ -838,7 +1779,10 @@
   "properties": {
     "schema_version": {
       "default": "1.0",
-      "pattern": "^1\\.\\d+$",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -848,7 +1792,7 @@
       "type": "string"
     },
     "budget": {
-      "$ref": "#/$defs/Budget"
+      "$ref": "#/$defs/PlanningBudget"
     },
     "candidate_places": {
       "items": {
@@ -904,11 +1848,18 @@
       "type": "integer"
     },
     "travel_cost_per_km": {
-      "default": 0,
-      "maximum": 9223372036854775807,
-      "minimum": 0,
-      "title": "Travel Cost Per Km",
-      "type": "integer"
+      "anyOf": [
+        {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Travel Cost Per Km"
     },
     "hotel_service_minutes": {
       "default": 15,
@@ -939,6 +1890,27 @@
       ],
       "default": null,
       "title": "Target Activities Per Day"
+    },
+    "price_snapshots": {
+      "additionalProperties": {
+        "$ref": "#/$defs/PriceSnapshot"
+      },
+      "title": "Price Snapshots",
+      "type": "object"
+    },
+    "price_limits": {
+      "items": {
+        "$ref": "#/$defs/PlacePriceLimit"
+      },
+      "title": "Price Limits",
+      "type": "array"
+    },
+    "meal_requirements": {
+      "items": {
+        "$ref": "#/$defs/PlaceMealRequirement"
+      },
+      "title": "Meal Requirements",
+      "type": "array"
     }
   },
   "required": [

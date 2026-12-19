@@ -36,12 +36,13 @@ class TripAllowance:
     used: int = 0
     exhausted: bool = False
     upstream_exhausted: bool = False
+    shared_trip_limit: int | None = None
 
     async def acquire(self, limiter):
         if self.used >= self.limit or self.upstream_exhausted:
             self.exhausted = True
             return False
-        reservation = await limiter.acquire(self.trip_id, self.limit)
+        reservation = await limiter.acquire(self.trip_id, self.shared_trip_limit or self.limit)
         self.upstream_exhausted = reservation.exhausted or not reservation.allowed
         self.exhausted |= self.upstream_exhausted
         if reservation.allowed:

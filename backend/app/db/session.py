@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from contextlib import ExitStack
 import logging
 import re
 from time import monotonic
@@ -8,6 +9,7 @@ from fastapi import Request
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import Settings
 from shared.errors import ApplicationError
@@ -103,19 +105,28 @@ def postgres_url(value: str):
 class Database:
     def __init__(self, settings: Settings):
         self.engine = None
+        self.chat_lock_engine = None
         self.sessions = None
         if settings.database_url:
-            self.engine = create_engine(postgres_url(settings.database_url.get_secret_value()),
+            url = postgres_url(settings.database_url.get_secret_value())
+            self.engine = create_engine(url,
                                         pool_pre_ping=True, connect_args={"connect_timeout": 5})
-            event.listen(self.engine, 'before_cursor_execute', _before_statement)
-            event.listen(self.engine, 'after_cursor_execute', _after_statement)
-            event.listen(self.engine, 'handle_error', _statement_error)
+            # A chat may commit graph checkpoints while its turn is still active.
+            # Keep its advisory lock in a separate transaction, without exhausting
+            # the connection pool needed to resume workflow writes.
+            self.chat_lock_engine = create_engine(url, poolclass=NullPool,
+                                                  connect_args={"connect_timeout": 5})
+            for engine in (self.engine, self.chat_lock_engine):
+                event.listen(engine, 'before_cursor_execute', _before_statement)
+                event.listen(engine, 'after_cursor_execute', _after_statement)
+                event.listen(engine, 'handle_error', _statement_error)
             self.sessions = sessionmaker(self.engine, expire_on_commit=False)
 
     def session(self) -> Iterator[Session]:
         if self.sessions is None:
             raise ApplicationError("database_not_configured", "DATABASE_URL is not configured")
-        with self.sessions() as session:
+        with ExitStack() as chat_locks, self.sessions() as session:
+            session.info['chat_lock_connection'] = lambda: chat_locks.enter_context(self.chat_lock_engine.begin())
             event.listen(session, 'after_flush', collect_messages)
             try:
                 # Workflow final-resolution checkpoints may commit a claim before
@@ -148,6 +159,8 @@ class Database:
     def dispose(self) -> None:
         if self.engine is not None:
             self.engine.dispose()
+        if self.chat_lock_engine is not None:
+            self.chat_lock_engine.dispose()
 
 
 def get_session(request: Request) -> Iterator[Session]:

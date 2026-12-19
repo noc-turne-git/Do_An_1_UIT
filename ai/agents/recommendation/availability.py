@@ -5,11 +5,7 @@ DAY = 1440
 WEEK = 7 * DAY
 
 
-def longest_overlap(hours, weekday, start, end, *, local_date=None, always_open=False):
-    start = clock_minutes(start)
-    end = clock_minutes(end)
-    if end < start:
-        end += DAY
+def opening_intervals(hours, weekday, start, end, *, local_date=None, always_open=False):
     overrides = {}
     if local_date is not None:
         for period in hours.special_hours:
@@ -37,14 +33,22 @@ def longest_overlap(hours, weekday, start, end, *, local_date=None, always_open=
             a, b = max(start, left), min(end, right)
             if a < b:
                 overlaps.append((a, b))
-    longest = 0
-    left = right = start
+    merged = []
     for a, b in sorted(overlaps):
-        if a > right:
-            left = a
-        right = max(right, b)
-        longest = max(longest, right - left)
-    return longest
+        if not merged or a > merged[-1][1]:
+            merged.append((a, b))
+        else:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+    return merged
+
+
+def longest_overlap(hours, weekday, start, end, *, local_date=None, always_open=False):
+    start, end = clock_minutes(start), clock_minutes(end)
+    if end < start:
+        end += DAY
+    return max((b - a for a, b in opening_intervals(
+        hours, weekday, start, end, local_date=local_date, always_open=always_open
+    )), default=0)
 
 
 def availability(place, days, duration):

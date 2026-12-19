@@ -48,6 +48,15 @@ cuối ngày 1, checkout ngày N+1; 1≤N<days. Nhận/trả phòng 15 phút m�
 nhận sau giờ cho phép, trả trước hạn; ngày đến chưa được ăn sáng miễn phí.
 Chi phí N đêm chỉ tính một lần. Các đầu mút chưa xác định vẫn là virtual.
 
+Điểm vào `ai.interface.plan_handoff` chạy CP-SAT một lần. Khi có N đêm đã xác
+nhận, điểm đầu và cuối mặc định từ ngày nhận phòng đến hết ngày trả phòng
+là khách sạn được chọn trong lần solve đó. Điểm chỉ định theo ngày được ưu
+tiên, sau đó là địa điểm đến và rời chuyến cho ngày đầu và ngày cuối. Ngày
+ngoài kỳ lưu trú dùng đầu mở ở mỗi phía còn trống. Giá trị 0 của đầu mở trong
+ma trận phục vụ mô hình. Output để `null` cho thời gian di chuyển qua đầu mở
+và thời điểm đến điểm cuối nếu chặng cuối đi qua đầu mở. Tổng di chuyển
+chỉ cộng chặng có dữ liệu định tuyến.
+
 Defaults kỹ thuật nằm riêng ở `ai/planning/configuration.py`: 10 giây/phase,
 1 worker, seed 42, không retry. CLI tương tác không hỏi các thông số này.
 Khi kiểm thử có thể truyền `--time-limit 30 --workers 8 --seed 42`. Weights
@@ -60,7 +69,7 @@ số động. API nhận bản sao cấu hình, không sửa defaults dùng chun
 U = 1.0*S - 0.3*T - 0.2*C - 0.5*P
 S = min(1, tổng điểm đã chọn / (100 * tổng max_activity_count))
 T = min(1, tổng phút di chuyển / tổng độ dài khung giờ ngày)
-C = midpoint(tổng chi phí min, max) / D_cost
+C = midpoint(tổng chi phí min, max trong phạm vi được chọn) / D_cost
 P = tổng 5 nhóm tỷ lệ qua các ngày / (5 * số ngày)
 ```
 
@@ -142,3 +151,18 @@ Chỉ chạy kiểm tra liên quan khi sửa phần này:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -c pytest.ini ai/tests/test_planning_engine.py -q
 ```
+
+
+## Tham số định tuyến ước tính
+
+Chỉnh cấu hình tại `ai/planning/routing_matrix.py:ROUTING_PROFILES` hoặc truyền `profile` vào `HaversineRoutingMatrix`. Bộ mặc định dùng các giả định sau.
+
+| Phương tiện | km/h | Hệ số khoảng cách | Phút phụ trợ mỗi chặng |
+| --- | ---: | ---: | ---: |
+| walking | 4 | 1,2 | 0 |
+| bicycle | 12 | 1,3 | 0 |
+| motorbike | 30 | 1,3 | 0 |
+| car | 25 | 1,4 | 0 |
+| public_transport | 15 | 1,5 | 15 |
+
+Haversine nhân hệ số để tính khoảng cách. Thời gian dùng khoảng cách chưa làm tròn chia vận tốc, đổi sang phút, cộng phụ trợ và làm tròn lên. Chặng dài 0 có thời gian 0. Engine và Validator áp dụng giới hạn đi bộ mặc định 15 km/ngày trên các chặng đã biết, tương ứng khoảng 3 giờ 45 phút đi bộ ở tốc độ tham chiếu và dành phần còn lại của ngày cho hoạt động và nghỉ. Cấu hình có thể sửa hoặc bỏ giới hạn này. Các mode khác chịu ràng buộc thời gian hiện có. Kết quả không xác minh khả năng đi lại theo mạng lưới thực tế. Ngân sách mới tiếp tục loại phí di chuyển theo TR-06.

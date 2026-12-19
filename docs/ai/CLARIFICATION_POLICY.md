@@ -146,3 +146,10 @@ Hai màn hình chat dùng `frontend/src/features/chat/services/useChatTurn.ts`
 Xem [Architecture](../architecture/Architecture.md) cho luồng và điểm vào code,
 [Database](../architecture/Database.md) cho lưu trữ,
 [Chat](../api/CHAT.md) cho API và [testing](../testing.md) cho cách kiểm tra.
+Ba commit nền tảng không có nghĩa clarification flow đã hoàn tất end-to-end.
+Kết quả kiểm chứng và giới hạn migration cũ: [CLARIFICATION_VERIFICATION.md](CLARIFICATION_VERIFICATION.md).
+
+
+### Phương tiện nội vùng
+
+Orchestrator yêu cầu chọn một trong năm nhóm phương tiện nội vùng trước khi lập lịch. Giá trị mặc định về phương tiện trong cấu hình cũ vẫn đọc được khi khởi tạo để tương thích, nhưng không đi vào bảng giá trị mặc định của chuyến. Sau khi đổi phương tiện, cơ chế revision hiện có dựng lại các artifact phụ thuộc.

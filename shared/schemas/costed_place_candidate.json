@@ -33,7 +33,10 @@
   "properties": {
     "schema_version": {
       "default": "1.0",
-      "pattern": "^1\\.\\d+$",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -88,7 +91,8 @@
       "enum": [
         "ESTIMATED",
         "UNKNOWN",
-        "VERIFIED_FREE"
+        "VERIFIED_FREE",
+        "ESTIMATED_FREE"
       ],
       "title": "Price Status",
       "type": "string"

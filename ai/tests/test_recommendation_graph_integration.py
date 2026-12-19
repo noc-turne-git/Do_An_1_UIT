@@ -1,7 +1,7 @@
 """Recommendation wiring preserves consultation, confirmation and turn edits."""
 import asyncio
 from datetime import date
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -30,7 +30,7 @@ def test_explicit_adapter_forwards_consultation_context():
 
     explicit = TripRequest.model_validate(confirmed_trip_request())
     selected = asyncio.run(adapter.select(explicit, context=context))
-    assert selected.destination_source == 'USER'
+    assert selected.destination_source == 'user'
     assert selected.selected_region.city == explicit.destination.city
     assert fallback.select.await_count == 1
 
@@ -46,12 +46,12 @@ def test_recommendation_report_survives_snapshot_and_refreshes_on_edit(monkeypat
         pool_size=0, quotas={}, exhausted_groups=[], warnings=[])
     find = AsyncMock(side_effect=lambda *args, **kwargs: RecommendationResult(places, report))
     monkeypatch.setattr(GoogleRecommendationAgent, 'find', find)
-    catalog = AsyncMock()
-    catalog.list_areas.return_value = ['da_lat']
+    catalog = Mock(list_areas=AsyncMock(return_value=['da_lat']))
     graph = build_orchestrator(settings, place_catalog=catalog)
     assert isinstance(graph.components.destination_agent, CatalogDestinationAgent)
     request = TripRequest.model_validate(confirmed_trip_request())
-    result = asyncio.run(graph.run(request, current_date=date(2026, 11, 4)))
+    result = asyncio.run(graph.run(request, current_date=date(2026, 11, 4),
+                                   answer_raw='L?p l?ch ?i ?? L?t.'))
     assert result.recommendation_report == report
     assert find.await_count == 1
     restored = GraphRun.model_validate_json(result.model_dump_json())

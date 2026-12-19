@@ -151,7 +151,7 @@ def test_handoff_keeps_warnings_and_both_agent_contracts(graph_data):
     assert {p.place_id: p.candidate for p in handoff.budget_evaluation.places} == {p.place_id: p for p in outputs['place_agent']}
     assert set(handoff.warnings) >= {'embedding_fallback', 'budget_preferences_fallback',
                                      'optional:price_evidence', 'missing_candidates_for_role:cafe'}
-    assert 'missing_travel_time_matrix' in handoff.engine_blockers
+    assert 'unresolved_day_endpoints' not in handoff.engine_blockers
     assert run.final_result is None and 'planning_engine' not in outputs
     components, budget_agent = graph_data
     components.planning_engine.plan.assert_not_called()
@@ -174,6 +174,57 @@ def test_serialized_checkpoint_resumes_at_the_next_stage(graph_data, stop_after,
     assert complete.state.artifacts.candidates_id == checkpoint.state.artifacts.candidates_id
     components.place_agent.find.assert_awaited_once()
     budget_agent.evaluate.assert_awaited_once()
+
+
+def test_handoff_without_lodging_rejects_derived_amount_and_score_tampering(graph_data):
+    handoff = execute(build(graph_data)).outputs["planning_input_builder"]
+    payload = handoff.model_dump(mode="json")
+    payload.pop("lodging", None)
+    assert PlanningHandoff.model_validate(payload).lodging is None
+    with pytest.raises(ValueError, match="group budget differs"):
+        PlanningHandoff.model_validate(payload | {"total_group_budget_vnd": handoff.total_group_budget_vnd + 1})
+    payload["scores"][0]["ratings"][0]["final_score"] = 0
+    with pytest.raises(ValueError, match="scores differ"):
+        PlanningHandoff.model_validate(payload)
+
+
+def test_named_reference_requires_an_unambiguous_match_or_explicit_binding(graph_data):
+    from ai.agents.budget.contracts import BudgetInput
+    from ai.planning.place_references import resolve_budget_must_visits
+
+    handoff = execute(build(graph_data)).outputs["planning_input_builder"]
+    request = handoff.request.model_copy(deep=True)
+    request.destination.must_visit = ["Twin Museum"]
+    first = candidate("one").model_copy(update={"name": "Twin Museum"})
+    second = candidate("two").model_copy(update={"name": "Twin Museum"})
+    other = candidate("other")
+    data = BudgetInput(request=request, destination=handoff.destination, time_constraints=handoff.time_constraints,
+                       places=[first, second, other])
+    assert resolve_budget_must_visits(data) == {"Twin Museum": None}
+    resolved = BudgetInput.model_validate(data.model_dump() | {"must_visit_resolutions": {"Twin Museum": "two"}})
+    assert resolve_budget_must_visits(resolved) == {"Twin Museum": "two"}
+    with pytest.raises(ValueError, match="does not match"):
+        BudgetInput.model_validate(data.model_dump() | {"must_visit_resolutions": {"Twin Museum": "other"}})
+    request.destination.must_visit = []
+    request.meta.field_sources["destination.must_visit"] = "user"
+    stale = candidate("old-required", must=True)
+    cleared = BudgetInput(request=request, destination=handoff.destination, time_constraints=handoff.time_constraints,
+                          places=[stale], must_visit_resolutions={})
+    assert resolve_budget_must_visits(cleared) == {}
+
+
+def test_untyped_hard_condition_blocks_the_public_handoff_adapter(graph_data):
+    from ai.planning.configuration import default_optimization, default_solver_config, default_weights
+    from ai.planning.handoff_adapter import build_planning_input
+    from shared.contracts import AdditionalConstraint
+
+    handoff = execute(build(graph_data)).outputs["planning_input_builder"]
+    handoff.request.additional_constraints.append(AdditionalConstraint(
+        type="accessibility", description="Verified wheelchair access", is_hard=True))
+    with pytest.raises(ApplicationError) as error:
+        build_planning_input(handoff, weights=default_weights(), optimization=default_optimization(),
+                             solver_config=default_solver_config())
+    assert error.value.code == "hard_requirement_unsupported"
 
 
 def test_changed_request_rebuilds_and_refuses_implicit_stale_resume(graph_data):
@@ -230,11 +281,139 @@ def test_missing_required_price_keeps_candidate_and_blocks_handoff_readiness(gra
         return result
 
     agent.evaluate.side_effect = missing_price
-    handoff = execute(build(graph_data)).outputs['planning_input_builder']
+    run = execute(build(graph_data, execute_handoff=True))
+    handoff = run.outputs['planning_input_builder']
     assert handoff.readiness == 'INSUFFICIENT_DATA'
+    assert run.planning_outcome == 'blocked'
+    assert run.state.status == 'awaiting_relaxation'
+    assert run.solver_input is run.final_result is None
+    assert not run.attempts
     assert 'must_visit_price_unknown:required' in handoff.blockers
     assert handoff.must_visit_place_ids == ['required']
     assert all(r.final_rank is None for score in handoff.scores for r in score.ratings)
+
+
+def test_adapter_transfers_different_final_scores_per_meal(graph_data):
+    from ai.planning.configuration import default_optimization, default_solver_config, default_weights
+    from ai.planning.handoff_adapter import build_planning_input
+
+    components, agent = graph_data
+    pool = components.place_agent.find.return_value
+    restaurant = candidate("required", must=True).model_copy(update={"category": "restaurant", "types": ["restaurant"]})
+    components.place_agent.find.return_value = RecommendationResult([restaurant], pool.report)
+    evaluate = agent.evaluate.side_effect
+
+    async def evaluate_meals(data):
+        output = await evaluate(data)
+        output.places = [evaluated(restaurant, {"lunch": 80, "dinner": 25})]
+        output.trip_budget.known_must_visit_min_per_person = 0
+        return output
+
+    agent.evaluate.side_effect = evaluate_meals
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.preferences.interests = ["restaurant"]
+    result = execute(build(graph_data), request)
+    handoff = result.outputs["planning_input_builder"]
+    p = build_planning_input(handoff, weights=default_weights(), optimization=default_optimization(),
+                             solver_config=default_solver_config())
+    place, = p.candidate_places
+    assert place.meal_scores == {"lunch": 88, "dinner": 66}
+    assert place.place_id in p.must_visit_place_ids
+
+
+def test_museum_interest_survives_catalog_handoff_and_real_planning(graph_data, monkeypatch):
+    from ai.agents.recommendation import agent as recommendation
+    from ai.agents.budget.contracts import Unit
+    from ai.agents.recommendation.contracts import GooglePlace
+    from ai.config import AISettings
+    from ai.planning.configuration import default_optimization, default_solver_config, default_weights
+    from ai.planning.engine import CPSATPlanningEngine
+    from ai.planning.handoff_adapter import build_planning_input
+    from ai.planning.validator import ItineraryValidator
+    from shared.contracts import InterestConstraint
+    from shared.taxonomy import Taxonomy
+    from test_taxonomy import update_interests
+
+    components, budget_agent = graph_data
+    source = candidate("museum-secondary")
+    museum = GooglePlace(
+        place_id=source.place_id, name="Bảo tàng thử nghiệm", location=source.location, types=("tourist_attraction",),
+        primary_type="culture_history", taxonomy_tags=("culture_history", "museum"), business_status="OPERATIONAL",
+        rating=4.5, user_rating_count=50, opening_hours=source.opening_hours, hours_known=True, always_open=False,
+        price_level=None, visit_duration=source.visit_duration,
+    )
+    catalog = Mock(
+        embedding_status=AsyncMock(return_value=(True, None)), fetch_references=AsyncMock(return_value=[]),
+        fetch_candidates_by_taxonomy=AsyncMock(side_effect=lambda city, timezone, taxonomy, **kw:
+                                              [museum] if taxonomy == "museum" else []),
+    )
+    place_agent = recommendation.GoogleRecommendationAgent(AISettings(), catalog=catalog)
+
+    async def propose_groups(llm, prompt, data, schema, validate):
+        if schema is recommendation.CatalogQueryPlan:
+            assert "museum" in data["taxonomy"]
+            return validate({"groups": [
+                {"taxonomy": taxonomy, "priority": .5, "origin": origin, "evidence_priorities": [.5],
+                 "queries": [taxonomy]}
+                for taxonomy, origin in [("restaurant", "default"), ("photo_spot", "inferred")]
+            ]})
+        return {}
+
+    async def find(request, destination, time_constraints, **options):
+        return await place_agent._find(None, None, request, destination.selected_region, time_constraints.days, 8, set())
+
+    original_evaluation = budget_agent.evaluate.side_effect
+
+    async def evaluate_museum(data):
+        output = await original_evaluation(data)
+        place, = data.places
+        item = evaluated(place, {"culture_history": 80}, group="SIGHTSEEING")
+        output.places = [item.model_copy(update={"price_unit": Unit.VISIT})]
+        output.trip_budget.known_must_visit_min_per_person = 0
+        return output
+
+    monkeypatch.setattr(recommendation, "structured", propose_groups)
+    components.place_agent.find = AsyncMock(side_effect=find)
+    budget_agent.evaluate.side_effect = evaluate_museum
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.trip.lodging_required = False
+    request.destination.must_visit = []
+    request.destination.avoid_places = []
+    request.budget.includes = ["attraction_tickets"]
+    request = update_interests(request, [{"text": "bảo tàng", "is_hard": True}, "nature"])
+    run = execute(build(graph_data), request)
+    assert not run.errors, run.errors
+    handoff = PlanningHandoff.model_validate_json(run.outputs["planning_input_builder"].model_dump_json())
+    catalog_place, = run.outputs["place_agent"]
+    assert catalog_place.category == "museum"
+    assert catalog_place.primary_taxonomy == "culture_history"
+    assert catalog_place.suitability.matched_interests == ["museum"]
+    assert catalog_place.recommendation.score.relevance == .8
+
+    planning = build_planning_input(handoff, weights=default_weights(), optimization=default_optimization(),
+                                    solver_config=default_solver_config())
+    assert planning.must_visit_place_ids == []
+    assert planning.candidate_places[0].taxonomy_tags == ["culture_history", "museum"]
+    result = CPSATPlanningEngine().solve(planning)
+    museum_day, = [day.day for day in result.itinerary.days for activity in day.activities
+                   if activity.place_id == museum.place_id]
+    validator = ItineraryValidator()
+    assert validator.check(result.itinerary, planning, metrics=result.metrics).validation.is_valid
+    legacy = handoff.model_copy(deep=True)
+    legacy.request.preferences.taxonomy_interests = []
+    legacy.time_constraints.required_interests = []
+    legacy.time_constraints.days[museum_day - 1].preferences.append(
+        InterestConstraint(value="bảo tàng", is_hard=True),
+    )
+    replay = build_planning_input(legacy, weights=default_weights(), optimization=default_optimization(),
+                                  solver_config=default_solver_config())
+    assert replay.interest_types["bảo tàng"] == ["museum"]
+    replay_result = CPSATPlanningEngine().solve(replay)
+    assert validator.check(replay_result.itinerary, replay, metrics=replay_result.metrics).validation.is_valid
+    planning.candidate_places[0].taxonomy_tags = [Taxonomy.culture_history]
+    broken = validator.check(result.itinerary, planning)
+    assert any("Hard trip interest is not served" in finding.message for finding in broken.validation.violations)
+    assert CPSATPlanningEngine().solve(planning).native_status == "INFEASIBLE"
 
 
 def test_unrecognized_included_budget_category_blocks_readiness(graph_data):

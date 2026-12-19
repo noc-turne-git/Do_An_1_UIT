@@ -270,7 +270,7 @@
           "anyOf": [
             {
               "enum": [
-                "USER",
+                "user",
                 "AGENT_DELEGATED",
                 "SYSTEM_DEFAULT"
               ],
@@ -427,7 +427,10 @@
       "properties": {
         "schema_version": {
           "default": "1.0",
-          "pattern": "^1\\.\\d+$",
+          "enum": [
+            "1.0",
+            "1.1"
+          ],
           "title": "Schema Version",
           "type": "string"
         },
@@ -515,7 +518,7 @@
           "anyOf": [
             {
               "enum": [
-                "USER",
+                "user",
                 "AGENT_DELEGATED",
                 "SYSTEM_DEFAULT"
               ],
@@ -715,7 +718,10 @@
   "properties": {
     "schema_version": {
       "default": "1.0",
-      "pattern": "^1\\.\\d+$",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },

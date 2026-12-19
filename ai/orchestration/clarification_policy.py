@@ -9,8 +9,7 @@ from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 
 DESTINATION_NEVER_DEFAULT = frozenset({'destination.city'})  # explicit destination branch
 NEVER_DEFAULT = TRIP_NEVER_DEFAULT | DESTINATION_NEVER_DEFAULT
-PREFERENCE_FIELDS = frozenset({'preferences.interests', 'preferences.pace',
-                               'preferences.transport_modes'})
+PREFERENCE_FIELDS = frozenset({'preferences.interests', 'preferences.pace'})
 
 
 class FrozenConfig(Model):
@@ -30,24 +29,30 @@ class ApprovedPreferenceDefaults(FrozenConfig):
     approved_by: NonEmpty
     interests: Annotated[tuple[NonEmpty, ...], Field(min_length=1)]
     pace: NonEmpty
-    transport_modes: Annotated[tuple[NonEmpty, ...], Field(min_length=1)]
+    # Accepted when loading legacy settings. Local transport requires a trip-level choice.
+    transport_modes: Annotated[tuple[NonEmpty, ...], Field(min_length=1)] | None = None
 
 
 class ClarificationPolicy(FrozenConfig):
     max_clarification_rounds: Annotated[StrictInt, Field(ge=0)] = 3
     max_destination_rounds: Annotated[StrictInt, Field(ge=0)] = DEFAULT_MAX_DESTINATION_ROUNDS
+    max_planning_questions: Annotated[StrictInt, Field(ge=0, le=3)] = 3
     trip_request_defaults: TripRequestDefaults = Field(default_factory=TripRequestDefaults)
     preference_defaults: ApprovedPreferenceDefaults | None = None
 
     @staticmethod
-    def counter_for(kind: QuestionKind) -> Literal['clarification_round', 'destination_round']:
+    def counter_for(kind: QuestionKind) -> Literal['clarification_round', 'destination_round', 'planning_question_round']:
         if kind == 'trip_request':
             return 'clarification_round'
         if kind in {'destination_choice', 'destination_info'}:
             return 'destination_round'
+        if kind == 'planning_interaction':
+            return 'planning_question_round'
         raise ValueError(f'Unknown question kind: {kind}')
 
     def limit_for(self, kind: QuestionKind) -> int:
+        if kind == 'planning_interaction':
+            return self.max_planning_questions
         return (self.max_clarification_rounds if self.counter_for(kind) == 'clarification_round'
                 else self.max_destination_rounds)
 
@@ -61,5 +66,5 @@ class ClarificationPolicy(FrozenConfig):
         table = self.trip_request_defaults.model_dump(mode='json', by_alias=True)
         if self.preference_defaults is not None:
             table.update({f'preferences.{key}': value for key, value in
-                self.preference_defaults.model_dump(mode='json', exclude={'approved_by'}).items()})
+                self.preference_defaults.model_dump(mode='json', exclude={'approved_by', 'transport_modes'}).items()})
         return table

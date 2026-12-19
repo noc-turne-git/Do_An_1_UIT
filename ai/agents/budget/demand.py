@@ -1,45 +1,40 @@
 ﻿"""Interpret budget scope and constrain daily demand to the existing time plan."""
 from collections import Counter
 from dataclasses import dataclass
-from zoneinfo import ZoneInfo
+from ai.planning.time_boundaries import effective_minutes, local_boundaries
+from ai.planning.meal_requirements import MEAL_POLICY
 
-from ai.planning.place_references import place_key
+from shared.budget_scope import budget_category, budget_label, canonical_budget_scope, category_selected, requests_transport_cost
 from shared.contracts import clock_minutes
 
-from .contracts import ActivityDemand, DayProposal, Group, GroupPriority, PreferenceAnalysis, Priority
+from .contracts import BUDGET_GROUPS, ActivityDemand, DayProposal, Group, GroupPriority, PreferenceAnalysis, Priority, confirmed_lodging_nights
 from .prices import FOOD_ROLES, MEALS
 
-GROUP_ALIASES = {
-    Group.FOOD: {"food", "dining", "meal", "meals", "coffee", "cafe", "an uong", "an", "ca phe"},
-    Group.ACCOMMODATION: {"accommodation", "lodging", "hotel", "hotels", "stay", "luu tru", "khach san", "tien phong"},
-    Group.SIGHTSEEING: {"sightseeing", "tickets", "ticket", "admission", "activities", "entertainment",
-                        "attractions", "tham quan", "ve tham quan", "vui choi"},
-    Group.TRANSPORT: {"transport", "transportation", "travel", "di chuyen", "di lai", "van chuyen",
-                      "chi phi di lai", "xe"},
+GROUP_BY_CATEGORY = {
+    "food": Group.FOOD,
+    "accommodation": Group.ACCOMMODATION,
+    "attraction_tickets": Group.SIGHTSEEING,
+    "local_transport": Group.TRANSPORT,
 }
-PERSON_SCOPE = {"per person", "per traveler", "per traveller", "per capita", "moi nguoi", "theo dau nguoi",
-                "tren dau nguoi", "mot nguoi", "tren nguoi"}
-DEFAULT_MEALS = {"breakfast": (360, 570, 25), "lunch": (660, 825, 40), "dinner": (1020, 1260, 40)}
-
-
-def canonical(value):
-    return place_key(value).replace("-", " ").replace("_", " ").replace("/", " ")
+DEFAULT_MEALS = {role: (clock_minutes(meal.start), clock_minutes(meal.end), meal.duration_minutes)
+                 for role, meal in MEAL_POLICY.items()}
 
 
 def budget_group(value):
-    label = canonical(value)
-    return next((group for group, aliases in GROUP_ALIASES.items() if label in aliases), None)
+    return GROUP_BY_CATEGORY.get(budget_category(value))
 
 
 @dataclass
 class Context:
     groups: list[Group]
-    amount_basis: str
+    amount_basis: str | None
     party_size: int | None
     per_person: int | None
     nights: int
     locked_priorities: dict[Group, Priority]
     warnings: list[str]
+    amount_period: str | None = None
+    total_group: int | None = None
 
 
 def normalize_input(data):
@@ -47,15 +42,17 @@ def normalize_input(data):
     travelers = data.request.travelers
     included = set(Group) if not budget.includes else {budget_group(x) for x in budget.includes}
     excluded = {budget_group(x) for x in budget.excludes}
-    groups = [group for group in Group if group in included and group not in excluded]
+    groups = [group for category, group in GROUP_BY_CATEGORY.items()
+              if group in BUDGET_GROUPS and category_selected(budget, category)]
     warnings = [f"unsupported_budget_category:{x}" for x in dict.fromkeys(budget.includes + budget.excludes)
-                if budget_group(x) is None]
+                if budget_group(x) is None and x != "all"]
+    if requests_transport_cost(budget):
+        warnings.append("transport_budget_out_of_scope")
     if (included & excluded) - {None}:
         warnings.append("budget_exclusions_take_precedence")
-    scope = canonical(budget.scope or "")
-    basis = "PERSON" if scope in {"person", "individual"} or any(
-        f" {phrase} " in f" {scope} " for phrase in PERSON_SCOPE
-    ) else "GROUP"
+    scope = canonical_budget_scope(budget.scope)
+    basis = ("PERSON" if scope.startswith("per_person") else "GROUP") if scope else None
+    period = ("DAY" if scope.endswith("per_day") else "TRIP") if scope else None
     size = (travelers.adults or 0) + (travelers.children or 0)
     if not size or travelers.adults is None or travelers.children is None:
         size = None
@@ -64,20 +61,32 @@ def normalize_input(data):
     if budget.currency.upper() != "VND":
         warnings.append("unsupported_budget_currency")
         total = None
-    elif total is None:
+    if budget.amount is None:
         warnings.append("budget_amount_unknown")
-    elif basis == "GROUP":
-        total = total // size if size else None
-    nights = data.accommodation_nights
+    if scope is None:
+        warnings.append("budget_scope_unknown" if budget.scope is None else f"unsupported_budget_scope:{budget.scope}")
+        total = None
+    if any(budget_group(x) is None and x != "all" for x in budget.excludes):
+        total = None
+    if total is not None and period == "DAY":
+        total *= len(data.time_constraints.days)
+    per_person = total
+    total_group = total
+    if total is not None:
+        if basis == "GROUP":
+            per_person = total // size if size else None
+        else:
+            total_group = total * size if size else None
+    nights = confirmed_lodging_nights(data.request.trip, data.accommodation_nights)
     if nights is None:
         nights = len(data.time_constraints.days) - 1
     locked = {}
     for key, value in (budget.preferences or {}).items():
         group = budget_group(key)
-        level = canonical(value).replace(" ", "_").upper()
-        if group and level in Priority.__members__:
+        level = budget_label(value).replace(" ", "_").upper()
+        if group in BUDGET_GROUPS and level in Priority.__members__:
             locked[group] = Priority(level)
-    return Context(groups, basis, size, total, nights, locked, warnings)
+    return Context(groups, basis, size, per_person, nights, locked, warnings, period, total_group)
 
 
 @dataclass
@@ -100,28 +109,14 @@ def day_limits(data):
     days = data.time_constraints.days
     trip = data.request.trip
     timezone = trip.timezone or (days and data.places and data.places[0].opening_hours.timezone) or "UTC"
-    zone = ZoneInfo(timezone)
-    boundaries = [bound.datetime.astimezone(zone) if bound.datetime else None
-                  for bound in (trip.arrival, trip.departure)]
+    boundaries = local_boundaries(trip, timezone)
     result = []
     for day in days:
-        window = day.activity_window
-        start, end = clock_minutes(window.start.value), clock_minutes(window.end.value)
-        arrival, departure = boundaries
-        if arrival:
-            if day.date < arrival.date():
-                start = 1440
-            elif day.date == arrival.date():
-                start = max(start, arrival.hour * 60 + arrival.minute + bool(arrival.second or arrival.microsecond))
-        if departure:
-            if day.date > departure.date():
-                end = 0
-            elif day.date == departure.date():
-                end = min(end, departure.hour * 60 + departure.minute)
+        start, end = effective_minutes(day, *boundaries)
         meal_options = {}
         required = set()
         for meal in day.meal_windows:
-            role = canonical(meal.type)
+            role = budget_label(meal.type)
             if role in MEALS:
                 interval = (clock_minutes(meal.start), clock_minutes(meal.end), meal.duration_minutes)
                 # TimeConstraints can contain multiple alternatives for a meal. Keep the
@@ -133,8 +128,9 @@ def day_limits(data):
                     meal_options[role] = interval
                 if meal.required:
                     required.add(role)
-        for role, interval in DEFAULT_MEALS.items():
-            meal_options.setdefault(role, interval)
+        if not data.time_constraints.meal_requirements:
+            for role, interval in DEFAULT_MEALS.items():
+                meal_options.setdefault(role, interval)
         meal_options = {role: (max(start, lo), min(end, hi), duration)
                         for role, (lo, hi, duration) in meal_options.items()
                         if role in required or min(end, hi) - max(start, lo) >= duration}
@@ -158,16 +154,15 @@ def time_left(limit, meals):
     return remaining
 
 
-def preference_issue(preference, context, limits, durations, config, *, locked_nights=None):
+def preference_issue(preference, context, limits, durations, config):
     priorities = {row.group: row.level for row in preference.priorities}
     days = {row.day: row for row in preference.days}
-    if (len(preference.priorities) != len(Group) or set(priorities) != set(Group)
+    if (len(preference.priorities) != len(BUDGET_GROUPS) or priorities.keys() != set(BUDGET_GROUPS)
             or any(priorities[group] != level for group, level in context.locked_priorities.items())):
         return "priority_coverage"
     if len(days) != len(preference.days) or set(days) != {limit.day for limit in limits}:
         return "day_coverage"
-    if (preference.lodging_nights > context.nights
-            or (locked_nights is not None and preference.lodging_nights != locked_nights)):
+    if preference.lodging_nights != context.nights:
         return "lodging_nights"
     for limit in limits:
         proposal = days[limit.day]
@@ -187,13 +182,30 @@ def preference_issue(preference, context, limits, durations, config, *, locked_n
     return None
 
 
-def fallback_preference(context, limits, durations, needs):
+def fallback_preference(context, limits, durations, needs, *, meal_requirements=()):
     days = []
     ordered = sorted(durations, key=lambda role: (durations[role], role))
+    chosen = {limit.day: list(limit.required) for limit in limits}
+    for requirement in meal_requirements:
+        if not requirement.is_hard:
+            continue
+        covered = sum(requirement.role in {"any", role}
+                      for limit in limits if requirement.applies_on(limit.day) for role in chosen[limit.day])
+        for limit in limits:
+            if not requirement.applies_on(limit.day):
+                continue
+            for role in MEALS:
+                if covered >= requirement.minimum_count:
+                    break
+                meals = chosen[limit.day]
+                if (requirement.role in {"any", role} and role in limit.meal_windows
+                        and role not in meals and time_left(limit, [*meals, role]) >= 0):
+                    meals.append(role)
+                    covered += 1
     for limit in limits:
-        meals = []
+        meals = chosen[limit.day] if meal_requirements else []
         for role in sorted(limit.meal_windows, key=lambda role: (role not in limit.required, MEALS.index(role))):
-            if time_left(limit, [*meals, role]) >= 0:
+            if role not in meals and time_left(limit, [*meals, role]) >= 0:
                 meals.append(role)
         remaining = max(0, time_left(limit, meals))
         activities = Counter()
@@ -207,7 +219,7 @@ def fallback_preference(context, limits, durations, needs):
         days.append(DayProposal(day=limit.day, meals=meals, snack=0, cafe=0,
                                 activities=[ActivityDemand(role=key, count=n) for key, n in activities.items()]))
     return PreferenceAnalysis(priorities=[GroupPriority(group=group, level=context.locked_priorities.get(group, Priority.NORMAL))
-                                          for group in Group], days=days, lodging_nights=context.nights,
+                                          for group in BUDGET_GROUPS], days=days, lodging_nights=context.nights,
                               special_needs=needs)
 
 
@@ -222,3 +234,26 @@ def demand_counts(preference, nights):
         for activity in day.activities:
             counts[activity.role] = counts.get(activity.role, 0) + activity.count
     return counts
+
+
+def include_required_visit(preference, roles, context, limits, durations, config):
+    """Reserve one use in the estimate when a hard cap otherwise has no rated visit."""
+    if not roles or any(row.role in roles for day in preference.days for row in day.activities):
+        return preference
+    for day in reversed(preference.days):
+        replaceable = sorted(day.activities, key=lambda row: (-durations[row.role], row.role))
+        for role in sorted(roles, key=lambda role: (durations[role], role)):
+            new_use = ActivityDemand(role=role, count=1)
+            options = [[*day.activities, new_use]]
+            for old in replaceable:
+                options.append([row for row in day.activities if row.role != old.role]
+                               + ([old.model_copy(update={"count": old.count - 1})] if old.count > 1 else [])
+                               + [new_use])
+            for activities in options:
+                changed = day.model_copy(update={"activities": activities})
+                result = preference.model_copy(update={"days": [
+                    changed if entry.day == day.day else entry for entry in preference.days
+                ]})
+                if preference_issue(result, context, limits, durations, config) is None:
+                    return result
+    return preference

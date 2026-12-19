@@ -1,3 +1,4 @@
+import { SavedTripDetail } from '../features/trip/components/SavedTripDetail'
 import { TripDetailRedesign } from '../features/trip/components/TripDetailRedesign'
 import { JoinTrip } from '../features/trip/components/TripActions'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -40,6 +41,9 @@ export function TripPage() {
       onClick={() => setLoginOpen(true)}>Sign in</button>
     {loginOpen && <LoginModal returnTo={`/trips/${tripId}#invite=${invitation}`} onClose={() => setLoginOpen(false)}/>}
   </section>
+  if (data?.saved && ready && userId) {
+    return <SavedTripDetail tripId={tripId} title={data.title} saved={data.saved} conversationId={data.conversationId} />
+  }
   if (data && workspace.data && ready && userId) {
     return <TripDetailRedesign key={`${userId}:${tripId}`} tripId={tripId} userId={userId} trip={data} workspace={workspace.data} />
   }

@@ -10,6 +10,7 @@ from ai.orchestration.planning_handoff import PlanningHandoff
 from ai.planning.constraints import opening_windows
 from app.models.workspace import Input, Label
 from shared.contracts import PlanningInput, PlanningPlace, TravelMatrix
+from shared.taxonomy import PLANNING_TAXONOMIES, interest_taxonomies
 
 
 class Endpoints(Input):
@@ -79,6 +80,7 @@ def planning_input(run, routes: RouteData):
             for day in times.days:
                 opening_windows(candidate.opening_hours, day.date)
             places.append(PlanningPlace(place_id=pid, types=candidate.types, score_places=round(score),
+                taxonomy_tags=candidate.taxonomy_tags, primary_taxonomy=candidate.primary_taxonomy,
                 latitude=candidate.location.latitude, longitude=candidate.location.longitude,
                 visit_duration_typical=candidate.visit_duration.typical_minutes, cluster_id=candidate.cluster_id,
                 opening_hours=candidate.opening_hours, price_confidence_score=item.confidence,
@@ -95,8 +97,11 @@ def planning_input(run, routes: RouteData):
                     matched = {kind for pid in selected
                                if pref.value in prices[pid].candidate.suitability.matched_interests
                                for kind in prices[pid].candidate.types}
-                    interests[pref.value] = routes.interest_types.get(pref.value, sorted(matched | ({pref.value} & types)))
-                if pref.is_hard and not types.intersection(interests[pref.value]):
+                    default_tags = pref.taxonomy_ids or list(interest_taxonomies(pref.value))
+                    interests[pref.value] = routes.interest_types.get(pref.value,
+                        default_tags or sorted((matched | ({pref.value} & types)) & PLANNING_TAXONOMIES))
+                if pref.is_hard and not any(set(interests[pref.value]).intersection(
+                        place.taxonomy_tags + place.types) for place in places):
                     raise HTTPException(422, f'No selected place type matches required interest: {pref.value}')
         return PlanningInput(trip_id=run.state.trip_id, time_constraints=times,
             interest_types=interests,

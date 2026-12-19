@@ -36,7 +36,7 @@
           "anyOf": [
             {
               "enum": [
-                "USER",
+                "user",
                 "AGENT_DELEGATED",
                 "SYSTEM_DEFAULT"
               ],
@@ -213,7 +213,8 @@
       "enum": [
         "trip_request",
         "destination_info",
-        "destination_choice"
+        "destination_choice",
+        "planning_interaction"
       ],
       "title": "Kind",
       "type": "string"
@@ -347,6 +348,19 @@
       ],
       "title": "Destination Action",
       "type": "string"
+    },
+    "interaction": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interaction"
     }
   },
   "required": [

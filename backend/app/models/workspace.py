@@ -74,6 +74,7 @@ class TripView(BaseModel):
     created_at: datetime
     updated_at: datetime
     workspace_revision: int
+    conversation_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Item(Input):

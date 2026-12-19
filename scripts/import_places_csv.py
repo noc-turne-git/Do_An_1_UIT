@@ -156,7 +156,15 @@ def validate_row(row):
 def upsert_sql(force):
     json_fields = {"opening_hours", "visit_duration", "price"}
     placeholders = ", ".join("%s::jsonb" if field in json_fields else "%s" for field in DB_FIELDS)
-    updates = [f"{field} = EXCLUDED.{field}" for field in DB_FIELDS[1:-1]]
+    updates = [f"{field} = EXCLUDED.{field}" for field in DB_FIELDS[1:-1] if field != "price"]
+    updates.append("""
+        price = NULLIF(
+            COALESCE(EXCLUDED.price, '{}'::jsonb)
+            || (CASE WHEN jsonb_typeof(places.price) = 'object' THEN places.price ELSE '{}'::jsonb END
+                - ARRAY['min', 'max', 'currency', 'price_status', 'scope', 'unit']),
+            '{}'::jsonb
+        )
+    """)
     description = "EXCLUDED.description" if force else "COALESCE(places.description, EXCLUDED.description)"
     updates.append(f"description = {description}")
     return (

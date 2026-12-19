@@ -63,7 +63,7 @@ def test_choice_resumes_snapshot_without_starting_itinerary():
         selected_option_id=option.option_id), previous=restored)
     chosen = choice.run
     assert chosen.outputs['destination_agent'].selection_method == 'USER_CHOICE'
-    assert chosen.outputs['request_parser'].destination.destination_source == 'USER'
+    assert chosen.outputs['request_parser'].destination.destination_source == 'user'
     assert chosen.itinerary_requested is False
     assert 'constraint_planner' not in chosen.visits
     follow_up = chat(graph, 'ok', finish('destination_next_step'), previous=chosen)
@@ -75,7 +75,7 @@ def test_choice_resumes_snapshot_without_starting_itinerary():
 
 
 @pytest.mark.parametrize('prior_intent', [True, False])
-def test_explicit_itinerary_intent_survives_destination_choice(prior_intent):
+def test_itinerary_intent_follows_the_latest_requested_action(prior_intent):
     graph, _, components = setup_turn()
     components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
     first = chat(graph, 'Lên lịch đi biển 3 ngày' if prior_intent else 'Gợi ý đi biển 3 ngày',
@@ -92,6 +92,10 @@ def test_explicit_itinerary_intent_survives_destination_choice(prior_intent):
     selection = chat(graph, 'A đi' if prior_intent else 'A đi, lên lịch giúp mình',
         planning_call(action='destination_selection' if prior_intent else 'itinerary_planning',
                       selected_option_id=option.option_id), previous=first)
+    if prior_intent:
+        assert selection.tool_status == 'DESTINATION_RESOLVED'
+        assert not selection.run.itinerary_requested
+        return
     assert selection.tool_status == 'NEEDS_INPUT' and selection.run.itinerary_requested
     assert selection.request.trip.duration_days == 3
     assert selection.run.pending_questions[0].kind == 'trip_request'

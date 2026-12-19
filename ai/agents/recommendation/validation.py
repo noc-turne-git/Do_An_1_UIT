@@ -2,7 +2,7 @@
 import re
 
 from ai.planning.place_references import place_key
-from .contracts import DINING, Classifications, QueryPlan
+from .contracts import DINING, Classifications, QueryPlan, Taxonomy
 from .selection import retention_order
 
 PRIORITIES = {"explicit": (.8, 1), "inferred": (.4, .6), "diversity": (.2, .3), "default": (.5, .5)}
@@ -14,6 +14,8 @@ def validate_plan(payload, area, maximum_groups, *, catalog_caps=None):
     plan = QueryPlan.model_validate(payload)
     groups = plan.groups
     tags = {g.taxonomy for g in groups}
+    if Taxonomy.hotel in tags:
+        raise ValueError("Lodging uses a separate candidate pool")
     if len(tags) != len(groups) or (catalog_caps is None and len(tags) > maximum_groups):
         raise ValueError("Return distinct taxonomy groups within the group limit")
     if not tags & DINING or not tags - DINING:

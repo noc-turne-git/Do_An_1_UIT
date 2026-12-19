@@ -62,10 +62,16 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
             raise ValueError('Selection policy is owned by CODE, not the model')
         if len(parts) == 1 and parts[0] in {'destination', 'trip', 'travelers', 'budget', 'preferences'}:
             raise ValueError('Update individual fields to preserve previous answers')
-        node = payload
+        node, schema_value = payload, previous
         for part in parts[:-1]:
-            node = node[int(part)] if isinstance(node, list) and part.isdecimal() else node[part]
-        if parts[-1] not in node:
+            if isinstance(node, list) and part.isdecimal():
+                node = node[int(part)]
+                schema_value = schema_value[int(part)]
+            else:
+                node = node[part]
+                schema_value = getattr(schema_value, part, None)
+        declared_field = isinstance(schema_value, Model) and parts[-1] in type(schema_value).model_fields
+        if parts[-1] not in node and not declared_field:
             raise ValueError('Unknown request path')
         value = json.loads(change.value_json)
         decision = change.decision

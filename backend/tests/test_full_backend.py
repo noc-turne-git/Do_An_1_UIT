@@ -12,6 +12,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import configure_mappers
+from sqlalchemy.schema import CreateTable
 
 import app
 from ai.agents import interfaces
@@ -130,6 +133,125 @@ def test_api_invalid_request_envelope(body, status):
         response = client.post("/api/v1/shared-trips/view", json=body)
         assert response.status_code == status
         assert response.json()["error"]["code"] == "invalid_request"
+
+
+def test_chat_progress_reports_only_the_active_turn(monkeypatch):
+    from uuid import uuid4
+
+    from httpx import ASGITransport, AsyncClient
+
+    from ai.orchestration.progress import report_planning_stage
+    from ai.orchestration.turns import TurnResult
+    from app.api.auth import ChatPrincipal, get_chat_principal
+    from app.db.models import ConversationRecord
+    from app.db.session import get_session
+    from app.services.conversations import ConversationRepository
+
+    api = create_app(Settings(_env_file=None, database_url=None))
+    progress_id = str(uuid4())
+    user_id = uuid4()
+    session = MagicMock(bind=None)
+    session.get.return_value = None
+    from app.services.workflow_factory import get_graph_orchestrator
+    from types import SimpleNamespace
+
+    api.dependency_overrides[get_graph_orchestrator] = lambda: SimpleNamespace()
+    api.dependency_overrides[get_session] = lambda: session
+    api.dependency_overrides[get_chat_principal] = lambda: ChatPrincipal(user_id=user_id)
+    monkeypatch.setattr(ConversationRepository, 'create', lambda _: ConversationRecord(
+        conversation_id=uuid4(), user_id=user_id, revision=0))
+
+    async def check():
+        async with AsyncClient(transport=ASGITransport(app=api), base_url='http://test') as client:
+            headers = {'X-Chat-Progress-ID': progress_id}
+
+            async def turn(*args, **kwargs):
+                for stage in ('finding_places', 'estimating_budget', 'building_itinerary'):
+                    report_planning_stage(stage)
+                    response = await client.get('/api/v1/chat/progress', headers=headers)
+                    assert response.json() == {'stage': stage}
+                    assert response.headers['Cache-Control'] == 'no-store'
+                other = await client.get('/api/v1/chat/progress', headers={'X-Chat-Progress-ID': str(uuid4())})
+                assert other.json() == {'stage': None}
+                return TurnResult(None, 'Đã xử lý')
+
+            monkeypatch.setattr('app.api.chat.run_turn', turn)
+            response = await client.post('/api/v1/chat/messages', headers=headers, json={'content': 'Đi Đà Lạt'})
+            assert response.status_code == 201, response.text
+            finished = await client.get('/api/v1/chat/progress', headers=headers)
+            assert finished.json() == {'stage': None}
+
+    asyncio.run(check())
+
+
+def test_api_lifespan_and_cors_preflight():
+    api = create_app(Settings(_env_file=None, database_url=None))
+    with TestClient(api) as client:
+        database = api.state.database
+        database.dispose = MagicMock(wraps=database.dispose)
+        for origin, status in [("http://localhost:5173", 200), ("https://denied.example", 400)]:
+            response = client.options("/api/v1/requests/{request_id}/run", headers={
+                "Origin": origin, "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type"})
+            assert response.status_code == status
+        assert client.put("/api/v1/health").status_code == 405
+        assert client.get("/unknown").status_code == 404
+    database.dispose.assert_called_once()
+
+
+def test_config_environment_overrides_dotenv(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("LLM_MODEL=file-model\n", encoding="utf-8")
+    monkeypatch.setenv("LLM_MODEL", "environment-model")
+    assert Settings(_env_file=env, database_url=None).llm_model == "environment-model"
+
+
+def test_orm_metadata_postgresql_ddl_and_relationships():
+    configure_mappers()
+    assert len(Base.metadata.tables) == 30
+    assert 'supplemental_operations' in Base.metadata.tables
+    assert 'workflows' not in Base.metadata.tables and 'artifacts' not in Base.metadata.tables
+    for table in Base.metadata.sorted_tables:
+        assert 'CREATE TABLE' in str(CreateTable(table).compile(dialect=postgresql.dialect()))
+    assert 'state' not in WorkflowRecord.__table__.c
+    assert ArtifactRecord.__tablename__ == 'workflow_artifacts'
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_session_transaction_context_and_cleanup(failure, monkeypatch):
+    monkeypatch.setattr('app.db.session.event.listen', lambda *args: None)
+    database = Database(Settings(_env_file=None, database_url=None))
+    session = MagicMock()
+    session.info = {}
+    session.__enter__.return_value = session
+    factory = MagicMock(return_value=session)
+    database.sessions = factory
+    generator = database.session()
+    assert next(generator) is session
+    if failure:
+        with pytest.raises(RuntimeError, match="rollback"):
+            generator.throw(RuntimeError("rollback"))
+        session.rollback.assert_called_once()
+        session.commit.assert_not_called()
+    else:
+        with pytest.raises(StopIteration):
+            next(generator)
+        session.commit.assert_called_once()
+        session.rollback.assert_not_called()
+    session.__exit__.assert_called_once()
+
+
+def test_database_no_config_and_connection_error():
+    database = Database(Settings(_env_file=None, database_url=None))
+    with pytest.raises(ApplicationError) as error:
+        next(database.session())
+    assert error.value.code == "database_not_configured"
+    database.sessions = MagicMock(side_effect=OperationalError("offline", {}, Exception("connection refused")))
+    with pytest.raises(OperationalError):
+        next(database.session())
+    assert postgres_url("postgresql://u:p@localhost/test").drivername == "postgresql+psycopg"
+    with pytest.raises(ValueError):
+        postgres_url("sqlite:///test.db")
 
 
 def test_repository_add_and_get_without_implicit_commit():

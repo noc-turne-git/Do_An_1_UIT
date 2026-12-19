@@ -15,6 +15,7 @@ from app.api.chat import router as chat_router
 from app.api.catalog import router as catalog_router
 from app.api.workspace import router as workspace_router
 from app.api.workflows import router as workflows_router
+from app.api.places import router as places_router
 from app.core.config import Settings, get_settings
 from shared.errors import ApplicationError
 from app.core.logging import configure_logging, RuntimeTraceMiddleware
@@ -38,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
     app.state.settings = settings
+    app.state.chat_progress = {}
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                        allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
                        expose_headers=['X-Request-ID', 'X-Trace-Run-ID'])
@@ -46,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(workspace_router)
     app.include_router(workflows_router)
+    app.include_router(places_router)
     app.add_middleware(RuntimeTraceMiddleware)
 
     @app.middleware('http')
@@ -68,7 +71,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(ApplicationError)
     async def application_error(request: Request, exc: ApplicationError):
-        return JSONResponse(status_code=404 if exc.code == 'not_found' else 409 if exc.code == 'stale_turn' else 503 if exc.retryable else 400,
+        return JSONResponse(status_code=404 if exc.code == 'not_found' else
+                            409 if exc.code in {'stale_turn', 'workflow_snapshot_conflict'} else
+                            503 if exc.retryable else 400,
                             content={"error": {"code": exc.code, "message": exc.message, "retryable": exc.retryable}})
 
     @app.exception_handler(RequestValidationError)

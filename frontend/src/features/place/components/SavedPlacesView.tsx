@@ -5,14 +5,13 @@ import {
   X,
   MapPin,
 } from 'lucide-react'
-import { useSavedPlaces } from '../hooks/usePlaces'
+import { useSavedPlaceCollection } from '../hooks/usePlaces'
 import { PlaceCard } from './PlaceCard'
 
 const categories = [
   'All',
   'Stays',
   'Restaurants',
-  'Cafes',
   'Events',
   'Attractions',
   'Activities',
@@ -87,7 +86,7 @@ function getPlaceCoordinates(place: unknown): Coordinates | null {
 }
 
 export function SavedPlacesView() {
-  const { data: allSavedPlaces = [], isLoading, isError, error, refetch, saving, saveFailed, setSaved } = useSavedPlaces()
+  const { places: allSavedPlaces, toggleSaved, isLoading } = useSavedPlaceCollection()
 
   const [category, setCategory] = useState('All')
   const [query, setQuery] = useState('')
@@ -102,7 +101,6 @@ export function SavedPlacesView() {
 
   const [locationError, setLocationError] =
     useState(false)
-
 
   /*
    * Category counts
@@ -198,8 +196,16 @@ export function SavedPlacesView() {
       },
     )
 
-    // The API already orders by saved_at descending.
-    if (sort === 'recent') return result
+    /*
+     * Recently saved
+     *
+     * We intentionally do not sort here because
+     * the API/store order is treated as the current
+     * saved order.
+     */
+    if (sort === 'recent') {
+      return result
+    }
 
     /*
      * A-Z
@@ -292,11 +298,6 @@ export function SavedPlacesView() {
 
   return (
     <section className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:px-12 lg:py-12">
-      {saveFailed && <p role="alert">Could not remove the saved place. Please try again.</p>}
-      {isError && <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-        <p>{error instanceof Error ? error.message : 'Không tải được địa điểm đã lưu.'}</p>
-        <button type="button" className="mt-2 cursor-pointer font-medium underline" onClick={() => { void refetch() }}>Thử lại</button>
-      </div>}
       {/* =====================================================
           HEADER
       ===================================================== */}
@@ -481,7 +482,7 @@ export function SavedPlacesView() {
           LOADING
       ===================================================== */}
 
-      {isError ? null : isLoading ? (
+      {isLoading ? (
         <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {[
             1,
@@ -538,8 +539,11 @@ export function SavedPlacesView() {
                   key={place.id}
                   place={place}
                   saved
-                  saving={saving}
-                  onToggleSaved={() => setSaved(place.id, false)}
+                  onToggleSaved={() =>
+                    toggleSaved(
+                      place.id,
+                    )
+                  }
                 />
               ),
             )}

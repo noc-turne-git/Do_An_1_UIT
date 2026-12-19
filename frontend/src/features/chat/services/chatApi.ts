@@ -1,6 +1,9 @@
 import { supabase } from '../../../lib/supabase'
+import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 
 const ANONYMOUS_SESSION_STORAGE_KEY = 'travelio.anonymous_session_id'
+const CHAT_TURN_TIMEOUT_MS = 480_000
+const CHAT_PROGRESS_INTERVAL_MS = 1_000
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 let anonymousSessionPromise: Promise<string> | null = null
 
@@ -12,39 +15,93 @@ export type ChatMessage = {
   created_at: string
 }
 
-export type ChatTurn = ChatMessage & {
+export type PlanningAction =
+  | { kind: 'decline' | 'unknown' }
+  | { kind: 'confirm_identity'; reference: string; place_id: string }
+  | { kind: 'approve_scope'; area_ids: string[] }
+  | { kind: 'confirm_price_facts'; place_id: string; tariff_fingerprint: string; selection: Record<string, unknown> }
+  | { kind: 'confirm_accommodation_nights'; nights: number }
+  | { kind: 'confirm_request_patch'; changes: Array<{ field: string; previous: unknown; value: unknown }> }
+
+export type PlanningAnswer = {
+  question_id: string
+  expected_input_revision: number
+  option_id?: string
+  action: PlanningAction
+}
+
+export type ChatQuestion = {
+  question_id: string | null
+  episode_id: string | null
+  status: string
+  question: string
+  fields: string[]
+  options: unknown[]
+  items?: Array<{ no: number; fields: string[]; text: string }>
+  interaction?: {
+    question_id: string
+    input_revision: number
+    issue: string
+    fields: string[]
+    evidence: Record<string, unknown>
+    current_values: Record<string, unknown>
+    options: Array<{ option_id: string; label: string; action: PlanningAction }>
+  } | null
+}
+
+export type ChatCheckpoint = {
+  revision: number
+  workflow_id: string | null
+  episode_id: string | null
+  transitions: number | null
+  questions: ChatQuestion[]
+  input_revision?: number | null
+  phase?: string | null
+  readiness?: string | null
+  planning_outcome?: 'completed' | 'blocked' | 'infeasible' | 'timeout' | 'validation_failed' | 'error' | null
+  itinerary?: SavedItinerary['itinerary'] | null
+  itinerary_id?: string | null
+  saved_itinerary_id?: string | null
+  trip_id?: string | null
+}
+
+export type ConversationListItem = {
+  conversation_id: string
+  title: string
+  trip_id: string | null
+  trip_title: string | null
+  saved_itinerary_id: string | null
+  start_date: string | null
+  end_date: string | null
+}
+
+export type ChatTurn = ChatMessage & ChatCheckpoint & {
   assistant: ChatMessage
   trip_summary: ChatMessage | null
   parser_status: 'clarifying' | 'ready' | 'error'
   missing_fields: string[]
   error_code: string | null
-  tool_status?: string | null
-  handoff_id?: string | null
   input_id: string
-  revision: number
-  workflow_id: string | null
-  episode_id: string | null
   workflow_status: 'parsing' | 'clarifying' | 'planning' | 'validating' | 'awaiting_relaxation' | 'completed' | 'failed' | null
-  questions: Array<{
-    question_id: string | null; episode_id: string | null; status: string
-    question: string; fields: string[]; options: unknown[]
-    items?: Array<{ no: number; fields: string[]; text: string }>
-  }>
   clarification_round: number
   destination_round: number
   remaining_destination_rounds: number
   selection_policy: Record<string, unknown> | null
-  transitions: number | null
 }
 
 export type ChatTurnContext = {
   input_id: string
-  workflow_id?: string | null
-  episode_id?: string | null
-  question_id?: string | null
+  workflow_id?: string
+  episode_id?: string
+  question_id?: string
   expected_revision?: number
-  expected_transitions?: number | null
+  expected_transitions?: number
+  expected_input_revision?: number
+  planning_answer?: PlanningAnswer
 }
+
+const planningStages = ['finding_places', 'estimating_budget', 'building_itinerary', 'checking_itinerary'] as const
+export type ChatPlanningStage = typeof planningStages[number]
 
 function storedAnonymousSessionId(): string | null {
   return localStorage.getItem(ANONYMOUS_SESSION_STORAGE_KEY)
@@ -67,29 +124,67 @@ async function getAnonymousSessionId(): Promise<string> {
   return anonymousSessionPromise
 }
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+function watchPlanningProgress(progressId: string, onProgress: (stage: ChatPlanningStage) => void) {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout>
+
+  async function poll() {
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/v1/chat/progress`, {
+        headers: { 'X-Chat-Progress-ID': progressId },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4_000)]),
+      })
+      if (response.ok) {
+        const { stage } = await response.json() as { stage: ChatPlanningStage | null }
+        if (!controller.signal.aborted && stage && planningStages.includes(stage)) onProgress(stage)
+      }
+    } catch {
+      // A failed progress read does not interrupt the chat request.
+    } finally {
+      if (!controller.signal.aborted) timer = setTimeout(poll, CHAT_PROGRESS_INTERVAL_MS)
+    }
+  }
+
+  timer = setTimeout(poll, CHAT_PROGRESS_INTERVAL_MS)
+  return () => {
+    clearTimeout(timer)
+    controller.abort()
+  }
+}
+
+async function request<T>(path: string, body?: unknown, onProgress?: (stage: ChatPlanningStage) => void,
+  method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const { data, error } = supabase
     ? await supabase.auth.getSession()
     : { data: { session: null }, error: null }
   if (error) throw new Error('Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.')
   const accessToken = data.session?.access_token
   const anonymousSessionId = accessToken ? null : await getAnonymousSessionId()
-  const response = await fetch(`${apiBaseUrl}/api/v1/chat${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: {
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : { 'X-Anonymous-Session-ID': anonymousSessionId! }),
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(90000),
-  })
-  if (!response.ok) {
-    console.error('chat.request_failed', { status: response.status, requestId: response.headers.get('X-Request-ID') })
-    const payload = await response.json().catch(() => null)
-    throw Object.assign(new Error(payload?.error?.message ?? 'Không thể kết nối chat. Vui lòng thử lại.'),
-      { status: response.status })
+  const progressId = onProgress ? crypto.randomUUID() : undefined
+  const stopWatching = progressId && onProgress ? watchPlanningProgress(progressId, onProgress) : undefined
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/v1/chat${path}`, {
+      method,
+      headers: {
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : { 'X-Anonymous-Session-ID': anonymousSessionId! }),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(progressId ? { 'X-Chat-Progress-ID': progressId } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(path === '/messages' ? CHAT_TURN_TIMEOUT_MS : 90_000),
+    })
+    if (!response.ok) {
+      console.error('chat.request_failed', { status: response.status, requestId: response.headers.get('X-Request-ID') })
+      const payload = await response.json().catch(() => null)
+      throw Object.assign(new Error(payload?.error?.message ?? 'Không thể kết nối chat. Vui lòng thử lại.'), {
+        status: response.status,
+      })
+    }
+    if (response.status === 204) return undefined as T
+    return await response.json() as T
+  } finally {
+    stopWatching?.()
   }
-  return response.json() as Promise<T>
 }
 
 export type ConversationSummary = { conversation_id: string; trip_id: string | null; title: string | null; updated_at: string }
@@ -104,9 +199,21 @@ export const chatApi = {
   saveDetails: (changes: ChatDetails, id?: string) => id
     ? request<Conversation>('/conversations/' + encodeURIComponent(id) + '/trip-details', changes)
     : request<Conversation>('/conversations', { trip_details: changes }),
-  list: () => request<ConversationSummary[]>('/conversations'),
-  create: (tripId: string, title: string) => request('/conversations', { trip_id: tripId, title }),
-  send: (content: string, conversationId?: string, context?: ChatTurnContext) => request<ChatTurn>('/messages', {
+  list: () => request<ConversationListItem[]>('/conversations'),
+  create: (tripId?: string, title?: string) => request<{ conversation_id: string }>('/conversations', { trip_id: tripId, title }),
+  rename: (conversationId: string, title: string) =>
+    request<{ conversation_id: string; title: string }>(
+      `/conversations/${encodeURIComponent(conversationId)}`, { title }, undefined, 'PATCH'),
+  delete: (conversationId: string) =>
+    request<void>(
+      `/conversations/${encodeURIComponent(conversationId)}`, undefined, undefined, 'DELETE'),
+  saveTrip: (conversationId: string, itineraryId: string, revision: number) =>
+    request<ChatCheckpoint>(`/conversations/${encodeURIComponent(conversationId)}/save-trip`, {
+      itinerary_id: itineraryId,
+      expected_revision: revision,
+    }),
+  send: (content: string, conversationId?: string, context?: ChatTurnContext,
+    onProgress?: (stage: ChatPlanningStage) => void) => request<ChatTurn>('/messages', {
     content,
     conversation_id: conversationId,
     input_id: context?.input_id ?? crypto.randomUUID(),
@@ -115,6 +222,10 @@ export const chatApi = {
     question_id: context?.question_id,
     expected_revision: context?.expected_revision,
     expected_transitions: context?.expected_transitions,
-  }),
+    expected_input_revision: context?.expected_input_revision,
+    planning_answer: context?.planning_answer,
+  }, onProgress),
   history: (conversationId: string) => request<ChatMessage[]>(`/conversations/${encodeURIComponent(conversationId)}/messages`),
+  checkpoint: (conversationId: string) => request<ChatCheckpoint>(
+    `/conversations/${encodeURIComponent(conversationId)}/checkpoint`),
 }

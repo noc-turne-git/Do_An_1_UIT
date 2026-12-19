@@ -2,17 +2,25 @@
 
 This module defines data and state operations; scheduling belongs to LangGraph.
 """
+from typing import Annotated, Literal
 from uuid import UUID
 import sys
 from ai.logging import state_snapshot, log_state_update, log_execution, trace_span
 
-from pydantic import Field
-from shared.clarification_config import destination_question_allowed
+from pydantic import Field, model_validator
 from ai.agents.budget.contracts import BudgetEvaluation
 from ai.orchestration.planning_handoff import PlanningHandoff
+from ai.orchestration.interaction_contracts import (
+    ConfirmedBudgetFacts, RecommendationIssue, RouteDecision, RouteReason, SearchTarget,
+    SupplementalSearchRequest, TargetOutcome,
+)
+from ai.orchestration.search_quota import SearchCharge, SearchLimits
+from ai.orchestration.search_progress import TargetMetrics
+from shared.clarification_config import destination_question_allowed
 
 from shared.contracts import (
-    AnswerHistory, Attempt, BudgetResult, DestinationResult, Itinerary, Model,
+    AnswerHistory, ArtifactReferences, Attempt, BudgetResult, DestinationResult, Itinerary, Minutes, Model,
+    NonEmpty,
     PlaceCandidate, PlanningInput, TimeConstraints, TripRequest, ValidationResult,
     WorkflowError, WorkflowState, PendingQuestion,
 )
@@ -23,6 +31,59 @@ REFS = ("trip_request_id", "destination_result_id", "time_constraints_id", "cand
         "costed_candidates_id", "planning_input_id", "itinerary_id", "validation_result_id", None)
 OUTPUTS = (TripRequest, DestinationResult, TimeConstraints, list[PlaceCandidate],
            BudgetResult | BudgetEvaluation, PlanningInput | PlanningHandoff, Itinerary, ValidationResult, str)
+
+
+class ArtifactLineage(Model):
+    workflow_id: UUID
+    artifact_id: UUID
+    input_revision: Minutes
+    signature: NonEmpty
+    dependency_signature: NonEmpty
+    dependencies: ArtifactReferences
+
+
+class PendingProgress(Model):
+    target: SearchTarget
+    outcome: TargetOutcome
+    accepted_ids: list[str]
+    before: TargetMetrics
+
+
+class InteractionState(Model):
+    policy_version: Literal[1] = 1
+    workflow_id: UUID
+    input_revision: Minutes = 0
+    phase: Literal[
+        "RUNNING", "WAITING_USER", "WAITING_RECONCILIATION",
+        "HANDOFF_READY", "HANDOFF_BLOCKED", "BLOCKED_UPSTREAM",
+    ] = "RUNNING"
+    decision: RouteDecision | None = None
+    lineage: dict[UUID, ArtifactLineage] = Field(default_factory=dict)
+    budget_facts: ConfirmedBudgetFacts = Field(default_factory=ConfirmedBudgetFacts)
+    recommendation_issues: list[RecommendationIssue] = Field(default_factory=list)
+    planning_question_round: Annotated[Minutes, Field(le=3)] = 0
+    planning_question_limit: Annotated[Minutes, Field(le=3)] = 3
+    closed_question_bases: set[str] = Field(default_factory=set)
+    closed_work_keys: set[str] = Field(default_factory=set)
+    aliases: dict[str, str] = Field(default_factory=dict)
+    approved_subarea_ids: list[str] = Field(default_factory=list)
+    scope_checks: set[str] = Field(default_factory=set)
+    search_charges: list[SearchCharge] = Field(default_factory=list)
+    search_limits: SearchLimits = Field(default_factory=SearchLimits)
+    pending_search: SupplementalSearchRequest | None = None
+    search_stop: RouteReason | None = None
+    pending_progress: list[PendingProgress] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def consistent_lineage(self):
+        if any(key != row.artifact_id or row.workflow_id != self.workflow_id
+               or row.input_revision > self.input_revision for key, row in self.lineage.items()):
+            raise ValueError("lineage does not belong to the active workflow")
+        if self.decision is not None and self.decision.input_revision != self.input_revision:
+            raise ValueError("route decision does not belong to the active input revision")
+        if self.planning_question_round > self.planning_question_limit:
+            raise ValueError("planning question budget exceeded")
+        return self
 
 
 class WorkflowRun(Model):
@@ -154,7 +215,7 @@ class StateMachine:
             clarification_round=self.run.state.clarification_round if destination_question else counter + 1)
         return issued
 
-    def clarify(self, fields, *, request=None):
+    def clarify(self, fields, *, request=None, wording=None):
         from ai.orchestration.clarification_questions import askable_fields, QuestionSpec
 
         fields = tuple(dict.fromkeys(fields))
@@ -168,6 +229,6 @@ class StateMachine:
             self.fail(self.run.state.current_step, 'missing_required_fields',
                       'No configured default for: ' + ', '.join(fields))
             return
-        return self.issue_question(QuestionSpec('trip_request', fields), request=request)
+        return self.issue_question(QuestionSpec('trip_request', fields, wording=wording), request=request)
 
 

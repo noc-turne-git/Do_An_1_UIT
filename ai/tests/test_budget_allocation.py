@@ -2,20 +2,22 @@
 
 from ai.agents.budget.allocation import allocate_groups, fallback_strategy, reference_budgets, roles_by_group
 from ai.agents.budget.config import BudgetConfig
-from ai.agents.budget.contracts import Group
+from ai.agents.budget.contracts import BUDGET_GROUPS, Group
 from ai.agents.budget.demand import Context, DayLimit, fallback_preference, normalize_input, preference_issue
 from ai.orchestration.request_updates import empty_request
 
 
 def test_group_allocation_and_reference_rounding():
-    groups = list(Group)
+    groups = list(BUDGET_GROUPS)
     counts = {"breakfast": 1, "lunch": 2, "dinner": 0, "cafe": 1, "snack": 0, "night": 2, "museum": 2}
     context = Context(groups, "GROUP", 4, 1_000_003, 2, {}, [])
     roles = roles_by_group(counts)
     preference = fallback_preference(context, [], {}, [])
     budgets, remainder = allocate_groups(context, preference, roles, BudgetConfig())
     assert sum(budgets.values()) + remainder == context.per_person
-    assert budgets[Group.TRANSPORT] == 100000
+    assert remainder == 0
+    assert set(budgets) == set(BUDGET_GROUPS)
+    assert budgets[Group.FOOD] == 333334
     refs = reference_budgets(context, budgets, roles, counts, fallback_strategy(["breakfast", "lunch", "cafe", "museum"]))
     assert len([ref for ref in refs if ref.role == "cafe" and ref.group == Group.FOOD]) == 1
     for group in groups:
@@ -23,7 +25,7 @@ def test_group_allocation_and_reference_rounding():
     preference.priorities[0].level = "VERY_HIGH"
     assert allocate_groups(context, preference, roles, BudgetConfig())[0][Group.FOOD] > budgets[Group.FOOD]
     context.groups = [Group.SIGHTSEEING]
-    assert allocate_groups(context, preference, roles, BudgetConfig())[0][Group.TRANSPORT] == 0
+    assert allocate_groups(context, preference, roles, BudgetConfig())[0][Group.SIGHTSEEING] == context.per_person
     assert allocate_groups(context, preference, roles, BudgetConfig(base_weights=dict.fromkeys(groups, 0)))[1] == context.per_person
     context.per_person = 0
     assert allocate_groups(context, preference, roles, BudgetConfig())[0][Group.SIGHTSEEING] == 0
@@ -33,6 +35,7 @@ def test_budget_scope_person_group_and_missing_party():
     req = empty_request()
     req.travelers.adults, req.travelers.children = 2, 1
     req.budget.amount = 100001
+    req.budget.scope = "whole_trip"
     req.budget.includes = ["food", "transport", "tickets"]
     req.budget.excludes = ["transport"]
     data = SimpleNamespace(request=req, time_constraints=SimpleNamespace(days=[None]), accommodation_nights=None)
@@ -46,7 +49,8 @@ def test_budget_scope_person_group_and_missing_party():
     req.budget.includes = ["đi lại"]
     assert normalize_input(data).amount_basis == "PERSON"
     req.budget.excludes = []
-    assert normalize_input(data).groups == [Group.TRANSPORT]
+    assert normalize_input(data).groups == []
+    assert "transport_budget_out_of_scope" in normalize_input(data).warnings
     req.budget.scope = "whole_trip"
     assert normalize_input(data).per_person is None
 

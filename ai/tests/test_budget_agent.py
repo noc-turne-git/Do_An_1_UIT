@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -73,15 +73,16 @@ def test_agent_preserves_must_visit_and_ranks_with_fallback(snapshot):
     data.request.budget.amount = 10
     data.request.budget.includes = ["tickets"]
     catalog = UnitCatalog([record(row) for row in museum])
-    # Force both the provider-timeout and invalid structured-output paths.
-    llm = MockLLMAdapter([TimeoutError(), {"kind": "final", "output": {"weights": None}}])
+    llm = MockLLMAdapter([TimeoutError()])
     agent = BudgetAgent(AISettings(), catalog, snapshot, llm=llm)
     output = asyncio.run(agent.evaluate(data))
     assert BudgetEvaluation.model_validate_json(output.model_dump_json()) == output
     assert catalog.queries[0] == (set(all_ids), None)
-    assert output.llm_calls == {"budget_preferences": 1, "price_estimation": 0, "spending_strategy": 1}
+    assert output.llm_calls == {"budget_preferences": 1, "price_estimation": 0, "spending_strategy": 0}
     assert "budget_preferences:LLM_TIMEOUT" in output.trip_budget.warnings
-    assert "spending_strategy:INVALID_AGENT_OUTPUT" in output.trip_budget.warnings
+    attempt, = output.llm_attempts
+    assert (attempt.task, attempt.attempt, attempt.outcome, attempt.error_code) == (
+        "budget_preferences", 1, "FAILED", "LLM_TIMEOUT")
     assert "must_visit_minimum_above_total_budget" in output.trip_budget.warnings
     indexed = {item.place_id: item for item in output.places}
     for index, key in enumerate(all_ids):
@@ -103,18 +104,20 @@ def test_agent_preserves_must_visit_and_ranks_with_fallback(snapshot):
 def test_shared_minimum_deduplicates(snapshot):
     from types import SimpleNamespace
     from ai.agents.budget.contracts import Group
-    from ai.agents.budget.scoring import must_visit_total
+    from ai.agents.budget.scoring import required_costs
 
-    context = SimpleNamespace(groups=[Group.SIGHTSEEING], per_person=150, nights=0)
-    child = SimpleNamespace(must_visit=True, group=Group.SIGHTSEEING, price_min=100,
-                            shared_cost_key="pass-1", place_id="child", warnings=[], booking_total_vnd=None)
-    parent = SimpleNamespace(must_visit=True, group=Group.SIGHTSEEING, price_min=100,
-                             shared_cost_key="pass-1", place_id="parent", warnings=[], booking_total_vnd=None)
+    context = SimpleNamespace(groups=[Group.SIGHTSEEING], amount_basis="PERSON", per_person=150, nights=0)
+    child = SimpleNamespace(must_visit=True, group=Group.SIGHTSEEING, price_min=100, price_max=100,
+                            price_status="VERIFIED_PRICE", shared_cost_key="pass-1", place_id="child",
+                            warnings=[], booking_total_vnd=None)
+    parent = SimpleNamespace(must_visit=True, group=Group.SIGHTSEEING, price_min=100, price_max=100,
+                             price_status="VERIFIED_PRICE", shared_cost_key="pass-1", place_id="parent",
+                             warnings=[], booking_total_vnd=None)
     warnings = []
-    assert must_visit_total([child, parent], context, warnings) == 100
+    assert required_costs([child, parent], context, warnings, 0).known_min_vnd == 100
     assert not warnings
     parent.shared_cost_key = "another-purchase"
-    assert must_visit_total([child, parent], context, warnings) == 200
+    assert required_costs([child, parent], context, warnings, 0).known_min_vnd == 200
     assert "must_visit_minimum_above_total_budget" in warnings
 
 
@@ -165,7 +168,7 @@ def test_batched_estimation_keeps_valid_output_and_discards_invalid_evidence(sna
 
     result = asyncio.run(BudgetAgent(AISettings(), catalog, snapshot, llm=StructuredUnitLLM()).evaluate(data))
     assert len(catalog.queries) == 2
-    assert all(count == 1 for count in result.llm_calls.values())
+    assert result.llm_calls == {"budget_preferences": 1, "price_estimation": 1, "spending_strategy": 0}
     priced, unknown = result.places
     assert priced.price_estimation_evidence and priced.budget_rank == 1
     assert priced.price_status == "ESTIMATED" and priced.confidence == .7

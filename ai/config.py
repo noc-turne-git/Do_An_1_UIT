@@ -3,8 +3,9 @@ from pathlib import Path
 from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 from ai.orchestration.score_aggregation import ScoreWeights
+from ai.orchestration.search_quota import SearchLimits
+from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 from ai.orchestration.clarification_policy import (
     ApprovedPreferenceDefaults, ClarificationPolicy, TripRequestDefaults,
 )
@@ -15,12 +16,16 @@ class AISettings(BaseSettings):
     max_destination_rounds: int = Field(default=DEFAULT_MAX_DESTINATION_ROUNDS, ge=0,
         validation_alias=AliasChoices('MAX_DESTINATION_ROUNDS', 'GRAPH_MAX_DESTINATION_ROUNDS',
                                      'max_destination_rounds'))
+    max_planning_questions: int = Field(default=3, ge=0, le=3)
     clarification_defaults: TripRequestDefaults = Field(default_factory=TripRequestDefaults)
     clarification_preference_defaults: ApprovedPreferenceDefaults | None = None
+    graph_max_revisions: int = Field(default=8, ge=0)
     graph_max_repair_rounds: int = Field(default=3, ge=0)
     graph_max_retries: int = Field(default=3, ge=0)
     graph_max_transitions: int = Field(default=80, ge=1)
     graph_max_candidates: int = Field(default=400, ge=100)
+    planning_interactions_enabled: bool = False
+    planning_search_limits: SearchLimits = Field(default_factory=SearchLimits)
     score_aggregation_weights: ScoreWeights = Field(default_factory=ScoreWeights)
     llm_provider: str = "mock"
     agent_runtime_enabled: bool = False
@@ -62,6 +67,12 @@ class AISettings(BaseSettings):
     place_embedding_query_language: Literal["vi", "en"] = "vi"
     places_destination_viewport: tuple[tuple[float, float], tuple[float, float]] | None = None
 
+    @field_validator("place_embedding_dimensions", mode="before")
+    @classmethod
+    def parse_place_embedding_dimensions(cls, value):
+        # Environment variables and dotenv entries supply the dimension as text.
+        return 1024 if value == "1024" else value
+
     @property
     def place_score_weights(self):
         return self.place_score_w1, self.place_score_w2, self.place_score_w3, self.place_score_w4
@@ -93,6 +104,7 @@ class AISettings(BaseSettings):
         return ClarificationPolicy.model_validate(dict(
             max_clarification_rounds=self.graph_max_clarifications,
             max_destination_rounds=self.max_destination_rounds,
+            max_planning_questions=self.max_planning_questions,
             trip_request_defaults=self.clarification_defaults.model_dump(by_alias=True),
             preference_defaults=(self.clarification_preference_defaults.model_dump()
                                  if self.clarification_preference_defaults is not None else None)))

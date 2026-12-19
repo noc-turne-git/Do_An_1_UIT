@@ -36,9 +36,10 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert head.revision == '20261217_chat_notifications'
-    assert head.down_revision == '20261216_workspace'
-    merge = scripts.get_revision(scripts.get_revision(head.down_revision).down_revision)
+    assert head.revision == '20261219_merge_workspace_planner'
+    assert set(head.down_revision) == {'20261217_chat_notifications', '20261218_chat_title'}
+    workspace = scripts.get_revision('20261216_workspace')
+    merge = scripts.get_revision(workspace.down_revision)
     assert merge.revision == '20261211_clarification_places'
     assert set(merge.down_revision) == {
         '20261124_destination_rounds', '20261130_profile_names_backfill'}
@@ -80,6 +81,7 @@ def test_seeded_itinerary_is_persisted_and_readable_by_trip_owner(database):
         artifacts = session.scalars(select(WorkflowArtifactRecord)
             .where(WorkflowArtifactRecord.request_id.in_(request_ids))).all()
         assert [(row.artifact_id, row.artifact_type) for row in artifacts] == [(artifact_id, 'itinerary')]
+        assert 'budget_cost_categories' not in artifacts[0].payload
         days = session.scalars(select(ItineraryDayRecord).where(
             ItineraryDayRecord.itinerary_id == artifact_id).order_by(ItineraryDayRecord.day)).all()
         assert [day.date for day in days] == [day.date for day in itinerary.days]
@@ -104,10 +106,52 @@ def test_seeded_itinerary_is_persisted_and_readable_by_trip_owner(database):
             response = client.get(f'{path}/itinerary')
             assert response.status_code == 200
             assert response.json() == expected
+            assert 'budget_cost_categories' not in response.json()['itinerary']
         empty_trip = client.post('/api/v1/trips', json={}).json()['trip_id']
         assert client.get(f'/api/v1/trips/{empty_trip}/itinerary').status_code == 404
         app.dependency_overrides[get_current_user_id] = lambda: other_user
         assert client.get(f'{path}/itinerary').status_code == 404
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("status, high_bound", [("ESTIMATED", 60_000), ("ESTIMATED_FREE", 0)])
+def test_estimated_price_with_zero_lower_bound_is_persisted(database, status, high_bound):
+    from backend.scripts.seed_sample_itinerary import load_sample, seed_itinerary
+    from shared.contracts import Itinerary
+
+    sample, places = load_sample()
+    payload = sample.model_dump(mode='json')
+    payload['trip_id'] = str(uuid4())
+    first_day = payload['days'][0]
+    first_activity = first_day['activities'][0]
+    first_activity.update(price_status=status, estimated_total_cost={'min': 0, 'max': high_bound})
+    itinerary = Itinerary.model_validate(payload)
+    user = uuid4()
+    with database.engine.begin() as connection:
+        connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': user})
+    with database.sessions.begin() as session:
+        artifact_id = seed_itinerary(session, user, itinerary, places)
+    with database.engine.begin() as connection:
+        activity_id, low, high, status = connection.execute(text('''
+            SELECT a.id, a.cost_min, a.cost_max, a.price_status
+            FROM itinerary_activities a JOIN itinerary_days d ON d.id = a.itinerary_day_id
+            WHERE d.itinerary_id = :itinerary AND d.day = :day AND a.seq = 1
+        '''), {'itinerary': artifact_id, 'day': first_day['day']}).one()
+        assert (low, high, status) == (0, high_bound, first_activity['price_status'])
+
+        for low, high, status in [(0, 0, 'ESTIMATED'), (-1, 60000, 'ESTIMATED'),
+                                  (60001, 60000, 'ESTIMATED'), (0, 1, 'VERIFIED_FREE'),
+                                  (0, 1, 'UNKNOWN'), (0, 1, 'ESTIMATED_FREE')]:
+            with pytest.raises(DBAPIError) as error, connection.begin_nested():
+                connection.execute(text('''
+                    INSERT INTO itinerary_activities (request_id, itinerary_day_id, seq, place_id,
+                        arrival_time, start_time, departure_time, cost_min, cost_max, price_status)
+                    SELECT request_id, itinerary_day_id, :seq, place_id, arrival_time, start_time,
+                        departure_time, :low, :high, CAST(:status AS public.price_status)
+                    FROM itinerary_activities WHERE id = :id
+                '''), {'seq': len(first_day['activities']) + 1, 'low': low, 'high': high,
+                       'status': status, 'id': activity_id})
+            assert error.value.orig.sqlstate == '23514'
 
 
 @pytest.mark.postgres
@@ -204,8 +248,8 @@ def test_conversation_to_trip_with_real_persistence(database):
         assert len([m for m in client.get(f'/api/v1/chat/conversations/{identifier}/messages').json() if m['role'] == 'user']) == 3
         assert client.get(f'/api/v1/chat/conversations/{identifier}').json()['trip_id'] is None
         url = f'/api/v1/chat/conversations/{identifier}/prepare-trip'
-        payload = fixture('trip_request')
-        payload['budget']['amount'] = None
+        payload = confirmed_trip_request()
+        payload['travelers']['adults'] = None
         assert client.post(url, json={'trip_request': payload}).status_code == 400
         from support import confirmed_trip_request
         payload = confirmed_trip_request()
@@ -252,7 +296,8 @@ def test_schema_metadata_matches_columns_and_fks(database):
             assert indexes[index.name]['column_names'] == list(index.columns.keys())
             assert indexes[index.name]['unique'] == index.unique
         for column in table.c:
-            assert (actual[column.name].get('default') is not None) == (column.server_default is not None and column.computed is None)
+            assert (actual[column.name].get('default') is not None) == (
+                column.server_default is not None and column.computed is None), (table.name, column.name)
             if column.computed is not None:
                 assert actual[column.name]['computed']['persisted'] is True
 
@@ -358,7 +403,7 @@ def test_chat_turn_idempotency_persists_one_workflow_episode_and_response(databa
     value = TripRequest.model_validate(destination_request())
 
     async def deterministic_turn(settings, *, graph, previous, current_date, **kwargs):
-        return await graph.run_turn(value, current_date=current_date, previous=previous)
+        return await graph.run_turn(value, current_date=date(2026, 11, 4), previous=previous)
 
     monkeypatch.setattr('app.api.chat.run_turn', deterministic_turn)
     application = create_app(Settings(_env_file=None, database_url=None))
@@ -370,7 +415,7 @@ def test_chat_turn_idempotency_persists_one_workflow_episode_and_response(databa
     with TestClient(application) as client:
         first = client.post('/api/v1/chat/messages', json=body)
         second = client.post('/api/v1/chat/messages', json=body)
-    assert first.status_code == second.status_code == 201
+    assert first.status_code == second.status_code == 201, (first.text, second.text)
     assert first.json() == second.json()
     payload = first.json()
     assert payload['workflow_status'] == 'clarifying'

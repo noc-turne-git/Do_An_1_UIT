@@ -25,7 +25,7 @@ def trip_facts(request: TripRequest) -> dict[str, str]:
     facts = {}
     d, trip, people, budget, preferences = (
         request.destination, request.trip, request.travelers, request.budget, request.preferences)
-    if d.city and d.destination_source in {'USER', 'AGENT_DELEGATED'}:
+    if d.city and d.destination_source in {'user', 'AGENT_DELEGATED'}:
         facts['destination'] = d.city
     dates = []
     for path, value, label in [('trip.start_date', trip.start_date, 'Từ'),
@@ -69,7 +69,7 @@ def render_trip_details(request):
 
 def render_confirmation(request, result, *, itinerary_requested=True):
     city = result.selected_region.city
-    if result.destination_source != 'USER':
+    if result.destination_source != 'user':
         opening = f'Mình đã chọn **{city}** cho chuyến đi của bạn. {result.selection_reason.strip()}'
     elif itinerary_requested:
         opening = f'Mình sẽ lên kế hoạch cho chuyến đi **{city}** mà bạn đã chọn nhé!'

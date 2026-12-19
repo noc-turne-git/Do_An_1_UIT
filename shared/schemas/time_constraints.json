@@ -120,10 +120,132 @@
       "title": "Constraint[str]",
       "type": "object"
     },
+    "InterestConstraint": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "taxonomy_ids": {
+          "items": {
+            "$ref": "#/$defs/Taxonomy"
+          },
+          "title": "Taxonomy Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "value",
+        "is_hard"
+      ],
+      "title": "InterestConstraint",
+      "type": "object"
+    },
+    "MealRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "title": "Role"
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "first_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Day"
+        },
+        "last_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Day"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        }
+      },
+      "required": [
+        "role",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "MealRequirement",
+      "type": "object"
+    },
     "MealWindow": {
       "additionalProperties": false,
       "properties": {
         "type": {
+          "enum": [
+            "breakfast",
+            "lunch",
+            "dinner"
+          ],
           "title": "Type",
           "type": "string"
         },
@@ -157,6 +279,49 @@
       ],
       "title": "MealWindow",
       "type": "object"
+    },
+    "RequirementProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "user",
+            "inferred"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "evidence"
+      ],
+      "title": "RequirementProvenance",
+      "type": "object"
+    },
+    "Taxonomy": {
+      "enum": [
+        "local_food",
+        "restaurant",
+        "beach",
+        "nature_scenery",
+        "island_boat_tour",
+        "culture_history",
+        "temple_religious",
+        "museum",
+        "shopping_market",
+        "theme_park_entertainment",
+        "photo_spot",
+        "hotel"
+      ],
+      "title": "Taxonomy",
+      "type": "string"
     },
     "TimeDay": {
       "additionalProperties": false,
@@ -195,7 +360,7 @@
         },
         "preferences": {
           "items": {
-            "$ref": "#/$defs/Constraint_str_"
+            "$ref": "#/$defs/InterestConstraint"
           },
           "title": "Preferences",
           "type": "array"
@@ -210,6 +375,7 @@
             }
           ],
           "default": null,
+          "description": "Explicit start; null delegates to the planning endpoint policy.",
           "title": "Start Location Id"
         },
         "end_location_id": {
@@ -222,6 +388,7 @@
             }
           ],
           "default": null,
+          "description": "Explicit end; null delegates to the planning endpoint policy.",
           "title": "End Location Id"
         }
       },
@@ -244,7 +411,10 @@
   "properties": {
     "schema_version": {
       "default": "1.0",
-      "pattern": "^1\\.\\d+$",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -253,6 +423,20 @@
         "$ref": "#/$defs/TimeDay"
       },
       "title": "Days",
+      "type": "array"
+    },
+    "required_interests": {
+      "items": {
+        "$ref": "#/$defs/InterestConstraint"
+      },
+      "title": "Required Interests",
+      "type": "array"
+    },
+    "meal_requirements": {
+      "items": {
+        "$ref": "#/$defs/MealRequirement"
+      },
+      "title": "Meal Requirements",
       "type": "array"
     }
   },

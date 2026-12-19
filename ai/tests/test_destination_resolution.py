@@ -144,7 +144,7 @@ def test_intent_status_matrix(intent, status):
         assert run.state.destination_round == run.state.clarification_round == 0
         selected = run.outputs['destination_agent']
         assert selected.selection_method == 'USER_EXPLICIT'
-        assert selected.destination_source == 'USER'
+        assert selected.destination_source == 'user'
     else:
         assert run.state.status == 'clarifying', run.errors
         assert run.pending_questions[0].status == 'open'

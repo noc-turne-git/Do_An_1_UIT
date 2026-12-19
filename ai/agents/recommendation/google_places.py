@@ -82,12 +82,13 @@ def map_place(raw, timezone):
 
 
 class GoogleHTTP:
-    def __init__(self, client, settings, limiter, allowance):
+    def __init__(self, client, settings, limiter, allowance, *, supplemental=False):
         self.client = client
         self.key = settings.google_maps_api_key.get_secret_value()
         self.cache = Path(settings.places_cache_dir) if settings.places_response_cache else None
         self.limiter = limiter
         self.allowance = allowance
+        self.supplemental = supplemental
 
     async def request(self, url, *, body=None, query=None, field_mask=None, allow_not_found=False):
         path = None
@@ -98,7 +99,7 @@ class GoogleHTTP:
                 return json.loads(path.read_text(encoding="utf-8"))
             except (FileNotFoundError, ValueError):
                 pass
-        for attempt in range(2):
+        for attempt in range(1 if self.supplemental else 2):
             if not await self.allowance.acquire(self.limiter):
                 return None
             try:
@@ -133,6 +134,8 @@ class GoogleHTTP:
                     return payload
             except (httpx.TransportError, ValueError):
                 pass
+            if self.supplemental:
+                raise ApplicationError("google_places_attempt_ambiguous", "Supplemental search needs reconciliation")
             if attempt == 0:
                 await asyncio.sleep(.25)
         self.allowance.exhausted = True

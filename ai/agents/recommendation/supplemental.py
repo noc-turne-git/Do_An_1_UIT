@@ -1,0 +1,192 @@
+"""Read-only supplemental queries resolved with Agent B's candidate pipeline."""
+import httpx
+
+from ai.agents.recommendation.agent import classifier_constraints, place_filter
+from ai.agents.recommendation.contracts import Match, Taxonomy
+from ai.agents.recommendation.google_places import GoogleHTTP, GooglePlacesProvider, in_destination
+from ai.agents.recommendation.limiter import TripAllowance
+from ai.agents.recommendation.scoring import pool_cap
+from ai.agents.destination.catalog import AREA_CITIES, area_key
+from ai.orchestration.interaction_contracts import (
+    OutcomeStatus, SearchPurpose, SearchUsage, SupplementalSearchResult, TargetOutcome,
+)
+from ai.planning.place_references import match_place_references
+from ai.planning.meal_requirements import named_meal_available
+from shared.contracts import clock_minutes
+from shared.taxonomy import CANONICAL_IDS
+
+
+_ROLE_TAXONOMY = {
+    "breakfast": Taxonomy.local_food,
+    "lunch": Taxonomy.local_food,
+    "dinner": Taxonomy.restaurant,
+    "meal": Taxonomy.restaurant,
+    "cafe": Taxonomy.cafe,
+    "snack": Taxonomy.street_food,
+    "activities": Taxonomy.culture_history,
+    **{tag.value: tag for tag in Taxonomy if tag != Taxonomy.hotel},
+}
+
+
+def supplemental_capabilities(agent):
+    if agent.catalog is None and (agent.limiter.counter is None or not agent.settings.google_maps_api_key):
+        return set()
+    purposes = {SearchPurpose.COVERAGE}
+    if hasattr(agent.catalog, "fetch_supplemental_candidates"):
+        purposes.update({SearchPurpose.PRICED_ALTERNATIVE, SearchPurpose.WITHIN_REFERENCE})
+    capabilities = {
+        (purpose, role) for role, taxonomy in _ROLE_TAXONOMY.items() for purpose in purposes
+        if agent.catalog is None or taxonomy.value in CANONICAL_IDS
+    }
+    capabilities.add((SearchPurpose.RESOLVE_MUST_VISIT, "must_visit"))
+    if agent.catalog is not None:
+        capabilities.add((SearchPurpose.RECHECK_SAME_PLACE, "must_visit"))
+    if hasattr(agent.catalog, "fetch_hotel_offers"):
+        capabilities.update({(SearchPurpose.COVERAGE, "night"), (SearchPurpose.PRICED_ALTERNATIVE, "night")})
+    return capabilities
+
+
+def _valid_days(request, target):
+    if target.date is None:
+        return request.time_constraints.days
+    selected = next(day for day in request.time_constraints.days if day.date == target.date)
+    if target.window_minutes is None:
+        return [selected]
+    start, end = target.window_minutes
+    window = selected.activity_window.model_copy(deep=True)
+    left = max(start, clock_minutes(window.start.value))
+    right = min(end, clock_minutes(window.end.value))
+    window.start.value = f"{left // 60:02}:{left % 60:02}"
+    window.end.value = f"{right // 60:02}:{right % 60:02}"
+    return [selected.model_copy(update={"activity_window": window})]
+
+
+async def search_supplemental(agent, request):
+    if agent.catalog is not None or not supplemental_capabilities(agent):
+        return await _search(agent, request)
+    quota = request.quota.provider_attempts_remaining
+    allowance = TripAllowance(limit=quota, trip_id=str(request.trip_id) if request.trip_id else None,
+                             shared_trip_limit=request.provider_trip_limit)
+    async with httpx.AsyncClient(timeout=agent.settings.llm_timeout_seconds, trust_env=True) as client:
+        provider = GooglePlacesProvider(GoogleHTTP(client, agent.settings, agent.limiter, allowance, supplemental=True),
+                                        request.request.trip.timezone, agent.settings.place_min_rating)
+        return await _search(agent, request, provider=provider, allowance=allowance)
+
+
+async def _search(agent, request, *, provider=None, allowance=None):
+    candidates = {}
+    outcomes = []
+    queries = 0
+    capabilities = supplemental_capabilities(agent)
+    unverified_constraints = classifier_constraints(request.request)
+    for target in request.targets:
+        if (target.purpose, target.role) not in capabilities or unverified_constraints:
+            outcomes.append(TargetOutcome(target_id=target.target_id, status="UNSUPPORTED",
+                                          reason_code="UNSUPPORTED_ROLE"))
+            continue
+        primary_area = area_key(target.area.region.city)
+        query_area = target.area.area_id
+        secondary = query_area != primary_area
+        if (target.area.timezone != request.request.trip.timezone
+            or (secondary and (provider or query_area not in target.area.approved_subarea_ids or query_area not in AREA_CITIES))):
+            outcomes.append(TargetOutcome(target_id=target.target_id, status="UNSUPPORTED",
+                                          reason_code="UNSUPPORTED_AREA"))
+            continue
+        remaining = request.quota.max_new_candidates - len(candidates)
+        if provider:
+            exhausted = allowance.used >= allowance.limit or allowance.upstream_exhausted
+        else:
+            exhausted = queries >= request.quota.catalog_queries_remaining
+        cap_reason = "PROVIDER_CAP" if provider else "CATALOG_CAP"
+        if exhausted or remaining <= 0:
+            outcomes.append(TargetOutcome(target_id=target.target_id, status="QUOTA_EXHAUSTED",
+                                          reason_code=cap_reason))
+            continue
+        city = AREA_CITIES[query_area] if secondary else target.area.region.city
+        timezone = target.area.timezone
+        days = _valid_days(request, target)
+        excluded = set(target.excluded_place_ids)
+        keep, banned = place_filter(request.request, days, excluded)
+        reference = target.same_place_id or target.must_visit_reference
+        if target.role == "night":
+            queries += 1
+            rows = await agent._hotel_rows(city, request.request, request.time_constraints.days, excluded)
+            rows = [row for row in rows if keep(row) and (
+                target.purpose == SearchPurpose.COVERAGE or row.price_record_present)]
+        elif provider is not None:
+            viewport = agent.settings.places_destination_viewport
+            area = ", ".join(dict.fromkeys(part for part in (city, target.area.region.province,
+                                                             target.area.region.country) if part))
+            if reference:
+                rows = await provider.resolve_required(reference, city, area, viewport)
+            else:
+                role = _ROLE_TAXONOMY[target.role].value.replace("_", " ")
+                rows, _ = await provider.search(f"{role} tại {area}", city, viewport)
+            if not rows and allowance.upstream_exhausted:
+                outcomes.append(TargetOutcome(target_id=target.target_id, status="QUOTA_EXHAUSTED",
+                                              reason_code=cap_reason))
+                continue
+            rows = [row for row in rows if in_destination(row, city, None)]
+            matches = match_place_references([reference], rows)[reference] if reference else []
+            if reference:
+                rows = [row for row in rows if row.place_id in matches]
+        elif reference:
+            queries += 1
+            hotel_scope = {"include_hotels": True} if hasattr(agent.catalog, "fetch_hotel_offers") and (
+                agent._needs_hotel(request.request, request.time_constraints.days)) else {}
+            rows = await agent.catalog.fetch_references(city, timezone, [reference], **hotel_scope)
+            matches = match_place_references([reference], rows)[reference]
+            rows = [row for row in rows if row.place_id in matches]
+        else:
+            queries += 1
+            taxonomy = _ROLE_TAXONOMY[target.role]
+            query = getattr(agent.catalog, "fetch_supplemental_candidates", None)
+            filters = dict(limit=min(remaining, target.requested_count), excluded=excluded,
+                           banned_types=banned, min_rating=max(3., agent.settings.place_min_rating))
+            if query:
+                rows = await query(city, timezone, taxonomy.value, **filters,
+                                   prefer_price=target.purpose != SearchPurpose.COVERAGE,
+                                   reference_vnd=target.reference_vnd, comparison_unit=target.comparison_unit)
+            else:
+                rows = await agent.catalog.fetch_candidates_by_taxonomy(city, timezone, taxonomy.value, **filters)
+        rows = list({row.place_id: row for row in rows if keep(row) and row.google_place_id not in excluded}.values())
+        hotel_rows = {row.place_id: row for row in rows if row.primary_type == "hotel"}
+        hotel_matches = [Match(row, Taxonomy.hotel, index,
+                               target.must_visit_reference if reference and len(matches) == 1 else None)
+                         for index, row in enumerate(hotel_rows.values())]
+        hotels = agent._hotel_exports(hotel_matches, request.request) if hotel_matches else []
+        hotels = hotels[:min(remaining, target.requested_count)]
+        rows = [row for row in rows if row.place_id not in hotel_rows][:remaining - len(hotels)]
+        cap = pool_cap((row.user_rating_count for row in rows), cap_floor=agent.settings.place_score_v_cap_floor,
+                       percentile=agent.settings.place_score_percentile)
+        ids, price_evidence = [], {}
+        for place in hotels:
+            candidates.setdefault(place.place_id, place)
+            ids.append(place.place_id)
+            price_evidence[place.place_id] = (
+                "CATALOG_RECORD_PRESENT" if hotel_rows[place.place_id].price_record_present else "NOT_OBSERVED")
+        for index, row in enumerate(rows):
+            taxonomy = (_ROLE_TAXONOMY.get(row.primary_type) if reference else _ROLE_TAXONOMY[target.role])
+            if taxonomy is None and provider:
+                taxonomy = Taxonomy.restaurant if "food" in row.types else Taxonomy.culture_history
+            if taxonomy is None:
+                continue
+            must = target.must_visit_reference if reference and len(matches) == 1 else None
+            duration = row.visit_duration.typical_minutes if row.visit_duration else 60
+            if not named_meal_available(request.request.meal_requirements, days, row,
+                                        target.must_visit_reference, duration):
+                continue
+            place = agent._export(Match(row, taxonomy, index, must), None, cap, days)
+            candidates.setdefault(place.place_id, place)
+            ids.append(place.place_id)
+            price_evidence[place.place_id] = "CATALOG_RECORD_PRESENT" if row.price_record_present else "NOT_OBSERVED"
+        status = (OutcomeStatus.FOUND if len(ids) >= target.requested_count else
+                  OutcomeStatus.PARTIAL if ids else OutcomeStatus.NO_MATCH)
+        outcomes.append(TargetOutcome(target_id=target.target_id, status=status, place_ids=ids, price_evidence=price_evidence,
+                                      reason_code=None if ids else "NO_ELIGIBLE_MATCH"))
+    result = SupplementalSearchResult(
+        operation_id=request.operation_id, input_revision=request.input_revision,
+        pool_artifact_id=request.pool_artifact_id, candidates=list(candidates.values()),
+        outcomes=outcomes, usage=SearchUsage(catalog_queries=queries, provider_attempts=allowance.used if allowance else 0),
+    )
+    return result.validate_for(request)

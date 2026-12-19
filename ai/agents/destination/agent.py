@@ -6,10 +6,10 @@ from pydantic import Field
 
 from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, ExecutionLimits
 from ai.agents.destination.catalog import ALIASES, AREA_CITIES, PROVINCES, area_key, catalog_region, vietnam
+from ai.agents.destination.output import DestinationAgentOutput
+from ai.agents.destination.prompts import PROMPT
 from ai.agents.runtime.context import execution_identity
 from ai.agents.runtime.factory import create_agent_harness
-from ai.agents.destination.prompts import PROMPT
-from ai.agents.destination.output import DestinationAgentOutput
 from ai.planning.place_references import place_key
 from shared.contracts import CandidateRegion, DestinationResult, InformationRequest, Model, Region
 from shared.errors import ApplicationError
@@ -88,15 +88,17 @@ concrete reason in Vietnamese for each choice. Do not claim current prices or
 availability. Code owns authority, final selection and verification against the catalog."""
 
 
+def constraint_areas(description):
+    phrase = place_key(description)
+    return {key for alias, key in {**{area: area for area in AREA_CITIES}, **ALIASES}.items()
+            if re.search(rf"\b{re.escape(alias.replace('_', ' '))}\b", phrase)}
+
+
 def excluded_areas(request):
     excluded = {area_key(ref) for ref in request.destination.avoid_places}
     for constraint in request.additional_constraints:
         if constraint.is_hard and constraint.type == "avoid_region":
-            phrase = place_key(constraint.description)
-            for alias, key in {**{area: area for area in AREA_CITIES}, **ALIASES}.items():
-                name = alias.replace("_", " ")
-                if re.search(rf"\b{re.escape(name)}\b", phrase):
-                    excluded.add(key)
+            excluded.update(constraint_areas(constraint.description))
     return excluded
 
 
@@ -119,7 +121,10 @@ class CatalogDestinationAgent(DestinationAgent):
 
         available = set(await self.catalog.list_areas()) & AREA_CITIES.keys()
         eligible = available - excluded_areas(request)
-        fixed = intent == "EXPLICIT" or destination.destination_source == "USER"
+        for constraint in request.additional_constraints:
+            if constraint.is_hard and constraint.type == "require_region":
+                eligible &= constraint_areas(constraint.description)
+        fixed = intent == "EXPLICIT" or destination.destination_source == "user"
         request_type = ("EXPLICIT" if intent == "EXPLICIT" else
                         "AMBIGUOUS" if destination.candidate_cities else "IMPLICIT")
         if fixed:
@@ -130,7 +135,7 @@ class CatalogDestinationAgent(DestinationAgent):
                 return self._unavailable(request_type,
                     "Điểm đến đã chọn không có trong danh mục địa điểm được hỗ trợ.")
             if key not in eligible:
-                return self._unavailable(request_type, "Điểm đến đã chọn nằm trong danh sách loại trừ.")
+                return self._unavailable(request_type, "Điểm đến đã chọn không đáp ứng ràng buộc khu vực.")
             region = catalog_region(key)
             region.province = destination.province
             region.country = destination.country or region.country
@@ -144,10 +149,11 @@ class CatalogDestinationAgent(DestinationAgent):
             eligible.clear()
         if destination.province:
             eligible = {key for key in eligible if area_key(destination.province) in PROVINCES[key]}
-        rejected = (context or {}).get("conversation", {}).get("rejected_candidates", ())
+        consultation = (context or {}).get("conversation", context or {})
+        rejected = consultation.get("rejected_candidates", ())
         eligible -= {area_key(candidate["city"]) for candidate in rejected}
         delegated_ids = set((context or {}).get("delegated_candidate_ids", ()))
-        issued = (context or {}).get("conversation", {}).get("candidates", ())
+        issued = consultation.get("candidates", ())
         delegated = {area_key(candidate["city"]): candidate["candidate_id"]
                      for candidate in issued if candidate["candidate_id"] in delegated_ids}
         if delegated_ids:

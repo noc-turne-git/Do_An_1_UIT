@@ -35,6 +35,7 @@ class QuestionSpec:
     fields: tuple[str, ...]
     options: tuple[QuestionOption, ...] = ()
     constraint_proposal: ConstraintProposal | None = None
+    wording: str | None = None
 
     def __post_init__(self):
         if not self.fields or any(not field.strip() for field in self.fields):
@@ -52,7 +53,7 @@ class QuestionSpec:
                     raise ValueError('Choice needs unique canonical IDs and ranks')
             if any(not option.reason or not option.reason.strip() for option in self.options):
                 raise ValueError('Choice needs canonical reasons')
-        if self.constraint_proposal and (self.kind != 'destination_info' or
+        if self.constraint_proposal and (self.kind not in {'destination_info', 'trip_request'} or
                 not set(self.constraint_proposal.fields) <= set(self.fields)):
             raise ValueError('Constraint proposal does not match requested fields')
         if self.constraint_proposal and self.constraint_proposal.current_values is None:
@@ -130,7 +131,9 @@ def _proposal_text(proposal):
 
 def prepare_question(spec: QuestionSpec) -> PendingQuestion:
     """One immutable issuance with up to three independently answerable items."""
-    if spec.kind == 'destination_choice':
+    if spec.wording is not None:
+        groups = [(spec.fields, spec.wording)]
+    elif spec.kind == 'destination_choice':
         groups = [(spec.fields, 'Bạn muốn chọn điểm đến nào, nhờ mình chọn hay xem gợi ý khác?')]
     elif spec.constraint_proposal:
         groups = [(spec.fields, _proposal_text(spec.constraint_proposal))]

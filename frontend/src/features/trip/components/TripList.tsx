@@ -2,14 +2,13 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Filter, Plus, Search, X } from 'lucide-react'
 
-import { useCreateTrip, useTrips } from '../hooks/useTrips'
-import { matchesTripStatus } from '../services/tripStatus'
+import { useTrips } from '../hooks/useTrips'
+import { buildTripPrompt } from '../services/tripPrompt'
 import { TripCard } from './TripCard'
 import { NewTripModal, type NewTripInput } from './NewTripModal'
 
 export function TripList() {
   const { data = [], isLoading, isError } = useTrips()
-  const create = useCreateTrip()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -28,11 +27,8 @@ export function TripList() {
     setSearchParams(next, { replace: true })
   }
 
-  const submit = async (input: NewTripInput) => {
-    const trip = await create.mutateAsync(input)
-
-    close()
-    navigate(`/trips/${trip.id}`)
+  const submit = (input: NewTripInput) => {
+    navigate('/chats', { state: { draftPrompt: buildTripPrompt(input) } })
   }
 
   const filteredTrips = data.filter((trip) => {
@@ -40,7 +36,10 @@ export function TripList() {
       ?.toLowerCase()
       .includes(search.toLowerCase())
 
-    const matchesStatus = matchesTripStatus(trip, statusFilter)
+    // Status filtering can be connected to your actual trip date field later.
+    // Currently, all trips are shown for "all".
+    const matchesStatus =
+      statusFilter === 'all' ? true : true
 
     return matchesSearch && matchesStatus
   })
@@ -436,13 +435,12 @@ export function TripList() {
           "
         >
           <h2 className="text-lg font-bold text-neutral-900">
-            {hasActiveFilter ? 'No trips found' : 'No trips yet'}
+            {search ? 'No trips found' : 'No trips yet'}
           </h2>
 
           <p className="mt-1 text-sm text-neutral-500">
             {search
               ? `No trips match "${search}".`
-              : statusFilter !== 'all' ? 'No trips match this filter.'
               : 'Create your first trip and start planning.'}
           </p>
 
@@ -499,7 +497,6 @@ export function TripList() {
         open={open}
         onClose={close}
         onCreate={submit}
-        isPending={create.isPending}
       />
     </section>
   )

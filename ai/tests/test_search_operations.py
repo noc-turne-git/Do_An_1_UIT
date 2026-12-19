@@ -1,0 +1,243 @@
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import UUID
+import httpx
+import pytest
+
+from ai.agents.budget.contracts import Group, Unit
+from ai.agents.destination.catalog import area_key
+from ai.agents.recommendation.agent import (
+    GoogleRecommendationAgent, RecommendationResult, initial_recommendation,
+)
+from ai.agents.recommendation.contracts import GooglePlace
+from ai.config import AISettings
+from ai.orchestration.budget_interactions import (
+    apply_budget_answer, budget_questions, discard_stale_price_facts, effective_budget_facts,
+)
+from ai.orchestration.candidate_pool import merge_candidates
+from ai.orchestration.interaction_contracts import (
+    ConfirmedBudgetFacts, InteractionAnswer, SearchArea, SearchPurpose, SearchUsage,
+    SupplementalSearchRequest, TargetOutcome,
+)
+from ai.orchestration.search_progress import TargetMetrics, assess_progress, target_metrics
+from ai.orchestration.search_quota import SearchLimits, reserve_search
+from ai.orchestration.search_targets import build_search_targets
+from ai.planning.place_references import match_place_references
+from test_budget_acceptance import input_for, place, price_row, run, snapshot
+from test_interaction_contracts import batch_payload
+from shared.contracts import RecommendationReport
+from test_planning_handoff import candidate
+from shared.contracts import MealWindow, SpecialHours
+
+
+ID = UUID(int=1)
+
+
+def test_ids_aliases_and_conflicts_are_canonical():
+    canonical = candidate("catalog-a").model_copy(update={"google_place_id": "external-a", "name": "Twin"})
+    duplicate = candidate("alias-a").model_copy(update={"google_place_id": "external-a", "name": "Twin"})
+    conflict = candidate("catalog-a").model_copy(update={"google_place_id": "different", "name": "Changed"})
+    other = candidate("catalog-b").model_copy(update={"name": "Twin"})
+    resolution = match_place_references(["twin", "catalog-b", "external-a"], [canonical, other])
+    assert resolution == {"twin": ["catalog-a", "catalog-b"], "catalog-b": ["catalog-b"], "external-a": ["catalog-a"]}
+    merged = merge_candidates([canonical], [duplicate, conflict, other], max_pool=2, max_new=1)
+    assert merged.candidates == [canonical, other]
+    assert merged.aliases == {"alias-a": "catalog-a"}
+    assert merged.rejected_ids == ["catalog-a"]
+    assert merged.duplicate_count == 1
+
+
+def test_pool_cap_keeps_confirmed_must_and_coverage_and_discards_avoid():
+    base = [candidate("coverage", .6), candidate("unneeded", 1.1)]
+    delta = [candidate("must", .5), candidate("avoid", 1.1)]
+    merged = merge_candidates(base, delta, max_new=1, max_pool=2, must_ids={"must"},
+                              coverage_ids={"coverage"}, avoid_refs=["avoid"])
+    assert [item.place_id for item in merged.candidates] == ["coverage", "must"]
+    assert merged.evicted_ids == ["unneeded"]
+    assert merged.rejected_ids == ["avoid"]
+
+
+def test_legacy_b_adapter_only_uses_structured_report_fields_as_evidence():
+    report = RecommendationReport(exhausted=True, request_count=2, request_limit=2, pool_size=3,
+                                  quotas={"museum": 3}, exhausted_groups=["museum"],
+                                  warnings=["scope appears invalid", "must visit mentioned in a warning"])
+    result = initial_recommendation(RecommendationResult([], report))
+    assert result.report == report
+    assert [issue.code for issue in result.issues] == ["EMPTY_POOL", "TAXONOMY_SHORTAGE", "PROVIDER_QUOTA"]
+
+
+def test_quota_holds_ambiguous_attempt_and_preserves_workflow_cap_across_edits(batch_payload):
+    batch = SupplementalSearchRequest.model_validate(batch_payload)
+    target, = batch.targets
+    usage = SearchUsage(catalog_queries=2)
+    limits = SearchLimits(batches_per_workflow=2, catalog_queries_per_workflow=3)
+    first = reserve_search(limits, [], 0, [target], capability=usage)
+    second = reserve_search(limits, [first], 1, [target], capability=usage)
+    assert first.allowance.catalog_queries_remaining == 2
+    assert second.allowance.catalog_queries_remaining == 1
+    assert reserve_search(limits, [first, second], 2, [target], capability=usage) is None
+    settled = first.model_copy(update={"state": "committed", "usage": SearchUsage(catalog_queries=1)})
+    assert reserve_search(limits, [settled], 1, [target], capability=usage).allowance.catalog_queries_remaining == 2
+
+
+def test_optional_reference_has_a_single_workflow_allowance(batch_payload):
+    target, = SupplementalSearchRequest.model_validate(batch_payload).targets
+    optional = target.model_copy(update={"purpose": SearchPurpose.WITHIN_REFERENCE, "required": False})
+    usage = SearchUsage(catalog_queries=1)
+    limits = SearchLimits()
+    consumed = reserve_search(limits, [], 0, [optional], capability=usage)
+    assert consumed.optional
+    assert reserve_search(limits, [consumed], 1, [optional], capability=usage) is None
+    assert reserve_search(limits, [consumed], 1, [target], capability=usage) is not None
+
+
+def test_new_ids_alone_do_not_improve_exact_slot(batch_payload):
+    target, = SupplementalSearchRequest.model_validate(batch_payload).targets
+    outcome = TargetOutcome(target_id=target.target_id, status="FOUND", place_ids=["outside-slot"])
+    unchanged = TargetMetrics(eligible=1)
+    assert assess_progress(target, outcome, ["outside-slot"], unchanged, unchanged) == "NO_PROGRESS"
+    assert assess_progress(target, outcome, ["outside-slot"], unchanged, TargetMetrics(eligible=2)) == "PROGRESSED"
+    assert assess_progress(target, outcome, [], unchanged, TargetMetrics(eligible=2)) == "NO_PROGRESS"
+
+
+def test_catalog_mixed_targets_cap_and_read_only_call(batch_payload):
+    prototype = candidate("new")
+    row = GooglePlace(
+        place_id=prototype.place_id, name=prototype.name, location=prototype.location, types=("local_food",),
+        primary_type="local_food", business_status=None, rating=4.0, user_rating_count=12,
+        opening_hours=prototype.opening_hours, hours_known=False, always_open=False, price_level=None,
+        taxonomy_tags=("local_food",), price_record_present=True,
+    )
+    catalog = SimpleNamespace(fetch_supplemental_candidates=AsyncMock(return_value=[row]))
+    agent = GoogleRecommendationAgent(AISettings(), catalog=catalog)
+    template = batch_payload["targets"][0]
+    template["area"]["area_id"] = area_key(batch_payload["destination"].selected_region.city)
+    batch_payload["request"]["trip"]["timezone"] = "Asia/Ho_Chi_Minh"
+    batch_payload["request"]["additional_constraints"] = []
+    batch_payload["targets"] = [
+        template | {"purpose": "PRICED_ALTERNATIVE", "requested_count": 2},
+        template | {"target_id": "night", "role": "night"},
+        template | {"target_id": "other", "role": "dinner"},
+    ]
+    batch = SupplementalSearchRequest.model_validate(batch_payload)
+    result = asyncio.run(agent.search_supplemental(batch))
+    assert [outcome.status for outcome in result.outcomes] == ["PARTIAL", "UNSUPPORTED", "QUOTA_EXHAUSTED"]
+    assert result.outcomes[0].price_evidence == {"new": "CATALOG_RECORD_PRESENT"}
+    assert result.usage == SearchUsage(catalog_queries=1)
+    assert catalog.fetch_supplemental_candidates.await_args.kwargs["prefer_price"] is True
+
+
+def test_google_supplement_charges_shared_limiter_without_an_unfunded_retry(batch_payload, monkeypatch):
+    from ai.agents.recommendation import supplemental
+
+    city = batch_payload["destination"].selected_region.city
+    batch_payload["request"]["trip"]["timezone"] = "Asia/Ho_Chi_Minh"
+    batch_payload["request"]["additional_constraints"] = []
+    batch_payload["targets"][0]["area"]["area_id"] = area_key(city)
+    batch_payload["quota"].update(provider_attempts_remaining=1, catalog_queries_remaining=0)
+    batch = SupplementalSearchRequest.model_validate(batch_payload | {"trip_id": ID, "provider_trip_limit": 5})
+    counter = SimpleNamespace(reserve=AsyncMock(return_value=1))
+    settings = AISettings(google_maps_api_key="mock-key")
+    agent = GoogleRecommendationAgent(settings, counter)
+    outbound = []
+
+    def response(request):
+        outbound.append(request)
+        return httpx.Response(200, json={"places": [{
+            "id": "google-supplement", "displayName": {"text": "Meal"},
+            "location": {"latitude": 11.9, "longitude": 108.4},
+            "formattedAddress": f"Fixture, {city}, Việt Nam", "types": ["restaurant"],
+        }]})
+
+    actual_client = httpx.AsyncClient
+    monkeypatch.setattr(supplemental.httpx, "AsyncClient", lambda **_: actual_client(transport=httpx.MockTransport(response)))
+    result = asyncio.run(agent.search_supplemental(batch))
+    assert result.usage == SearchUsage(provider_attempts=1)
+    assert result.outcomes[0].price_evidence == {"google-supplement": "NOT_OBSERVED"}
+    assert counter.reserve.await_args.args[-2:] == (str(ID), 5)
+    assert len(outbound) == 1
+
+
+def test_real_c_output_maps_conditional_price_fact_and_target(snapshot):
+    item = place("must-meal", "restaurant", must=True)
+    data = input_for(item, amount=500_000, includes=("food",))
+    rows = [price_row(item, low=40_000, scope="main_dish_meal", unit=Unit.MEAL, requires_conditions=True)]
+    evaluation, _ = run(snapshot, data, rows)
+    questions = budget_questions(ID, 0, evaluation, data)
+    issued = next(draft.question for draft in questions if draft.question.issue == "PRICE_FACTS")
+    evidence = issued.evidence
+    response = InteractionAnswer(
+        question_id=issued.question_id, expected_input_revision=0,
+        action={"kind": "confirm_price_facts", "place_id": item.place_id,
+                "tariff_fingerprint": evidence.tariff_fingerprint,
+                "selection": {"service_scope": "main_dish_meal", "conditions_confirmed": True}},
+    )
+    updated, facts = apply_budget_answer(response, issued, data, evaluation, ConfirmedBudgetFacts(), ID)
+    assert updated == data.request
+    effective = effective_budget_facts(facts, data.request, data.time_constraints, data.destination, data.places)
+    fresh = type(data).model_validate(data.model_dump() | effective)
+    after, _ = run(snapshot, fresh, rows)
+    assert after.places[0].price_min == 40_000
+    assert after.places[0].price_source == "SUPABASE"
+    changed = [price_row(item, low=41_000, scope="main_dish_meal", unit=Unit.MEAL, requires_conditions=True)]
+    refreshed, _ = run(snapshot, fresh, changed)
+    assert discard_stale_price_facts(facts, refreshed, effective["price_selections"]) == [item.place_id]
+    assert item.place_id not in facts.price_selections
+    area = SearchArea(destination_artifact_id=ID, area_id="fixture", region=data.destination.selected_region,
+                      timezone="Asia/Ho_Chi_Minh")
+    targets = build_search_targets(evaluation, data, area, 0, {(SearchPurpose.RECHECK_SAME_PLACE, "must_visit")})
+    assert any(item.target.group == Group.FOOD and item.target.same_place_id == "must-meal" for item in targets)
+
+
+@pytest.mark.parametrize("amount", [100_000, 99_999])
+def test_verified_shared_pass_updates_both_places_and_counts_once(snapshot, amount):
+    first, second = place("museum-a", must=True), place("museum-b", must=True)
+    data = input_for(first, second, amount=amount, adults=1)
+    rows = [price_row(item, low=100_000, shared_cost_key="museum-pass") for item in (first, second)]
+    before, _ = run(snapshot, data, rows)
+    issued = next(draft.question for draft in budget_questions(ID, 0, before, data)
+                  if any(option.option_id == "confirm_shared_pass" for option in draft.question.options))
+    option = next(option for option in issued.options if option.option_id == "confirm_shared_pass")
+    answer = InteractionAnswer(question_id=issued.question_id, expected_input_revision=0,
+                               action=option.action, option_id=option.option_id)
+    request, facts = apply_budget_answer(answer, issued, data, before, ConfirmedBudgetFacts(), ID)
+    effective = effective_budget_facts(facts, request, data.time_constraints, data.destination, data.places)
+    after, handoff = run(snapshot, type(data).model_validate(data.model_dump() | effective), rows)
+    assert set(effective["price_selections"]) == {"museum-a", "museum-b"}
+    assert [item.shared_cost_key for item in after.places] == ["museum-pass", "museum-pass"]
+    assert after.required_cost.confirmed_min_vnd == 100_000
+    assert ("must_visit_minimum_above_allowed_budget" in handoff.conflicts) is (amount == 99_999)
+
+
+def test_targets_distinguish_unknown_lunch_and_distinct_trip_coverage(snapshot):
+    museum = place("museum")
+    meal = place("meal", "restaurant")
+    data = input_for(museum, meal, includes=("tickets", "food"))
+    for day in data.time_constraints.days[:2]:
+        day.target_activity_count.min.value = 1
+        day.target_activity_count.min.is_hard = True
+    first, second, *_ = data.time_constraints.days
+    first.meal_windows = [MealWindow(type="lunch", start="11:30", end="12:30",
+                                    duration_minutes=30, required=True)]
+    museum.opening_hours.special_hours = [SpecialHours(date=second.date, open=None, close=None, is_closed=True)]
+    before, _ = run(snapshot, data, [price_row(museum)])
+    area = SearchArea(destination_artifact_id=ID, area_id="fixture", region=data.destination.selected_region,
+                      timezone="Asia/Ho_Chi_Minh")
+    capabilities = {(SearchPurpose.COVERAGE, "activities"), (SearchPurpose.PRICED_ALTERNATIVE, "lunch")}
+    targets = [item.target for item in build_search_targets(before, data, area, 0, capabilities) if item.supported]
+    lunch = next(target for target in targets if target.role == "lunch" and target.required)
+    second_day = next(target for target in targets if target.date == second.date and target.role == "activities")
+    whole_trip = next(target for target in targets if target.date is None and target.role == "activities")
+    assert (lunch.date, lunch.window_minutes, lunch.requested_count) == (first.date, (690, 750), 1)
+    assert second_day.requested_count == whole_trip.requested_count == 1
+    assert target_metrics(second_day, before, data.time_constraints).eligible == 0
+    assert target_metrics(whole_trip, before, data.time_constraints).eligible == 1
+    assert target_metrics(whole_trip, before.model_copy(update={
+        "places": [*before.places, before.places[0].model_copy(update={"place_id": "no-new-slot"})],
+    }), data.time_constraints).eligible == 1
+    replacement = place("another-museum")
+    data.places.append(replacement)
+    after, _ = run(snapshot, data, [price_row(museum), price_row(replacement)])
+    assert target_metrics(second_day, after, data.time_constraints).eligible == 1
+    assert target_metrics(whole_trip, after, data.time_constraints).eligible == 2

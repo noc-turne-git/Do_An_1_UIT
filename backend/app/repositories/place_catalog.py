@@ -5,11 +5,15 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from ai.agents.recommendation.contracts import GooglePlace, Taxonomy
-from ai.agents.destination.catalog import area_key
+from ai.agents.budget.hotel_prices import read_hotel_rate
+from ai.agents.recommendation.contracts import GooglePlace
+from ai.agents.destination.catalog import AREA_CITIES, PROVINCES, area_key
 from ai.planning.place_references import place_key
 from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
+from shared.taxonomy import CANONICAL_IDS
+
+from .hotel_catalog import HOTEL_CANDIDATES, hotel_stay_evidence, planning_hotel
 
 
 PLACE_COLUMNS = """
@@ -18,7 +22,11 @@ PLACE_COLUMNS = """
     opening_hours, visit_duration
 """
 VALID_LOCATION = "latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180"
-AREA_FILTER = f"area_id = :area_id AND {VALID_LOCATION}"
+ACTIVITY_FILTER = """primary_taxonomy IS DISTINCT FROM 'hotel'
+    AND NOT COALESCE(taxonomy_tags @> ARRAY['hotel']::text[], false)"""
+AREA_FILTER = f"area_id = :area_id AND {VALID_LOCATION} AND {ACTIVITY_FILTER}"
+HOTEL_AREA_FILTER = f"""area_id = :area_id AND {VALID_LOCATION}
+    AND category = 'hotel' AND primary_taxonomy = 'hotel' AND business_status = 'OPERATIONAL'"""
 CANDIDATE_FILTER = f"""
     SELECT {PLACE_COLUMNS}
     FROM public.places WHERE {AREA_FILTER}
@@ -35,6 +43,63 @@ CANDIDATE_TIES = """
     LIMIT :candidate_limit
 """
 FALLBACK_CANDIDATES = text(f"{CANDIDATE_FILTER} ORDER BY {CANDIDATE_TIES}")
+
+
+def discover_places(session, *, city=None, latitude=None, longitude=None, limit=8):
+    """Return catalog places in the profile's area or within 30 km of a location."""
+    columns = """place_id, name, area_id, primary_taxonomy, rating,
+                 user_rating_count, latitude, longitude, address"""
+    available = f"""{VALID_LOCATION} AND {ACTIVITY_FILTER}
+        AND COALESCE(business_status, '') NOT IN ('CLOSED_PERMANENTLY', 'CLOSED_TEMPORARILY')"""
+    if city:
+        keys = [area_key(part) for part in [city, *city.split(',')]]
+        area = next((key for key in keys if key in AREA_CITIES), None)
+        if area:
+            area_ids, label = [area], AREA_CITIES[area]
+        else:
+            area_ids = sorted({area for area, provinces in PROVINCES.items() if provinces.intersection(keys)})
+            label = city
+        if not area_ids:
+            return label, []
+        rows = session.execute(text(f"""
+            SELECT {columns}, NULL::double precision AS distance_km FROM public.places
+            WHERE {available} AND area_id = ANY(CAST(:area_ids AS text[]))
+            ORDER BY rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id
+            LIMIT :limit
+        """), {"area_ids": area_ids, "limit": limit}).mappings().all()
+        return label, rows
+    rows = session.execute(text(f"""
+        WITH nearby AS (
+            SELECT {columns},
+                6371 * 2 * asin(sqrt(least(1.0,
+                    power(sin(radians(latitude - :latitude) / 2), 2)
+                    + cos(radians(:latitude)) * cos(radians(latitude))
+                    * power(sin(radians(longitude - :longitude) / 2), 2)
+                ))) AS distance_km
+            FROM public.places WHERE {available}
+        )
+        SELECT * FROM nearby WHERE distance_km <= 30
+        ORDER BY distance_km, rating DESC NULLS LAST, place_id LIMIT :limit
+    """), {"latitude": latitude, "longitude": longitude, "limit": limit}).mappings().all()
+    return None, rows
+
+
+_PUBLISHED_RATE = "price #> '{agent_c_budget,default_rate}'"
+_PRICE_HINT = f"COALESCE(jsonb_typeof({_PUBLISHED_RATE}) = 'object' AND ({_PUBLISHED_RATE} ->> 'price_status') <> 'UNKNOWN', false)"
+SUPPLEMENTAL_CANDIDATES = text(f"""
+    SELECT hits.*, {_PRICE_HINT} AS price_record_present
+    FROM (
+        {CANDIDATE_FILTER.replace(f'SELECT {PLACE_COLUMNS}', f'SELECT {PLACE_COLUMNS}, price')}
+        AND NOT (COALESCE(google_place_id, '') = ANY(CAST(:excluded AS text[])))
+    ) AS hits
+    ORDER BY
+      CASE WHEN :prefer_price AND ({_PUBLISHED_RATE} ->> 'unit') = :comparison_unit
+           AND jsonb_typeof({_PUBLISHED_RATE} -> 'max_vnd') = 'number'
+           THEN ({_PUBLISHED_RATE} ->> 'max_vnd')::numeric <= :reference_vnd
+           ELSE false END DESC NULLS LAST,
+      CASE WHEN :prefer_price THEN {_PRICE_HINT} ELSE false END DESC,
+      {CANDIDATE_TIES}
+""")
 SEMANTIC_CANDIDATES = {
     schema: text(f"""
         {CANDIDATE_FILTER}
@@ -56,6 +121,33 @@ class PlaceCatalog:
                                  area_id=self._area_id(city))
         return self._places(rows, timezone)
 
+    async def fetch_hotel_candidates(self, city, *, excluded=()):
+        """Return one-room offers; the caller supplies trip nights and travel matrices."""
+        rows = await self._query(HOTEL_CANDIDATES, area_id=self._area_id(city), excluded=sorted(excluded))
+        return [planning_hotel(row) for row in rows]
+
+    async def fetch_hotel_offers(self, city, timezone, *, excluded, embedding=None, embedding_model=None,
+                                 vector_schema=None):
+        distance = "NULL::double precision"
+        params = {"area_id": self._area_id(city), "excluded": sorted(excluded)}
+        if embedding is not None:
+            if vector_schema not in SEMANTIC_CANDIDATES:
+                raise ApplicationError("places_db_unavailable", "Unsupported pgvector schema")
+            distance = f"""CASE WHEN embedding_model = :embedding_model
+                THEN embedding OPERATOR({vector_schema}.<=>) CAST(:query_embedding AS {vector_schema}.vector) END"""
+            params.update(query_embedding=str(embedding), embedding_model=embedding_model)
+        rows = await self._query(text(f"""
+            SELECT {PLACE_COLUMNS}, price, description, accessibility_notes, reservation_required,
+                   {distance} AS hotel_distance,
+                   ({_PRICE_HINT} OR COALESCE(jsonb_typeof(price -> 'hotel_budget') = 'object', false))
+                       AS price_record_present
+            FROM public.places WHERE {HOTEL_AREA_FILTER}
+              AND NOT (place_id = ANY(CAST(:excluded AS text[])))
+              AND NOT (COALESCE(google_place_id, '') = ANY(CAST(:excluded AS text[])))
+            ORDER BY hotel_distance ASC NULLS LAST, place_id
+        """), **params)
+        return self._places(rows, timezone)
+
     @staticmethod
     def _area_id(city):
         return area_key(city)
@@ -63,18 +155,19 @@ class PlaceCatalog:
     async def list_areas(self):
         rows = await self._query(text(f"""
             SELECT DISTINCT area_id FROM public.places
-            WHERE area_id IS NOT NULL AND {VALID_LOCATION}
+            WHERE area_id IS NOT NULL AND {VALID_LOCATION} AND {ACTIVITY_FILTER}
               AND business_status IS DISTINCT FROM 'CLOSED_PERMANENTLY'
             ORDER BY area_id
         """))
         return [row["area_id"] for row in rows]
 
-    async def embedding_status(self, city, model):
+    async def embedding_status(self, city, model, *, hotels=False):
+        area_filter = HOTEL_AREA_FILTER if hotels else AREA_FILTER
         rows = await self._query(text(f"""
-            SELECT EXISTS (SELECT 1 FROM public.places WHERE {AREA_FILTER}) AS has_places,
-                   EXISTS (SELECT 1 FROM public.places WHERE {AREA_FILTER}
+            SELECT EXISTS (SELECT 1 FROM public.places WHERE {area_filter}) AS has_places,
+                   EXISTS (SELECT 1 FROM public.places WHERE {area_filter}
                            AND embedding IS NOT NULL AND embedding_model = :model)
-                   AND NOT EXISTS (SELECT 1 FROM public.places WHERE {AREA_FILTER}
+                   AND NOT EXISTS (SELECT 1 FROM public.places WHERE {area_filter}
                            AND embedding IS NOT NULL AND embedding_model IS DISTINCT FROM :model)
                    AS has_embeddings,
                    (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
@@ -82,11 +175,13 @@ class PlaceCatalog:
         """), area_id=self._area_id(city), model=model)
         return rows[0]["has_places"], rows[0]["vector_schema"] if rows[0]["has_embeddings"] else None
 
-    async def fetch_references(self, city, timezone, references):
+    async def fetch_references(self, city, timezone, references, *, include_hotels=False):
         if not references:
             return []
+        scope = f"(({AREA_FILTER}) OR ({HOTEL_AREA_FILTER}))" if include_hotels else AREA_FILTER
+        hotel_fields = ", price, description, accessibility_notes, reservation_required" if include_hotels else ""
         rows = await self._query(text(f"""
-            SELECT {PLACE_COLUMNS} FROM public.places WHERE {AREA_FILTER}
+            SELECT {PLACE_COLUMNS}, {_PRICE_HINT} AS price_record_present {hotel_fields} FROM public.places WHERE {scope}
               AND (place_id = ANY(CAST(:ids AS text[])) OR google_place_id = ANY(CAST(:ids AS text[])) OR
                    btrim(regexp_replace(regexp_replace(
                        lower(translate(normalize(name, NFKD), 'Đđ', 'Dd')),
@@ -99,6 +194,8 @@ class PlaceCatalog:
     async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, *, limit,
                                            excluded, banned_types, min_rating, embedding=None,
                                            embedding_model=None, vector_schema=None):
+        if taxonomy not in CANONICAL_IDS or taxonomy == "hotel":
+            raise ApplicationError("invalid_catalog_taxonomy", f"Invalid activity taxonomy: {taxonomy}")
         params = dict(area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
                       excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating)
         statement = FALLBACK_CANDIDATES
@@ -108,6 +205,18 @@ class PlaceCatalog:
                 raise ApplicationError("places_db_unavailable", "Unsupported pgvector schema")
             params.update(query_embedding=str(embedding), embedding_model=embedding_model)
         return self._places(await self._query(statement, **params), timezone)
+
+    async def fetch_supplemental_candidates(self, city, timezone, taxonomy, *, limit,
+                                            excluded, banned_types, min_rating, prefer_price,
+                                            reference_vnd, comparison_unit):
+        if taxonomy not in CANONICAL_IDS or taxonomy == "hotel":
+            raise ApplicationError("invalid_catalog_taxonomy", f"Invalid activity taxonomy: {taxonomy}")
+        rows = await self._query(
+            SUPPLEMENTAL_CANDIDATES, area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
+            excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating,
+            prefer_price=prefer_price, reference_vnd=reference_vnd, comparison_unit=comparison_unit,
+        )
+        return self._places(rows, timezone)
 
     async def _query(self, statement, **params):
         return await asyncio.to_thread(self._execute, statement, params)
@@ -122,12 +231,11 @@ class PlaceCatalog:
     @staticmethod
     def _places(rows, timezone):
         places = []
-        taxonomies = {tag.value for tag in Taxonomy}
         for row in rows:
-            tags = tuple(tag for tag in row["taxonomy_tags"] or () if tag in taxonomies)
+            tags = tuple(row["taxonomy_tags"] or ())
             primary = row["primary_taxonomy"]
-            if primary not in taxonomies:
-                primary = tags[0] if tags else Taxonomy.culture_history.value
+            if primary not in CANONICAL_IDS or not set(tags) <= CANONICAL_IDS or primary not in tags:
+                raise ApplicationError("invalid_catalog_taxonomy", f"Invalid taxonomy for {row['place_id']}")
             hours = None
             duration = None
             if row["opening_hours"] is not None:
@@ -140,6 +248,9 @@ class PlaceCatalog:
                     duration = VisitDuration.model_validate(row["visit_duration"])
                 except ValidationError:
                     pass
+            price_record_present = row.get("price_record_present", False)
+            if primary == "hotel" and "agent_c_budget" not in (row.get("price") or {}):
+                price_record_present = read_hotel_rate(row.get("price")) is not None
             places.append(GooglePlace(
                 place_id=row["place_id"], google_place_id=row["google_place_id"], name=row["name"],
                 location=Location(latitude=row["latitude"], longitude=row["longitude"], address=row["address"]),
@@ -149,5 +260,12 @@ class PlaceCatalog:
                 user_rating_count=row["user_rating_count"],
                 opening_hours=hours or OpeningHours(timezone=timezone, weekly_schedule=[], special_hours=[]),
                 hours_known=hours is not None, always_open=False, price_level=None, visit_duration=duration,
+                price_record_present=price_record_present,
+                hotel_stay=hotel_stay_evidence(row.get("price")) if primary == "hotel" else None,
+                description=row.get("description"),
+                semantic_relevance=(max(0., min(1., 1. - row["hotel_distance"]))
+                                    if row.get("hotel_distance") is not None else None),
+                accessibility_notes=tuple(row.get("accessibility_notes") or ()),
+                reservation_required=row.get("reservation_required"),
             ))
         return places

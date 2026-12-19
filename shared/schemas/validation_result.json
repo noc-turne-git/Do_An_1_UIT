@@ -206,7 +206,10 @@
   "properties": {
     "schema_version": {
       "default": "1.0",
-      "pattern": "^1\\.\\d+$",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -252,6 +255,19 @@
       ],
       "title": "Suggested Action",
       "type": "string"
+    },
+    "requirement_results": {
+      "additionalProperties": {
+        "enum": [
+          "satisfied",
+          "violated",
+          "unknown",
+          "not_applicable"
+        ],
+        "type": "string"
+      },
+      "title": "Requirement Results",
+      "type": "object"
     }
   },
   "required": [

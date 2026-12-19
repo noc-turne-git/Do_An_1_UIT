@@ -189,7 +189,8 @@ def compare_text(draft, final, draft_validation, final_validation, budget):
     values = [("Attractions/cafes visited", len(draft.metrics["visited_ids"]), len(final.metrics["visited_ids"])),
         *[(key, draft.metrics[key], final.metrics[key]) for key in ("meals_scheduled", "travel_minutes", "distance_m", "waiting_minutes", "total_score_places")],
         *[(group+" cost max", draft.metrics["breakdown"][group]["max"], final.metrics["breakdown"][group]["max"])
-          for group in ("accommodation", "food", "transport")],
+          for group in ("accommodation", "food", "transport")
+          if group in draft.metrics["breakdown"] and group in final.metrics["breakdown"]],
         ("Total cost max", draft.metrics["total_cost"]["max"], final.metrics["total_cost"]["max"]),
         ("Solver wall seconds", draft.statistics["wall_time_seconds"], final.statistics["wall_time_seconds"])]
     if budget is not None:

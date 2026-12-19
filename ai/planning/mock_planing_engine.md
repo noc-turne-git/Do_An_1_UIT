@@ -172,7 +172,6 @@ Một block JSON cấu hình; dữ liệu địa điểm vẫn nằm trong các 
   "mode": "motorbike",
   "speed_kmh": 25,
   "road_factor": 1.3,
-  "cost_per_km": 2000,
   "overrides": {
     "A->B": {"minutes": 5, "meters": 1800},
     "B->A": {"minutes": 5, "meters": 1800},
@@ -186,8 +185,7 @@ Một block JSON cấu hình; dữ liệu địa điểm vẫn nằm trong các 
 
 Khoảng cách = ceil(Haversine mét × road_factor); thời gian =
 max(1, ceil(khoảng cách × 60 / (speed_kmh × 1000))). Override có hướng được
-ưu tiên; không tự mirror. Chi phí mỗi cạnh = ceil(mét × cost_per_km / 1000)
-VND, giả lập cho cả nhóm, không phải giá Agent C. Cạnh cùng vị trí bằng 0.
+ưu tiên; không tự mirror. Chi phí di chuyển nằm ngoài ngân sách. Cạnh cùng vị trí bằng 0.
 Cạnh virtual là cạnh toán học bằng 0; di chuyển thực tế đầu/cuối chưa biết.
 Ma trận chỉ xây từ các ID đã chọn và node virtual, không từ kho đầy đủ.
 

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchPlaceIndex } from '../services/mapPlaceService'
 import { hasCoordinates, normalizeMapSearch } from '../../map/model'
-import { placeService } from '../services/placeService'
+import { discoverPlaces, placeService, type DiscoveryLocation } from '../services/placeService'
 import { catalogCategory, catalogToPlace } from '../services/catalogAdapters'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 
@@ -75,5 +75,28 @@ export function useSavedPlaces() {
         onSuccess: () => { if (useAuthStore.getState().user?.id === userId) onSuccess?.() },
       })
     },
+  }
+}
+
+export function useDiscoverPlaces(location?: DiscoveryLocation) {
+  return useQuery({
+    queryKey: ['places', 'discover', location],
+    queryFn: ({ signal }) => discoverPlaces(location!, signal),
+    enabled: Boolean(location),
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+}
+
+
+export function useSavedPlaceCollection() {
+  const saved = useSavedPlaces()
+  const places = saved.data ?? []
+  return {
+    places,
+    savedIds: places.map((place) => place.id),
+    toggleSaved: (placeId: string) => saved.setSaved(placeId, !places.some((place) => place.id === placeId)),
+    isLoading: saved.isLoading,
+    isError: saved.isError,
   }
 }

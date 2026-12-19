@@ -16,7 +16,7 @@ from ai.orchestration.mock_workflow import fixture
 
 def test_core_mapping():
     configure_mappers()
-    assert len(Base.metadata.tables) == 29
+    assert len(Base.metadata.tables) == 30
     assert 'notifications' in Base.metadata.tables
     assert 'state' not in WorkflowRequestRecord.__table__.c
     assert 'revision' not in WorkflowRequestRecord.__table__.c
@@ -25,6 +25,7 @@ def test_core_mapping():
         assert cls.__table__.c[key].type.as_uuid
     assert WorkflowRequestRecord.__table__.c.max_destination_rounds.server_default is None
     assert WorkflowRequestRecord.__table__.c.max_destination_rounds.default.is_callable
+    assert WorkflowRequestRecord.__table__.c.planning_question_round.server_default.arg.text == '0'
     assert ClarificationRoundRecord.__table__.c.kind.server_default.arg.text == "'trip_request'"
     assert any(set(constraint.columns.keys()) == {'request_id', 'kind', 'round'}
                for constraint in ClarificationRoundRecord.__table__.constraints

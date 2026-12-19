@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
-from sqlalchemy import select
-from app.db.models import ArtifactRecord, TripRecord, WorkflowRequestRecord
+from sqlalchemy import String, and_, or_, select
+from app.db.models import ArtifactRecord, SolverAttemptRecord, TripRecord, ValidationResultRecord, WorkflowRequestRecord
 from shared.contracts import Contract
 from app.repositories.workflows import OwnedRepository
 
@@ -54,3 +54,39 @@ class ArtifactRepository(OwnedRepository):
                    ArtifactRecord.artifact_type == 'itinerary', ArtifactRecord.is_latest.is_(True))
             .order_by(ArtifactRecord.created_at.desc(), ArtifactRecord.artifact_id.desc())
             .limit(1))
+
+    def accepted_itinerary_for_trip(self, trip_id: UUID, *, artifact_id: UUID | None = None):
+        self.trip(trip_id)
+        workflow = WorkflowRequestRecord
+        snapshot = workflow.graph_snapshot
+        refs = snapshot["state"]["artifacts"]
+        validation = ValidationResultRecord
+        attempt = SolverAttemptRecord
+        accepted_attempt = select(attempt.id).where(
+            attempt.request_id == validation.request_id,
+            attempt.itinerary_id == validation.itinerary_id,
+            attempt.validation_result_id == validation.validation_result_id,
+            attempt.result == "accepted",
+        ).exists()
+        accepted = select(validation.validation_result_id).where(
+            validation.request_id == workflow.request_id,
+            validation.itinerary_id == ArtifactRecord.artifact_id,
+            validation.is_valid.is_(True),
+            validation.suggested_action == "accept",
+            or_(accepted_attempt,
+                and_(workflow.status == "completed", snapshot["final_result"].astext.is_not(None),
+                     ArtifactRecord.artifact_id.cast(String) == refs["itinerary_id"].astext,
+                     validation.validation_result_id.cast(String) == refs["validation_result_id"].astext)),
+        ).exists()
+        return self.session.execute(select(ArtifactRecord, snapshot)
+            .join(workflow, ArtifactRecord.request_id == workflow.request_id)
+            .where(workflow.trip_id == trip_id, ArtifactRecord.artifact_type == "itinerary",
+                   ArtifactRecord.artifact_id == artifact_id if artifact_id is not None else True,
+                   or_(
+                       and_(snapshot.is_(None), workflow.active_episode_id.is_(None),
+                            workflow.status.in_(("parsing", "completed")), ArtifactRecord.is_latest.is_(True),
+                            ArtifactRecord.payload["status"].astext == "feasible"),
+                       accepted,
+                   ))
+            .order_by(ArtifactRecord.created_at.desc(), ArtifactRecord.artifact_id.desc())
+            .limit(1)).one_or_none()

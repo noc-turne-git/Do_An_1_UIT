@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from shared.errors import ApplicationError
 from app.db.models import (ItineraryRecord, ItineraryDayRecord, ItineraryActivityRecord,
-    ItineraryDroppedPlaceRecord, RelaxationSuggestionRecord, ValidationResultRecord, ValidationIssueRecord)
+    ItineraryDroppedPlaceRecord, PlaceRecord, RelaxationSuggestionRecord, ValidationResultRecord, ValidationIssueRecord)
 from app.repositories.workflows import OwnedRepository
 
 
@@ -15,7 +15,7 @@ def bounds(cost):
 
 
 class ResultRepository(OwnedRepository):
-    def itinerary(self, request_id: UUID, artifact, value, attempt_no: int):
+    def itinerary(self, request_id: UUID, artifact, value, attempt_no: int, *, project_details=True):
         request = self.request(request_id)
         if value.trip_id != request.trip_id:
             raise ApplicationError('planning_input_inconsistent', 'Itinerary trip differs')
@@ -32,6 +32,9 @@ class ResultRepository(OwnedRepository):
             summary_message=value.summary.summary_message)
         self.session.add(row)
         self.session.flush()
+        if not project_details:
+            # The complete rejected output remains in the immutable artifact.
+            return row
         for day in value.days:
             low, high = bounds(day.day_total_cost)
             daily = ItineraryDayRecord(id=uuid4(), request_id=request_id, itinerary_id=row.itinerary_id,
@@ -70,6 +73,10 @@ class ResultRepository(OwnedRepository):
             checked_rules=value.checked_rules, recomputed=value.recomputed.model_dump(mode='json'))
         self.session.add(row)
         self.session.flush()
+        ids = {issue.place_id for issue in [*value.violations, *value.warnings] if issue.place_id is not None}
+        known_places = set()
+        if ids:
+            known_places = set(self.session.scalars(select(PlaceRecord.place_id).where(PlaceRecord.place_id.in_(ids))))
         for kind, issues in [('violation', value.violations), ('warning', value.warnings)]:
             for issue in issues:
                 limit = issue.expected if issue.expected is not None else issue.limit
@@ -77,7 +84,8 @@ class ResultRepository(OwnedRepository):
                     limit = issue.deadline if issue.deadline is not None else issue.target
                 self.session.add(ValidationIssueRecord(id=uuid4(), request_id=request_id,
                     validation_result_id=row.validation_result_id, kind=kind, severity=issue.severity,
-                    rule=issue.rule, type=issue.type, day=issue.day, place_id=issue.place_id,
+                    rule=issue.rule, type=issue.type, day=issue.day,
+                    place_id=issue.place_id if issue.place_id in known_places else None,
                     actual=None if issue.actual is None else str(issue.actual),
                     expected_or_limit=None if limit is None else str(limit), message=issue.message))
         self.session.flush()

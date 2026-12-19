@@ -31,9 +31,10 @@ def clear_region_fields(payload, fields):
             payload['meta'].get(table, {}).pop(f'destination.{field}', None)
 
 
-def matches_region_constraints(destination, region):
-    return all(not getattr(destination, field) or
-               getattr(destination, field) == getattr(region, field)
+def matches_region_constraints(destination, region, *, allow_missing=False):
+    return all(not getattr(destination, field)
+               or (allow_missing and not getattr(region, field))
+               or normalized_text(getattr(destination, field)) == normalized_text(getattr(region, field) or '')
                for field in ('province', 'country'))
 
 
@@ -131,11 +132,11 @@ def apply_resolved_destination(request: TripRequest, result: DestinationResult) 
     if result.selection_method != 'USER_EXPLICIT':
         destination.update(province=region.province, country=region.country)
     source = result.destination_source
-    if source not in {'USER', 'AGENT_DELEGATED'}:
+    if source not in {'user', 'AGENT_DELEGATED', 'SYSTEM_DEFAULT'}:
         reject('Selected result has no authorized destination source')
-    destination.update(selection_authority='USER' if source == 'USER' else 'AGENT',
+    destination.update(selection_authority={'user': 'USER', 'AGENT_DELEGATED': 'AGENT', 'SYSTEM_DEFAULT': 'SYSTEM'}[source],
                        destination_source=source)
-    data['meta']['field_sources']['destination.city'] = 'user' if source == 'USER' else 'inferred'
+    data['meta']['field_sources']['destination.city'] = 'user' if source == 'user' else 'inferred'
     if source == 'AGENT_DELEGATED':
         data['meta']['field_confidences']['destination.city'] = 1.0
     return TripRequest.model_validate(data)

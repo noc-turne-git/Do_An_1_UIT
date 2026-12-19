@@ -1,36 +1,155 @@
-import type { SavedItinerary } from '../services/itineraryService'
+import { useState } from 'react'
+import { BedDouble, CalendarDays, MapPin, Route, Utensils } from 'lucide-react'
+import type { ItineraryPrice, SavedItinerary, SourcePrice } from '../services/itineraryService'
+
+const amountFormat = new Intl.NumberFormat('vi-VN')
+
+function displayCost(status: ItineraryPrice['price_status'], cost: { min: number; max: number } | null, currency: string, scopedTotal = false) {
+  if (status === 'UNKNOWN' || cost == null) return 'Cost unknown'
+  if (status === 'ESTIMATED_FREE' && !scopedTotal) return 'Estimated free'
+  if (status === 'VERIFIED_FREE' && !scopedTotal) return 'Free'
+  const low = amountFormat.format(cost.min)
+  const range = cost.min === cost.max ? low : `${low}–${amountFormat.format(cost.max)}`
+  return scopedTotal ? `${range} ${currency}` : `Estimated ${range} ${currency}`
+}
+
+const sourceLabels: Record<SourcePrice['source_status'], string> = {
+  VERIFIED_PRICE: 'Verified source price',
+  VERIFIED: 'Verified source price',
+  VERIFIED_FREE: 'Verified free admission',
+  DOCUMENTED_PRICE: 'Documented source price',
+  ESTIMATED: 'Estimated source price',
+  ESTIMATED_FREE: 'Estimated free admission',
+  UNVERIFIED: 'Unverified source price',
+  UNKNOWN: 'Source price unknown',
+}
+
+const transportLabels: Record<string, string> = {
+  walking: 'Walking', bicycle: 'Bicycle', motorbike: 'Motorbike',
+  car: 'Car', public_transport: 'Public transport',
+}
+
+function PriceSource({ source }: { source: SourcePrice }) {
+  const links = source.source_urls.filter((link) => {
+    try {
+      return ['https:', 'http:'].includes(new URL(link).protocol)
+    } catch {
+      return false
+    }
+  })
+  if (!links.length && !source.conditions.some(Boolean)) {
+    return <span className="text-sm text-neutral-600">{sourceLabels[source.source_status]}</span>
+  }
+  return (
+    <details className="basis-full text-sm text-neutral-600">
+      <summary className="cursor-pointer">{sourceLabels[source.source_status]}</summary>
+      {source.conditions.filter(Boolean).map((condition, index) => <p key={index}>{condition}</p>)}
+      {links.map((link, index) => (
+        <a className="mr-3 underline" key={index} href={link} target="_blank" rel="noreferrer">
+          {links.length === 1 ? 'Source' : `Source ${index + 1}`}
+        </a>
+      ))}
+    </details>
+  )
+}
 
 export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItinerary) {
+  const [showTravel, setShowTravel] = useState(true)
+  const excludesTransport = itinerary.budget_cost_categories != null
+    && !itinerary.budget_cost_categories.includes('local_transport')
+  const route = itinerary.routing_estimate
+  const unknownPrices = Object.entries(itinerary.price_snapshots ?? {})
+    .filter(([, price]) => price.evaluated_status === 'UNKNOWN')
   return (
-    <section aria-label="Itinerary" className="mt-6 space-y-5">
-      <h2 className="text-xl font-semibold">Itinerary</h2>
-      {itinerary.summary.summary_message && (
-        <p className="whitespace-pre-wrap break-words rounded-xl bg-neutral-50 p-4 text-sm text-neutral-700">
+    <section aria-label="Itinerary" className="mx-auto w-full max-w-5xl space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-3xl font-semibold tracking-tight text-neutral-950">Itinerary</h2>
+          <p className="mt-1.5 text-sm text-neutral-500">{itinerary.days.length} days · {itinerary.days.reduce((sum, day) => sum + day.activities.length, 0)} scheduled activities</p>
+        </div>
+        <button type="button" aria-pressed={showTravel} onClick={() => setShowTravel((value) => !value)}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${showTravel ? 'bg-neutral-950 text-white' : 'bg-white text-neutral-600'}`}>
+          <Route size={16} /> Travel details
+        </button>
+      </header>
+      <div className="space-y-2 rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
+      <p className="text-sm font-medium text-neutral-800">
+        {excludesTransport ? 'Estimated in-scope cost (excluding transport)' : 'In-scope cost'}
+        {' · '}{displayCost(itinerary.summary.price_status, itinerary.summary.total_cost, itinerary.currency, excludesTransport)}
+      </p>
+      {route && showTravel && (
+        <p className="text-sm text-neutral-700">
+          {transportLabels[route.mode] ?? route.mode} · Estimated {itinerary.summary.total_travel_minutes} min
+          {' · '}{amountFormat.format(route.total_distance_m / 1000)} km on legs with route estimates.
+          {route.mode === 'public_transport' && ' Routes, stops, service areas and schedules are unverified.'}
+        </p>
+      )}
+      {itinerary.summary.summary_message && !itinerary.summary.summary_message.startsWith('CP-SAT') && (
+        <p className="whitespace-pre-wrap break-words text-sm text-neutral-700">
           {itinerary.summary.summary_message}
         </p>
       )}
+      </div>
       {itinerary.days.map((day) => (
-        <section key={day.day} className="rounded-xl border border-neutral-200 p-4">
-          <h3 className="font-semibold">Day {day.day} · <time dateTime={day.date}>{day.date}</time></h3>
+        <section key={day.day} className="space-y-4">
+          <header className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neutral-950 text-sm font-semibold text-white">{day.day}</span>
+            <div>
+              <h3 className="font-semibold">Day {day.day}</h3>
+              <p className="flex items-center gap-1 text-sm text-neutral-500"><CalendarDays size={14} /> <time dateTime={day.date}>{day.date}</time></p>
+            </div>
+          </header>
           {day.activities.length === 0 && <p className="mt-2 text-sm text-neutral-600">No activities planned.</p>}
-          <ul className="divide-y divide-neutral-100">
-            {day.activities.map((activity, index) => (
-              <li key={`${activity.place_id}-${index}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3">
-                <span className="whitespace-nowrap text-sm tabular-nums text-neutral-700">
-                  <time>{activity.start_time}</time>–<time>{activity.departure_time}</time>
-                </span>
-                <span className="min-w-0 break-words font-medium">{placeNames[activity.place_id] ?? activity.place_id}</span>
-                {activity.arrival_time !== activity.start_time && (
-                  <span className="text-sm text-neutral-600">Arrival <time>{activity.arrival_time}</time></span>
-                )}
-                {activity.travel_minutes_from_previous != null && (
-                  <span className="text-sm text-neutral-600">{activity.travel_minutes_from_previous} min travel</span>
-                )}
-              </li>
-            ))}
+          <ul className="relative ml-5 space-y-4 border-l border-neutral-200 pl-6">
+            {day.activities.map((activity, index) => {
+              const source = itinerary.price_snapshots?.[activity.place_id]
+              const chargeActivity = activity.kind !== 'check_out' && activity.kind !== 'hotel_breakfast'
+              const Icon = activity.kind === 'meal' ? Utensils : ['check_in', 'check_out', 'hotel_breakfast'].includes(activity.kind ?? '') ? BedDouble : MapPin
+              return (
+                <li key={`${activity.place_id}-${index}`} className="relative rounded-2xl border border-neutral-200 p-4">
+                  <span className="absolute -left-[31px] top-8 h-3 w-3 rounded-full border-[3px] border-white bg-neutral-400 shadow-sm" />
+                  <div className="flex gap-4">
+                    <div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+                      <Icon size={25} />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <h4 className="break-words font-semibold">{placeNames[activity.place_id] ?? activity.place_id}</h4>
+                      <p className="whitespace-nowrap text-sm tabular-nums text-neutral-600">
+                        <time>{activity.start_time}</time> – <time>{activity.departure_time}</time>
+                      </p>
+                      <p className="text-sm font-medium text-neutral-700">
+                        {displayCost(activity.price_status, activity.estimated_total_cost, itinerary.currency)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 pl-20">
+                  {activity.arrival_time !== activity.start_time && (
+                    <span className="text-sm text-neutral-600">Arrival <time>{activity.arrival_time}</time></span>
+                  )}
+                  {showTravel && activity.travel_minutes_from_previous != null && (
+                    <span className="text-sm text-neutral-600">{route ? 'Estimated ' : ''}{activity.travel_minutes_from_previous} min travel</span>
+                  )}
+                  {source && chargeActivity && <PriceSource source={source} />}
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}
+      {unknownPrices.length > 0 && (
+        <details className="text-sm text-neutral-700">
+          <summary className="cursor-pointer">Unscheduled places with unknown costs</summary>
+          <ul className="mt-2 space-y-2">
+            {unknownPrices.map(([id, source]) => (
+              <li key={id}>
+                <span className="font-medium">{placeNames[id] ?? id}</span>
+                <div><PriceSource source={source} /></div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   )
 }

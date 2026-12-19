@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user_id
-from app.api.workflows import RequestView
+from app.api.workflows import RequestView, SavedTripListItem, list_saved_trips
 from app.api.catalog import PlaceView
 from app.db.models import NotificationRecord, PlaceRecord, ProfileRecord, TripLinkRecord, TripMemberRecord, TripRecord
 from app.db.session import get_session
@@ -59,9 +59,13 @@ def read_notification(notification_id: UUID, user: User, session: DB):
         session.flush()
 
 
-@router.get('/trips', response_model=list[TripView])
+
+
+@router.get('/trips', response_model=list[TripView] | list[SavedTripListItem])
 def list_trips(user: User, session: DB, archived: bool = False, scope: Literal['own', 'shared'] = 'own',
-               limit: Limit = 50, offset: Offset = 0):
+               limit: Limit = 50, offset: Offset = 0, saved_only: bool = False):
+    if saved_only:
+        return list_saved_trips(session, user, limit=limit, offset=offset)
     return WorkspaceRepository(session, user).list_trips(scope, archived, limit, offset)
 
 

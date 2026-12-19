@@ -10,7 +10,7 @@ from shared.contracts import (
     TripRequest, ValidationResult,
 )
 from ai.planning.constraint_planner import DeterministicConstraintPlanner
-from ai.planning.place_references import resolve_places
+from ai.planning.place_references import match_place_references, resolve_places
 
 FIXTURES = Path(__file__).resolve().parents[2] / "shared" / "samples"
 
@@ -34,15 +34,15 @@ class MockDestinationAgent:
             if request.destination.city != result['selected_region']['city']:
                 raise ApplicationError("mock_fixture_unsupported", "Mock catalog supports only the fixture destination")
         elif context.get('delegated_candidate_ids'):
-            candidates = context['conversation']['candidates']
+            candidates = context['candidates']
             candidate = next(c for c in candidates if c['candidate_id'] in context['delegated_candidate_ids'])
             result.update(selected_region={key: candidate.get(key) for key in ('city', 'province', 'country')},
                 selected_candidate_id=candidate['candidate_id'], selection_reason=candidate['reason'])
         else:
             from ai.orchestration.destination_resolution import normalized_text
-            rejected = {normalized_text(c['city']) for c in context.get('conversation', {}).get('rejected_candidates', [])}
+            rejected = {normalized_text(c['city']) for c in context.get('conversation', context).get('rejected_candidates', [])}
             cities = request.destination.candidate_cities or [result['selected_region']['city']]
-            candidates = [dict(city=c, reason='Có trong dữ liệu gợi ý minh họa.',
+            candidates = [dict(city=c, country=request.destination.country, province=request.destination.province, reason='Có trong dữ liệu gợi ý minh họa.',
                 candidate_id=f'mock-{index}', rank=index)
                 for index, c in enumerate(cities, 1) if normalized_text(c) not in rejected]
             result.update(request_type='IMPLICIT', selected_region=None,
@@ -92,9 +92,10 @@ class MockPlanningInputBuilder:
             latitude=p.location.latitude, longitude=p.location.longitude,
             cluster_id=p.cluster_id, opening_hours=p.opening_hours) for p in places]
         must = resolve_places(request.destination.must_visit, places)
-        avoid = resolve_places(request.destination.avoid_places, places)
+        avoid = match_place_references(request.destination.avoid_places, places)
         data["must_visit_place_ids"] = list(dict.fromkeys(identifier or name for name, identifier in must.items()))
-        data["avoid_place_ids"] = [identifier or name for name, identifier in avoid.items()]
+        data["avoid_place_ids"] = list(dict.fromkeys(identifier for name, identifiers in avoid.items()
+                                                    for identifier in (identifiers or [name])))
         if set(configuration) - {"weights", "optimization", "solver_config"}:
             raise ApplicationError("planning_input_inconsistent", "Mock configuration may only set weights, optimization and solver_config")
         if configuration:

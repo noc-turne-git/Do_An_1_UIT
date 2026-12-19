@@ -200,7 +200,8 @@
       "enum": [
         "trip_request",
         "destination_info",
-        "destination_choice"
+        "destination_choice",
+        "planning_interaction"
       ],
       "title": "Kind",
       "type": "string"
@@ -285,6 +286,19 @@
         }
       ],
       "default": null
+    },
+    "interaction": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interaction"
     }
   },
   "required": [

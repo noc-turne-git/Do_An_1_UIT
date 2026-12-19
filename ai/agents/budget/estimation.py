@@ -53,16 +53,16 @@ class Reference:
             "taxonomy": self.record.primary_taxonomy, "features": self.record.types,
             "segment": segment(self.record.name, self.record.types), "scope": self.scope,
             "similarity": similarity, "price_min": self.price.price_min, "price_max": self.price.price_max,
-            "price_unit": self.price.price_unit, "sources": self.price.source_urls,
+            "price_unit": self.price.comparison_unit or self.price.price_unit, "sources": self.price.source_urls,
         }
 
 
 def similarity(place, catalog, unit, scope, sample):
     other = sample.record
     if (other.place_id == place.place_id or place_key(other.name) == place_key(place.name)
-            or sample.price.price_unit != unit or sample.scope != scope):
+            or (sample.price.comparison_unit or sample.price.price_unit) != unit or sample.scope != scope):
         return 0
-    target_taxonomy = (catalog.primary_taxonomy if catalog else None) or place.category
+    target_taxonomy = (catalog.primary_taxonomy if catalog else None) or place.primary_taxonomy or place.category
     target_types = set(place.types) | set(catalog.types if catalog else ())
     other_types = set(other.types)
     target_segment, sample_segment = segment(place.name, target_types), segment(other.name, other_types)
@@ -164,6 +164,7 @@ def sample_stats(samples):
     return {
         "sample_count": len(samples), "paid_count": len(paid),
         "free_count": sum(p.price_status == PriceStatus.VERIFIED_FREE for p in samples),
+        "estimated_free_count": sum(p.price_status == PriceStatus.ESTIMATED_FREE for p in samples),
         "median_paid_min": median(p.price_min for p in paid) if paid else None,
         "median_paid_max": median(p.price_max for p in paid) if paid else None,
         "paid_low": min((p.price_min for p in paid), default=None),

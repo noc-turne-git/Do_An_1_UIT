@@ -78,6 +78,9 @@ class CPSATPlanningEngine:
         solver.parameters.max_time_in_seconds = planning_input.solver_config.time_limit_seconds
         solver.parameters.random_seed = planning_input.solver_config.random_seed
         solver.parameters.num_search_workers = planning_input.solver_config.num_workers
+        # Full probing can exhaust the short API deadline on dense routing circuits
+        # before the search finds its first itinerary. Keep presolve and LP enabled.
+        solver.parameters.cp_model_probing_level = 0
         solver.parameters.repair_hint = hint is not None
         solver.parameters.hint_conflict_limit = 100
         solver.parameters.log_search_progress = bool(folder)

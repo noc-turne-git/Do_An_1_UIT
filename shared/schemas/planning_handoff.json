@@ -1,0 +1,5836 @@
+{
+  "$defs": {
+    "ActivityCount": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/Constraint_Annotated_int__Strict_strict_True___FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_0___Le_le_2147483647_____"
+        },
+        "target": {
+          "$ref": "#/$defs/Constraint_Annotated_int__Strict_strict_True___FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_0___Le_le_2147483647_____"
+        },
+        "max": {
+          "$ref": "#/$defs/Constraint_Annotated_int__Strict_strict_True___FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_0___Le_le_2147483647_____"
+        }
+      },
+      "required": [
+        "min",
+        "target",
+        "max"
+      ],
+      "title": "ActivityCount",
+      "type": "object"
+    },
+    "ActivityDemand": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "count": {
+          "exclusiveMinimum": 0,
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "role",
+        "count"
+      ],
+      "title": "ActivityDemand",
+      "type": "object"
+    },
+    "ActivityWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/Constraint_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata___PydanticGeneralMetadata_pattern_____01___d_2_0-3___0-5___d_______"
+        },
+        "end": {
+          "$ref": "#/$defs/Constraint_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata___PydanticGeneralMetadata_pattern_____01___d_2_0-3___0-5___d_______"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "ActivityWindow",
+      "type": "object"
+    },
+    "AdditionalConstraint": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "description",
+        "type",
+        "is_hard"
+      ],
+      "title": "AdditionalConstraint",
+      "type": "object"
+    },
+    "ArtifactReferences": {
+      "additionalProperties": false,
+      "properties": {
+        "trip_request_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trip Request Id"
+        },
+        "destination_result_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Result Id"
+        },
+        "time_constraints_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time Constraints Id"
+        },
+        "candidates_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidates Id"
+        },
+        "costed_candidates_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Costed Candidates Id"
+        },
+        "planning_input_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Planning Input Id"
+        },
+        "itinerary_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Itinerary Id"
+        },
+        "validation_result_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Validation Result Id"
+        }
+      },
+      "title": "ArtifactReferences",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount"
+        },
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scope"
+        },
+        "includes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Includes",
+          "type": "array"
+        },
+        "excludes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Excludes",
+          "type": "array"
+        },
+        "flexibility": {
+          "title": "Flexibility",
+          "type": "string"
+        },
+        "max_overrun_percent": {
+          "minimum": 0,
+          "title": "Max Overrun Percent",
+          "type": "number"
+        },
+        "preferences": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferences"
+        }
+      },
+      "required": [
+        "amount",
+        "currency",
+        "scope",
+        "includes",
+        "excludes",
+        "flexibility",
+        "max_overrun_percent"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "BudgetDiagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "UNRESOLVED_MUST_VISIT",
+            "MUST_VISIT_AVOID_CONFLICT",
+            "MUST_VISIT_UNAVAILABLE",
+            "MISSING_CANDIDATES",
+            "CANDIDATES_UNAVAILABLE",
+            "INSUFFICIENT_CANDIDATE_COVERAGE",
+            "AVAILABILITY_UNCONFIRMED",
+            "PRICE_UNAVAILABLE",
+            "PRICE_NOT_COMPARABLE",
+            "ABOVE_REFERENCE",
+            "REFERENCE_OVERRUN_RISK",
+            "REQUIRED_COST_ABOVE_ALLOWED_BUDGET",
+            "REQUIRED_COST_OVERRUN_RISK"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "WARNING",
+            "BLOCKER",
+            "CONFLICT"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Group"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "window_minutes": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window Minutes"
+        },
+        "place_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Place Ids",
+          "type": "array"
+        },
+        "must_visit_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Must Visit Reference"
+        },
+        "missing_slots": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing Slots"
+        },
+        "available_candidates": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Available Candidates"
+        },
+        "unconfirmed_candidates": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unconfirmed Candidates"
+        },
+        "reference_vnd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Vnd"
+        },
+        "unmet_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unmet Conditions",
+          "type": "array"
+        },
+        "facts_to_confirm": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Facts To Confirm",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "required"
+      ],
+      "title": "BudgetDiagnostic",
+      "type": "object"
+    },
+    "BudgetEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "1.0",
+          "enum": [
+            "1.0",
+            "1.1"
+          ],
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "places": {
+          "items": {
+            "$ref": "#/$defs/EvaluatedPlace"
+          },
+          "title": "Places",
+          "type": "array"
+        },
+        "recommendation_report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecommendationReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trip_budget": {
+          "$ref": "#/$defs/TripBudget"
+        },
+        "metadata_version": {
+          "title": "Metadata Version",
+          "type": "string"
+        },
+        "llm_calls": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Llm Calls",
+          "type": "object"
+        },
+        "llm_attempts": {
+          "items": {
+            "$ref": "#/$defs/LLMAttempt"
+          },
+          "title": "Llm Attempts",
+          "type": "array"
+        },
+        "must_visit_place_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Must Visit Place Ids",
+          "type": "array"
+        },
+        "unresolved_must_visit": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unresolved Must Visit",
+          "type": "array"
+        },
+        "must_visit_resolutions": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Must Visit Resolutions",
+          "type": "object"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/BudgetDiagnostic"
+          },
+          "title": "Diagnostics",
+          "type": "array"
+        },
+        "required_cost": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequiredCostAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "price_limit_results": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "enum": [
+                "MET",
+                "ABOVE_LIMIT",
+                "UNKNOWN",
+                "INCOMPATIBLE_UNIT",
+                "INSUFFICIENT_EVIDENCE"
+              ],
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Price Limit Results",
+          "type": "object"
+        }
+      },
+      "required": [
+        "places",
+        "recommendation_report",
+        "trip_budget",
+        "metadata_version",
+        "llm_calls"
+      ],
+      "title": "BudgetEvaluation",
+      "type": "object"
+    },
+    "BudgetRole": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "$ref": "#/$defs/Group"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "weight": {
+          "title": "Weight",
+          "type": "number"
+        },
+        "price_unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "reference_budget": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reference Budget"
+        }
+      },
+      "required": [
+        "group",
+        "role",
+        "count",
+        "weight",
+        "price_unit",
+        "reference_budget"
+      ],
+      "title": "BudgetRole",
+      "type": "object"
+    },
+    "CandidateRegion": {
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "title": "City",
+          "type": "string"
+        },
+        "province": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Province"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "candidate_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidate Id"
+        },
+        "rank": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rank"
+        }
+      },
+      "required": [
+        "city",
+        "reason"
+      ],
+      "title": "CandidateRegion",
+      "type": "object"
+    },
+    "ConfirmedPass": {
+      "additionalProperties": false,
+      "description": "Confirmed per-person fare for one purchase, covering these places.",
+      "properties": {
+        "min": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Min",
+          "type": "integer"
+        },
+        "max": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Max",
+          "type": "integer"
+        },
+        "product_key": {
+          "minLength": 1,
+          "title": "Product Key",
+          "type": "string"
+        },
+        "covered_place_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Covered Place Ids",
+          "type": "array"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "product_key",
+        "covered_place_ids",
+        "source"
+      ],
+      "title": "ConfirmedPass",
+      "type": "object"
+    },
+    "ConstraintProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "current_values": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Current Values"
+        },
+        "proposed_values": {
+          "additionalProperties": true,
+          "title": "Proposed Values",
+          "type": "object"
+        },
+        "reason": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "fields",
+        "proposed_values",
+        "reason"
+      ],
+      "title": "ConstraintProposal",
+      "type": "object"
+    },
+    "Constraint_Annotated_int__Strict_strict_True___FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_0___Le_le_2147483647_____": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Value",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value",
+        "is_hard"
+      ],
+      "title": "Constraint[Annotated[int, Strict(strict=True), FieldInfo(annotation=NoneType, required=True, metadata=[Ge(ge=0), Le(le=2147483647)])]]",
+      "type": "object"
+    },
+    "Constraint_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata___PydanticGeneralMetadata_pattern_____01___d_2_0-3___0-5___d_______": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Value",
+          "type": "string"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value",
+        "is_hard"
+      ],
+      "title": "Constraint[Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[_PydanticGeneralMetadata(pattern='^([01]\\\\d|2[0-3]):[0-5]\\\\d$')])]]",
+      "type": "object"
+    },
+    "Constraint_list_str__": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Value",
+          "type": "array"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value",
+        "is_hard"
+      ],
+      "title": "Constraint[list[str]]",
+      "type": "object"
+    },
+    "Constraint_str_": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value",
+        "is_hard"
+      ],
+      "title": "Constraint[str]",
+      "type": "object"
+    },
+    "CostRange": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Min",
+          "type": "integer"
+        },
+        "max": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Max",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "CostRange",
+      "type": "object"
+    },
+    "DailyPreference": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "minimum": 1,
+          "title": "Day",
+          "type": "integer"
+        },
+        "activity_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Activity Start"
+        },
+        "activity_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Activity End"
+        },
+        "return_by": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Return By"
+        },
+        "start_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start Location"
+        },
+        "end_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Location"
+        },
+        "min_activities": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Activities"
+        },
+        "target_activities": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Activities"
+        },
+        "max_activities": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Activities"
+        },
+        "rest_minutes": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rest Minutes"
+        },
+        "pace_override": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pace Override"
+        }
+      },
+      "required": [
+        "day",
+        "activity_start",
+        "activity_end",
+        "return_by",
+        "start_location",
+        "end_location",
+        "min_activities",
+        "target_activities",
+        "max_activities",
+        "rest_minutes",
+        "pace_override"
+      ],
+      "title": "DailyPreference",
+      "type": "object"
+    },
+    "DataQuality": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "opening_hours_verified": {
+          "title": "Opening Hours Verified",
+          "type": "boolean"
+        },
+        "last_verified_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Verified At"
+        }
+      },
+      "required": [
+        "source",
+        "opening_hours_verified",
+        "last_verified_at"
+      ],
+      "title": "DataQuality",
+      "type": "object"
+    },
+    "DayProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "exclusiveMinimum": 0,
+          "title": "Day",
+          "type": "integer"
+        },
+        "meals": {
+          "items": {
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner"
+            ],
+            "type": "string"
+          },
+          "title": "Meals",
+          "type": "array"
+        },
+        "snack": {
+          "minimum": 0,
+          "title": "Snack",
+          "type": "integer"
+        },
+        "cafe": {
+          "minimum": 0,
+          "title": "Cafe",
+          "type": "integer"
+        },
+        "activities": {
+          "items": {
+            "$ref": "#/$defs/ActivityDemand"
+          },
+          "title": "Activities",
+          "type": "array"
+        }
+      },
+      "required": [
+        "day",
+        "meals",
+        "snack",
+        "cafe",
+        "activities"
+      ],
+      "title": "DayProposal",
+      "type": "object"
+    },
+    "Destination": {
+      "additionalProperties": false,
+      "properties": {
+        "selection_intent": {
+          "default": "UNSPECIFIED",
+          "enum": [
+            "EXPLICIT",
+            "USER_UNKNOWN",
+            "ANY_DESTINATION",
+            "DELEGATE_SELECTION",
+            "UNSPECIFIED"
+          ],
+          "title": "Selection Intent",
+          "type": "string"
+        },
+        "selection_authority": {
+          "anyOf": [
+            {
+              "enum": [
+                "USER",
+                "AGENT",
+                "SYSTEM"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selection Authority"
+        },
+        "destination_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "AGENT_DELEGATED",
+                "SYSTEM_DEFAULT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Source"
+        },
+        "selection_provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SelectionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "selection_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "explicit",
+                "implicit",
+                "ambiguous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Selection Mode"
+        },
+        "city": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "City"
+        },
+        "province": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Province"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Country"
+        },
+        "candidate_cities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Candidate Cities",
+          "type": "array"
+        },
+        "preferred_areas": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Preferred Areas",
+          "type": "array"
+        },
+        "must_visit": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Must Visit",
+          "type": "array"
+        },
+        "avoid_places": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Avoid Places",
+          "type": "array"
+        }
+      },
+      "required": [
+        "selection_mode",
+        "city",
+        "province",
+        "country",
+        "candidate_cities",
+        "preferred_areas",
+        "must_visit",
+        "avoid_places"
+      ],
+      "title": "Destination",
+      "type": "object"
+    },
+    "DestinationRecovery": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "constraint_proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConstraintProposal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "question": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Question"
+        }
+      },
+      "required": [
+        "reason",
+        "fields"
+      ],
+      "title": "DestinationRecovery",
+      "type": "object"
+    },
+    "DestinationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "1.0",
+          "enum": [
+            "1.0",
+            "1.1"
+          ],
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_type": {
+          "enum": [
+            "EXPLICIT",
+            "IMPLICIT",
+            "AMBIGUOUS",
+            "INSUFFICIENT"
+          ],
+          "title": "Request Type",
+          "type": "string"
+        },
+        "selected_region": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Region"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selection_status": {
+          "enum": [
+            "selected",
+            "needs_user_choice",
+            "no_valid_candidate",
+            "needs_more_info"
+          ],
+          "title": "Selection Status",
+          "type": "string"
+        },
+        "selection_reason": {
+          "title": "Selection Reason",
+          "type": "string"
+        },
+        "candidate_regions": {
+          "items": {
+            "$ref": "#/$defs/CandidateRegion"
+          },
+          "title": "Candidate Regions",
+          "type": "array"
+        },
+        "missing_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Fields",
+          "type": "array"
+        },
+        "information_requests": {
+          "items": {
+            "$ref": "#/$defs/InformationRequest"
+          },
+          "title": "Information Requests",
+          "type": "array"
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DestinationRecovery"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "selected_candidate_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Candidate Id"
+        },
+        "destination_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "AGENT_DELEGATED",
+                "SYSTEM_DEFAULT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Source"
+        },
+        "selection_method": {
+          "anyOf": [
+            {
+              "enum": [
+                "USER_EXPLICIT",
+                "USER_CHOICE",
+                "AGENT_DELEGATED",
+                "SYSTEM_DEFAULT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selection Method"
+        },
+        "choice_question": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Choice Question"
+        }
+      },
+      "required": [
+        "request_type",
+        "selected_region",
+        "selection_status",
+        "selection_reason",
+        "candidate_regions",
+        "missing_fields"
+      ],
+      "title": "DestinationResult",
+      "type": "object"
+    },
+    "EndpointLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Longitude",
+          "type": "number"
+        },
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Address"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "title": "EndpointLocation",
+      "type": "object"
+    },
+    "EvaluatedPlace": {
+      "additionalProperties": false,
+      "properties": {
+        "price_min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Min"
+        },
+        "price_max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Max"
+        },
+        "price_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "comparison_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "charge_scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Charge Scope"
+        },
+        "charge_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "price_status": {
+          "$ref": "#/$defs/PriceStatus",
+          "default": "UNKNOWN"
+        },
+        "confidence": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Urls",
+          "type": "array"
+        },
+        "conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "shared_product_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shared Product Key"
+        },
+        "shared_cost_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shared Cost Key"
+        },
+        "booking_total_vnd": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Total Vnd"
+        },
+        "booking_max_total_vnd": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Max Total Vnd"
+        },
+        "room_occupancies": {
+          "default": [],
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Room Occupancies",
+          "type": "array"
+        },
+        "price_estimation_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriceEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "published_price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublishedPrice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "price_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "SUPABASE",
+                "LEGACY",
+                "LLM"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Source"
+        },
+        "price_fallback_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Fallback Reason"
+        },
+        "source_price_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriceStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "price_selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriceSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "catalog_price_updated_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Catalog Price Updated At"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "place_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Place Score"
+        },
+        "must_visit": {
+          "title": "Must Visit",
+          "type": "boolean"
+        },
+        "group": {
+          "$ref": "#/$defs/Group"
+        },
+        "reference_budget": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Budget"
+        },
+        "budget_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Score"
+        },
+        "budget_rank": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Rank"
+        },
+        "budget_status": {
+          "title": "Budget Status",
+          "type": "string"
+        },
+        "ratings": {
+          "items": {
+            "$ref": "#/$defs/Rating"
+          },
+          "title": "Ratings",
+          "type": "array"
+        },
+        "candidate": {
+          "$ref": "#/$defs/PlaceCandidate"
+        }
+      },
+      "required": [
+        "place_id",
+        "place_score",
+        "must_visit",
+        "group",
+        "budget_status",
+        "ratings",
+        "candidate"
+      ],
+      "title": "EvaluatedPlace",
+      "type": "object"
+    },
+    "FinalRating": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "final_score": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Final Score"
+        },
+        "final_rank": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Final Rank"
+        },
+        "final_status": {
+          "default": "INSUFFICIENT_DATA",
+          "enum": [
+            "SCORED",
+            "INSUFFICIENT_DATA"
+          ],
+          "title": "Final Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role"
+      ],
+      "title": "FinalRating",
+      "type": "object"
+    },
+    "Group": {
+      "enum": [
+        "FOOD",
+        "ACCOMMODATION",
+        "SIGHTSEEING",
+        "TRANSPORT"
+      ],
+      "title": "Group",
+      "type": "string"
+    },
+    "GroupPriority": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "$ref": "#/$defs/Group"
+        },
+        "level": {
+          "$ref": "#/$defs/Priority"
+        }
+      },
+      "required": [
+        "group",
+        "level"
+      ],
+      "title": "GroupPriority",
+      "type": "object"
+    },
+    "HandoffLineage": {
+      "additionalProperties": false,
+      "properties": {
+        "workflow_id": {
+          "format": "uuid",
+          "title": "Workflow Id",
+          "type": "string"
+        },
+        "input_revision": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Input Revision",
+          "type": "integer"
+        },
+        "refs": {
+          "$ref": "#/$defs/ArtifactReferences"
+        },
+        "stop_reason": {
+          "$ref": "#/$defs/RouteReason"
+        }
+      },
+      "required": [
+        "workflow_id",
+        "input_revision",
+        "refs",
+        "stop_reason"
+      ],
+      "title": "HandoffLineage",
+      "type": "object"
+    },
+    "HotelStayEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "check_in": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Check In",
+          "type": "string"
+        },
+        "check_out": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Check Out",
+          "type": "string"
+        },
+        "check_in_policy": {
+          "title": "Check In Policy",
+          "type": "string"
+        },
+        "schedule_basis": {
+          "title": "Schedule Basis",
+          "type": "string"
+        },
+        "check_in_source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Source Url"
+        },
+        "breakfast_included": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Breakfast Included"
+        },
+        "breakfast_start": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Breakfast Start",
+          "type": "string"
+        },
+        "breakfast_end": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Breakfast End",
+          "type": "string"
+        },
+        "breakfast_duration_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Breakfast Duration Minutes",
+          "type": "integer"
+        },
+        "service_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Service Minutes",
+          "type": "integer"
+        },
+        "service_minutes_source": {
+          "title": "Service Minutes Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check_in",
+        "check_out",
+        "check_in_policy",
+        "schedule_basis",
+        "breakfast_start",
+        "breakfast_end",
+        "breakfast_duration_minutes",
+        "service_minutes",
+        "service_minutes_source"
+      ],
+      "title": "HotelStayEvidence",
+      "type": "object"
+    },
+    "InformationRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "enum": [
+            "trip_request",
+            "destination_info"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "reason": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        },
+        "question": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Question"
+        }
+      },
+      "required": [
+        "purpose",
+        "fields",
+        "reason"
+      ],
+      "title": "InformationRequest",
+      "type": "object"
+    },
+    "InterestConstraint": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "taxonomy_ids": {
+          "items": {
+            "$ref": "#/$defs/Taxonomy"
+          },
+          "title": "Taxonomy Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "value",
+        "is_hard"
+      ],
+      "title": "InterestConstraint",
+      "type": "object"
+    },
+    "LLMAttempt": {
+      "additionalProperties": false,
+      "properties": {
+        "task": {
+          "enum": [
+            "price_estimation",
+            "budget_preferences",
+            "spending_strategy"
+          ],
+          "title": "Task",
+          "type": "string"
+        },
+        "attempt": {
+          "exclusiveMinimum": 0,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "outcome": {
+          "enum": [
+            "SUCCESS",
+            "FAILED",
+            "NEEDS_INPUT"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "latency_ms": {
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "token_usage": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Token Usage",
+          "type": "object"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "output_accepted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Accepted"
+        }
+      },
+      "required": [
+        "task",
+        "attempt",
+        "outcome",
+        "latency_ms"
+      ],
+      "title": "LLMAttempt",
+      "type": "object"
+    },
+    "Location": {
+      "additionalProperties": false,
+      "properties": {
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Longitude",
+          "type": "number"
+        },
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Address"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude",
+        "address"
+      ],
+      "title": "Location",
+      "type": "object"
+    },
+    "LodgingHandoff": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "nights": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Nights",
+          "type": "integer"
+        },
+        "check_in_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Check In Date"
+        },
+        "check_out_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Check Out Date"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/LodgingOption"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "inventory_status": {
+          "const": "UNCONFIRMED",
+          "default": "UNCONFIRMED",
+          "title": "Inventory Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nights",
+        "check_in_date",
+        "check_out_date",
+        "options"
+      ],
+      "title": "LodgingHandoff",
+      "type": "object"
+    },
+    "LodgingOption": {
+      "additionalProperties": false,
+      "properties": {
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "room_occupancies": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Room Occupancies",
+          "type": "array"
+        },
+        "group_per_night_vnd": {
+          "$ref": "#/$defs/CostRange"
+        }
+      },
+      "required": [
+        "place_id",
+        "room_occupancies",
+        "group_per_night_vnd"
+      ],
+      "title": "LodgingOption",
+      "type": "object"
+    },
+    "MealRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "title": "Role"
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "first_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Day"
+        },
+        "last_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Day"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        }
+      },
+      "required": [
+        "role",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "MealRequirement",
+      "type": "object"
+    },
+    "MealWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "breakfast",
+            "lunch",
+            "dinner"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "start": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "End",
+          "type": "string"
+        },
+        "duration_minutes": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Duration Minutes",
+          "type": "integer"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "start",
+        "end",
+        "duration_minutes",
+        "required"
+      ],
+      "title": "MealWindow",
+      "type": "object"
+    },
+    "OpeningHours": {
+      "additionalProperties": false,
+      "properties": {
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        },
+        "weekly_schedule": {
+          "items": {
+            "$ref": "#/$defs/WeeklyHours"
+          },
+          "title": "Weekly Schedule",
+          "type": "array"
+        },
+        "special_hours": {
+          "items": {
+            "$ref": "#/$defs/SpecialHours"
+          },
+          "title": "Special Hours",
+          "type": "array"
+        }
+      },
+      "required": [
+        "timezone",
+        "weekly_schedule",
+        "special_hours"
+      ],
+      "title": "OpeningHours",
+      "type": "object"
+    },
+    "Photo": {
+      "additionalProperties": false,
+      "properties": {
+        "photo_reference": {
+          "title": "Photo Reference",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Url"
+        },
+        "width": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Height",
+          "type": "integer"
+        },
+        "attributions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Attributions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "photo_reference",
+        "url",
+        "width",
+        "height",
+        "attributions"
+      ],
+      "title": "Photo",
+      "type": "object"
+    },
+    "PlaceCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "1.0",
+          "enum": [
+            "1.0",
+            "1.1"
+          ],
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "google_place_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Google Place Id"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "types": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Types",
+          "type": "array"
+        },
+        "primary_taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "taxonomy_tags": {
+          "items": {
+            "$ref": "#/$defs/Taxonomy"
+          },
+          "title": "Taxonomy Tags",
+          "type": "array"
+        },
+        "google_maps_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Google Maps Url"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rating"
+        },
+        "user_rating_count": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "User Rating Count"
+        },
+        "business_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Business Status"
+        },
+        "photos": {
+          "items": {
+            "$ref": "#/$defs/Photo"
+          },
+          "title": "Photos",
+          "type": "array"
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "opening_hours": {
+          "$ref": "#/$defs/OpeningHours"
+        },
+        "hours_known": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hours Known"
+        },
+        "always_open": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Always Open"
+        },
+        "visit_duration": {
+          "$ref": "#/$defs/VisitDuration"
+        },
+        "suitability": {
+          "$ref": "#/$defs/Suitability"
+        },
+        "constraints": {
+          "$ref": "#/$defs/PlaceConstraints"
+        },
+        "cluster_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cluster Id"
+        },
+        "data_quality": {
+          "$ref": "#/$defs/DataQuality"
+        },
+        "source": {
+          "$ref": "#/$defs/PlaceSource"
+        },
+        "recommendation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRecommendation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hotel_stay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotelStayEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "place_id",
+        "google_place_id",
+        "name",
+        "category",
+        "types",
+        "google_maps_url",
+        "rating",
+        "user_rating_count",
+        "business_status",
+        "photos",
+        "location",
+        "opening_hours",
+        "visit_duration",
+        "suitability",
+        "constraints",
+        "cluster_id",
+        "data_quality",
+        "source"
+      ],
+      "title": "PlaceCandidate",
+      "type": "object"
+    },
+    "PlaceConstraints": {
+      "additionalProperties": false,
+      "properties": {
+        "reservation_required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reservation Required"
+        },
+        "accessibility_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Accessibility Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reservation_required",
+        "accessibility_notes"
+      ],
+      "title": "PlaceConstraints",
+      "type": "object"
+    },
+    "PlaceMealRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "title": "Role"
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "first_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Day"
+        },
+        "last_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Day"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        },
+        "place_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Id"
+        }
+      },
+      "required": [
+        "role",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "PlaceMealRequirement",
+      "type": "object"
+    },
+    "PlacePriceLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "service_scope": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Service Scope",
+          "type": "string"
+        },
+        "amount": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Amount",
+          "type": "integer"
+        },
+        "currency": {
+          "const": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "comparison": {
+          "default": "lte",
+          "enum": [
+            "lte",
+            "lt"
+          ],
+          "title": "Comparison",
+          "type": "string"
+        },
+        "quantifier": {
+          "enum": [
+            "at_least",
+            "all"
+          ],
+          "title": "Quantifier",
+          "type": "string"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        },
+        "place_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Id"
+        }
+      },
+      "required": [
+        "id",
+        "service_scope",
+        "amount",
+        "currency",
+        "unit",
+        "quantifier",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "PlacePriceLimit",
+      "type": "object"
+    },
+    "PlaceRecommendation": {
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "$ref": "#/$defs/PlaceScore"
+        },
+        "indoor_outdoor": {
+          "enum": [
+            "indoor",
+            "outdoor",
+            "mixed",
+            "unknown"
+          ],
+          "title": "Indoor Outdoor",
+          "type": "string"
+        },
+        "suitable_time_slots": {
+          "items": {
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ],
+            "type": "string"
+          },
+          "title": "Suitable Time Slots",
+          "type": "array"
+        },
+        "group_suitability": {
+          "items": {
+            "enum": [
+              "solo",
+              "couple",
+              "family",
+              "friends",
+              "group"
+            ],
+            "type": "string"
+          },
+          "title": "Group Suitability",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "price_level": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Level"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "score",
+        "indoor_outdoor",
+        "suitable_time_slots",
+        "group_suitability",
+        "confidence"
+      ],
+      "title": "PlaceRecommendation",
+      "type": "object"
+    },
+    "PlaceScore": {
+      "additionalProperties": false,
+      "properties": {
+        "quality": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Quality",
+          "type": "number"
+        },
+        "popularity": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Popularity",
+          "type": "number"
+        },
+        "relevance": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Relevance",
+          "type": "number"
+        },
+        "availability": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Availability",
+          "type": "number"
+        },
+        "base_score": {
+          "title": "Base Score",
+          "type": "number"
+        },
+        "bonus": {
+          "title": "Bonus",
+          "type": "number"
+        },
+        "place_score": {
+          "title": "Place Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "quality",
+        "popularity",
+        "relevance",
+        "availability",
+        "base_score",
+        "bonus",
+        "place_score"
+      ],
+      "title": "PlaceScore",
+      "type": "object"
+    },
+    "PlaceScores": {
+      "additionalProperties": false,
+      "properties": {
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "group": {
+          "$ref": "#/$defs/Group"
+        },
+        "normalized_place_score": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Normalized Place Score"
+        },
+        "ratings": {
+          "items": {
+            "$ref": "#/$defs/FinalRating"
+          },
+          "title": "Ratings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "place_id",
+        "group",
+        "normalized_place_score",
+        "ratings"
+      ],
+      "title": "PlaceScores",
+      "type": "object"
+    },
+    "PlaceSource": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "user_requested",
+            "agent_suggested"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "original_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Name"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "PlaceSource",
+      "type": "object"
+    },
+    "PreferenceAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "priorities": {
+          "items": {
+            "$ref": "#/$defs/GroupPriority"
+          },
+          "title": "Priorities",
+          "type": "array"
+        },
+        "days": {
+          "items": {
+            "$ref": "#/$defs/DayProposal"
+          },
+          "title": "Days",
+          "type": "array"
+        },
+        "lodging_nights": {
+          "minimum": 0,
+          "title": "Lodging Nights",
+          "type": "integer"
+        },
+        "special_needs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Special Needs",
+          "type": "array"
+        },
+        "room_requirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoomRequirement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "room_allocation_unclear": {
+          "default": false,
+          "title": "Room Allocation Unclear",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "priorities",
+        "days",
+        "lodging_nights",
+        "special_needs"
+      ],
+      "title": "PreferenceAnalysis",
+      "type": "object"
+    },
+    "Preferences": {
+      "additionalProperties": false,
+      "properties": {
+        "interests": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Interests"
+        },
+        "pace": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pace"
+        },
+        "transport_modes": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Transport Modes"
+        },
+        "taxonomy_interests": {
+          "items": {
+            "$ref": "#/$defs/TaxonomyInterest"
+          },
+          "title": "Taxonomy Interests",
+          "type": "array"
+        }
+      },
+      "required": [
+        "interests",
+        "pace",
+        "transport_modes"
+      ],
+      "title": "Preferences",
+      "type": "object"
+    },
+    "PriceEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "reference_place_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reference Place Ids",
+          "type": "array"
+        },
+        "similarity": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Similarity",
+          "type": "number"
+        },
+        "estimated_price_min": {
+          "anyOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimated Price Min"
+        },
+        "estimated_price_max": {
+          "anyOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimated Price Max"
+        },
+        "price_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasoning": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reasoning",
+          "type": "string"
+        },
+        "estimation_status": {
+          "enum": [
+            "ESTIMATED",
+            "INSUFFICIENT_EVIDENCE"
+          ],
+          "title": "Estimation Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id",
+        "reference_place_ids",
+        "similarity",
+        "estimated_price_min",
+        "estimated_price_max",
+        "price_unit",
+        "reasoning",
+        "estimation_status"
+      ],
+      "title": "PriceEstimate",
+      "type": "object"
+    },
+    "PriceLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "place_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "service_scope": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Service Scope",
+          "type": "string"
+        },
+        "amount": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "title": "Amount",
+          "type": "integer"
+        },
+        "currency": {
+          "const": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "comparison": {
+          "default": "lte",
+          "enum": [
+            "lte",
+            "lt"
+          ],
+          "title": "Comparison",
+          "type": "string"
+        },
+        "quantifier": {
+          "enum": [
+            "at_least",
+            "all"
+          ],
+          "title": "Quantifier",
+          "type": "string"
+        },
+        "minimum_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        }
+      },
+      "required": [
+        "id",
+        "service_scope",
+        "amount",
+        "currency",
+        "unit",
+        "quantifier",
+        "is_hard",
+        "provenance"
+      ],
+      "title": "PriceLimit",
+      "type": "object"
+    },
+    "PriceSelection": {
+      "additionalProperties": false,
+      "description": "Trip facts and optional details of the service being costed.",
+      "properties": {
+        "service_scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Service Scope"
+        },
+        "trip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriceTripContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "room_occupancies": {
+          "default": [],
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Room Occupancies",
+          "type": "array"
+        },
+        "rate_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rate Index"
+        },
+        "conditions_confirmed": {
+          "default": false,
+          "title": "Conditions Confirmed",
+          "type": "boolean"
+        },
+        "calculation_inputs": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "title": "Calculation Inputs",
+          "type": "object"
+        },
+        "pass_purchase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfirmedPass"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "outside_standard_scope": {
+          "default": false,
+          "title": "Outside Standard Scope",
+          "type": "boolean"
+        }
+      },
+      "title": "PriceSelection",
+      "type": "object"
+    },
+    "PriceStatus": {
+      "enum": [
+        "VERIFIED_FREE",
+        "VERIFIED",
+        "VERIFIED_PRICE",
+        "DOCUMENTED_PRICE",
+        "ESTIMATED",
+        "ESTIMATED_FREE",
+        "UNVERIFIED",
+        "UNKNOWN"
+      ],
+      "title": "PriceStatus",
+      "type": "string"
+    },
+    "PriceTripContext": {
+      "additionalProperties": false,
+      "description": "Facts from upstream that do not depend on selecting an itinerary.",
+      "properties": {
+        "adults": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Adults"
+        },
+        "children": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Children"
+        },
+        "children_ages": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Children Ages",
+          "type": "array"
+        },
+        "party_size": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party Size"
+        },
+        "dates": {
+          "items": {
+            "format": "date",
+            "type": "string"
+          },
+          "title": "Dates",
+          "type": "array"
+        },
+        "nights": {
+          "minimum": 0,
+          "title": "Nights",
+          "type": "integer"
+        },
+        "destination_city": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Destination City"
+        },
+        "destination_province": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Destination Province"
+        },
+        "activity_windows": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Activity Windows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "adults",
+        "children",
+        "children_ages",
+        "party_size",
+        "dates",
+        "nights",
+        "destination_city",
+        "destination_province",
+        "activity_windows"
+      ],
+      "title": "PriceTripContext",
+      "type": "object"
+    },
+    "Priority": {
+      "enum": [
+        "VERY_HIGH",
+        "HIGH",
+        "NORMAL",
+        "LOW",
+        "VERY_LOW"
+      ],
+      "title": "Priority",
+      "type": "string"
+    },
+    "PublishedPrice": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "dataset_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Dataset Sha256",
+          "type": "string"
+        },
+        "normalization_version": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Normalization Version",
+          "type": "string"
+        },
+        "snapshot_as_of": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Snapshot As Of",
+          "type": "string"
+        },
+        "audit_cohort": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Audit Cohort",
+          "type": "string"
+        },
+        "default_rate": {
+          "$ref": "#/$defs/PublishedRate"
+        },
+        "resolution": {
+          "$ref": "#/$defs/PublishedResolution"
+        },
+        "hotel_reference_occupancy": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hotel Reference Occupancy"
+        }
+      },
+      "required": [
+        "schema_version",
+        "dataset_sha256",
+        "normalization_version",
+        "snapshot_as_of",
+        "audit_cohort",
+        "default_rate",
+        "resolution"
+      ],
+      "title": "PublishedPrice",
+      "type": "object"
+    },
+    "PublishedRate": {
+      "additionalProperties": false,
+      "properties": {
+        "min_vnd": {
+          "anyOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Vnd"
+        },
+        "max_vnd": {
+          "anyOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Vnd"
+        },
+        "currency": {
+          "const": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Unit",
+          "type": "string"
+        },
+        "service_scope": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Service Scope",
+          "type": "string"
+        },
+        "price_status": {
+          "enum": [
+            "VERIFIED_PRICE",
+            "VERIFIED_FREE",
+            "DOCUMENTED_PRICE",
+            "ESTIMATED",
+            "ESTIMATED_FREE",
+            "UNKNOWN"
+          ],
+          "title": "Price Status",
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "NONE"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "evidence_type": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence Type",
+          "type": "string"
+        },
+        "source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Urls",
+          "type": "array"
+        },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/PublishedReference"
+          },
+          "title": "References",
+          "type": "array"
+        },
+        "reason": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        },
+        "conditions": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Conditions",
+          "type": "string"
+        },
+        "requires_conditions": {
+          "title": "Requires Conditions",
+          "type": "boolean"
+        },
+        "shared_cost_key": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shared Cost Key"
+        },
+        "catalog_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Catalog Warning"
+        }
+      },
+      "required": [
+        "min_vnd",
+        "max_vnd",
+        "currency",
+        "unit",
+        "service_scope",
+        "price_status",
+        "confidence",
+        "evidence_type",
+        "source_urls",
+        "references",
+        "reason",
+        "conditions",
+        "requires_conditions",
+        "shared_cost_key",
+        "catalog_warning"
+      ],
+      "title": "PublishedRate",
+      "type": "object"
+    },
+    "PublishedReference": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Id",
+          "type": "string"
+        },
+        "place": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Place",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "place"
+      ],
+      "title": "PublishedReference",
+      "type": "object"
+    },
+    "PublishedResolution": {
+      "additionalProperties": false,
+      "properties": {
+        "route": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Route",
+          "type": "string"
+        },
+        "llm_estimation_policy": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Llm Estimation Policy",
+          "type": "string"
+        },
+        "shared_cost_key_candidate": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shared Cost Key Candidate"
+        },
+        "reported_scope": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reported Scope"
+        },
+        "target_unit": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Target Unit",
+          "type": "string"
+        },
+        "note": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Note",
+          "type": "string"
+        },
+        "conditional_rates": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Conditional Rates",
+          "type": "array"
+        },
+        "calculation": {
+          "additionalProperties": true,
+          "title": "Calculation",
+          "type": "object"
+        },
+        "normalized_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Normalized Conditions",
+          "type": "array"
+        },
+        "normalized_source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Normalized Source Urls",
+          "type": "array"
+        },
+        "review_source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Review Source Urls",
+          "type": "array"
+        },
+        "same_place_sample_conditions": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Same Place Sample Conditions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "route",
+        "llm_estimation_policy",
+        "shared_cost_key_candidate",
+        "reported_scope",
+        "target_unit",
+        "note",
+        "conditional_rates",
+        "calculation",
+        "normalized_conditions",
+        "normalized_source_urls",
+        "review_source_urls",
+        "same_place_sample_conditions"
+      ],
+      "title": "PublishedResolution",
+      "type": "object"
+    },
+    "Rating": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "reference_budget": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Budget"
+        },
+        "budget_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Score"
+        },
+        "budget_rank": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Rank"
+        },
+        "budget_status": {
+          "enum": [
+            "WITHIN_REFERENCE",
+            "PARTIAL",
+            "ABOVE_REFERENCE",
+            "UNKNOWN_PRICE",
+            "OUT_OF_SCOPE",
+            "NO_REFERENCE"
+          ],
+          "title": "Budget Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "budget_status"
+      ],
+      "title": "Rating",
+      "type": "object"
+    },
+    "RecommendationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "exhausted": {
+          "title": "Exhausted",
+          "type": "boolean"
+        },
+        "request_count": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Request Count",
+          "type": "integer"
+        },
+        "request_limit": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Request Limit",
+          "type": "integer"
+        },
+        "pool_size": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Pool Size",
+          "type": "integer"
+        },
+        "quotas": {
+          "additionalProperties": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Quotas",
+          "type": "object"
+        },
+        "exhausted_groups": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exhausted Groups",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "exhausted",
+        "request_count",
+        "request_limit",
+        "pool_size",
+        "quotas",
+        "exhausted_groups",
+        "warnings"
+      ],
+      "title": "RecommendationReport",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "title": "City",
+          "type": "string"
+        },
+        "province": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Province"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        }
+      },
+      "required": [
+        "city"
+      ],
+      "title": "Region",
+      "type": "object"
+    },
+    "RequestMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "raw_prompt": {
+          "title": "Raw Prompt",
+          "type": "string"
+        },
+        "field_sources": {
+          "additionalProperties": {
+            "enum": [
+              "user",
+              "default",
+              "inferred"
+            ],
+            "type": "string"
+          },
+          "title": "Field Sources",
+          "type": "object"
+        },
+        "field_confidences": {
+          "additionalProperties": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "title": "Field Confidences",
+          "type": "object"
+        },
+        "field_decisions": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "enum": [
+                  "UNASKED",
+                  "DECLINED",
+                  "SPECIFIED"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "UNKNOWN",
+                  "FLEXIBLE",
+                  "AI_DECIDE",
+                  "NO_PREFERENCE",
+                  "DEFERRED",
+                  "SPECIFIED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "patternProperties": {
+            "^destination\\.": {
+              "enum": [
+                "UNKNOWN",
+                "FLEXIBLE",
+                "AI_DECIDE",
+                "NO_PREFERENCE",
+                "DEFERRED",
+                "SPECIFIED"
+              ]
+            }
+          },
+          "properties": {
+            "trip.start_date": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "trip.end_date": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "travelers.adults": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "travelers.children": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "budget.amount": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "budget.scope": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "preferences.interests": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "preferences.pace": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "preferences.transport_modes": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            }
+          },
+          "title": "Field Decisions",
+          "type": "object"
+        },
+        "parser_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "clarifying",
+                "ready",
+                "error"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parser Status"
+        }
+      },
+      "required": [
+        "raw_prompt",
+        "field_sources",
+        "field_confidences"
+      ],
+      "title": "RequestMeta",
+      "type": "object"
+    },
+    "RequiredCostAssessment": {
+      "additionalProperties": false,
+      "description": "Exact VND bounds for known must-visit charges in the selected basis.",
+      "properties": {
+        "basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "GROUP",
+                "PERSON"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Basis"
+        },
+        "budget_vnd": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Budget Vnd"
+        },
+        "allowed_vnd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "format": "fraction",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Allowed Vnd"
+        },
+        "known_min_vnd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "format": "fraction",
+              "type": "string"
+            }
+          ],
+          "title": "Known Min Vnd"
+        },
+        "known_max_vnd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "format": "fraction",
+              "type": "string"
+            }
+          ],
+          "title": "Known Max Vnd"
+        },
+        "confirmed_min_vnd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "format": "fraction",
+              "type": "string"
+            }
+          ],
+          "title": "Confirmed Min Vnd"
+        },
+        "unpriced_place_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unpriced Place Ids",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "ABOVE_ALLOWED_BUDGET",
+            "OVERRUN_RISK",
+            "INCOMPLETE",
+            "NO_KNOWN_OVERRUN"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "basis",
+        "budget_vnd",
+        "allowed_vnd",
+        "known_min_vnd",
+        "known_max_vnd",
+        "confirmed_min_vnd",
+        "unpriced_place_ids",
+        "status"
+      ],
+      "title": "RequiredCostAssessment",
+      "type": "object"
+    },
+    "RequirementProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "user",
+            "inferred"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "evidence"
+      ],
+      "title": "RequirementProvenance",
+      "type": "object"
+    },
+    "RoomRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "room_count": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Room Count"
+        },
+        "occupancies": {
+          "default": [],
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Occupancies",
+          "type": "array"
+        }
+      },
+      "title": "RoomRequirement",
+      "type": "object"
+    },
+    "RouteReason": {
+      "enum": [
+        "STALE_REVISION",
+        "TECHNICAL_FAILURE",
+        "WAITING_USER",
+        "WAITING_RECONCILIATION",
+        "DESTINATION_REQUIRED",
+        "CONSTRAINTS_REQUIRED",
+        "UPSTREAM_BLOCKED",
+        "INITIAL_RECOMMENDATION",
+        "SCOPE_REVALIDATION",
+        "SCOPE_APPROVAL",
+        "REQUIRED_COST_CONFLICT",
+        "MUST_VISIT_RESOLUTION",
+        "REQUIRED_PRICE_FACTS",
+        "SHARED_PURCHASE_UNSUPPORTED",
+        "COVERAGE",
+        "PRICED_ALTERNATIVE",
+        "BUDGET_EVALUATION",
+        "REQUIRED_COST_UNCERTAIN",
+        "OPTIONAL_REFERENCE",
+        "REQUIRED_AVAILABILITY",
+        "QUOTA_EXHAUSTED",
+        "NO_PROGRESS",
+        "UNSUPPORTED",
+        "NO_ACTION",
+        "REQUESTED_CHECKPOINT"
+      ],
+      "title": "RouteReason",
+      "type": "string"
+    },
+    "ScoreWeights": {
+      "additionalProperties": false,
+      "properties": {
+        "place_weight": {
+          "default": 0.6,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Place Weight",
+          "type": "number"
+        },
+        "budget_weight": {
+          "default": 0.4,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Budget Weight",
+          "type": "number"
+        }
+      },
+      "title": "ScoreWeights",
+      "type": "object"
+    },
+    "SelectionProvenance": {
+      "additionalProperties": false,
+      "description": "Audit evidence for a user's stated intent or answer.\n\nThis deliberately is not the source of a resolved destination.  That is\nrepresented by ``destination_source`` on ``SelectionPolicy``.",
+      "properties": {
+        "source": {
+          "const": "user",
+          "title": "Source",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "episode_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Episode Id"
+        },
+        "question_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Question Id"
+        }
+      },
+      "required": [
+        "source",
+        "evidence"
+      ],
+      "title": "SelectionProvenance",
+      "type": "object"
+    },
+    "SharedPurchaseExclusion": {
+      "additionalProperties": false,
+      "properties": {
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason_code": {
+          "const": "shared_purchase_unsupported",
+          "default": "shared_purchase_unsupported",
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "product_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Product Key"
+        },
+        "source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Urls",
+          "type": "array"
+        },
+        "evidence_warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "place_id",
+        "required",
+        "product_key",
+        "source_urls",
+        "evidence_warnings"
+      ],
+      "title": "SharedPurchaseExclusion",
+      "type": "object"
+    },
+    "SpecialHours": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "open": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Open"
+        },
+        "close": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Close"
+        },
+        "is_closed": {
+          "title": "Is Closed",
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "date",
+        "open",
+        "close",
+        "is_closed"
+      ],
+      "title": "SpecialHours",
+      "type": "object"
+    },
+    "SpendingStrategy": {
+      "additionalProperties": false,
+      "properties": {
+        "weights": {
+          "items": {
+            "$ref": "#/$defs/SpendingWeight"
+          },
+          "title": "Weights",
+          "type": "array"
+        }
+      },
+      "required": [
+        "weights"
+      ],
+      "title": "SpendingStrategy",
+      "type": "object"
+    },
+    "SpendingWeight": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "weight": {
+          "title": "Weight",
+          "type": "number"
+        },
+        "reasoning": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reasoning",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "weight",
+        "reasoning"
+      ],
+      "title": "SpendingWeight",
+      "type": "object"
+    },
+    "Suitability": {
+      "additionalProperties": false,
+      "properties": {
+        "score_places": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Score Places",
+          "type": "integer"
+        },
+        "matched_interests": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched Interests",
+          "type": "array"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "score_places",
+        "matched_interests",
+        "reason"
+      ],
+      "title": "Suitability",
+      "type": "object"
+    },
+    "Taxonomy": {
+      "enum": [
+        "local_food",
+        "restaurant",
+        "beach",
+        "nature_scenery",
+        "island_boat_tour",
+        "culture_history",
+        "temple_religious",
+        "museum",
+        "shopping_market",
+        "theme_park_entertainment",
+        "photo_spot",
+        "hotel"
+      ],
+      "title": "Taxonomy",
+      "type": "string"
+    },
+    "TaxonomyInterest": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        },
+        "taxonomy_ids": {
+          "items": {
+            "$ref": "#/$defs/Taxonomy"
+          },
+          "title": "Taxonomy Ids",
+          "type": "array"
+        },
+        "is_hard": {
+          "default": false,
+          "title": "Is Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TaxonomyInterest",
+      "type": "object"
+    },
+    "TimeConstraints": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "1.0",
+          "enum": [
+            "1.0",
+            "1.1"
+          ],
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "days": {
+          "items": {
+            "$ref": "#/$defs/TimeDay"
+          },
+          "title": "Days",
+          "type": "array"
+        },
+        "required_interests": {
+          "items": {
+            "$ref": "#/$defs/InterestConstraint"
+          },
+          "title": "Required Interests",
+          "type": "array"
+        },
+        "meal_requirements": {
+          "items": {
+            "$ref": "#/$defs/MealRequirement"
+          },
+          "title": "Meal Requirements",
+          "type": "array"
+        }
+      },
+      "required": [
+        "days"
+      ],
+      "title": "TimeConstraints",
+      "type": "object"
+    },
+    "TimeDay": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "minimum": 1,
+          "title": "Day",
+          "type": "integer"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "activity_window": {
+          "$ref": "#/$defs/ActivityWindow"
+        },
+        "target_activity_count": {
+          "$ref": "#/$defs/ActivityCount"
+        },
+        "pace": {
+          "$ref": "#/$defs/Constraint_str_"
+        },
+        "transport_mode": {
+          "$ref": "#/$defs/Constraint_list_str__"
+        },
+        "meal_windows": {
+          "items": {
+            "$ref": "#/$defs/MealWindow"
+          },
+          "title": "Meal Windows",
+          "type": "array"
+        },
+        "rest_minutes": {
+          "$ref": "#/$defs/Constraint_Annotated_int__Strict_strict_True___FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_0___Le_le_2147483647_____"
+        },
+        "preferences": {
+          "items": {
+            "$ref": "#/$defs/InterestConstraint"
+          },
+          "title": "Preferences",
+          "type": "array"
+        },
+        "start_location_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explicit start; null delegates to the planning endpoint policy.",
+          "title": "Start Location Id"
+        },
+        "end_location_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explicit end; null delegates to the planning endpoint policy.",
+          "title": "End Location Id"
+        }
+      },
+      "required": [
+        "day",
+        "date",
+        "activity_window",
+        "target_activity_count",
+        "pace",
+        "transport_mode",
+        "meal_windows",
+        "rest_minutes",
+        "preferences"
+      ],
+      "title": "TimeDay",
+      "type": "object"
+    },
+    "Travelers": {
+      "additionalProperties": false,
+      "properties": {
+        "adults": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Adults"
+        },
+        "children": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Children"
+        },
+        "children_ages": {
+          "items": {
+            "maximum": 17,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Children Ages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "adults",
+        "children",
+        "children_ages"
+      ],
+      "title": "Travelers",
+      "type": "object"
+    },
+    "Trip": {
+      "additionalProperties": false,
+      "properties": {
+        "start_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start Date"
+        },
+        "end_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Date"
+        },
+        "duration_days": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration Days"
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Timezone"
+        },
+        "arrival": {
+          "$ref": "#/$defs/TripBoundary"
+        },
+        "departure": {
+          "$ref": "#/$defs/TripBoundary"
+        },
+        "lodging_required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Required"
+        },
+        "lodging_nights": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Nights"
+        },
+        "lodging_preferences": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lodging Preferences"
+        },
+        "room_requirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoomRequirement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date",
+        "duration_days",
+        "timezone",
+        "arrival",
+        "departure"
+      ],
+      "title": "Trip",
+      "type": "object"
+    },
+    "TripBoundary": {
+      "additionalProperties": false,
+      "properties": {
+        "datetime": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Datetime"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Location"
+        }
+      },
+      "required": [
+        "datetime",
+        "location"
+      ],
+      "title": "TripBoundary",
+      "type": "object"
+    },
+    "TripBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "const": "VND",
+          "default": "VND",
+          "title": "Currency",
+          "type": "string"
+        },
+        "party_size": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party Size"
+        },
+        "amount_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "GROUP",
+                "PERSON"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount Basis"
+        },
+        "amount_period": {
+          "anyOf": [
+            {
+              "enum": [
+                "DAY",
+                "TRIP"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Amount Period"
+        },
+        "total_per_person": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Total Per Person"
+        },
+        "included_groups": {
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "title": "Included Groups",
+          "type": "array"
+        },
+        "group_budgets": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/Group"
+          },
+          "title": "Group Budgets",
+          "type": "object"
+        },
+        "unallocated_per_person": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unallocated Per Person"
+        },
+        "transport_reserve_per_person": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transport Reserve Per Person"
+        },
+        "accommodation_nights": {
+          "minimum": 0,
+          "title": "Accommodation Nights",
+          "type": "integer"
+        },
+        "demand_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Demand Counts",
+          "type": "object"
+        },
+        "known_must_visit_min_per_person": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Known Must Visit Min Per Person"
+        },
+        "preference": {
+          "$ref": "#/$defs/PreferenceAnalysis"
+        },
+        "spending_strategy": {
+          "$ref": "#/$defs/SpendingStrategy"
+        },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/BudgetRole"
+          },
+          "title": "References",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "party_size",
+        "amount_basis",
+        "total_per_person",
+        "included_groups",
+        "group_budgets",
+        "unallocated_per_person",
+        "accommodation_nights",
+        "demand_counts",
+        "known_must_visit_min_per_person",
+        "preference",
+        "spending_strategy",
+        "references",
+        "warnings"
+      ],
+      "title": "TripBudget",
+      "type": "object"
+    },
+    "TripRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "1.0",
+          "enum": [
+            "1.0",
+            "1.1"
+          ],
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/$defs/Destination"
+        },
+        "trip": {
+          "$ref": "#/$defs/Trip"
+        },
+        "travelers": {
+          "$ref": "#/$defs/Travelers"
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget"
+        },
+        "preferences": {
+          "$ref": "#/$defs/Preferences"
+        },
+        "daily_preferences": {
+          "items": {
+            "$ref": "#/$defs/DailyPreference"
+          },
+          "title": "Daily Preferences",
+          "type": "array"
+        },
+        "must_do": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Must Do",
+          "type": "array"
+        },
+        "additional_constraints": {
+          "items": {
+            "$ref": "#/$defs/AdditionalConstraint"
+          },
+          "title": "Additional Constraints",
+          "type": "array"
+        },
+        "price_limits": {
+          "items": {
+            "$ref": "#/$defs/PriceLimit"
+          },
+          "title": "Price Limits",
+          "type": "array"
+        },
+        "meal_requirements": {
+          "items": {
+            "$ref": "#/$defs/MealRequirement"
+          },
+          "title": "Meal Requirements",
+          "type": "array"
+        },
+        "meta": {
+          "$ref": "#/$defs/RequestMeta"
+        },
+        "missing_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "destination",
+        "trip",
+        "travelers",
+        "budget",
+        "preferences",
+        "daily_preferences",
+        "must_do",
+        "additional_constraints",
+        "meta",
+        "missing_fields"
+      ],
+      "title": "TripRequest",
+      "type": "object"
+    },
+    "Unit": {
+      "enum": [
+        "VND_PER_PERSON_MEAL",
+        "VND_PER_PERSON_VISIT",
+        "VND_PER_PERSON_NIGHT",
+        "VND_FREE",
+        "VND_PER_PERSON_DRINK",
+        "VND_PER_PERSON_SNACK",
+        "VND_PER_PERSON_TOUR",
+        "VND_PER_PERSON_ROUND_TRIP",
+        "VND_PER_PERSON_MONUMENT",
+        "VND_PER_PERSON_BOAT_TRIP",
+        "VND_PER_ROOM_NIGHT",
+        "VND_PER_GROUP_VISIT"
+      ],
+      "title": "Unit",
+      "type": "string"
+    },
+    "VisitDuration": {
+      "additionalProperties": false,
+      "properties": {
+        "min_minutes": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Min Minutes",
+          "type": "integer"
+        },
+        "typical_minutes": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Typical Minutes",
+          "type": "integer"
+        },
+        "max_minutes": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Max Minutes",
+          "type": "integer"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "crawled_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Crawled At"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "min_minutes",
+        "typical_minutes",
+        "max_minutes",
+        "source"
+      ],
+      "title": "VisitDuration",
+      "type": "object"
+    },
+    "WeeklyHours": {
+      "additionalProperties": false,
+      "properties": {
+        "weekday": {
+          "maximum": 7,
+          "minimum": 1,
+          "title": "Weekday",
+          "type": "integer"
+        },
+        "open": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Open"
+        },
+        "close": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Close"
+        },
+        "is_closed": {
+          "title": "Is Closed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "weekday",
+        "open",
+        "close",
+        "is_closed"
+      ],
+      "title": "WeeklyHours",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "trip_id": {
+      "format": "uuid",
+      "title": "Trip Id",
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/TripRequest"
+    },
+    "destination": {
+      "$ref": "#/$defs/DestinationResult"
+    },
+    "time_constraints": {
+      "$ref": "#/$defs/TimeConstraints"
+    },
+    "budget_evaluation": {
+      "$ref": "#/$defs/BudgetEvaluation"
+    },
+    "total_group_budget_vnd": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Total Group Budget Vnd"
+    },
+    "must_visit_place_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Must Visit Place Ids",
+      "type": "array"
+    },
+    "avoid_place_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Avoid Place Ids",
+      "type": "array"
+    },
+    "place_score_ceiling": {
+      "exclusiveMinimum": 0,
+      "title": "Place Score Ceiling",
+      "type": "number"
+    },
+    "score_weights": {
+      "$ref": "#/$defs/ScoreWeights"
+    },
+    "scores": {
+      "items": {
+        "$ref": "#/$defs/PlaceScores"
+      },
+      "title": "Scores",
+      "type": "array"
+    },
+    "readiness": {
+      "enum": [
+        "READY",
+        "READY_WITH_WARNINGS",
+        "INSUFFICIENT_DATA",
+        "USER_ACTION_REQUIRED"
+      ],
+      "title": "Readiness",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "blockers": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Blockers",
+      "type": "array"
+    },
+    "conflicts": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Conflicts",
+      "type": "array"
+    },
+    "engine_blockers": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Engine Blockers",
+      "type": "array"
+    },
+    "price_limits": {
+      "items": {
+        "$ref": "#/$defs/PlacePriceLimit"
+      },
+      "title": "Price Limits",
+      "type": "array"
+    },
+    "meal_requirements": {
+      "items": {
+        "$ref": "#/$defs/PlaceMealRequirement"
+      },
+      "title": "Meal Requirements",
+      "type": "array"
+    },
+    "shared_purchase_exclusions": {
+      "items": {
+        "$ref": "#/$defs/SharedPurchaseExclusion"
+      },
+      "title": "Shared Purchase Exclusions",
+      "type": "array"
+    },
+    "unresolved_must_visit": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unresolved Must Visit",
+      "type": "array"
+    },
+    "must_visit_resolutions": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Must Visit Resolutions",
+      "type": "object"
+    },
+    "diagnostics": {
+      "items": {
+        "$ref": "#/$defs/BudgetDiagnostic"
+      },
+      "title": "Diagnostics",
+      "type": "array"
+    },
+    "required_cost": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RequiredCostAssessment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "lineage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HandoffLineage"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "lodging": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LodgingHandoff"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "endpoint_locations": {
+      "patternProperties": {
+        "\\S": {
+          "$ref": "#/$defs/EndpointLocation"
+        }
+      },
+      "propertyNames": {
+        "minLength": 1
+      },
+      "title": "Endpoint Locations",
+      "type": "object"
+    }
+  },
+  "required": [
+    "trip_id",
+    "request",
+    "destination",
+    "time_constraints",
+    "budget_evaluation",
+    "total_group_budget_vnd",
+    "must_visit_place_ids",
+    "avoid_place_ids",
+    "place_score_ceiling",
+    "score_weights",
+    "scores",
+    "readiness",
+    "warnings",
+    "blockers",
+    "conflicts",
+    "engine_blockers"
+  ],
+  "title": "PlanningHandoff",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

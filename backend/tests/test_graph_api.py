@@ -70,7 +70,7 @@ def test_api_graph_dependency_and_persisted_result(monkeypatch):
         row.status = run.state.status
         stored.update(snapshot=run.model_dump_json())
     monkeypatch.setattr(WorkflowPersistence, "finish_graph", finish_graph)
-    monkeypatch.setattr(WorkflowPersistence, "load_graph", lambda *a: GraphRun.model_validate_json(stored["snapshot"]))
+    monkeypatch.setattr(WorkflowPersistence, "load_graph", lambda *a, **kw: GraphRun.model_validate_json(stored["snapshot"]))
     application.dependency_overrides[get_current_user_id] = uuid4
     application.dependency_overrides[get_session] = lambda: session
     application.dependency_overrides[get_graph_orchestrator] = graph

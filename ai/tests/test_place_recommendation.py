@@ -167,7 +167,7 @@ def test_required_and_optional_places_must_both_pass_hard_filters(monkeypatch, f
             return [optional]
 
     async def structured(llm, prompt, data, schema, validate):
-        if schema is recommendation.QueryPlan:
+        if schema is recommendation.CatalogQueryPlan:
             return validate({"groups": [_semantic_group("local_food", "default", .5),
                                         _semantic_group("museum", "explicit", .9)]})
         if failure == "invalid_classification":

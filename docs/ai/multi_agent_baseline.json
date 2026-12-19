@@ -1,0 +1,136 @@
+{
+  "commit": "d9550da307dda01899a35936c73abd2590fc3fe3",
+  "pytest_selection": "pytest.ini testpaths and default -m 'not live'",
+  "pytest_counts": {
+    "passed": 757,
+    "failed": 19,
+    "skipped": 40,
+    "deselected": 1
+  },
+  "replay_configuration": "Existing fixture demand, score ceiling and weights, read-only in-memory catalog and mocked LLM",
+  "fixture_sha256": {
+    "agent_results/agent_c_price_final_900.csv": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+    "agent_results/agent_c_supabase_price_2026-12-14/backup.json": "82406bf551c928cabc839c042d5db0e1accda8881ca55b228fb93178a0ca2e27",
+    "agent_results/agent_c_supabase_price_2026-12-14/dry-run.json": "1c2fa7f362e1a75593036cf309bd6bcae5314bc8d36302b87910e8cd17866b94",
+    "agent_results/workflow_audit_live/catalog.json": "0013b807486287e77d1da04d056c67f57845cdf3ffe327eaad7d5edbf9f562ef",
+    "agent_results/final_score_live_dalat_2026-12-12.json": "8b3fcbd2048709f5408c81c1fe4cddfa781ed5073e68e39a2a0b43c707e456a6",
+    "agent_results/orchestrator_live01_2026-12-12.json": "048a3700b2af34971a6f6bff1e840e1b5e47287a65e69871d78a910cceb2a3a1",
+    "agent_results/p0_replay.py": "2dccabdad4cfe417514b2a641318dd3f16a114eae3f60602189e7f43f7304c38",
+    "agent_results/agent_c_acceptance_probes_2026-12-16.py": "3e8ee4b7a26be42019c8f072fa0438014aeed741d74735de7e2aeef8ee84e771"
+  },
+  "probes": [
+    "amount_levels_days_and_conservation",
+    "locked_priorities",
+    "exclusion_precedence",
+    "exact_group_budget_boundary",
+    "true_mandatory_over_budget",
+    "standalone_missing_required_id",
+    "required_meal_all_prices_unknown",
+    "no_eligible_lodging_candidates",
+    "distinct_candidate_coverage",
+    "lodging_nights_without_user_authorization",
+    "family_paid_vs_public_free",
+    "conditional_tariff_malformed_status",
+    "conditional_tariff_missing_sources",
+    "closed_sightseeing_candidate",
+    "accepted_spending_strategy_changes_references",
+    "independent_budget_edit"
+  ],
+  "replay": {
+    "catalog900": {
+      "metrics": {
+        "candidates": 900,
+        "usable": 748,
+        "budget_scored": 369,
+        "final_scored": 369,
+        "provider_calls": 0,
+        "llm_calls": {
+          "price_estimation": 0,
+          "budget_preferences": 1,
+          "spending_strategy": 1
+        },
+        "demand_counts": {
+          "breakfast": 0,
+          "lunch": 1,
+          "dinner": 0,
+          "snack": 0,
+          "cafe": 1,
+          "night": 0,
+          "museum": 1,
+          "culture_history": 1
+        }
+      },
+      "rows_sha256": "0a2641cd14c433e0b31cf27e77f78a04be52366011f4ee8f1759ff9844edc567"
+    },
+    "dalat": {
+      "metrics": {
+        "candidates": 6,
+        "usable": 6,
+        "budget_scored": 6,
+        "final_scored": 6,
+        "provider_calls": 0,
+        "llm_calls": {
+          "price_estimation": 0,
+          "budget_preferences": 1,
+          "spending_strategy": 1
+        },
+        "demand_counts": {
+          "breakfast": 0,
+          "lunch": 1,
+          "dinner": 0,
+          "snack": 0,
+          "cafe": 1,
+          "night": 0,
+          "shopping_market": 1
+        }
+      },
+      "rows_sha256": "a2850fb91a6eb4e39450cdae97d9220b8d1a1b9e048d2ad6179fc28c655009b5"
+    },
+    "hue": {
+      "metrics": {
+        "candidates": 11,
+        "usable": 11,
+        "budget_scored": 11,
+        "final_scored": 11,
+        "provider_calls": 0,
+        "llm_calls": {
+          "price_estimation": 0,
+          "budget_preferences": 1,
+          "spending_strategy": 1
+        },
+        "demand_counts": {
+          "breakfast": 0,
+          "lunch": 1,
+          "dinner": 0,
+          "snack": 0,
+          "cafe": 1,
+          "night": 0,
+          "museum": 1,
+          "culture_history": 1
+        }
+      },
+      "rows_sha256": "44ac9badd1c900a44e5e26263d13ac22136d1388b7a5a4fd47d93912fd14eba3"
+    }
+  },
+  "regression_failures": {
+    "backend.tests.test_business_parity::test_identical_fixtures_preserve_complete_business_payloads[unknown]": "AssertionError",
+    "backend.tests.test_chat_api::test_chat_turn_trace_uses_response_run_id_and_conversation": "FileNotFoundError",
+    "backend.tests.test_file_logging::test_backend_console_and_per_run_jsonl": "FileNotFoundError",
+    "backend.tests.test_file_logging::test_execution_log_serializes_a_complete_pydantic_snapshot": "FileNotFoundError",
+    "backend.tests.test_file_logging::test_database_statement_trace_preserves_sql_and_bound_parameters": "FileNotFoundError",
+    "backend.tests.test_mock_workflow::test_declared_unknown_not_asked_again": "AssertionError",
+    "ai.tests.test_destination_resolution::test_intent_status_matrix[USER_UNKNOWN-no_valid_candidate]": "AssertionError",
+    "ai.tests.test_destination_resolution::test_mixed_purposes_use_independent_budgets_and_do_not_default_destination_fields": "AssertionError",
+    "ai.tests.test_diagnostic_logging::test_trace_correlates_conversation_and_run_and_redacts_credentials": "FileNotFoundError",
+    "ai.tests.test_diagnostic_logging::test_concurrent_scopes_do_not_mix_trace_files": "FileNotFoundError",
+    "ai.tests.test_diagnostic_logging::test_sequence_continues_after_nested_scope_and_transaction_event": "FileNotFoundError",
+    "ai.tests.test_diagnostic_logging::test_oversized_event_is_preserved_for_diagnostics": "FileNotFoundError",
+    "ai.tests.test_diagnostic_logging::test_complete_mock_workflow_trace_has_routes_nodes_and_final_state": "FileNotFoundError",
+    "ai.tests.test_diagnostic_logging::test_direct_graph_turns_get_distinct_run_ids_for_same_workflow": "FileNotFoundError",
+    "ai.tests.test_diagnostic_logging::test_free_text_and_location_values_are_preserved_but_credentials_are_redacted": "FileNotFoundError",
+    "ai.tests.test_diagnostic_logging::test_old_runs_expire_but_recent_runs_remain": "FileNotFoundError",
+    "ai.tests.test_planning_contracts::test_null_not_zero_and_no_repeat_question": "AssertionError",
+    "ai.tests.test_planning_contracts::test_unknown_source_does_not_repeat_pending": "AssertionError",
+    "ai.tests.test_turn_processing::test_nonplanning_and_parser_errors_preserve_entire_workflow": "AssertionError"
+  }
+}

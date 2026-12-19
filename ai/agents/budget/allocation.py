@@ -1,7 +1,7 @@
 ﻿"""Group and per-use allocation in whole VND per person."""
 from decimal import Decimal, localcontext
 
-from .contracts import BudgetRole, Group, Priority, SpendingStrategy, SpendingWeight, Unit
+from .contracts import BUDGET_GROUPS, BudgetRole, Group, Priority, SpendingStrategy, SpendingWeight, Unit
 from .prices import FOOD_ROLES
 
 PRIORITY_FACTORS = {
@@ -13,17 +13,16 @@ PRIORITY_FACTORS = {
 def roles_by_group(counts):
     groups = {Group.FOOD: [role for role in FOOD_ROLES if counts[role]],
               Group.ACCOMMODATION: ["night"] if counts["night"] else [],
-              Group.SIGHTSEEING: sorted(role for role, n in counts.items() if n and role not in (*FOOD_ROLES, "night")),
-              Group.TRANSPORT: []}
+              Group.SIGHTSEEING: sorted(role for role, n in counts.items() if n and role not in (*FOOD_ROLES, "night"))}
     return groups
 
 
 def allocate_groups(context, preference, roles, config):
-    budgets = dict.fromkeys(Group, 0)
+    budgets = dict.fromkeys(BUDGET_GROUPS, 0)
     priorities = {entry.group: entry.level for entry in preference.priorities}
     weights = {
         group: Decimal(str(config.base_weights[group])) * PRIORITY_FACTORS[priorities[group]]
-        for group in context.groups if roles[group] or group == Group.TRANSPORT
+        for group in context.groups if roles[group]
     }
     total = sum(weights.values())
     if context.per_person is None:
@@ -44,7 +43,7 @@ def allocate_groups(context, preference, roles, config):
 
 
 def strategy_roles(groups, roles):
-    return [role for group in groups if group not in (Group.ACCOMMODATION, Group.TRANSPORT) for role in roles[group]]
+    return [role for group in groups if group != Group.ACCOMMODATION for role in roles[group]]
 
 
 def valid_strategy(strategy, expected, config):

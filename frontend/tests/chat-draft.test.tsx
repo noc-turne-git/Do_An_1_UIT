@@ -9,10 +9,10 @@ import { workspaceRequest } from '../src/features/itinerary/services/workspaceSe
 import { TripDetailRedesign } from '../src/features/trip/components/TripDetailRedesign'
 
 vi.mock('../src/features/chat/services/chatApi', () => ({
-  chatApi: { send: vi.fn(), history: vi.fn(), conversation: vi.fn() },
+  chatApi: { send: vi.fn(), history: vi.fn(), conversation: vi.fn(), list: vi.fn(), checkpoint: vi.fn() },
 }))
 vi.mock('../src/features/itinerary/services/workspaceService', () => ({ workspaceRequest: vi.fn() }))
-vi.mock('../src/features/trip/components/TripWorkspace', () => ({ TripWorkspace: () => null }))
+vi.mock('../src/features/trip/components/TripWorkspace', () => ({ EditableTripWorkspace: () => null, TripWorkspace: () => null }))
 
 const conversation = { conversation_id: 'chat', trip_id: 'trip', title: 'Trip chat', updated_at: '' }
 const trip = {
@@ -29,6 +29,8 @@ const reply: ChatTurn = {
   revision: 1, workflow_id: null, episode_id: null, workflow_status: null, questions: [],
   clarification_round: 0, destination_round: 0, remaining_destination_rounds: 0, selection_policy: null, transitions: null,
 }
+
+HTMLElement.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
   cleanup()
