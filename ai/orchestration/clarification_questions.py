@@ -12,6 +12,11 @@ def askable_fields(request, kind, fields, *, constraint_proposal=None, parser=Fa
     """Gate collection without changing destination choices or recovery proposals."""
     if kind == 'destination_choice' or constraint_proposal is not None:
         return tuple(fields)
+    # With a known duration, a batch asking for the departure date already
+    # collects the one calendar anchor needed to infer the end date.
+    if ('trip.start_date' in fields and request.trip.start_date is None
+            and request.trip.duration_days is not None and request.should_ask('trip.start_date')):
+        fields = tuple(path for path in fields if path != 'trip.end_date')
     def askable(path):
         if parser or kind == 'trip_request' or path in TRIP_COLLECTION_FIELDS:
             return request.should_ask(path)

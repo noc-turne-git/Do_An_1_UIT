@@ -16,6 +16,10 @@ def _route(branch, reason, **data):
 
 
 def _error_message(code):
+    if code == 'PAST_DATE':
+        return 'Ngày bạn nhập đã qua rồi. Nếu chưa chốt ngày mới, bạn có thể cho mình biết khoảng thời gian dự kiến.'
+    if code == 'INVALID_DATE':
+        return 'Ngày bạn nhập có vẻ chưa hợp lệ. Bạn có thể gửi ngày theo dạng ngày/tháng/năm hoặc cho mình biết khoảng thời gian dự kiến.'
     if code == 'NOT_IMPLEMENTED':
         return 'Tính năng này chưa được triển khai. Mình chưa thực hiện thao tác này.'
     if code == 'INVALID_ANSWER':
@@ -39,6 +43,10 @@ def _planning_notice(run, result):
     if result.status == 'CHECKPOINT':
         return 'Đã lưu tiến độ lập lịch.'
     if run and run.errors and '[missing_required_fields]' in run.errors[-1].message:
+        request = run.outputs.get('request_parser')
+        if request and request.calendar_deferred:
+            return _timing_acknowledgement(request) + (
+                ' Khi nào chốt được ngày đi, bạn có thể nhắn mình để tiếp tục xếp lịch.')
         return 'Chưa thể lập lịch vì thiếu dữ liệu bắt buộc. Mình đã giữ các lựa chọn của bạn.'
     if run and any(e.message.startswith('[place_reference_conflict]') for e in run.errors):
         return 'Có địa điểm vừa được yêu cầu ghé vừa nằm trong danh sách cần tránh.'
@@ -52,10 +60,21 @@ def _planning_notice(run, result):
     return 'Không thể hoàn tất lập lịch. Bạn có thể gửi một điểm đến mới để bắt đầu lại.'
 
 
+def _timing_acknowledgement(request):
+    if request.trip.timing_note:
+        return f'Mình đã ghi nhận thời gian dự kiến là “{request.trip.timing_note}”.'
+    return 'Mình đã ghi nhận là bạn chưa chốt ngày đi.'
+
+
 async def route_response(settings, context, agent, tool, *, composer_llm=None):
     turn = tool.turn or TurnResult(context.request, run=context.previous, planning=False)
     result = tool.result
     terminal = agent.terminal_tool_result
+    if turn.error in {'PAST_DATE', 'INVALID_DATE'}:
+        _route('notice', turn.error)
+        turn.tool_status = turn.error
+        turn.reply = _error_message(turn.error)
+        return turn
     if terminal and terminal.error:
         _route('notice', terminal.error.code)
         turn.error = terminal.error.code
@@ -76,6 +95,10 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
                 prefix = 'Mình chưa xử lý được lựa chọn này. Bạn có thể trả lời lại câu hỏi bên dưới.'
             with trace_span('question_builder.render'):
                 turn.reply = ((prefix + '\n\n') if prefix else '') + render_question(question)
+                if (not turn.error and turn.request.calendar_deferred
+                        and (not context.request.calendar_deferred
+                             or turn.request.trip.timing_note != context.request.trip.timing_note)):
+                    turn.reply = _timing_acknowledgement(turn.request) + '\n\n' + turn.reply
             log_execution(step='question_builder', event_type='question.rendered', phase='completed',
                 result={'question_id': question.question_id, 'episode_id': question.episode_id,
                         'items': question.items, 'text': turn.reply, 'composer_called': False})

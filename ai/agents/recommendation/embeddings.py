@@ -25,13 +25,19 @@ async def embed_texts(client, settings, texts):
         )
     except APIStatusError as exc:
         status = exc.status_code
+        body = exc.body
+        error = body.get("error", body) if isinstance(body, dict) else {}
+        message = error.get("message", "") if isinstance(error, dict) else ""
+        degraded = (status == 400 and isinstance(message, str)
+                    and "degraded function cannot be invoked" in message.casefold())
         hints = {400: "Check model support for 1024 dimensions and the input size.",
                  401: "Check the embedding API key.", 403: "Check API key permissions.",
                  404: "Check the embedding endpoint and model name.",
                  429: "Check provider rate limits and quota."}
-        detail = hints.get(status, "Check the embedding provider.")
+        detail = ("The embedding function is temporarily degraded." if degraded else
+                  hints.get(status, "Check the embedding provider."))
         raise ApplicationError("place_embedding_unavailable", f"Embedding provider returned HTTP {status}. {detail}",
-                               retryable=status in {408, 409, 429} or status >= 500) from None
+                               retryable=degraded or status in {408, 409, 429} or status >= 500) from None
     except OpenAIError as exc:
         if isinstance(exc, APITimeoutError):
             detail = "Embedding provider timed out."

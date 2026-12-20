@@ -22,11 +22,16 @@ flowchart TD
     Constraints --> B[Place Agent]
     B --> C[Budget Agent]
     C --> Handoff[PlanningHandoff]
-    Handoff -->|Chat dựng ma trận| Engine[CP-SAT]
+    Handoff -->|Chat dựng ma trận trong graph| Engine[CP-SAT]
     Handoff -.-> Solve[HTTP /solve và RouteData]
     Solve -->|Cùng workflow| Engine
     Plan --> Result[Tool Result]
     Engine --> Validator[Validator]
+    Engine -->|Thiếu ứng viên| B
+    Engine -->|Còn thời gian thử lại| Engine
+    Validator -->|Cần dữ liệu mới| Constraints
+    Validator -->|Cần đánh giá lại ứng viên hoặc giá| B
+    Validator -->|Cần kiểm tra lại bằng chứng giá| C
     Validator -->|accept| Accepted[Kết quả đã kiểm tra]
     Accepted -->|plan_trip đọc kết quả| Result
     Graph -->|Thiếu dữ liệu| Question[PendingQuestion]
@@ -124,6 +129,12 @@ lịch sử artifact và attempt cũ vẫn tồn tại. Component nhận bản s
   Chạy lại Agent A, retry cùng question và trả lời câu hỏi cuối đang mở không tự
   tạo thêm lượt hỏi. Hết lượt không cấp quyền chọn mặc định; delegation phải gắn
   với danh sách đã tư vấn và lượt user tiếp theo. Xem [policy](../ai/CLARIFICATION_POLICY.md).
+- Chat dùng node `chat_handoff` để dựng ma trận, chạy Engine và Validator trong LangGraph.
+  Sau lần thử đầu tiên, chat tự điều phối tối đa hai vòng replan, trong thời gian của tool
+  `plan_trip`. Khi bước làm mới không thay đổi dữ liệu, chat dừng vòng lặp. Các lần thử
+  được giữ trong snapshot và chỉ lịch đã qua Validator mới được công bố. Đề xuất thay đổi
+  ràng buộc cứng dùng câu hỏi xác nhận có ID. HTTP có cấu trúc tiếp tục dùng checkpoint
+  handoff và điểm vào `/solve`.
 - Snapshot là JSON application do Persistence lưu/nạp, không phải LangGraph
   checkpointer. Resume phải giữ counter, identity, lịch sử và tham chiếu artifact.
   Dữ liệu final resolve cũ không cấp quyền chọn; luồng tư vấn hiện tại không dùng
@@ -151,7 +162,7 @@ automatic provider retry/reconciliation và không bảo đảm external exactly
 | Chuyến đi, chia sẻ, danh mục | `backend/app/api/workspace.py`, `backend/app/repositories/workspace.py`, `backend/app/api/catalog.py` | Chủ chuyến quản lý metadata, link và thành viên. Thành viên cùng sửa workspace theo revision. Nội dung chỉnh tay lưu riêng với artifact. |
 | Workflow HTTP | `backend/app/api/workflows.py:persist_run`, `backend/app/services/workflow_factory.py:get_graph_orchestrator` | Kiểm tra quyền, nạp snapshot, gắn WorkflowPersistence và chạy graph với catalog cùng Agent C. |
 | Tiếp tục lập lịch | `backend/app/api/workflows.py:solve_request`, `backend/app/services/planning.py:planning_input` | Kiểm tra ID PlanningHandoff, ghép dữ liệu di chuyển và giá, tiếp tục graph với CP-SAT và validator. |
-| Tiến độ chat | `backend/app/api/chat.py:chat_progress`, `frontend/src/features/chat/services/chatApi.ts` | Graph báo bước đang chạy qua `ai/orchestration/progress.py`. Frontend đọc trạng thái tạm trong tiến trình backend bằng mã riêng của lượt gửi. |
+| Tiến độ chat | `backend/app/api/chat.py:chat_progress`, `frontend/src/features/chat/services/chatApi.ts` | Graph báo bước đang chạy và TripRequest đã kiểm tra qua `ai/orchestration/progress.py`. Tài khoản hoặc phiên khách đã gửi lượt đọc dữ liệu tạm bằng mã riêng của lượt. Frontend hiển thị thông tin này trong khi chờ kết quả lưu. |
 | Danh sách Chat và Trip đã lưu | `backend/app/api/chat.py:list_conversations/save_conversation_trip`, `backend/app/api/workflows.py:list_saved_trips` | Liệt kê hội thoại và Trip theo chủ sở hữu. Trip do workflow tạo là bản nháp cho tới khi người dùng lưu một artifact itinerary đã được Validator chấp nhận. |
 | Discover trong Chat | `frontend/src/features/chat/components/DiscoverPanel.tsx`, `backend/app/api/places.py:discover`, `backend/app/repositories/place_catalog.py:discover_places` | Đọc Trip đã lưu và truy vấn catalog theo Location của profile hoặc tọa độ được người dùng cho phép. |
 | Python nội bộ | `ai/interface.py:build_orchestrator`, `ai/orchestration/graph_workflow.py:LangGraphOrchestrator.run_turn` | Lắp component theo cấu hình và chạy một lượt. `run` là adapter tương thích. |
@@ -190,6 +201,8 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 - Trong lượt graph, `ClarificationRepository` vẫn khóa và ghi episode, câu hỏi, câu trả lời và bộ đếm ngay khi phát sinh. Các thao tác repository độc lập vẫn đồng bộ snapshot ngay.
 - `finish_graph` ghi projection và snapshot chứa toàn bộ checkpoint trong cùng một UPDATE, đối chiếu với dữ liệu chính thức trong DB và gắn liên kết hội thoại. Nếu tool từ chối câu trả lời sau khi ghi, savepoint hoàn tác cả lượt xử lý của tool. `Database.session` quản lý commit cuối của HTTP. `load_graph` kiểm tra lại identity, lịch sử và bộ đếm khi resume.
 - Chat dùng khóa `input_id` và khóa hội thoại. Khóa lượt độc lập tiếp tục có hiệu lực khi workflow commit checkpoint tìm kiếm bổ sung. Gửi lại cùng `input_id` và nội dung sẽ nhận phản hồi đã lưu.
+- Lịch sử chat lấy ảnh chụp TripRequest từ biên nhận đã lưu của từng lượt. Frontend so sánh các trường hiển thị giữa hai lượt và gắn thẻ thông tin mới thành một mục riêng trước phản hồi tương ứng.
+- Phản hồi trả lịch trình dùng phần hiển thị đã tạo từ lịch được Validator chấp nhận. Biên nhận gắn phần hiển thị với đúng phản hồi. Checkpoint cung cấp phần hiển thị theo ID lịch cho biên nhận cũ.
 
 ## Ma trận định tuyến từ PlanningHandoff
 

@@ -167,6 +167,7 @@ class RoomRequirement(Model):
 class Trip(Model):
     start_date: date | None
     end_date: date | None
+    timing_note: NonEmpty | None = None
     duration_days: Annotated[StrictInt, Field(ge=1)] | None
     timezone: str | None
     arrival: TripBoundary
@@ -179,7 +180,7 @@ class Trip(Model):
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
         payload = handler(self)
-        for key in ("lodging_required", "lodging_nights", "lodging_preferences", "room_requirement"):
+        for key in ("timing_note", "lodging_required", "lodging_nights", "lodging_preferences", "room_requirement"):
             if payload.get(key) is None:
                 payload.pop(key, None)
         return payload
@@ -440,6 +441,13 @@ class TripRequest(Contract):
         data = deepcopy(value)
         meta = RequestMeta.model_validate(data['meta'])
         data['meta'] = meta
+        # Older stored requests may still contain the retired aggregate count.
+        # Leave the actual composition and the original stored artifact intact.
+        travelers = data.get('travelers')
+        if isinstance(travelers, dict):
+            travelers.pop('total', None)
+        for metadata in (meta.field_sources, meta.field_decisions, meta.field_confidences):
+            metadata.pop('travelers.total', None)
         for path in TRIP_COLLECTION_FIELDS:
             if (meta.field_decisions.get(path) == 'DECLINED'
                     and meta.field_sources.get(path) != 'default'):
@@ -451,8 +459,17 @@ class TripRequest(Contract):
                 meta.field_confidences.pop(path, None)
         return data
 
+    @property
+    def calendar_deferred(self) -> bool:
+        return (self.trip.start_date is None and self.trip.end_date is None and (
+            self.trip.timing_note is not None or any(
+                self.meta.field_decisions.get(path) == 'DECLINED'
+                for path in ('trip.start_date', 'trip.end_date'))))
+
     def should_ask(self, path: str) -> bool:
         """Collection eligibility; executable planning data is checked separately."""
+        if path in {'trip.start_date', 'trip.end_date'} and self.calendar_deferred:
+            return False
         if path == "preferences.interests" and self.preferences.has_unmapped_required_interest:
             return True
         if path == "preferences.transport_modes" and self.preferences.transport_modes is not None:
@@ -531,8 +548,10 @@ class TripRequest(Contract):
                 decision = 'UNASKED'
             self.meta.field_decisions[path] = decision
         # Derived data, never trust a stale parser-provided list.
-        self.missing_fields = [path for path in TRIP_COLLECTION_FIELDS if self.meta.field_decisions[path] == "UNASKED"
-                               or path == "preferences.interests" and self.preferences.has_unmapped_required_interest]
+        self.missing_fields = [path for path in TRIP_COLLECTION_FIELDS
+                               if (self.meta.field_decisions[path] == "UNASKED"
+                                   or path == "preferences.interests" and self.preferences.has_unmapped_required_interest)
+                               and not (path in {'trip.start_date', 'trip.end_date'} and self.calendar_deferred)]
         if self.should_ask('destination.selection_mode'):
             self.missing_fields.insert(0, 'destination.selection_mode')
         if self.meta.parser_status != 'error':

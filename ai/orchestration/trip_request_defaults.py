@@ -39,6 +39,9 @@ def apply_trip_defaults(request, requirements, *, policy, exhausted, question_op
             data[parts[0]][parts[1]] = deepcopy(policy.default_table[path])
             data['meta']['field_sources'][path] = 'default'
             data['meta']['field_confidences'].pop(path, None)
+        elif path == 'preferences.interests' and declined:
+            # No activity preference is needed when the user declined this field.
+            continue
         else:
             unresolved.append(path)
     if unresolved:

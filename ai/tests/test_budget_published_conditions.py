@@ -109,6 +109,23 @@ def test_reviewed_tariff_question_requests_ages_and_preserves_price_evidence(sna
     assert handoff.budget_evaluation.places[0] == fare
 
 
+@pytest.mark.parametrize('children,ages', [(None, []), (0, []), (1, [10])])
+def test_budget_does_not_ask_for_ages_without_a_known_missing_age(snapshot, children, ages):
+    restaurant = place('restaurant', 'restaurant')
+    data = input_for(restaurant, includes=('food',))
+    data.request.travelers.children = children
+    data.request.travelers.children_ages = ages
+    row = price_row(restaurant)
+    row.price['agent_c_budget'] = reviewed(requires_conditions=True)
+    evaluation, _ = run(snapshot, data, [row])
+    evaluation.diagnostics = [BudgetDiagnostic(
+        code='PRICE_UNAVAILABLE', severity='WARNING', required=False, place_ids=[restaurant.place_id],
+        facts_to_confirm=['children_ages', 'tariff_audience'],
+    )]
+
+    assert not budget_questions(uuid4(), 0, evaluation, data)
+
+
 def test_garden_question_asks_about_the_basic_ticket_when_there_is_no_tariff_choice(snapshot):
     garden = place("garden")
     data = input_for(garden, adults=2, amount=500_000)

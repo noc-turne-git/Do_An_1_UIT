@@ -462,7 +462,7 @@ class GoogleRecommendationAgent:
         refs = required_place_references(request)
         avoid_refs = request.destination.avoid_places
         places = await self.catalog.fetch_references(city, timezone, [*refs, *avoid_refs])
-        hotels = await self._hotel_rows(city, request, days, (), semantic=True) if issues is not None else []
+        hotels = await self._hotel_rows(city, request, days, excluded, semantic=True) if issues is not None else []
         places = [*places, *hotels]
         required = resolve_for_recommendation(refs, places, issues)
         check_resolved_conflict(required, avoid_refs, places, issues)

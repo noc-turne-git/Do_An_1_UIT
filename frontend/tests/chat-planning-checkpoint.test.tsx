@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChatsHome } from '../src/features/chat/components/ChatsHome'
+import { ChatBudgetChart } from '../src/features/chat/components/ChatRichCards'
 import { ConversationActions } from '../src/features/chat/components/ConversationActions'
 import { ChatsOverlay } from '../src/features/chat/components/ChatsOverlay'
-import { chatApi, type ChatCheckpoint } from '../src/features/chat/services/chatApi'
+import { chatApi, type ChatCheckpoint, type ChatTurn } from '../src/features/chat/services/chatApi'
 import { getSavedTrip, type SavedItinerary } from '../src/features/itinerary/services/itineraryService'
 
 const auth = vi.hoisted(() => ({ ready: false }))
@@ -33,6 +34,203 @@ afterEach(() => {
   auth.ready = false
   vi.resetAllMocks()
   vi.unstubAllGlobals()
+})
+
+it('keeps trip cards at their original turns and restores them from message history', async () => {
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  vi.mocked(chatApi.list).mockResolvedValue([])
+  vi.mocked(chatApi.history).mockResolvedValue([])
+  const initial: ChatCheckpoint = {
+    revision: 1, workflow_id: 'workflow', episode_id: 'episode', transitions: 1, questions: [],
+    trip_request: {
+      destination: { city: 'Nha Trang', destination_source: 'user' },
+      trip: { start_date: null, end_date: null, duration_days: null },
+      travelers: { adults: null, children: 0 },
+      budget: { amount: null, currency: 'VND', scope: null },
+      meta: { field_sources: { 'travelers.children': 'default' }, field_decisions: {} },
+    },
+  }
+  vi.mocked(chatApi.checkpoint).mockResolvedValue(initial)
+  const next: ChatTurn = {
+    ...initial, revision: 2, message_id: 'message', conversation_id: 'conversation', role: 'user',
+    content: '3 days, 2 adults, no children, 5000000 VND', created_at: '',
+    assistant: { message_id: 'reply', conversation_id: 'conversation', role: 'assistant', created_at: '',
+      content: [
+        'Mình sẽ lên kế hoạch cho chuyến đi **Nha Trang** mà bạn đã chọn nhé!',
+        '📍 **Điểm đến:** Nha Trang',
+        '📅 **Thời gian:** 3 ngày',
+        '👥 **Số người:** 2 người lớn, 0 trẻ em',
+        '1. Bạn dự định khởi hành ngày nào?',
+      ].join('\n\n') },
+    trip_summary: null, parser_status: 'clarifying', error_code: null, missing_fields: [], input_id: 'input',
+    workflow_status: 'clarifying', clarification_round: 1, destination_round: 0, remaining_destination_rounds: 3,
+    selection_policy: null,
+    trip_request: {
+      ...initial.trip_request!,
+      trip: { start_date: null, end_date: null, duration_days: 3 },
+      travelers: { adults: 2, children: 0 },
+      budget: { amount: 5000000, currency: 'VND', scope: 'whole_trip' },
+      preferences: { interests: null, pace: null, transport_modes: ['ô tô'] },
+      meta: { field_sources: { 'trip.duration_days': 'user', 'travelers.adults': 'user', 'travelers.children': 'user',
+        'budget.amount': 'user', 'preferences.transport_modes': 'user' }, field_decisions: {} },
+    },
+  }
+  vi.mocked(chatApi.send).mockResolvedValue(next)
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  const { unmount } = render(<QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={['/chats?conversation_id=conversation']}><ChatsHome /></MemoryRouter>
+  </QueryClientProvider>)
+  expect(await screen.findByRole('button', { name: 'Nha Trang' })).toBeTruthy()
+  for (const label of ['When', 'Who', 'Budget']) expect(screen.getByRole('button', { name: label })).toBeTruthy()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Ask anything else' }), { target: { value: next.content } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  expect(await screen.findByRole('button', { name: '3 days' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '2 people' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '5.000.000 VND' })).toBeTruthy()
+  const overview = screen.getByRole('region', { name: 'Chuyến đi hiện tại' })
+  expect(overview.textContent).toContain('Nha Trang')
+  expect(overview.textContent).toContain('3 ngày')
+  expect(overview.textContent).toContain('5.000.000 ₫')
+  expect(overview.textContent).toContain('2 khách')
+  expect(overview.textContent).toContain('ô tô')
+  const transportValue = within(overview).getByText('ô tô')
+  expect(transportValue.parentElement?.querySelector('svg.lucide-car-front')).toBeTruthy()
+  const reply = screen.getByRole('article', { name: 'Phản hồi từ Travelio' })
+  const update = screen.getByRole('article', { name: 'Cập nhật thông tin chuyến đi' })
+  expect(within(update).getByRole('region', { name: 'Chuyến đi hiện tại' })).toBe(overview)
+  expect(update.nextElementSibling).toBe(reply)
+  expect(reply.querySelectorAll('.chat-markdown-fact')).toHaveLength(0)
+  expect(overview.compareDocumentPosition(within(reply).getByRole('listitem')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const followUp: ChatTurn = {
+    ...next, message_id: 'follow-up', content: 'Hãy lập lịch đi',
+    assistant: { ...next.assistant, message_id: 'follow-up-reply',
+      content: '📍 **Điểm đến:** Nha Trang\n\n📅 **Thời lượng:** 3 ngày' },
+  }
+  let completeTurn!: (turn: ChatTurn) => void
+  vi.mocked(chatApi.send).mockImplementationOnce((_content, _id, _context, onProgress) => {
+    onProgress?.({ stage: 'finding_places', trip_request: next.trip_request! })
+    return new Promise<ChatTurn>((resolve) => { completeTurn = resolve })
+  })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Ask anything else' }), { target: { value: followUp.content } })
+  expect(within(update).getByRole('region', { name: 'Chuyến đi hiện tại' }).textContent).toContain('5.000.000 ₫')
+  fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  expect(await screen.findByText('Đang tìm địa điểm…')).toBeTruthy()
+  expect(screen.getAllByRole('region', { name: 'Chuyến đi hiện tại' })).toHaveLength(1)
+  expect(within(update).getByRole('region', { name: 'Chuyến đi hiện tại' })).toBe(overview)
+  await act(async () => { completeTurn(followUp) })
+  const ordinaryReply = screen.getAllByRole('article', { name: 'Phản hồi từ Travelio' })[1]
+  const originalCard = screen.getByRole('region', { name: 'Chuyến đi hiện tại' })
+  expect(originalCard.compareDocumentPosition(ordinaryReply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+  const changed: ChatTurn = {
+    ...next, revision: 3, message_id: 'changed', content: 'Thêm một trẻ em, đi 21 đến 23/12',
+    assistant: { ...next.assistant, message_id: 'changed-reply',
+      content: 'Bạn muốn đi bằng phương tiện nào? Mình sẽ dùng thông tin này để tính thời gian di chuyển.' },
+    trip_request: {
+      ...next.trip_request!, travelers: { adults: 2, children: 1 },
+      trip: { start_date: '2026-12-21', end_date: '2026-12-23', duration_days: null },
+      budget: { amount: 8000000, currency: 'VND', scope: 'whole_trip' },
+      meta: { field_sources: { ...next.trip_request!.meta.field_sources,
+        'trip.start_date': 'user', 'trip.end_date': 'user' }, field_decisions: {} },
+    },
+  }
+  vi.mocked(chatApi.send).mockImplementationOnce((_content, _id, _context, onProgress) => {
+    onProgress?.({ stage: 'finding_places', trip_request: changed.trip_request! })
+    return new Promise<ChatTurn>((resolve) => { completeTurn = resolve })
+  })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Ask anything else' }), { target: { value: changed.content } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  expect(await screen.findByRole('button', { name: '8.000.000 VND' })).toBeTruthy()
+  const confirmation = screen.getByText('Mình đã nhận thông tin chuyến đi.')
+  const previewCard = within(confirmation.closest('article')!).getByRole('region', { name: 'Chuyến đi hiện tại' })
+  expect(previewCard.textContent).toContain('8.000.000 ₫')
+  expect(previewCard.compareDocumentPosition(screen.getByText('Đang tìm địa điểm…'))
+    & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await act(async () => { completeTurn(changed) })
+  expect(screen.queryByText('Đang tìm địa điểm…')).toBeNull()
+  expect(await screen.findByRole('button', { name: '3 people' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '3 days' })).toBeTruthy()
+  const cards = screen.getAllByRole('region', { name: 'Chuyến đi hiện tại' })
+  expect(cards).toHaveLength(2)
+  expect(cards[0].textContent).toContain('5.000.000 ₫')
+  expect(cards[1].textContent).toContain('3 khách')
+  expect(cards[1].textContent).toContain('8.000.000 ₫')
+  const updates = screen.getAllByRole('article', { name: 'Cập nhật thông tin chuyến đi' })
+  expect(updates[0]).toBe(update)
+  expect(screen.getByText(changed.content).closest('article')?.nextElementSibling).toBe(updates[1])
+  expect(updates[1].nextElementSibling?.textContent).toContain('Bạn muốn đi bằng phương tiện nào?')
+  act(() => client.setQueryData(['chat', 'checkpoint', 'test-user', 'conversation'], { ...initial, revision: 4 }))
+  expect(await screen.findByRole('button', { name: 'Who' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Budget' })).toBeTruthy()
+  expect(screen.getAllByRole('region', { name: 'Chuyến đi hiện tại' }).map((card) => card.textContent))
+    .toEqual(cards.map((card) => card.textContent))
+  unmount()
+  client.clear()
+
+  // The first visible reply repeated a snapshot from before this history page.
+  vi.mocked(chatApi.history).mockResolvedValue([
+    { ...followUp.assistant, trip_snapshot: next.trip_request, previous_trip_snapshot: next.trip_request },
+    changed,
+    { ...changed.assistant, trip_snapshot: changed.trip_request },
+  ])
+  const reloaded = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  render(<QueryClientProvider client={reloaded}>
+    <MemoryRouter initialEntries={['/chats?conversation_id=conversation']}><ChatsHome /></MemoryRouter>
+  </QueryClientProvider>)
+  const restoredCard = await screen.findByRole('region', { name: 'Chuyến đi hiện tại' })
+  expect(restoredCard.textContent).toContain('8.000.000 ₫')
+  reloaded.clear()
+})
+
+it('sends a destination card selection in the current question and removes resolved choices', async () => {
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  vi.mocked(chatApi.list).mockResolvedValue([])
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  const checkpoint: ChatCheckpoint = {
+    revision: 3, workflow_id: 'workflow', episode_id: 'episode', transitions: 6,
+    questions: [{ kind: 'destination_choice', question_id: 'choice', episode_id: 'episode', status: 'open',
+      question: 'Bạn muốn đi đâu?', fields: ['destination.city'], options: [
+        { option_id: 'sea', city: 'Nha Trang', reason: 'Biển và ẩm thực', rank: 2 },
+        { option_id: 'mountains', city: 'Đà Lạt', reason: 'Thiên nhiên và cà phê', rank: 1 },
+      ] }],
+  }
+  client.setQueryData(['chat', 'messages', 'test-user', 'conversation'], [
+    { role: 'assistant', message_id: 'reply', conversation_id: 'conversation', content: 'Bạn muốn đi đâu?', created_at: '' },
+  ])
+  client.setQueryData(['chat', 'checkpoint', 'test-user', 'conversation'], checkpoint)
+  vi.mocked(chatApi.send).mockResolvedValue({
+    ...checkpoint, revision: 4, questions: [], role: 'user', message_id: 'answer', conversation_id: 'conversation',
+    content: 'Tôi chọn A. Đà Lạt', created_at: '', input_id: 'input',
+    assistant: { role: 'assistant', message_id: 'next', conversation_id: 'conversation', content: 'Đã ghi nhận.', created_at: '' },
+    trip_summary: null, parser_status: 'clarifying', missing_fields: [], error_code: null, workflow_status: 'clarifying',
+    clarification_round: 0, destination_round: 1, remaining_destination_rounds: 2, selection_policy: null,
+  })
+  render(<QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={['/chats?conversation_id=conversation']}><ChatsHome /></MemoryRouter>
+  </QueryClientProvider>)
+  expect(screen.getByText('Thiên nhiên và cà phê')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn Đà Lạt (A)' }))
+  expect(chatApi.send).toHaveBeenCalledWith('Tôi chọn A. Đà Lạt', 'conversation', expect.objectContaining({
+    question_id: 'choice', episode_id: 'episode', workflow_id: 'workflow', expected_revision: 3,
+  }), expect.any(Function))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Chọn điểm đến' })).toBeNull())
+  client.clear()
+})
+
+it('shows real daily cost ranges and leaves unknown prices unplotted', () => {
+  render(<ChatBudgetChart itinerary={{
+    currency: 'VND', budget_cost_categories: ['food', 'accommodation', 'attraction_tickets'],
+    summary: { price_status: 'UNKNOWN', summary_message: '', total_cost: null },
+    days: [
+      { day: 1, date: '2027-01-01', activities: [], price_status: 'ESTIMATED', day_total_cost: { min: 100000, max: 200000 } },
+      { day: 2, date: '2027-01-02', activities: [], price_status: 'UNKNOWN', day_total_cost: null },
+    ],
+  }} />)
+  const chart = screen.getByRole('region', { name: 'Chi phí theo ngày' })
+  expect(chart.textContent).toContain('100.000–200.000 ₫')
+  expect(chart.textContent).toContain('Chưa có giá')
+  expect(chart.textContent).toContain('chưa gồm di chuyển')
+  expect(chart.querySelectorAll('[style*="width"]')).toHaveLength(2)
 })
 
 it('opens the saved trip workspace in chat and refreshes it only after saving a new itinerary', async () => {
@@ -197,7 +395,55 @@ it('only saves a completed itinerary on explicit confirmation and shows the save
   client.clear()
 })
 
-it('shows a saved itinerary as daily tables without losing the surrounding chat or cost notes', () => {
+it('renders assistant Markdown while keeping user messages as plain text', () => {
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  const content = [
+    '## Thông tin chuyến đi',
+    '',
+    '📍 **Điểm đến:** Đà Lạt',
+    '',
+    '💰 **Ngân sách:** 5.000.000 VND',
+    '',
+    '1. Chọn ngày khởi hành',
+    '2. Xác nhận số khách',
+    '',
+    '| Thời gian | Sở thích |',
+    '| --- | --- |',
+    '| 3 ngày | Thiên nhiên |',
+    '',
+    'Bạn định khởi hành ngày nào?',
+    'Mình sẽ lên lịch sau khi có ngày đi.',
+  ].join('\n')
+  client.setQueryData(['chat', 'messages', 'test-user', 'conversation'], [
+    { role: 'user', message_id: 'request', conversation_id: 'conversation',
+      content: '**Đà Lạt**', created_at: '2026-12-18T12:00:00Z' },
+    { role: 'assistant', message_id: 'reply', conversation_id: 'conversation',
+      content, created_at: '2026-12-18T12:00:01Z' },
+  ])
+  client.setQueryData(['chat', 'checkpoint', 'test-user', 'conversation'], { revision: 1, questions: [] })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/chats?conversation_id=conversation']}>
+        <ChatsHome />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const reply = screen.getByRole('article', { name: 'Phản hồi từ Travelio' })
+  expect(within(reply).getByRole('heading', { name: 'Thông tin chuyến đi' })).toBeTruthy()
+  expect(within(reply).getByText('Điểm đến:').tagName).toBe('STRONG')
+  expect(within(reply).getByText('Ngân sách:').tagName).toBe('STRONG')
+  expect(reply.querySelectorAll('.chat-markdown-fact')).toHaveLength(2)
+  expect(within(reply).getAllByRole('listitem')).toHaveLength(2)
+  expect(within(reply).getByRole('cell', { name: '3 ngày' })).toBeTruthy()
+  expect(reply.querySelector('br')).toBeTruthy()
+  expect(reply.textContent).not.toContain('**')
+  expect(screen.getByRole('article', { name: 'Tin nhắn của bạn' }).textContent).toBe('**Đà Lạt**')
+  client.clear()
+})
+
+it.each(['message text', 'turn receipt', 'current checkpoint'])(
+  'shows daily tables and cost notes from the %s', (source) => {
   HTMLElement.prototype.scrollIntoView = vi.fn()
   const content = [
     'Mình đã ghi nhận yêu cầu đi Đà Lạt.',
@@ -218,15 +464,32 @@ it('shows a saved itinerary as daily tables without losing the surrounding chat 
     'Chi phí ước tính trong phạm vi ngân sách (chưa bao gồm chi phí di chuyển) · 2.000.000–2.500.000 VND',
     'Tình trạng phòng chưa được xác nhận.',
   ].join('\n')
+  const planId = source === 'message text' ? undefined : 'itinerary-1'
+  const tripSnapshot = {
+    destination: { city: 'Đà Lạt', destination_source: 'user' },
+    trip: { start_date: '2026-12-20', end_date: null, duration_days: null },
+    travelers: { adults: 3, children: 0 },
+    budget: { amount: null, currency: 'VND', scope: null },
+    meta: { field_sources: { 'trip.start_date': 'user', 'travelers.adults': 'user' }, field_decisions: {} },
+  }
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   client.setQueryData(['chat', 'messages', 'test-user', 'conversation'], [
     { role: 'user', message_id: 'request', conversation_id: 'conversation',
       content: 'Lên lịch Đà Lạt giúp mình.', created_at: '2026-12-18T12:00:00Z' },
     { role: 'assistant', message_id: 'plan', conversation_id: 'conversation',
-      content, created_at: '2026-12-18T12:00:01Z' },
+      content: planId ? 'Mình đã lên lịch trình Đà Lạt.\n\n- Ngày 1: 07:00 Núi Lang Biang' : content,
+      itinerary_id: planId,
+      itinerary_display: source === 'turn receipt' ? content.slice(content.indexOf('Lịch trình chuyến đi')) : undefined,
+      trip_snapshot: tripSnapshot,
+      previous_trip_snapshot: source === 'current checkpoint' ? tripSnapshot : undefined,
+      created_at: '2026-12-18T12:00:01Z' },
   ])
   client.setQueryData(['chat', 'checkpoint', 'test-user', 'conversation'], {
     revision: 1, workflow_id: 'workflow', episode_id: 'episode', transitions: 10, questions: [],
+    itinerary_id: planId, planning_outcome: planId ? 'completed' : undefined,
+    itinerary_display: source === 'current checkpoint' ? content : undefined,
+    itinerary: planId ? { currency: 'VND', days: [{ day: 1, date: '2026-12-20',
+      day_total_cost: { min: 2_000_000, max: 2_500_000 }, activities: [] }] } : undefined,
   })
   render(
     <QueryClientProvider client={client}>
@@ -235,7 +498,7 @@ it('shows a saved itinerary as daily tables without losing the surrounding chat 
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(screen.getByRole('heading', { name: 'Lịch trình chuyến đi' })).toBeTruthy()
+  const itineraryHeading = screen.getByRole('heading', { name: 'Lịch trình chuyến đi' })
   expect(screen.getByRole('table').textContent).toContain('07:00–11:00')
   expect(screen.getByRole('cell', { name: 'Núi Lang Biang Tham quan' })).toBeTruthy()
   expect(screen.getByRole('columnheader', { name: 'Chi phí dự kiến' })).toBeTruthy()
@@ -243,10 +506,17 @@ it('shows a saved itinerary as daily tables without losing the surrounding chat 
   expect(screen.getByRole('row', { name: /Gia Khanh Hotel/ }).textContent).toContain('Chưa có giá')
   expect(screen.getByRole('region', { name: 'Ngày 2 · 21/12/2026' }).textContent)
     .toContain('Không có hoạt động được xếp lịch.')
-  expect(screen.getByText('Mình đã ghi nhận yêu cầu đi Đà Lạt.')).toBeTruthy()
+  if (source !== 'turn receipt') expect(screen.getByText('Mình đã ghi nhận yêu cầu đi Đà Lạt.')).toBeTruthy()
   expect(screen.getByRole('article', { name: 'Tin nhắn của bạn' }).textContent).toContain('Lên lịch Đà Lạt giúp mình.')
   expect(screen.getByText('2.000.000–2.500.000 VND')).toBeTruthy()
   expect(screen.getByText('Tình trạng phòng chưa được xác nhận.')).toBeTruthy()
+  if (source === 'current checkpoint') {
+    expect(screen.queryByRole('region', { name: 'Chuyến đi hiện tại' })).toBeNull()
+  } else {
+    const overview = screen.getByRole('region', { name: 'Chuyến đi hiện tại' })
+    expect(overview.compareDocumentPosition(itineraryHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }
+  if (planId) expect(screen.getByRole('region', { name: 'Chi phí theo ngày' })).toBeTruthy()
   client.clear()
 })
 

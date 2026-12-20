@@ -32,6 +32,8 @@ export type SavedItinerary = {
     days: {
       day: number
       date: string
+      day_total_cost?: CostRange | null
+      price_status?: ItineraryPrice['price_status']
       activities: (ItineraryPrice & {
         place_id: string
         arrival_time: string

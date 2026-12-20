@@ -1,6 +1,6 @@
 ﻿
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowUp,
@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 
 import { useAuthStore } from '../../auth/store/useAuthStore'
-import { chatApi, type ChatCheckpoint, type ChatMessage, type ChatPlanningStage, type ChatTurnContext, type PlanningAction, type PlanningAnswer } from '../services/chatApi'
+import { chatApi, type ChatCheckpoint, type ChatMessage, type ChatPlanningProgress, type ChatPlanningStage, type ChatTripRequest, type ChatTurnContext, type PlanningAction, type PlanningAnswer } from '../services/chatApi'
 import { buildTripPrompt } from '../../trip/services/tripPrompt'
 import { getTripWorkspaceView } from '../../trip/services/savedTripView'
 import { useSavedTrip } from '../../trip/hooks/useSavedTrip'
@@ -27,6 +27,8 @@ import { useConversations } from '../services/useConversations'
 import { PlanningFactForm } from './PlanningFactForm'
 import { asksForBasicGardenTicket } from '../services/planningFacts'
 import { DiscoverPanel } from './DiscoverPanel'
+import { ChatTripOverview, ChatDestinationChoices, ChatBudgetChart } from './ChatRichCards'
+import { tripFacts, tripOverviewKey, tripOverviewLabels, tripOverviewUpdates } from '../services/tripFacts'
 
 const roomQuestionText = 'Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn'
 const previousRoomQuestion = /^Bạn dự định phân số khách trong từng phòng(?: tại [^\n]+? thế nào để ước tính chi phí\?[^\n]*)?(?=\n|$)/
@@ -34,6 +36,26 @@ const previousGardenQuestion = /^Bạn có thể xác nhận (?:mức giá trong
 const gardenQuestionText = 'Bạn muốn dùng vé tham quan cơ bản tại $1 chứ?\nVé dành cho người lớn, gồm ngắm cảnh và chụp ảnh. Thuê đồ, đồ uống và xe đưa đón tính riêng.'
 
 type TripField = 'Where' | 'When' | 'Who' | 'Budget'
+
+function tripHeaderValues(request?: ChatTripRequest | null) {
+  if (!request) return { Where: '', When: '', Who: '', Budget: '' }
+
+  const { destination, start, end, duration, adults, children, count, budget } = tripFacts(request)
+  const days = duration ?? (start && end ? 1 + (Date.parse(end) - Date.parse(start)) / 86400000 : null)
+  const scope = budget?.scope === 'per_person' ? ' / person'
+    : budget?.scope === 'per_person_per_day' ? ' / person / day'
+    : budget?.scope === 'group_per_day' ? ' / day' : ''
+
+  return {
+    Where: destination ?? '',
+    When: days && days > 0 ? `${days} ${days === 1 ? 'day' : 'days'}` : '',
+    Who: count !== null ? `${count} ${count === 1 ? 'person' : 'people'}`
+      : adults !== null ? `${adults} ${adults === 1 ? 'adult' : 'adults'}`
+      : children !== null ? `${children} ${children === 1 ? 'child' : 'children'}` : '',
+    Budget: budget && budget.amount !== null
+      ? `${budget.amount.toLocaleString('vi-VN')} ${budget.currency}${scope}` : '',
+  }
+}
 
 const planningStatus: Record<string, string> = {
   completed: 'Lịch trình hiện tại đã được kiểm tra.',
@@ -75,7 +97,9 @@ export function ChatsHome() {
   const conversationId = searchParams.get('conversation_id') ?? searchParams.get('chatTrip') ?? undefined
   const authUserId = useAuthStore((state) => state.user?.id ?? 'anonymous')
   const [sending, setSending] = useState(false)
-  const [planningStage, setPlanningStage] = useState<ChatPlanningStage | null>(null)
+  const [planningProgress, setPlanningProgress] = useState<(ChatPlanningProgress & {
+    authUserId: string; conversationId?: string
+  }) | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [chatError, setChatError] = useState('')
   const [retryTurn, setRetryTurn] = useState<{ context: ChatTurnContext; signature: string } | null>(null)
@@ -86,6 +110,7 @@ export function ChatsHome() {
     enabled: !!conversationId,
     retry: false,
   })
+  const tripUpdates = useMemo(() => tripOverviewUpdates(history.data ?? []), [history.data])
   const conversations = useConversations()
   const linkedConversation = conversations.data?.find((chat) => chat.conversation_id === conversationId)
   const chatTitle = linkedConversation?.title
@@ -96,6 +121,13 @@ export function ChatsHome() {
     enabled: !!conversationId,
     retry: false,
   })
+  const activeProgress = sending && planningProgress?.authUserId === authUserId
+    && planningProgress.conversationId === conversationId ? planningProgress : null
+  const pendingTrip = activeProgress?.trip_request
+  const pendingTripKey = tripOverviewKey(pendingTrip)
+  const showTripPreview = pendingTrip && pendingTripKey !== tripOverviewKey(checkpoint.data?.trip_request)
+    && tripOverviewLabels(pendingTrip).size > 0
+  const headerValues = tripHeaderValues(pendingTrip ?? checkpoint.data?.trip_request)
   const showHistory = sending || Boolean(conversationId && (
     !history.isSuccess || history.data.length > 0 || checkpoint.data?.workflow_id
   ))
@@ -118,7 +150,7 @@ export function ChatsHome() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [sending, history.data, pendingMessage, planningStage])
+  }, [sending, history.data, pendingMessage, activeProgress?.stage, pendingTripKey])
 
   useEffect(() => {
     mounted.current = true
@@ -182,23 +214,31 @@ export function ChatsHome() {
       created_at: new Date().toISOString(),
     })
     setPrompt('')
-    setPlanningStage(null)
+    setPlanningProgress(null)
     setSending(true)
     setChatError('')
     try {
-      const message = await chatApi.send(content, conversationId, context, setPlanningStage)
+      const message = await chatApi.send(content, conversationId, context,
+        (progress) => setPlanningProgress({ ...progress, authUserId, conversationId }))
       queryClient.setQueryData<ChatMessage[]>(
         ['chat', 'messages', authUserId, message.conversation_id],
-        (current = []) => [
-          ...current.filter((item) => item.message_id !== message.message_id),
-          message,
-          message.assistant,
-          ...(message.trip_summary ? [message.trip_summary] : []),
-        ],
+        (current = []) => {
+          const assistant = message.trip_request
+            ? { ...message.assistant, trip_snapshot: message.trip_request }
+            : message.assistant
+          const messages = new Map(current.map((item) => [item.message_id, item]))
+          for (const item of [message, assistant, ...(message.trip_summary ? [message.trip_summary] : [])]) {
+            messages.set(item.message_id, { ...messages.get(item.message_id), ...item })
+          }
+          return [...messages.values()]
+        },
       )
       setPendingMessage(null)
       setRetryTurn(null)
       queryClient.setQueryData<ChatCheckpoint>(['chat', 'checkpoint', authUserId, message.conversation_id], message)
+      if (message.trip_request === null) {
+        void queryClient.invalidateQueries({ queryKey: ['chat', 'checkpoint', authUserId, message.conversation_id] })
+      }
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations', authUserId] })
       setBudgetAmount('')
       if (!conversationId && mounted.current) {
@@ -218,6 +258,7 @@ export function ChatsHome() {
         : error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
       if (conversationId && authUserId !== 'anonymous') void checkpoint.refetch()
     } finally {
+      setPlanningProgress(null)
       setSending(false)
     }
   }
@@ -251,15 +292,16 @@ export function ChatsHome() {
             disabled={sending || saveItinerary.isPending} onDeleted={() => navigate('/chats', { replace: true })} />
         </div>}
         <div className="ml-auto flex items-center gap-3.5">
-          <div className="absolute left-1/2 flex -translate-x-1/2 rounded-full border border-[#e7e7e7] p-1 max-[900px]:hidden">
+          <div className="absolute left-1/2 flex max-w-[40%] -translate-x-1/2 rounded-full border border-[#e7e7e7] p-1 max-[900px]:hidden">
             {(['Where', 'When', 'Who', 'Budget'] as const).map((label) => (
               <button
                 key={label}
                 type="button"
                 onClick={() => setTripField(label)}
-                className="border-0 border-r border-[#eee] bg-transparent px-[13px] py-[7px] text-sm text-[#888] last:border-r-0"
+                title={headerValues[label] ? `${label}: ${headerValues[label]}` : label}
+                className={`min-w-0 truncate border-0 border-r border-[#eee] bg-transparent px-[13px] py-[7px] text-sm last:border-r-0 ${headerValues[label] ? 'font-semibold text-[#171717]' : 'shrink-0 text-[#888]'}`}
               >
-                {label}
+                {headerValues[label] || label}
               </button>
             ))}
           </div>
@@ -285,33 +327,56 @@ export function ChatsHome() {
               <div className="mx-auto flex w-full max-w-[800px] flex-col gap-7">
                 {[...(history.data ?? []), ...(pendingMessage ? [pendingMessage] : [])].map((message) => {
                   const isUser = message.role === 'user'
+                  const itineraryDisplay = message.itinerary_display ?? (
+                    message.itinerary_id && message.itinerary_id === completedItineraryId
+                      ? checkpoint.data?.itinerary_display : undefined
+                  )
+                  const tripUpdate = tripUpdates.get(message.message_id)
+                  const labels = tripUpdate ? tripOverviewLabels(tripUpdate) : undefined
                   return (
-                    <article
-                      key={message.message_id}
-                      aria-label={isUser ? 'Tin nhắn của bạn' : 'Phản hồi từ Travelio'}
-                      className={`flex min-w-0 items-start gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
-                    >
-                      {!isUser && (
-                        <span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#e8e8e8] bg-white text-[#171717]">
-                          <Sparkles size={16} strokeWidth={1.8} />
-                        </span>
+                    <Fragment key={message.message_id}>
+                      {tripUpdate && Boolean(labels?.size) && (
+                        <article aria-label="Cập nhật thông tin chuyến đi" className="ml-11 min-w-0">
+                          <ChatTripOverview request={tripUpdate} />
+                        </article>
                       )}
-                      <div className={isUser
-                        ? 'max-w-[85%] rounded-[22px] rounded-br-md bg-[#f1f3f5] px-5 py-3 text-[#202124]'
-                        : 'min-w-0 max-w-[calc(100%-44px)] flex-1 py-1 text-[#202124]'}>
-                        {isUser ? (
-                          <p className="m-0 whitespace-pre-wrap text-left text-[15px] leading-7 [overflow-wrap:anywhere]">
-                            {message.content}
-                          </p>
-                        ) : (
-                          <ChatItinerary content={message.content
-                            .replace(previousRoomQuestion, roomQuestionText)
-                            .replace(previousGardenQuestion, gardenQuestionText)} />
+                      <article
+                        aria-label={isUser ? 'Tin nhắn của bạn' : 'Phản hồi từ Travelio'}
+                        className={`flex min-w-0 items-start gap-3 ${isUser ? 'justify-end' : 'chat-assistant-reply justify-start'}`}
+                      >
+                        {!isUser && (
+                          <span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#e8e8e8] bg-white text-[#171717]">
+                            <Sparkles size={16} strokeWidth={1.8} />
+                          </span>
                         )}
-                      </div>
-                    </article>
+                        <div className={isUser
+                          ? 'max-w-[85%] rounded-[22px] rounded-br-md bg-[#f1f3f5] px-5 py-3 text-[#202124]'
+                          : 'min-w-0 max-w-[calc(100%-44px)] flex-1 py-1 text-[#202124]'}>
+                          {isUser ? (
+                            <p className="m-0 whitespace-pre-wrap text-left text-[15px] leading-7 [overflow-wrap:anywhere]">
+                              {message.content}
+                            </p>
+                          ) : (
+                            <ChatItinerary
+                              content={message.content
+                                .replace(previousRoomQuestion, roomQuestionText)
+                                .replace(previousGardenQuestion, gardenQuestionText)}
+                              itineraryDisplay={itineraryDisplay}
+                              tripOverviewLabels={labels} />
+                          )}
+                        </div>
+                      </article>
+                    </Fragment>
                   )
                 })}
+                {!sending && openQuestion?.kind === 'destination_choice' && openQuestion.question_id && (
+                  <ChatDestinationChoices options={openQuestion.options}
+                    disabled={history.isFetching || checkpoint.isFetching || saveItinerary.isPending}
+                    onSelect={(answer) => void sendTurn(answer)} />
+                )}
+                {!sending && completedItineraryId && checkpoint.data?.itinerary && (
+                  <ChatBudgetChart itinerary={checkpoint.data.itinerary} />
+                )}
                 {interaction && (
                   <section aria-label="Trả lời câu hỏi lập kế hoạch" className="flex flex-col gap-2 pl-11">
                     {(asksRoomOccupancy || asksGardenTicket) && <PlanningFactForm question={interaction} disabled={sending} submit={sendPlanningAnswer} />}
@@ -374,13 +439,24 @@ export function ChatsHome() {
                     {saveItinerary.isError && <p role="alert" className="text-sm text-red-600">{saveItinerary.error.message}</p>}
                   </section>
                 )}
+                {showTripPreview && (
+                  <article aria-label="Cập nhật thông tin chuyến đi" className="flex min-w-0 items-start gap-3">
+                    <span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#e8e8e8] bg-white text-[#171717]">
+                      <Sparkles size={16} strokeWidth={1.8} />
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-3 py-1 text-[#202124]">
+                      <p className="text-[15px] leading-7">Mình đã nhận thông tin chuyến đi.</p>
+                      <ChatTripOverview request={pendingTrip} />
+                    </div>
+                  </article>
+                )}
                 {sending && (
                   <div role="status" className="flex items-center gap-3">
                     <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#e8e8e8] bg-white text-[#171717]">
                       <Sparkles size={16} strokeWidth={1.8} />
                     </span>
                     <span className="text-sm text-[#555]">
-                      {planningStage ? stageLabels[planningStage] : 'Đang xử lý yêu cầu…'}
+                      {activeProgress ? stageLabels[activeProgress.stage] : 'Đang xử lý yêu cầu…'}
                     </span>
                   </div>
                 )}

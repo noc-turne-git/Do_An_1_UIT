@@ -98,6 +98,8 @@ class DeterministicConstraintPlanner:
         by_day = {pref.day: (index, pref) for index, pref in enumerate(request.daily_preferences)}
         sources = request.meta.field_sources
         interest_details = {item.text: item for item in request.preferences.taxonomy_interests}
+        interests_declined = (request.preferences.interests is None and defaults.interests is None
+                              and request.meta.field_decisions.get("preferences.interests") == "DECLINED")
         required_interests = [
             {"value": item.text, "is_hard": True, "taxonomy_ids": item.taxonomy_ids}
             for item in interest_details.values() if item.is_hard
@@ -156,9 +158,11 @@ class DeterministicConstraintPlanner:
                 pace["is_hard"] = False
             transport = resolve(request.preferences.transport_modes, "preferences.transport_modes",
                                 None, preference=True, day=number)
-            interests = resolve(request.preferences.interests, "preferences.interests", defaults.interests,
-                                preference=True, day=number)
-            if not all([start, end, rest, pace, transport, interests, *counts.values()]):
+            interests = (None if interests_declined else
+                         resolve(request.preferences.interests, "preferences.interests", defaults.interests,
+                                 preference=True, day=number))
+            if not all([start, end, rest, pace, transport, *counts.values()]) or (
+                    interests is None and not interests_declined):
                 continue
             meals = []
             meal_config = (meal_windows_for_day(defaults.meal_windows, meal_requirements, number, duration)
@@ -192,7 +196,7 @@ class DeterministicConstraintPlanner:
                              {"value": interest, "is_hard": False,
                               "taxonomy_ids": (interest_details[interest].taxonomy_ids
                                                if interest in interest_details else interest_taxonomies(interest))}
-                             for interest in interests["value"]
+                             for interest in (interests["value"] if interests is not None else [])
                              if interest not in interest_details or not interest_details[interest].is_hard
                          ]})
         if issues:

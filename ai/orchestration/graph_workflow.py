@@ -8,7 +8,7 @@ from contextlib import nullcontext
 from inspect import signature
 from copy import deepcopy
 from datetime import date
-from math import isfinite
+from math import ceil, isfinite
 from typing import Literal, TypedDict
 from uuid import uuid4
 
@@ -64,6 +64,7 @@ from ai.orchestration.interaction_contracts import (
     SupplementalSearchRequest, SupplementalSearchResult,
 )
 from ai.orchestration.interaction_runtime import collect_interactions
+from ai.orchestration.interaction_policy import confirmed_overrun
 from ai.orchestration.search_quota import SearchLimits, reserve_search
 from ai.orchestration.search_progress import assess_progress, target_metrics
 from ai.orchestration.progress import report_planning_stage
@@ -237,6 +238,9 @@ class GraphState(TypedDict):
     destination_input_applied: bool
     user_changed_fields: list[str]
     destination_choice_context: bool
+    handoff_deadline: float
+    replan_outcome: PlanningOutcome | None
+    last_solve_signature: str | None
 
 
 class LangGraphOrchestrator:
@@ -244,7 +248,8 @@ class LangGraphOrchestrator:
                  clarification_defaults=None, clarification_policy=None, persistence=None,
                  require_destination_timezone=False, stop_after=None, budget_agent=None,
                  place_score_ceiling=1.1, score_weights=None, interactions_enabled=False,
-                 interactions_account_only=False, search_limits=None, execute_handoff=False):
+                 interactions_account_only=False, search_limits=None, execute_handoff=False,
+                 handoff_timeout_seconds=60):
         self.persistence = persistence
         self.require_destination_timezone = require_destination_timezone
         if stop_after is not None and stop_after not in STEPS:
@@ -253,6 +258,7 @@ class LangGraphOrchestrator:
         self.components = components
         self.budget_agent = budget_agent
         self.execute_handoff = execute_handoff
+        self.handoff_timeout_seconds = handoff_timeout_seconds
         self.interactions_enabled = interactions_enabled
         self.interactions_account_only = interactions_account_only
         self.search_limits = search_limits or SearchLimits()
@@ -270,14 +276,16 @@ class LangGraphOrchestrator:
         # Retained for old callers; arbitrary maps are never applied as policy.
         self.clarification_defaults = deepcopy(clarification_defaults or {})
         builder = StateGraph(GraphState)
-        routes = {name: name for name in (*STEPS, "halt", "interaction_question", "supplemental_search", END)}
+        routes = {name: name for name in (*STEPS, "halt", "interaction_question", "supplemental_search", "chat_handoff", END)}
         for step in STEPS:
             builder.add_node(step, self._node(step))
             builder.add_conditional_edges(step, self._route, routes)
         builder.add_node("interaction_question", self._interaction_question)
         builder.add_node("supplemental_search", self._supplemental_search)
+        builder.add_node("chat_handoff", self._chat_handoff)
         builder.add_conditional_edges("interaction_question", self._route, routes)
         builder.add_conditional_edges("supplemental_search", self._route, routes)
+        builder.add_conditional_edges("chat_handoff", self._route, routes)
         builder.add_node("halt", self._halt)
         builder.add_edge("halt", END)
         builder.add_conditional_edges(START, self._route, routes)
@@ -308,11 +316,24 @@ class LangGraphOrchestrator:
                 r.interaction.phase = "WAITING_RECONCILIATION"
             return route(END, 'awaiting_final_resolve')
         if r.state.status in {"completed", "failed", "clarifying", "awaiting_relaxation"}:
-            if r.interaction:
+            if r.interaction and not (r.state.status == "completed" and self.execute_handoff):
                 r.interaction.phase = "WAITING_USER" if r.state.status == "clarifying" else "BLOCKED_UPSTREAM"
             return route(END, 'terminal_or_waiting_state')
+        if state.get("replan_outcome") and r.transitions - r.turn_start_transitions >= self.limits.max_transitions:
+            return route('halt', 'transition_limit')
+        handoff = r.outputs.get('planning_input_builder')
+        if (isinstance(handoff, PlanningHandoff) and self.execute_handoff and self.stop_after is None
+                and r.itinerary_requested and r.route_provider in {None, 'planning_engine'}):
+            if r.planning_outcome is not None:
+                return route(END, 'planning_handoff_checkpoint')
+            if r.transitions - r.turn_start_transitions >= self.limits.max_transitions:
+                return route('halt', 'transition_limit')
+            return route('chat_handoff', r.route_reason or 'solve_chat_handoff')
+        if state.get("replan_outcome") and r.route_provider in {"place_agent", "budget_module", "constraint_planner"}:
+            return route(r.route_provider, r.route_reason)
         if r.interaction:
-            return self._route_interactions(r, route, resume_pending=state.get("resume_pending", False))
+            return self._route_interactions(r, route, resume_pending=state.get("resume_pending", False),
+                                            replanning=bool(state.get("replan_outcome")))
         if not r.route_provider and isinstance(r.outputs.get('planning_input_builder'), PlanningHandoff):
             return route(END, 'planning_handoff_checkpoint')
         if self.stop_after in r.outputs and (not r.route_provider or
@@ -327,10 +348,7 @@ class LangGraphOrchestrator:
             if "planning_engine" in o and o["planning_engine"].status in {"infeasible", "partial"}:
                 target = "place_agent"
             elif "validator" in o and o["validator"].suggested_action == "replan":
-                rules = {v.rule for v in o["validator"].violations}
-                target = ("place_agent" if rules & {"budget", "price_integrity", "must_visit"}
-                          else "constraint_planner" if "input_integrity" in rules
-                          else "planning_engine")
+                target = self._validator_replan_target({v.rule for v in o["validator"].violations})
             else:
                 target = next((s for s in STEPS if s not in o), END)
         if target == END:
@@ -354,7 +372,7 @@ class LangGraphOrchestrator:
         return collect_interactions(run, data, self.components.place_agent, run.interaction.search_limits,
                                     shared_purchase_limit=self.execute_handoff)
 
-    def _route_interactions(self, run, log_route, *, resume_pending=False):
+    def _route_interactions(self, run, log_route, *, resume_pending=False, replanning=False):
         interaction = run.interaction
         if self.budget_agent is None:
             interaction.phase = "BLOCKED_UPSTREAM"
@@ -406,6 +424,12 @@ class LangGraphOrchestrator:
             RouteAction.BUILD_HANDOFF: "planning_input_builder",
         }
         target = route_map.get(decision.action, END)
+        if replanning and target == "supplemental_search" and evaluation is not None:
+            # The graph has already refreshed a provider in this round. Let the
+            # resulting handoff determine whether any further search is needed.
+            target = "planning_input_builder"
+            decision = decision.model_copy(update={"action": RouteAction.BUILD_HANDOFF,
+                                                   "target_ids": [], "diagnostic_keys": []})
         interactive_action = target in {"supplemental_search", "interaction_question"}
         if interactive_action and self.limits.max_transitions - run.transitions <= 2:
             interaction.search_stop = RouteReason.QUOTA_EXHAUSTED
@@ -489,7 +513,7 @@ class LangGraphOrchestrator:
         return await self._dispatch_supplemental(run, batch)
 
     async def _dispatch_supplemental(self, run, batch):
-        report_planning_stage('finding_places')
+        report_planning_stage('finding_places', run.outputs.get('request_parser'))
         try:
             raw = await self.components.place_agent.search_supplemental(batch)
             result = SupplementalSearchResult.model_validate(raw).validate_for(batch)
@@ -573,6 +597,10 @@ class LangGraphOrchestrator:
         r = state["run"].model_copy(deep=True)
         reason = r.stop_reason or ("transition_limit" if r.transitions - r.turn_start_transitions >= self.limits.max_transitions
                                   else "retry_limit")
+        if state.get("replan_outcome"):
+            self._stop_chat_planning(r, state["replan_outcome"])
+            r.stop_reason = reason
+            return {"run": r}
         message = ("Recommendation completed its search pass for this trip"
                    if reason == "place_recommendation_limit" else "Workflow stopped at configured limit")
         StateMachine(r).fail(r.state.current_step, reason, message)
@@ -671,25 +699,94 @@ class LangGraphOrchestrator:
             result=result, violations=violations, itinerary_id=r.state.artifacts.itinerary_id,
             validation_result_id=r.state.artifacts.validation_result_id)])
 
+    @staticmethod
+    def _validator_replan_target(rules):
+        if rules & {"budget", "price_integrity", "must_visit"}:
+            return "place_agent"
+        if "input_integrity" in rules:
+            return "constraint_planner"
+        return "planning_engine"
+
+    def _stop_chat_planning(self, run, outcome):
+        handoff = run.outputs.get("planning_input_builder")
+        explanation = PLANNING_MESSAGES[outcome]
+        if isinstance(handoff, PlanningHandoff):
+            run.planning_outcome = outcome
+            if outcome == "blocked":
+                codes = {item.split(":", 1)[0] for item in (*handoff.blockers, *handoff.engine_blockers)}
+                if codes & {"price_limit_unmet", "must_visit_price_unknown", "required_hotel_unmodelable"}:
+                    explanation = "Chưa có dữ liệu giá đáp ứng điều kiện chi phí của chuyến đi."
+                elif codes & {"time_demand_constraints_unmet", "meal_service_unavailable", "must_visit_unavailable"}:
+                    explanation = "Khung giờ hiện tại chưa đáp ứng các hoạt động hoặc bữa ăn được yêu cầu."
+                elif codes & {"no_candidates", "no_modelable_hotel", "missing_candidates_for_role"}:
+                    explanation = "Danh mục chưa có đủ địa điểm phù hợp với các yêu cầu của chuyến đi."
+        run.explanation = explanation
+        StateMachine(run).update(status="awaiting_relaxation")
+        if (outcome not in {"blocked", "infeasible"} or not isinstance(handoff, PlanningHandoff)
+                or run.state.destination_episode is None
+                or run.state.clarification_round >= run.state.max_clarification_rounds):
+            return
+        unavailable_ids = {key for item in handoff.budget_evaluation.diagnostics
+                           if item.code == "MUST_VISIT_UNAVAILABLE" for key in item.place_ids}
+        unavailable = {ref for ref, key in handoff.must_visit_resolutions.items() if key in unavailable_ids}
+        current = handoff.request.destination.must_visit
+        proposed = [ref for ref in current if ref not in unavailable]
+        if proposed != current:
+            names = ", ".join(ref for ref in current if ref in unavailable)
+            self._issue_constraint_proposal(
+                run, handoff.request, {"destination.must_visit": current}, {"destination.must_visit": proposed},
+                "replan_unavailable_must_visit",
+                f"{names} không đáp ứng điều kiện thời gian hoặc lưu trú của chuyến đi. "
+                "Bạn có đồng ý bỏ các điểm này khỏi danh sách bắt buộc không? Trả lời Có hoặc Không.",
+            )
+
+    def _schedule_chat_replan(self, run, state, target, reason):
+        if (run.repair_rounds >= min(2, self.limits.max_repair_rounds)
+                or state["handoff_deadline"] - asyncio.get_running_loop().time() < 1
+                or run.transitions - run.turn_start_transitions >= self.limits.max_transitions
+                or (target != "planning_engine" and run.revisions >= self.limits.max_revisions)
+                or (target == "planning_engine" and run.retries >= self.limits.max_retries)
+                or (target == "place_agent" and len(run.outputs["place_agent"]) >= self.limits.max_candidates)):
+            return False
+        run.repair_rounds += 1
+        run.route_provider, run.route_reason = target, reason
+        return True
+
+    async def _chat_handoff(self, state):
+        run = state["run"].model_copy(deep=True)
+        run.transitions += 1
+        if run.interaction:
+            handoff = run.outputs["planning_input_builder"]
+            run.interaction.phase = ("HANDOFF_READY" if handoff.readiness in {"READY", "READY_WITH_WARNINGS"}
+                                     else "HANDOFF_BLOCKED")
+        retry_engine = run.route_provider == "planning_engine"
+        run.route_provider = run.route_reason = None
+        outcome, signature = await self._finish_handoff(run, state, retry_engine=retry_engine)
+        return {"run": run, "replan_outcome": outcome, "last_solve_signature": signature}
+
     @traced("handoff_planning")
-    async def _finish_handoff(self, run, handoff):
-        """Continue the current checkpoint using one solve and independent validation."""
+    async def _finish_handoff(self, run, state, *, retry_engine):
+        """Solve and validate one handoff, then return control to the graph."""
         from ai.planning.configuration import chat_optimization, chat_solver_config
         from ai.planning.engine import CPSATPlanningEngine
         from ai.planning.handoff_adapter import build_planning_input
         from ai.planning.validator import ItineraryValidator
 
         sm = StateMachine(run)
+        handoff = run.outputs["planning_input_builder"]
+        signature = state.get("last_solve_signature")
+        previous_outcome = state.get("replan_outcome")
 
-        def stop(outcome):
-            run.planning_outcome = outcome
-            run.explanation = PLANNING_MESSAGES[outcome]
-            sm.update(status="awaiting_relaxation")
+        def stop(outcome, target=None, reason=None):
+            if not target or not self._schedule_chat_replan(run, state, target, reason):
+                self._stop_chat_planning(run, outcome)
+                return None, signature
+            return outcome, signature
 
         if unresolved_room_booking(handoff.request):
             stop("blocked")
             run.explanation = ROOM_BOOKING_QUESTION
-            return
+            return None, signature
 
         required_shared = {item.place_id for item in handoff.shared_purchase_exclusions if item.required}
         if required_shared:
@@ -706,17 +803,58 @@ class LangGraphOrchestrator:
                     run.explanation + " Bạn có đồng ý bỏ các điểm này khỏi danh sách bắt buộc không? "
                     "Trả lời Có, Không, hoặc gửi danh sách điểm bắt buộc mới.",
                 )
-            return
+            return None, signature
+        cost = handoff.budget_evaluation.required_cost
+        if "must_visit_minimum_above_allowed_budget" in handoff.conflicts and confirmed_overrun(cost):
+            run.planning_outcome = "blocked"
+            run.explanation = "Ngân sách hiện tại thấp hơn chi phí tối thiểu đã xác nhận của các điểm bắt buộc."
+            sm.update(status="awaiting_relaxation")
+            request = handoff.request
+            amount = request.budget.amount
+            # The assessment uses the same group/person basis as the requested VND amount.
+            if (amount is not None and request.budget.currency == "VND" and cost.budget_vnd == amount
+                    and run.state.destination_episode is not None
+                    and run.state.clarification_round < run.state.max_clarification_rounds):
+                minimum = ceil(cost.confirmed_min_vnd)
+                formatted = f"{minimum:,}".replace(",", ".")
+                self._issue_constraint_proposal(
+                    run, request, {"budget.amount": amount}, {"budget.amount": minimum}, "replan_required_budget",
+                    f"Chi phí tối thiểu đã xác nhận của các điểm bắt buộc là {formatted} VND "
+                    f"{'cho cả nhóm' if cost.basis == 'GROUP' else 'mỗi người'}. "
+                    "Bạn có đồng ý nâng ngân sách lên mức này không? Trả lời Có hoặc Không.",
+                )
+            return None, signature
+        if "must_visit_avoid_conflict" in {code.split(":", 1)[0] for code in handoff.conflicts}:
+            return stop("blocked")
+        if "time_demand_constraints_unmet" in handoff.blockers:
+            return stop("blocked", "constraint_planner", "handoff_time_demand")
+        if any(code.split(":", 1)[0] in {
+                "no_candidates", "no_modelable_hotel", "price_limit_unmet", "meal_service_unavailable",
+                "unresolved_must_visit", "must_visit_price_unknown", "missing_candidates_for_role",
+                "insufficient_candidate_coverage", "must_visit_unavailable",
+        } for code in (*handoff.blockers, *handoff.conflicts, *handoff.engine_blockers)):
+            return stop("blocked", "place_agent", "handoff_candidate_shortage")
         if handoff.readiness not in {"READY", "READY_WITH_WARNINGS"}:
-            stop("blocked")
-            return
-        report_planning_stage('building_itinerary')
+            return stop("blocked")
+        report_planning_stage('building_itinerary', handoff.request)
+        remaining = int(state["handoff_deadline"] - asyncio.get_running_loop().time())
+        if remaining < 1:
+            return stop("timeout")
+        config = chat_solver_config()
+        config.time_limit_seconds = min(config.time_limit_seconds, remaining)
+        if retry_engine:
+            config.random_seed = run.solver_input.solver_config.random_seed + 1
+            run.retries += 1
+            sm.update(retry_count=run.retries)
         try:
             weights, optimization = chat_optimization(handoff.request.budget)
-            run.solver_input = await asyncio.to_thread(
-                build_planning_input, handoff, weights=weights, optimization=optimization,
-                solver_config=chat_solver_config(), evaluation_artifact_id=run.state.artifacts.costed_candidates_id,
-            )
+            async with asyncio.timeout_at(state["handoff_deadline"]):
+                solver_input = await asyncio.to_thread(
+                    build_planning_input, handoff, weights=weights, optimization=optimization,
+                    solver_config=config, evaluation_artifact_id=run.state.artifacts.costed_candidates_id,
+                )
+        except TimeoutError:
+            return stop("timeout")
         except Exception as exc:
             log_execution(step="planning_input_builder", event_type="handoff.adaptation", phase="failed", error=exc)
             if isinstance(exc, ApplicationError):
@@ -725,68 +863,103 @@ class LangGraphOrchestrator:
                     run.explanation = ROOM_BOOKING_QUESTION
             else:
                 stop("error")
-            return
+            return None, signature
+        comparable = solver_input.model_dump(exclude={
+            "solver_config": True, "price_snapshots": {"__all__": {"evaluation_artifact_id"}},
+        })
+        new_signature = fingerprint(comparable)
+        if not retry_engine and new_signature == signature:
+            return stop(previous_outcome)
+        signature = new_signature
+        remaining = int(state["handoff_deadline"] - asyncio.get_running_loop().time())
+        if remaining < 1:
+            return stop("timeout")
+        solver_input.solver_config.time_limit_seconds = min(config.time_limit_seconds, remaining)
+        self._invalidate(run, "planning_engine")
+        run.solver_input = solver_input
         log_execution(step="planning_input_builder", event_type="handoff.adaptation", phase="completed",
                       input={"handoff_id": run.state.artifacts.planning_input_id}, output=run.solver_input)
         run.notice = "Chat uses CP-SAT to search and independent validation to accept an itinerary."
 
         sm.update(current_step="planning_engine", status="planning")
         try:
-            itinerary = await CPSATPlanningEngine().plan(run.solver_input)
+            async with asyncio.timeout_at(state["handoff_deadline"]):
+                itinerary = await CPSATPlanningEngine().plan(run.solver_input)
             itinerary = Itinerary.model_validate(itinerary.model_dump())
             if itinerary.trip_id != run.state.trip_id:
                 raise ValueError("itinerary trip differs from the current workflow")
+        except TimeoutError:
+            self._attempt(run, "error", ["solver_deadline"])
+            return stop("timeout")
         except Exception as exc:
             log_execution(step="planning_engine", event_type="handoff.solve", phase="failed", error=exc)
             self._attempt(run, "error", ["solver_exception"])
-            stop("error")
-            return
+            return stop("error")
         if itinerary.status != "feasible":
             self._save(run, "planning_engine", itinerary)
-            result = "infeasible" if itinerary.status == "infeasible" else "error"
+            result = "infeasible" if itinerary.status in {"infeasible", "partial"} else "error"
             self._attempt(run, result, itinerary.diagnostics.unsatisfied_constraints)
-            stop("timeout" if itinerary.diagnostics.native_solver_status == "UNKNOWN" else result)
-            return
+            if itinerary.diagnostics.native_solver_status == "UNKNOWN":
+                return stop("timeout", "planning_engine", "solver_search_timeout")
+            if itinerary.status in {"infeasible", "partial"}:
+                return stop("infeasible", "place_agent", "solver_candidate_shortage")
+            return stop(result)
 
         sm.update(current_step="validator", status="validating")
-        report_planning_stage('checking_itinerary')
+        report_planning_stage('checking_itinerary', handoff.request)
         try:
-            validation = await ItineraryValidator().validate(itinerary, run.solver_input)
+            async with asyncio.timeout_at(state["handoff_deadline"]):
+                validation = await ItineraryValidator().validate(itinerary, run.solver_input)
             validation = ValidationResult.model_validate(validation.model_dump())
             if validation.trip_id != run.state.trip_id:
                 raise ValueError("validation trip differs from the current workflow")
             if validation.is_valid and not validation.covers_required_conditions(run.solver_input):
                 raise ValueError("Validation is missing mandatory requirement coverage")
+        except TimeoutError:
+            self._save(run, "planning_engine", itinerary)
+            self._attempt(run, "error", ["validator_deadline"])
+            return stop("timeout")
         except Exception as exc:
             log_execution(step="validator", event_type="handoff.validation", phase="failed", error=exc)
             stop("validation_failed")
             self._save(run, "planning_engine", itinerary)
             self._attempt(run, "error", ["validator_exception"])
-            return
+            return None, signature
         accepted = validation.is_valid and validation.suggested_action == "accept"
-        if not accepted:
-            stop("validation_failed")
         self._save(run, "planning_engine", itinerary)
         self._save(run, "validator", validation)
         if not accepted:
             self._attempt(run, "hard_violation", [finding.rule for finding in validation.violations])
-            return
+            rules = {finding.rule for finding in validation.violations}
+            time_rules = {"day_start_window", "day_end_window", "meal_window"}
+            repairable_rules = {"budget", "price_integrity", *time_rules}
+            if validation.suggested_action == "replan" or (
+                    validation.suggested_action == "fail" and rules and rules <= repairable_rules):
+                target = self._validator_replan_target(rules)
+                if rules == {"price_integrity"}:
+                    target = "budget_module"
+                elif target == "planning_engine" and rules & time_rules:
+                    target = "constraint_planner"
+                return stop("validation_failed", target, "validator_replan:" + ",".join(sorted(rules)))
+            return stop("validation_failed")
 
         self._attempt(run, "accepted", [])
         sm.update(current_step="explainer")
         self._save(run, "explainer", render_itinerary(handoff, run.solver_input, itinerary))
         self._outcome(run, "explainer", run.outputs["explainer"])
         run.planning_outcome = "completed"
+        return None, signature
 
     def _node(self, step):
         @traced(step, metadata=lambda state: {'execution_mode': state['run'].mode})
         async def invoke(state):
+            trip_request = state['run'].outputs.get('request_parser')
             if step == 'place_agent':
-                report_planning_stage('finding_places')
+                report_planning_stage('finding_places', trip_request)
             elif step == 'budget_module':
-                report_planning_stage('estimating_budget')
+                report_planning_stage('estimating_budget', trip_request)
             elif step == 'planning_input_builder':
-                report_planning_stage('building_itinerary')
+                report_planning_stage('building_itinerary', trip_request)
             r = state["run"].model_copy(deep=True)
             sm = StateMachine(r)
             rerun = bool(r.visits.get(step))
@@ -794,6 +967,9 @@ class LangGraphOrchestrator:
             r.revisions += int(rerun)
             r.visits[step] = r.visits.get(step, 0) + 1
             reason = r.route_reason
+            replan_outcome = state.get("replan_outcome")
+            refreshing = replan_outcome and state["run"].route_provider == step
+            replan_places = refreshing and step == "place_agent"
             r.route_provider = r.route_reason = None
             refs_before = r.state.artifacts.model_dump(mode="json")
             if step == 'request_parser' and r.interaction:
@@ -831,15 +1007,30 @@ class LangGraphOrchestrator:
                 token = execution_identity.set({"request_id": str(r.state.request_id), "trip_id": str(r.state.trip_id),
                                                 "metadata": {"step": step, "visit": r.visits[step]}})
                 try:
-                    raw = await self._call(step, r, state)
+                    if replan_outcome:
+                        deadline = asyncio.timeout_at(state["handoff_deadline"])
+                        try:
+                            async with deadline:
+                                raw = await self._call(step, r, state)
+                        except TimeoutError as exc:
+                            if not deadline.expired():
+                                raise
+                            log_execution(step=step, event_type="workflow.replan", phase="failed", error=exc)
+                            timed_out = state["run"].model_copy(deep=True)
+                            timed_out.route_provider = None
+                            self._stop_chat_planning(timed_out, "timeout")
+                            return {"run": timed_out}
+                    else:
+                        raw = await self._call(step, r, state)
                 finally:
                     execution_identity.reset(token)
-                if step == "place_agent" and r.interaction:
+                if step == "place_agent" and (r.interaction or replan_places):
                     from ai.agents.recommendation.agent import initial_recommendation
 
                     result = (InitialRecommendationResult.model_validate(raw) if isinstance(raw, (dict, BaseModel))
                               else initial_recommendation(raw))
-                    r.interaction.recommendation_issues = result.issues
+                    if r.interaction:
+                        r.interaction.recommendation_issues = result.issues
                     r.recommendation_report = result.report
                     raw = result.places
                 if step == "place_agent" and hasattr(raw, "report"):
@@ -911,6 +1102,31 @@ class LangGraphOrchestrator:
                     value = self._destination_selection(r, value)
                 if step == "constraint_planner" and r.interaction and not value.meal_requirements:
                     value = clip_time_constraints(r.outputs["request_parser"], value)
+                if refreshing:
+                    prior = state["run"]
+                    if replan_places:
+                        pool = prior.outputs[step]
+                        must_ids = {item.place_id for item in prior.outputs["budget_module"].places if item.must_visit}
+                        aliases = prior.interaction.aliases if prior.interaction else None
+                        merged = merge_candidates(pool, value, max_pool=self.limits.max_candidates,
+                            max_new=self.limits.max_candidates - len(pool), must_ids=must_ids,
+                            avoid_refs=r.outputs["request_parser"].destination.avoid_places, aliases=aliases)
+                        progressed = bool(merged.added_ids)
+                        value = merged.candidates
+                        if r.interaction:
+                            r.interaction.aliases = merged.aliases
+                    else:
+                        progressed = value != prior.outputs[step]
+                    if not progressed:
+                        unchanged = prior.model_copy(deep=True)
+                        unchanged.transitions, unchanged.revisions, unchanged.visits = r.transitions, r.revisions, r.visits
+                        unchanged.route_provider = None
+                        unchanged.route_reason = "replan_no_progress"
+                        event = dict(event="replan_no_progress", step=step, reason=reason)
+                        unchanged.history.append(event)
+                        log_execution(step=step, event_type="workflow.replan", phase="completed", result=event)
+                        self._stop_chat_planning(unchanged, replan_outcome)
+                        return {"run": unchanged}
                 if step == "budget_module" and r.interaction:
                     facts = r.interaction.budget_facts
                     active = self._budget_input(r, r.outputs).price_selections
@@ -941,6 +1157,9 @@ class LangGraphOrchestrator:
                     r.explanation = ("Mình đã giữ ngân sách bạn yêu cầu. Lịch trình cần một ngân sách "
                                      "riêng cho lưu trú, ăn uống, tham quan và hoạt động để tiếp tục.")
                     sm.update(status='awaiting_relaxation')
+                elif declined_proposal in {"replan_required_budget", "replan_unavailable_must_visit"}:
+                    r.explanation = "Mình đã giữ các ràng buộc hiện tại. Bạn có thể gửi yêu cầu khác để xếp lại lịch."
+                    sm.update(status="awaiting_relaxation")
                 else:
                     self._outcome(r, step, value)
                 event["refs_after"] = r.state.artifacts.model_dump(mode="json")
@@ -1123,12 +1342,18 @@ class LangGraphOrchestrator:
                 'defaults': self.defaults})
             return await c.constraint_planner.build(request, destination, defaults=deepcopy(self.defaults))
         if step == "place_agent":
+            expand = bool(state.get("replan_outcome") and state["run"].route_provider == step)
+            excluded = list(r.exclude_place_ids)
+            if expand:
+                base = state["run"].outputs[step]
+                must = {item.place_id for item in state["run"].outputs["budget_module"].places if item.must_visit}
+                excluded.extend(place.place_id for place in base if place.place_id not in must)
+            limit = min(r.candidate_limit + 100, self.limits.max_candidates) if expand else r.candidate_limit
             stage_input('place_agent', {'request': request, 'destination': destination,
-                'time_constraints': times, 'max_candidates': r.candidate_limit,
-                'exclude_place_ids': r.exclude_place_ids})
-            find = (getattr(c.place_agent, "find_initial", None) if r.interaction else None) or c.place_agent.find
-            return await find(request, destination, times, max_candidates=r.candidate_limit,
-                              exclude_place_ids=list(r.exclude_place_ids))
+                'time_constraints': times, 'max_candidates': limit, 'exclude_place_ids': excluded})
+            find = ((getattr(c.place_agent, "find_initial", None) if r.interaction or expand else None)
+                    or c.place_agent.find)
+            return await find(request, destination, times, max_candidates=limit, exclude_place_ids=excluded)
         if step == "budget_module":
             if self.budget_agent is not None:
                 data = self._budget_input(r, o)
@@ -1481,6 +1706,10 @@ class LangGraphOrchestrator:
         if step == 'request_parser' and not r.itinerary_requested and self._has_resolved_destination(r, value):
             sm.update(status='clarifying', pending_questions=[], pending_fields=[])
             return
+        if (step == 'request_parser' and r.interaction and r.itinerary_requested
+                and value.calendar_deferred and self._has_resolved_destination(r, value)):
+            sm.cannot_plan(['trip.start_date', 'trip.end_date'])
+            return
         transport_field = "preferences.transport_modes"
         if (step == "request_parser" and self.execute_handoff and r.itinerary_requested
                 and self._has_resolved_destination(r, value)
@@ -1490,13 +1719,13 @@ class LangGraphOrchestrator:
             return
         if (step == "request_parser" and r.interaction and self.execute_handoff and r.itinerary_requested
                 and "constraint_planner" in o):
-            # Budget fields do not invalidate the time constraints. Collection still
-            # has to run when a resumed turn reuses the planner's output.
-            budget_fields = [field for field in ("budget.amount", "budget.scope")
-                             if field in value.missing_fields and value.should_ask(field)
-                             and getattr(value.budget, field.removeprefix("budget.")) is None]
-            if budget_fields:
-                self._ask_planner(r, budget_fields)
+            # A partial answer can reuse the time constraints while party or budget
+            # fields from the previous question still need to be collected.
+            fields = ("travelers.adults", "travelers.children", "budget.amount", "budget.scope")
+            missing = [f"{group}.{field}" for group, field in (path.split(".") for path in fields)
+                       if value.should_ask(f"{group}.{field}") and getattr(getattr(value, group), field) is None]
+            if missing:
+                self._ask_planner(r, missing)
                 return
         if step == 'request_parser' and not r.interaction:
             self._consultation_collection(r, value)
@@ -1706,13 +1935,21 @@ class LangGraphOrchestrator:
             handoff = previous.outputs.get("planning_input_builder")
             pending_plan = (self.execute_handoff and isinstance(handoff, PlanningHandoff)
                             and previous.planning_outcome in {None, "timeout"})
-            if ((previous.interaction or previous.planning_outcome) and not pending_plan
+            pending_constraints = (requested_action in {'itinerary_planning', 'itinerary_modification'}
+                                   and previous.state.status == 'awaiting_relaxation'
+                                   and previous.state.current_step == 'constraint_planner'
+                                   and 'constraint_planner' not in previous.outputs
+                                   and previous.planning_outcome is None)
+            if ((previous.interaction or previous.planning_outcome) and not (pending_plan or pending_constraints)
                 and old is not None and destination_action == 'none'
                 and (previous.itinerary_requested or requested_action not in {'itinerary_planning', 'itinerary_modification'})
                 and semantic_request(old, request) is old):
                 retained = previous.model_copy(deep=True)
                 message = '\n\n'.join(item.question for item in retained.pending_questions)
                 return TurnResult(old, message or retained.explanation or 'Đã ghi nhận yêu cầu.', run=retained)
+            if pending_constraints and previous.interaction:
+                previous.interaction.phase = "RUNNING"
+                previous.interaction.decision = None
         if not legacy and self.persistence:
             trip_id, request_id = self.persistence.prepare_turn(request, previous,
                 trip_id=trip_id, request_id=request_id)
@@ -2034,6 +2271,8 @@ class LangGraphOrchestrator:
                 destination_action=destination_action, destination_input_applied=False,
                 user_changed_fields=list(user_changed_fields),
                 destination_choice_context=destination_choice_context,
+                handoff_deadline=asyncio.get_running_loop().time() + self.handoff_timeout_seconds - 1,
+                replan_outcome=None, last_solve_signature=None,
                 resume_pending=bool(previous and previous.interaction and previous.interaction.pending_search
                                     and answer_raw is None)),
                 config={"recursion_limit": self.limits.max_transitions + 3})
@@ -2045,14 +2284,15 @@ class LangGraphOrchestrator:
             raise
         result = state["run"]
         handoff = result.outputs.get("planning_input_builder")
-        if (self.execute_handoff and self.stop_after is None and result.itinerary_requested
+        if (state.get("replan_outcome") and result.state.status in {"parsing", "planning", "validating"}
+                and not result.awaiting_final_resolve
+                and not (result.interaction and result.interaction.pending_search)):
+            self._stop_chat_planning(result, state["replan_outcome"])
+        if (previous and self.execute_handoff and self.stop_after is None and result.itinerary_requested
             and not result.awaiting_final_resolve and result.state.status in {"parsing", "planning"}
-            and isinstance(handoff, PlanningHandoff)):
-            if result.planning_outcome is None:
-                await self._finish_handoff(result, handoff)
-            else:
-                # Parser normalization can turn an apparent edit into a no-op.
-                StateMachine(result).update(current_step=previous.state.current_step, status=previous.state.status)
+            and isinstance(handoff, PlanningHandoff) and result.planning_outcome is not None):
+            # Parser normalization can turn an apparent edit into a no-op.
+            StateMachine(result).update(current_step=previous.state.current_step, status=previous.state.status)
         if self.persistence:
             self.persistence.finish_graph(result)
         log_execution(run_id=result.state.request_id, trip_id=result.state.trip_id,

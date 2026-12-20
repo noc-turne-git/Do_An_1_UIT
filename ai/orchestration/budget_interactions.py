@@ -168,8 +168,10 @@ def budget_questions(workflow_id, revision, evaluation, data):
             continue
         fact_keys = _PRICE_FIELDS.keys() & set(diagnostic.facts_to_confirm)
         travelers = data.request.travelers
-        if ("rate_index" in fact_keys and travelers.children
-                and len(travelers.children_ages or ()) < travelers.children
+        missing_child_ages = len(travelers.children_ages) < (travelers.children or 0)
+        if not missing_child_ages:
+            fact_keys.discard("children_ages")
+        if ("rate_index" in fact_keys and missing_child_ages
                 and uses_reviewed_child_age_tariff(place.published_price, place.place_id)):
             fact_keys = {"children_ages"}
         shared_option = _pass_option(place, places.values()) if "pass_purchase" in fact_keys else None

@@ -4,7 +4,7 @@ from copy import deepcopy
 from pydantic import ValidationError
 from shared.contracts import (DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
                               TRIP_COLLECTION_FIELDS, TripFieldState, TripRequest)
-from ai.orchestration.date_normalization import DATE_PATHS, normalize_trip_dates
+from ai.orchestration.date_normalization import DATE_PATHS, InvalidCalendarDate, normalize_trip_dates
 from ai.orchestration.destination_resolution import clear_region_fields
 from ai.agents.destination.catalog import area_key
 from ai.orchestration.destination_timezone import timezone_or_none
@@ -133,18 +133,9 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
                         elif key == 'field_sources':
                             metadata[path] = 'user'
     normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
-    # An unresolved date expression cannot erase an established answer/refusal.
-    ambiguous = {path for issue in normalized.issues if issue.reason == 'ambiguous'
-                 for path in issue.fields}
-    preserved = {path for path in ambiguous if not previous.should_ask(path)}
-    if preserved:
-        for path in preserved:
-            date_updates.pop(path, None)
-            for key in ('field_decisions', 'field_sources', 'field_confidences'):
-                payload['meta'][key].pop(path, None)
-                if path in getattr(previous.meta, key):
-                    payload['meta'][key][path] = getattr(previous.meta, key)[path]
-        normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
+    for issue in normalized.issues:
+        if issue.reason in {'invalid_date', 'past_date'}:
+            raise InvalidCalendarDate(issue)
     if normalized.conflicting:
         raise ValidationError.from_exception_data('TripRequest', [{
             'type': 'value_error', 'loc': ('trip',), 'input': payload['trip'],
@@ -153,11 +144,6 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
     payload['trip'].update(normalized.trip_fields())
     if not timezone_or_none(payload['trip']['timezone']):
         payload['trip']['timezone'] = None
-    for issue in normalized.issues:
-        if issue.reason == 'ambiguous':
-            for path in issue.fields:
-                payload['meta']['field_decisions'][path] = 'UNASKED'
-                payload['meta']['field_sources'].pop(path, None)
     for path in normalized.derived_fields:
         payload['meta']['field_sources'][path] = 'inferred'
         payload['meta']['field_confidences'][path] = 1.0

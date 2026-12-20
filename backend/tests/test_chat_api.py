@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -63,6 +64,48 @@ def test_foreign_or_missing_trip_cannot_send_or_read():
         assert client.post(f'/api/v1/chat/conversations/{trip}/prepare-trip',
                            json={'trip_request': fixture('trip_request')}).status_code == 404
     session.add.assert_not_called()
+
+
+def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_turn():
+    from sqlalchemy.dialects import postgresql
+    from support import confirmed_trip_request
+
+    app, session, user = setup_client()
+    conversation_id = uuid4()
+    conversation = ConversationRecord(conversation_id=conversation_id, user_id=user)
+    previous = TripRequest.model_validate(confirmed_trip_request()).model_dump(mode='json')
+    current = TripRequest.model_validate({
+        **previous, 'budget': {**previous['budget'], 'amount': 8_000_000},
+    }).model_dump(mode='json')
+    user_message, old_reply, new_reply = [
+        MessageRecord(message_id=uuid4(), conversation_id=conversation_id, role=role,
+                      content=role, created_at=datetime.now(timezone.utc))
+        for role in ('user', 'assistant', 'assistant')
+    ]
+    session.scalar.return_value = conversation
+    session.scalars.return_value = [new_reply, old_reply, user_message]
+    old_itinerary_id, new_itinerary_id = str(uuid4()), str(uuid4())
+    itinerary_display = 'Lịch trình chuyến đi\nNgày 1 · 21/12/2026'
+    session.execute.return_value = [
+        SimpleNamespace(assistant_id=str(old_reply.message_id), trip_snapshot=previous,
+                        previous_trip_snapshot=previous, message_itinerary_id=None,
+                        itinerary_turn=1, legacy_itinerary_id=old_itinerary_id, itinerary_display=None),
+        SimpleNamespace(assistant_id=str(new_reply.message_id), trip_snapshot=current,
+                        previous_trip_snapshot=previous, message_itinerary_id=new_itinerary_id,
+                        itinerary_turn=1, legacy_itinerary_id=new_itinerary_id, itinerary_display=itinerary_display),
+    ]
+    with TestClient(app) as client:
+        response = client.get(f'/api/v1/chat/conversations/{conversation_id}/messages?limit=3')
+    assert response.status_code == 200, response.text
+    session.execute.call_args.args[0].compile(dialect=postgresql.dialect())
+    user_view, old_view, new_view = response.json()
+    assert user_view['trip_snapshot'] is None
+    assert old_view['trip_snapshot'] == old_view['previous_trip_snapshot'] == previous
+    assert new_view['trip_snapshot'] == current
+    assert new_view['previous_trip_snapshot'] is None
+    assert old_view['itinerary_id'] == old_itinerary_id and old_view['itinerary_display'] is None
+    assert new_view['itinerary_id'] == new_itinerary_id and new_view['itinerary_display'] == itinerary_display
+    assert new_view['content'] == new_reply.content
 
 
 def test_rejects_invalid_messages_and_missing_auth():
@@ -155,6 +198,9 @@ def test_guest_tool_question_restores_context_and_replays_exact_receipt():
         session.get.side_effect = lambda model, key: (guest if model is AnonymousSessionRecord else
             receipt if model is ConversationTurnRecord and key == receipt.input_id else None)
         refs = client.get('/api/v1/chat/conversations/' + first['conversation_id']).json()['turn_context']
+        checkpoint = client.get('/api/v1/chat/conversations/' + first['conversation_id'] + '/checkpoint')
+        assert checkpoint.status_code == 200
+        assert checkpoint.json()['trip_request'] == first['trip_request'] == chat.trip_request
         assert refs == dict(workflow_id=first['workflow_id'], episode_id=first['episode_id'],
             question_id=question['question_id'], expected_revision=1, expected_transitions=first['transitions'])
         assert client.post(path, json=payload).json() == first

@@ -239,8 +239,13 @@ def _semantic_group(taxonomy, origin, priority):
             "evidence_priorities": [priority], "queries": ["Find places for this experience."]}
 
 
-@pytest.mark.parametrize(("status", "retryable"), [(429, True), (503, True), (None, True), (401, False)])
-def test_embedding_provider_errors_classify_temporary_failures(status, retryable):
+@pytest.mark.parametrize(("status", "message", "retryable"), [
+    (429, "simulated provider error", True), (503, "simulated provider error", True),
+    (None, "simulated provider error", True), (401, "simulated provider error", False),
+    (400, "Invalid dimensions", False),
+    (400, "Function id 'example': DEGRADED function cannot be invoked", True),
+])
+def test_embedding_provider_errors_classify_temporary_failures(status, message, retryable):
     from openai import AsyncOpenAI
     from ai.agents.recommendation.embeddings import embed_texts
     from shared.errors import ApplicationError
@@ -248,7 +253,7 @@ def test_embedding_provider_errors_classify_temporary_failures(status, retryable
     def respond(request):
         if status is None:
             raise httpx.ReadTimeout("simulated timeout", request=request)
-        return httpx.Response(status, json={"error": {"message": "simulated provider error"}})
+        return httpx.Response(status, json={"error": {"message": message}})
 
     async def run():
         async with AsyncOpenAI(

@@ -13,6 +13,10 @@ export type ChatMessage = {
   role: 'user' | 'assistant'
   content: string
   created_at: string
+  trip_snapshot?: ChatTripRequest | null
+  previous_trip_snapshot?: ChatTripRequest | null
+  itinerary_id?: string | null
+  itinerary_display?: string | null
 }
 
 export type PlanningAction =
@@ -30,13 +34,23 @@ export type PlanningAnswer = {
   action: PlanningAction
 }
 
+export type ChatDestinationOption = {
+  option_id: string
+  city: string
+  province?: string | null
+  country?: string | null
+  reason?: string | null
+  rank?: number | null
+}
+
 export type ChatQuestion = {
   question_id: string | null
   episode_id: string | null
   status: string
+  kind?: string
   question: string
   fields: string[]
-  options: unknown[]
+  options: ChatDestinationOption[]
   items?: Array<{ no: number; fields: string[]; text: string }>
   interaction?: {
     question_id: string
@@ -49,8 +63,18 @@ export type ChatQuestion = {
   } | null
 }
 
+export type ChatTripRequest = {
+  destination: { city: string | null; destination_source: string | null }
+  trip: { start_date: string | null; end_date: string | null; duration_days: number | null }
+  travelers: { adults: number | null; children: number | null }
+  budget: { amount: number | null; currency: string; scope: string | null }
+  preferences?: { interests: string[] | null; pace: string | null; transport_modes: string[] | null }
+  meta: { field_sources: Record<string, string>; field_decisions: Record<string, string> }
+}
+
 export type ChatCheckpoint = {
   revision: number
+  trip_request?: ChatTripRequest | null
   workflow_id: string | null
   episode_id: string | null
   transitions: number | null
@@ -61,6 +85,7 @@ export type ChatCheckpoint = {
   planning_outcome?: 'completed' | 'blocked' | 'infeasible' | 'timeout' | 'validation_failed' | 'error' | null
   itinerary?: SavedItinerary['itinerary'] | null
   itinerary_id?: string | null
+  itinerary_display?: string | null
   saved_itinerary_id?: string | null
   trip_id?: string | null
 }
@@ -102,6 +127,7 @@ export type ChatTurnContext = {
 
 const planningStages = ['finding_places', 'estimating_budget', 'building_itinerary', 'checking_itinerary'] as const
 export type ChatPlanningStage = typeof planningStages[number]
+export type ChatPlanningProgress = { stage: ChatPlanningStage; trip_request?: ChatTripRequest }
 
 function storedAnonymousSessionId(): string | null {
   return localStorage.getItem(ANONYMOUS_SESSION_STORAGE_KEY)
@@ -124,19 +150,20 @@ async function getAnonymousSessionId(): Promise<string> {
   return anonymousSessionPromise
 }
 
-function watchPlanningProgress(progressId: string, onProgress: (stage: ChatPlanningStage) => void) {
+function watchPlanningProgress(progressId: string, authHeaders: Record<string, string>,
+  onProgress: (progress: ChatPlanningProgress) => void) {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout>
 
   async function poll() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/v1/chat/progress`, {
-        headers: { 'X-Chat-Progress-ID': progressId },
+        headers: { ...authHeaders, 'X-Chat-Progress-ID': progressId },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4_000)]),
       })
       if (response.ok) {
-        const { stage } = await response.json() as { stage: ChatPlanningStage | null }
-        if (!controller.signal.aborted && stage && planningStages.includes(stage)) onProgress(stage)
+        const { stage, trip_request } = await response.json() as Partial<ChatPlanningProgress>
+        if (!controller.signal.aborted && stage && planningStages.includes(stage)) onProgress({ stage, trip_request })
       }
     } catch {
       // A failed progress read does not interrupt the chat request.
@@ -152,7 +179,7 @@ function watchPlanningProgress(progressId: string, onProgress: (stage: ChatPlann
   }
 }
 
-async function request<T>(path: string, body?: unknown, onProgress?: (stage: ChatPlanningStage) => void,
+async function request<T>(path: string, body?: unknown, onProgress?: (progress: ChatPlanningProgress) => void,
   method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const { data, error } = supabase
     ? await supabase.auth.getSession()
@@ -160,13 +187,16 @@ async function request<T>(path: string, body?: unknown, onProgress?: (stage: Cha
   if (error) throw new Error('Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.')
   const accessToken = data.session?.access_token
   const anonymousSessionId = accessToken ? null : await getAnonymousSessionId()
+  const authHeaders: Record<string, string> = accessToken
+    ? { Authorization: `Bearer ${accessToken}` }
+    : { 'X-Anonymous-Session-ID': anonymousSessionId! }
   const progressId = onProgress ? crypto.randomUUID() : undefined
-  const stopWatching = progressId && onProgress ? watchPlanningProgress(progressId, onProgress) : undefined
+  const stopWatching = progressId && onProgress ? watchPlanningProgress(progressId, authHeaders, onProgress) : undefined
   try {
     const response = await fetch(`${apiBaseUrl}/api/v1/chat${path}`, {
       method,
       headers: {
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : { 'X-Anonymous-Session-ID': anonymousSessionId! }),
+        ...authHeaders,
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(progressId ? { 'X-Chat-Progress-ID': progressId } : {}),
       },
@@ -213,7 +243,7 @@ export const chatApi = {
       expected_revision: revision,
     }),
   send: (content: string, conversationId?: string, context?: ChatTurnContext,
-    onProgress?: (stage: ChatPlanningStage) => void) => request<ChatTurn>('/messages', {
+    onProgress?: (progress: ChatPlanningProgress) => void) => request<ChatTurn>('/messages', {
     content,
     conversation_id: conversationId,
     input_id: context?.input_id ?? crypto.randomUUID(),

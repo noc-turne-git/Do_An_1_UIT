@@ -24,18 +24,22 @@ it('reads stages for the active turn and stops polling after chat returns', asyn
   try {
     let finishTurn!: (response: Response) => void
     const pendingTurn = new Promise<Response>((resolve) => { finishTurn = resolve })
+    const tripRequest = { budget: { amount: 7_000_000, currency: 'VND', scope: 'whole_trip' } }
     vi.mocked(fetch).mockReturnValueOnce(pendingTurn)
-      .mockResolvedValueOnce(new Response(JSON.stringify({ stage: 'finding_places' })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ stage: 'finding_places', trip_request: tripRequest })))
       .mockResolvedValueOnce(new Response(JSON.stringify({ stage: 'estimating_budget' })))
     const onProgress = vi.fn()
     const turn = chatApi.send('Đi Đà Lạt', 't1', { input_id: 'input-1' }, onProgress)
 
     await vi.advanceTimersByTimeAsync(2_000)
-    expect(onProgress.mock.calls).toEqual([['finding_places'], ['estimating_budget']])
+    expect(onProgress.mock.calls).toEqual([
+      [{ stage: 'finding_places', trip_request: tripRequest }],
+      [{ stage: 'estimating_budget' }],
+    ])
     const progressId = new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers).get('X-Chat-Progress-ID')
     expect(progressId).toBeTruthy()
     expect(fetch).toHaveBeenNthCalledWith(2, '/api/v1/chat/progress', expect.objectContaining({
-      headers: { 'X-Chat-Progress-ID': progressId },
+      headers: { Authorization: 'Bearer test-token', 'X-Chat-Progress-ID': progressId },
     }))
     finishTurn(new Response(JSON.stringify({ message_id: 'accepted' })))
     await expect(turn).resolves.toMatchObject({ message_id: 'accepted' })

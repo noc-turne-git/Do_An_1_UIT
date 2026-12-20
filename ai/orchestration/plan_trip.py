@@ -8,6 +8,7 @@ from ai.agents.destination.catalog import area_key
 from ai.orchestration.clarification_answers import (
     InvalidAnswer, ambiguous_unknown, validate_bindings, proposal_decision,
 )
+from ai.orchestration.date_normalization import InvalidCalendarDate
 from ai.orchestration.destination_resolution import delegates_destination
 from ai.orchestration.destination_response import trip_facts
 from ai.orchestration.orchestrator_contracts import PlanTripArgs, PlanTripResult
@@ -132,7 +133,7 @@ class PlanTripService:
         except InvalidAnswer as exc:
             log_execution(step='answer_binding', event_type='answer.binding', phase='rejected',
                 input={'question': question, 'bindings': args.bindings, 'text': context.content}, error=str(exc))
-            raise
+            raise InvalidTripOutput(str(exc)) from exc
         log_execution(step='answer_binding', event_type='answer.binding', phase='validated',
             result={'question_id': question.question_id if question else None,
                     'bindings': args.bindings, 'changes': args.changes})
@@ -144,6 +145,8 @@ class PlanTripService:
             issues = exc.errors(include_url=False, include_context=False, include_input=False)
             detail = ' | '.join(f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}" for issue in issues)
             raise InvalidTripOutput(detail) from exc
+        except InvalidCalendarDate:
+            raise
         except (ValueError, IndexError, KeyError, TypeError) as exc:
             raise InvalidTripOutput(f'Invalid trip changes: {exc}') from exc
         answer = _answer_for_choice(context, args, request)
@@ -200,12 +203,15 @@ class PlanTripTool:
                         # The graph can detect a conflict after staging a checkpoint.
                         # Keep the previous snapshot and its revision intact on rejection.
                         raise InvalidAnswer('The workflow rejected this answer')
-            except InvalidAnswer as exc:
+            except (InvalidAnswer, InvalidCalendarDate) as exc:
+                error_code = exc.code if isinstance(exc, InvalidCalendarDate) else 'INVALID_ANSWER'
+                if error_code == 'INVALID_ANSWER' and self.turn and self.turn.error in {'PAST_DATE', 'INVALID_DATE'}:
+                    error_code = self.turn.error
                 log_execution(step='plan_trip', event_type='answer.update', phase='rejected',
-                    result={'reason_code': 'INVALID_ANSWER', 'previous_snapshot_retained': True,
+                    result={'reason_code': error_code, 'previous_snapshot_retained': True,
                             'question_id': context.question.question_id if context.question else None}, error=str(exc))
-                turn = TurnResult(context.request, run=context.previous, error='INVALID_ANSWER')
-                if isinstance(exc, InvalidTripOutput):
+                turn = TurnResult(context.request, run=context.previous, error=error_code)
+                if isinstance(exc, (InvalidTripOutput, InvalidCalendarDate)):
                     validation_error = str(exc)
         self.turn = turn
         self.result = project_result(turn)

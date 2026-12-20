@@ -74,6 +74,7 @@ def _catalog_graph(request: Request, *, execute_handoff: bool):
         clarification_policy=settings.build_clarification_policy(), require_destination_timezone=True,
         budget_agent=build_budget_agent(settings, catalog=catalog), score_weights=settings.score_aggregation_weights,
         execute_handoff=execute_handoff, interactions_enabled=execute_handoff and settings.planning_interactions_enabled,
+        handoff_timeout_seconds=settings.plan_trip_timeout_seconds,
         interactions_account_only=True, search_limits=settings.planning_search_limits,
         place_score_ceiling=sum(settings.place_score_weights) + settings.place_score_must_visit_bonus,
         limits=GraphLimits(**{name: getattr(settings, 'graph_' + name) for name in GraphLimits.model_fields}))

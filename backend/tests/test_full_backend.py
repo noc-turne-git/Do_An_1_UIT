@@ -142,6 +142,8 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
 
     from ai.orchestration.progress import report_planning_stage
     from ai.orchestration.turns import TurnResult
+    from shared.contracts import TripRequest
+    from support import confirmed_trip_request
     from app.api.auth import ChatPrincipal, get_chat_principal
     from app.db.models import ConversationRecord
     from app.db.session import get_session
@@ -157,7 +159,8 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
 
     api.dependency_overrides[get_graph_orchestrator] = lambda: SimpleNamespace()
     api.dependency_overrides[get_session] = lambda: session
-    api.dependency_overrides[get_chat_principal] = lambda: ChatPrincipal(user_id=user_id)
+    principal = ChatPrincipal(user_id=user_id)
+    api.dependency_overrides[get_chat_principal] = lambda: principal
     monkeypatch.setattr(ConversationRepository, 'create', lambda _: ConversationRecord(
         conversation_id=uuid4(), user_id=user_id, revision=0))
 
@@ -166,13 +169,21 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
             headers = {'X-Chat-Progress-ID': progress_id}
 
             async def turn(*args, **kwargs):
+                nonlocal principal
+                data = confirmed_trip_request()
+                data['budget'].update(amount=7_000_000, scope='whole_trip')
+                trip_request = TripRequest.model_validate(data)
                 for stage in ('finding_places', 'estimating_budget', 'building_itinerary'):
-                    report_planning_stage(stage)
+                    report_planning_stage(stage, trip_request)
                     response = await client.get('/api/v1/chat/progress', headers=headers)
-                    assert response.json() == {'stage': stage}
+                    assert response.json() == {'stage': stage, 'trip_request': trip_request.model_dump(mode='json')}
                     assert response.headers['Cache-Control'] == 'no-store'
                 other = await client.get('/api/v1/chat/progress', headers={'X-Chat-Progress-ID': str(uuid4())})
                 assert other.json() == {'stage': None}
+                principal = ChatPrincipal(user_id=uuid4())
+                foreign = await client.get('/api/v1/chat/progress', headers=headers)
+                assert foreign.json() == {'stage': None}
+                principal = ChatPrincipal(user_id=user_id)
                 return TurnResult(None, 'Đã xử lý')
 
             monkeypatch.setattr('app.api.chat.run_turn', turn)

@@ -1069,11 +1069,12 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
             assert timed_out.state.artifacts.itinerary_id != accepted_id
             assert timed_out.state.artifacts.validation_result_id is None
             assert ArtifactRepository(session, user).get(accepted_id).payload == itinerary
+            assert [attempt.random_seed for attempt in timed_out.attempts[-3:]] == [42, 43, 44]
 
         monkeypatch.setattr(engine, "extract_itinerary", extract)
         turn = edit(turn, timed_out.outputs["request_parser"])
         assert turn["planning_outcome"] == "completed"
-        assert len(solves) == 3 and client.get(trip_url).status_code == 200
+        assert len(solves) == 5 and client.get(trip_url).status_code == 200
         last_accepted = turn["itinerary"]
         assert turn["saved_itinerary_id"] == str(accepted_id)
         assert client.get(trip_url).json() == accepted_view
@@ -1114,7 +1115,7 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         changed.budget.amount += 100_000
         turn = edit(turn, changed)
         assert turn["planning_outcome"] == "infeasible" and turn["itinerary"] is None
-        assert len(solves) == 5
+        assert len(solves) == 7
         assert client.get(trip_url).json()["itinerary"] == last_accepted
         with workflow_db.sessions() as session:
             infeasible = WorkflowPersistence(session, user).load_graph(UUID(turn["workflow_id"]))
@@ -1142,7 +1143,7 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         assert recovered.status_code == 201, recovered.text
         assert recovered.json()["planning_outcome"] == "completed"
         assert client.post(route, json=body).json() == recovered.json()
-        assert len(solves) == 7
+        assert len(solves) == 9
         saved_before_delete = client.get(trip_url).json()
         other, _, _ = seed(workflow_db)
         app.dependency_overrides[get_current_user_id] = lambda: other

@@ -5,13 +5,16 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Literal
 
+from shared.contracts import TripRequest
+
 
 PlanningStage = Literal['finding_places', 'estimating_budget', 'building_itinerary', 'checking_itinerary']
-_listener: ContextVar[Callable[[PlanningStage], None] | None] = ContextVar('planning_progress', default=None)
+ProgressListener = Callable[[PlanningStage, TripRequest | None], None]
+_listener: ContextVar[ProgressListener | None] = ContextVar('planning_progress', default=None)
 
 
 @contextmanager
-def planning_progress(listener: Callable[[PlanningStage], None] | None) -> Iterator[None]:
+def planning_progress(listener: ProgressListener | None) -> Iterator[None]:
     token = _listener.set(listener)
     try:
         yield
@@ -19,6 +22,6 @@ def planning_progress(listener: Callable[[PlanningStage], None] | None) -> Itera
         _listener.reset(token)
 
 
-def report_planning_stage(stage: PlanningStage) -> None:
+def report_planning_stage(stage: PlanningStage, request: TripRequest | None = None) -> None:
     if listener := _listener.get():
-        listener(stage)
+        listener(stage, request)

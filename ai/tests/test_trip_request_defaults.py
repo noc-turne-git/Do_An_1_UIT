@@ -55,3 +55,14 @@ def test_never_default_fails_safely(path):
     data[group][key] = None
     with pytest.raises(ApplicationError, match='Required trip information'):
         apply(TripRequest.model_validate(data), [QuestionSpec('trip_request', (path,))])
+
+
+def test_declined_interests_can_remain_null_after_clarification_exhaustion():
+    data = request().model_dump()
+    data['meta']['field_decisions']['preferences.interests'] = 'DECLINED'
+    data['meta']['field_sources']['preferences.interests'] = 'user'
+    value = TripRequest.model_validate(data)
+    result = apply_trip_defaults(value, [QuestionSpec('trip_request', ('preferences.interests',))],
+        policy=ClarificationPolicy(), exhausted=True, question_open=False)
+    assert result == value
+    assert result.preferences.interests is None

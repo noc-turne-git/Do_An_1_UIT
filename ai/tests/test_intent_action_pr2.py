@@ -39,6 +39,37 @@ def test_orchestrator_keeps_informational_advice_direct():
     assert parsed.request == previous
 
 
+def test_total_only_leaves_age_split_for_itinerary_collection():
+    graph, _, components = setup_turn()
+    components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
+    suggested = chat(graph, 'Suggest destinations for 2 people',
+        planning_call(action='destination_recommendation'), seed=empty_request()).run
+    first = chat(graph, 'A đi', planning_call(action='destination_selection',
+        selected_option_id=suggested.pending_questions[0].options[0].option_id), previous=suggested)
+    assert first.tool_status == 'DESTINATION_RESOLVED'
+    assert first.request.travelers.adults is None
+    assert first.request.travelers.children is None
+    planned = chat(graph, 'Lên lịch cho 2 người', planning_call(), previous=first.run)
+    assert {'travelers.adults', 'travelers.children'} <= set(planned.request.missing_fields)
+
+
+def test_traveler_summary_is_derived_and_legacy_total_can_be_read():
+    from ai.orchestration.destination_response import trip_facts
+    from ai.orchestration.request_updates import apply_changes, RequestPatch, Change
+
+    changes = [Change(path='travelers.adults', value_json='2', decision='SPECIFIED'),
+               Change(path='travelers.children', value_json='1', decision='SPECIFIED')]
+    party = apply_changes(empty_request(), RequestPatch(changes=changes))
+    assert trip_facts(party)['travelers'] == '3 người (2 người lớn, 1 trẻ em)'
+    payload = party.model_dump(mode='json')
+    payload['travelers']['total'] = 3
+    payload['meta']['field_sources']['travelers.total'] = 'user'
+    assert TripRequest.model_validate(payload) == party
+    with pytest.raises(ValueError, match='Unknown request path'):
+        apply_changes(party, RequestPatch(changes=[
+            Change(path='travelers.total', value_json='2', decision='SPECIFIED')]))
+
+
 def test_recommendations_without_dates_or_travelers_offer_choice_and_resume():
     graph, _, components = setup_turn()
     components.destination_agent.select = AsyncMock(return_value=result())

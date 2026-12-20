@@ -150,6 +150,19 @@ def test_no_invented_defaults(request_data):
     assert error.value.pending_fields
 
 
+def test_declined_interests_produce_no_activity_preferences(request_data, defaults):
+    request_data['preferences']['interests'] = None
+    request_data['meta'].setdefault('field_decisions', {})['preferences.interests'] = 'DECLINED'
+    request_data['meta']['field_sources']['preferences.interests'] = 'user'
+    request = TripRequest.model_validate(request_data)
+    original = request.model_dump(mode='json')
+    result = DeterministicConstraintPlanner().plan(request, defaults)
+    assert len(result.days) == 3
+    assert all(not day.preferences for day in result.days)
+    assert not result.required_interests
+    assert request.model_dump(mode='json') == original
+
+
 @pytest.mark.parametrize("kind", ["unit","locations","must_avoid"])
 def test_planning_consistency(kind):
     data=payload("planning_input")

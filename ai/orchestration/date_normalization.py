@@ -1,7 +1,7 @@
 """Pure date arithmetic for parser output; never issues questions or changes budgets.
 
 The caller supplies the purpose of any eventual clarification question. This
-module only reports missing, ambiguous and conflicting date information.
+module only reports missing, invalid and conflicting date information.
 """
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -11,7 +11,7 @@ from shared.contracts import TripRequest
 
 
 DATE_PATHS = frozenset({'trip.start_date', 'trip.end_date', 'trip.duration_days'})
-Reason = Literal['missing', 'ambiguous', 'conflicting']
+Reason = Literal['missing', 'invalid_date', 'past_date', 'conflicting']
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,12 @@ class DateIssue:
     reason: Reason
     fields: tuple[str, ...]
     detail: str
+
+
+class InvalidCalendarDate(ValueError):
+    def __init__(self, issue: DateIssue):
+        self.code = issue.reason.upper()
+        super().__init__(f'{", ".join(issue.fields)}: {issue.detail}')
 
 
 @dataclass(frozen=True)
@@ -88,7 +94,7 @@ def normalize_trip_dates(previous: TripRequest, updates: Mapping[str, object], *
 
     A newly specified end date wins over a stale duration. A newly specified
     duration wins over a stale derived end date. Three conflicting values in
-    the same turn remain unresolved. Null/ambiguous date edits are not silently
+    the same turn remain unresolved. Null/invalid date edits are not silently
     re-derived from old values.
     """
     unknown = set(updates) - DATE_PATHS
@@ -96,13 +102,19 @@ def normalize_trip_dates(previous: TripRequest, updates: Mapping[str, object], *
         raise ValueError(f'Unknown date update path: {sorted(unknown)}')
     old = previous.trip
     start, end, duration = old.start_date, old.end_date, old.duration_days
+    previous_last_day = old.end_date or old.start_date
+    # Corrections to historical trips are allowed. An upcoming trip cannot
+    # become a historical one through a planning edit.
+    check_past = current_date is not None and (
+        previous_last_day is None or previous_last_day >= current_date)
     provided = {path for path, value in updates.items() if value is not None}
     blocked = {path for path, value in updates.items() if value is None}
-    # Do not recreate a withdrawn date from an old duration on a later turn.
-    # A new duration is fresh user information and may resolve that date.
+    # An old duration alone cannot recreate a withdrawn date. A new anchor
+    # for a deferred trip makes the stated duration usable again.
+    has_new_anchor = previous.calendar_deferred and bool(provided & {'trip.start_date', 'trip.end_date'})
     blocked.update(path for path in ('trip.start_date', 'trip.end_date')
                    if previous.meta.field_decisions.get(path) == 'DECLINED'
-                   and path not in updates and 'trip.duration_days' not in updates)
+                   and path not in updates and 'trip.duration_days' not in updates and not has_new_anchor)
     issues: list[DateIssue] = []
     derived: set[str] = set()
 
@@ -120,23 +132,12 @@ def normalize_trip_dates(previous: TripRequest, updates: Mapping[str, object], *
             continue
         parsed = _date(value, current_date)
         if parsed is None:
-            issues.append(DateIssue('ambiguous', (path,), 'Date is ambiguous, invalid or in the past'))
+            issues.append(DateIssue('invalid_date', (path,), 'Expected a valid calendar date'))
             blocked.add(path)
-        elif current_date is not None and parsed < current_date and not (
-                # An established itinerary can be corrected after its travel
-                # dates have passed.  Keep that explicit user correction so
-                # its range can be re-normalized; ordering/conflict checks
-                # below still reject an invalid range.
-                old.start_date is not None or old.end_date is not None):
-            other = start if path == 'trip.end_date' else end
-            if other is not None and ((path == 'trip.end_date' and parsed < other)
-                                      or (path == 'trip.start_date' and parsed > other)):
-                issues.append(DateIssue('conflicting', (path, 'trip.start_date' if path == 'trip.end_date' else 'trip.end_date'),
-                                        'Updated date conflicts with the preserved date'))
-            else:
-                issues.append(DateIssue('ambiguous', (path,), 'Date is in the past'))
-                blocked.add(path)
-                parsed = None
+        elif check_past and parsed < current_date:
+            issues.append(DateIssue('past_date', (path,), 'Date is in the past'))
+            blocked.add(path)
+            parsed = None
         if path == 'trip.start_date': start = parsed
         else: end = parsed
 
@@ -218,6 +219,9 @@ def normalize_trip_dates(previous: TripRequest, updates: Mapping[str, object], *
     if start is not None and end is not None and end < start and not any(i.reason == 'conflicting' for i in issues):
         issues.append(DateIssue('conflicting', ('trip.start_date', 'trip.end_date'),
                                 'End date precedes start date'))
+    if check_past and 'trip.start_date' in derived and start < current_date:
+        issues.append(DateIssue('past_date', ('trip.start_date', 'trip.end_date', 'trip.duration_days'),
+                                'End date and duration imply a start date in the past'))
     if start is None and 'trip.start_date' not in blocked and not any('trip.start_date' in i.fields for i in issues):
         issues.append(DateIssue('missing', ('trip.start_date',), 'Start date not supplied'))
     if end is None and 'trip.end_date' not in blocked and not any('trip.end_date' in i.fields for i in issues):

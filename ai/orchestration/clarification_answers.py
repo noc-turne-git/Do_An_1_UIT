@@ -93,6 +93,11 @@ def validate_bindings(question, args, raw):
     question.require_actionable()
     items = {i.no: set(i.fields) for i in question.items} or {1: set(question.fields)}
     changes = {change.path: change for change in args.changes}
+    asked_paths = set(question.fields)
+    if 'trip.end_date' in asked_paths:
+        asked_paths.add('trip.duration_days')
+    if 'destination.selection_mode' in asked_paths:
+        asked_paths.add('destination.city')
     seen = set()
     # Keep dates and decimal prices intact. Also accept "Câu 2:0" and "3)0".
     markers = list(_MARKER.finditer(raw)) if len(items) > 1 else []
@@ -109,13 +114,22 @@ def validate_bindings(question, args, raw):
         fields = set(items.get(no, ()))
         if 'trip.end_date' in fields:
             fields.add('trip.duration_days')
+        if 'trip.duration_days' in fields:
+            fields.add('trip.lodging_nights')
         if 'destination.selection_mode' in fields:
             fields.add('destination.city')
+        fields -= set(question.fields) - items.get(no, set())
         source, body = numbered.get(no, ('', '') if numbered else (raw, raw))
-        if (no in seen or not set(binding.paths) <= fields & changes.keys() or not body
-                or binding.evidence not in source
+        paths = set(binding.paths)
+        # An answer may also supply additional TripRequest fields. Their types
+        # and consistency are validated when applying the complete patch.
+        if (no in seen or not paths & fields or not paths <= changes.keys()
+                or paths & (asked_paths - fields)):
+            raise InvalidAnswer(f'Binding item {no} must include one of {sorted(fields)} in changes '
+                                'and cannot bind fields asked by another item')
+        if (not body or binding.evidence not in source
                 or (binding.evidence not in body and body not in binding.evidence)):
-            raise InvalidAnswer('Answer does not match the issued field or source text')
+            raise InvalidAnswer(f'Binding item {no} evidence must match the current user message for that item')
         if numbered and body.isdecimal():
             for path in set(binding.paths) & {'travelers.adults', 'travelers.children', 'trip.duration_days'}:
                 if changes[path].value_json.strip() != body:

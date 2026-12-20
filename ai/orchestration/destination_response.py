@@ -39,7 +39,9 @@ def trip_facts(request: TripRequest) -> dict[str, str]:
     travelers = [f'{value} {label}' for path, value, label in (
         ('travelers.adults', people.adults, 'người lớn'),
         ('travelers.children', people.children, 'trẻ em')) if known(path, value)]
-    if travelers:
+    if known('travelers.adults', people.adults) and known('travelers.children', people.children):
+        facts['travelers'] = f"{people.adults + people.children} người ({', '.join(travelers)})"
+    elif travelers:
         facts['travelers'] = ', '.join(travelers)
     if known('budget.amount', budget.amount):
         text = f"{budget.amount:,}".replace(',', '.')

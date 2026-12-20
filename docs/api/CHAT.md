@@ -37,7 +37,7 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
   "question_id": null, "expected_revision": null, "expected_transitions": null }`.
   Omitting conversation_id creates one atomically with the first message (201).
   Response: `{ message_id, conversation_id, role, content, created_at, assistant,
-  trip_id, trip_summary, parser_status, missing_fields, error_code, tool_status, handoff_id,
+  trip_id, trip_summary, trip_request, parser_status, missing_fields, error_code, tool_status, handoff_id,
   input_id, revision, workflow_id,
   episode_id, workflow_status, questions, clarification_round, destination_round,
   remaining_destination_rounds, selection_policy, transitions }`. The full issued
@@ -47,8 +47,20 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
   `input_id` is an idempotency identity: an identical committed retry returns the stored
   response, while reuse with different content returns 409.
   Only user messages can be submitted. Text is trimmed, nonblank, max 10,000 characters.
+- GET `/api/v1/chat/progress` uses the same chat credentials and
+  `X-Chat-Progress-ID` as the active send. It returns the current `stage`
+  and, when available, the validated `trip_request` being used for planning.
+  The turn response remains authoritative for saved history.
 - GET `/api/v1/chat/conversations/{id}/messages?limit=100`: latest 1–100 messages,
-  returned chronologically. Replaces the former trip-based history route.
+  returned chronologically. Assistant messages with a saved turn receipt include its
+  `trip_snapshot`. The first snapshot on the page may also include the preceding
+  `previous_trip_snapshot` so the client can detect changes across page boundaries.
+  A reply that delivers a new accepted itinerary includes its `itinerary_id` and
+  its `itinerary_display` when stored in the receipt. The checkpoint can supply the
+  display for its own itinerary when an older receipt only carries the ID.
+- GET `/api/v1/chat/conversations/{id}/checkpoint` and POST
+  `/api/v1/chat/conversations/{id}/save-trip` include the saved `trip_request` (or null)
+  alongside the workflow state. Chat uses it to display the current trip fields.
 - GET `/api/v1/chat/conversations/{id}`: `{ conversation_id, trip_id, request_id,
   active_episode_id, revision, trip_request, trip_details, turn_context }`.
   Copy `turn_context` fields into the next POST and generate a fresh `input_id`.
@@ -116,8 +128,8 @@ the receipt prevents a duplicate committed turn, workflow or episode.
 Configure `LLM_PROVIDER=openai`, `OPENAI_MODEL` and `OPENAI_API_KEY` (or
 `LLM_MODEL` and `LLM_API_KEY`). The HTTP graph also requires PostgreSQL and
 the place catalog. `OPENAI_BASE_URL` optionally selects a compatible provider.
-The chat orchestrator always uses AgentHarness. Default timeouts are 75 seconds
-for the orchestrator including tools, 60 for plan_trip, and 10 for the composer.
+The chat orchestrator always uses AgentHarness. Default timeouts are 330 seconds
+for the orchestrator including tools, 300 for plan_trip, and 10 for the composer.
 Configure `ORCHESTRATOR_TIMEOUT_SECONDS`, `PLAN_TRIP_TIMEOUT_SECONDS` and
 `COMPOSER_TIMEOUT_SECONDS` respectively.
 

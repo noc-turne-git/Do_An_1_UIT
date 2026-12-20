@@ -62,8 +62,20 @@ class MessageView(BaseModel):
     content: str
     created_at: datetime
 
+
+class ChatAssistantView(MessageView):
+    itinerary_id: UUID | None = None
+    itinerary_display: str | None = None
+
+
+class HistoryMessageView(ChatAssistantView):
+    trip_snapshot: TripRequest | None = None
+    previous_trip_snapshot: TripRequest | None = None
+
+
 class ChatTurnView(MessageView):
-    assistant: MessageView
+    assistant: ChatAssistantView
+    trip_request: TripRequest | None = None
     trip_id: UUID | None = None
     trip_summary: MessageView | None = None
     parser_status: str
@@ -103,6 +115,14 @@ def _planning_projection(run):
         "itinerary": run.final_result if run.planning_outcome == "completed" else None,
         "itinerary_id": run.state.artifacts.itinerary_id if run.planning_outcome == "completed" else None,
     }
+
+
+def _itinerary_display(run) -> str | None:
+    if run is not None and run.planning_outcome == "completed" and run.final_result is not None:
+        explanation = run.outputs.get("explainer")
+        if isinstance(explanation, str):
+            return explanation
+    return None
 
 
 def _saved_trip_projection(session, conversation):
@@ -283,11 +303,14 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     active_progress = request.app.state.chat_progress
     progress_id = x_chat_progress_id if x_chat_progress_id not in active_progress else None
 
-    def update_progress(stage: PlanningStage) -> None:
-        active_progress[progress_id] = stage
+    def update_progress(stage: PlanningStage, trip_request: TripRequest | None) -> None:
+        progress = {'stage': stage}
+        if trip_request is not None:
+            progress['trip_request'] = trip_request.model_dump(mode='json')
+        active_progress[progress_id] = (principal, progress)
 
     if progress_id:
-        active_progress[progress_id] = None
+        active_progress[progress_id] = (principal, {'stage': None})
     try:
         with planning_progress(update_progress if progress_id else None):
             if resuming or (accepted_answer and accepted_answer.interaction):
@@ -340,8 +363,16 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     # workflow and trip tables are still untouched.
     run = turn.run
     episode = run.state.destination_episode if run else None
+    assistant_view = ChatAssistantView.model_validate(assistant)
+    if run is not None and run.planning_outcome == "completed" and run.final_result is not None:
+        itinerary_id = run.state.artifacts.itinerary_id
+        previous_id = previous_run.state.artifacts.itinerary_id if previous_run else None
+        if itinerary_id is not None and itinerary_id != previous_id:
+            assistant_view.itinerary_id = itinerary_id
+            assistant_view.itinerary_display = _itinerary_display(run)
     response = ChatTurnView(**MessageView.model_validate(message).model_dump(),
-        assistant=MessageView.model_validate(assistant), parser_status=parsed.meta.parser_status or 'clarifying',
+        assistant=assistant_view, parser_status=parsed.meta.parser_status or 'clarifying',
+        trip_request=parsed,
         trip_summary=MessageView.model_validate(summary) if summary is not None else None,
         missing_fields=parsed.missing_fields, error_code=error, input_id=body.input_id,
         tool_status=turn.tool_status, handoff_id=turn.handoff_id if principal.is_authenticated else None,
@@ -370,20 +401,63 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     return response
 
 @router.get('/progress')
-async def chat_progress(request: Request, response: Response, x_chat_progress_id: UUID4 = Header()):
-    # The per-attempt UUID retrieves only a transient stage without any conversation data.
+async def chat_progress(request: Request, response: Response, x_chat_progress_id: UUID4 = Header(),
+                        principal: ChatPrincipal = Depends(get_chat_principal)):
     response.headers['Cache-Control'] = 'no-store'
-    return {'stage': request.app.state.chat_progress.get(x_chat_progress_id)}
+    active = request.app.state.chat_progress.get(x_chat_progress_id)
+    if active is not None and active[0] == principal:
+        return active[1]
+    return {'stage': None}
 
 
-@router.get('/conversations/{conversation_id}/messages', response_model=list[MessageView])
+@router.get('/conversations/{conversation_id}/messages', response_model=list[HistoryMessageView])
 def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, le=100),
                   offset: int = Query(default=0, ge=0),
                   principal: ChatPrincipal = Depends(get_chat_principal), session: Session = Depends(get_session)):
     ConversationRepository(session, principal).get(conversation_id)
     rows = list(session.scalars(select(MessageRecord).where(MessageRecord.conversation_id == conversation_id)
         .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).offset(offset).limit(limit)))
-    return list(reversed(rows))
+    assistant_ids = [str(row.message_id) for row in rows if row.role == 'assistant']
+    snapshots = {}
+    if assistant_ids:
+        payload = ConversationTurnRecord.response_payload
+        snapshot = payload['trip_request']
+        itinerary_id = payload['itinerary_id'].astext
+        order = (MessageRecord.created_at, MessageRecord.message_id)
+        turns = select(
+            payload['assistant']['message_id'].astext.label('assistant_id'),
+            payload['assistant']['itinerary_display'].astext.label('itinerary_display'),
+            payload['assistant']['itinerary_id'].astext.label('message_itinerary_id'),
+            itinerary_id.label('legacy_itinerary_id'),
+            func.row_number().over(partition_by=itinerary_id, order_by=order).label('itinerary_turn'),
+            snapshot.label('trip_snapshot'),
+            func.lag(snapshot, type_=snapshot.type).over(order_by=order)
+                .label('previous_trip_snapshot'),
+        ).join(MessageRecord, MessageRecord.message_id == ConversationTurnRecord.message_id).where(
+            ConversationTurnRecord.conversation_id == conversation_id, snapshot.astext.is_not(None),
+        ).subquery()
+        # Filter after LAG so a page can compare its first snapshot to an earlier turn.
+        snapshots = {
+            row.assistant_id: row for row in session.execute(select(turns).where(turns.c.assistant_id.in_(assistant_ids)))
+        }
+    messages = []
+    first_snapshot = True
+    for row in reversed(rows):
+        turn = snapshots.get(str(row.message_id))
+        message = HistoryMessageView.model_validate(row)
+        if turn is not None:
+            message.trip_snapshot = TripRequest.model_validate(turn.trip_snapshot)
+            itinerary_id = turn.message_itinerary_id
+            if itinerary_id is None and turn.itinerary_turn == 1:
+                itinerary_id = turn.legacy_itinerary_id
+            if itinerary_id is not None:
+                message.itinerary_id = UUID(itinerary_id)
+                message.itinerary_display = turn.itinerary_display
+            if first_snapshot and turn.previous_trip_snapshot is not None:
+                message.previous_trip_snapshot = TripRequest.model_validate(turn.previous_trip_snapshot)
+            first_snapshot = False
+        messages.append(message)
+    return messages
 
 
 class ChatTripDetails(Input):
@@ -426,6 +500,7 @@ class ConversationView(BaseModel):
 
 class ChatCheckpointView(BaseModel):
     revision: int
+    trip_request: TripRequest | None = None
     workflow_id: UUID | None = None
     episode_id: UUID | None = None
     transitions: int | None = None
@@ -436,6 +511,7 @@ class ChatCheckpointView(BaseModel):
     planning_outcome: PlanningOutcome | None = None
     itinerary: Itinerary | None = None
     itinerary_id: UUID | None = None
+    itinerary_display: str | None = None
     saved_itinerary_id: UUID | None = None
     trip_id: UUID | None = None
 
@@ -444,25 +520,27 @@ class ChatCheckpointView(BaseModel):
 def current_checkpoint(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
                        session: Session = Depends(get_session)):
     conversation = ConversationRepository(session, principal).get(conversation_id, share=principal.is_authenticated)
+    trip_request = conversation.trip_request
     if not principal.is_authenticated:
         run = GraphRun.model_validate(conversation.guest_graph_snapshot) if conversation.guest_graph_snapshot else None
-        return ChatCheckpointView(revision=conversation.revision,
+        return ChatCheckpointView(revision=conversation.revision, trip_request=trip_request,
             workflow_id=run.state.request_id if run else None,
             episode_id=run.state.destination_episode.episode_id if run and run.state.destination_episode else None,
             transitions=run.transitions if run else None,
-            questions=run.pending_questions if run else [], **_planning_projection(run))
+            questions=run.pending_questions if run else [], itinerary_display=_itinerary_display(run),
+            **_planning_projection(run))
     if conversation.request_id is None:
-        return ChatCheckpointView(revision=conversation.revision)
+        return ChatCheckpointView(revision=conversation.revision, trip_request=trip_request)
     from app.services.persistence import WorkflowPersistence
 
     persistence = WorkflowPersistence(session, principal.user_id)
     if persistence.request(conversation.request_id).graph_snapshot is None:
-        return ChatCheckpointView(revision=conversation.revision)
+        return ChatCheckpointView(revision=conversation.revision, trip_request=trip_request)
     run = persistence.load_graph(conversation.request_id, read_only=True)
     return ChatCheckpointView(
-        revision=conversation.revision, workflow_id=run.state.request_id,
+        revision=conversation.revision, trip_request=trip_request, workflow_id=run.state.request_id,
         episode_id=conversation.active_episode_id, transitions=run.transitions,
-        questions=run.pending_questions, **_planning_projection(run),
+        questions=run.pending_questions, itinerary_display=_itinerary_display(run), **_planning_projection(run),
         **_saved_trip_projection(session, conversation),
     )
 
@@ -547,7 +625,8 @@ def save_conversation_trip(conversation_id: UUID, body: SaveTripInput,
     trip.title = run.outputs['request_parser'].destination.city or trip.title
     session.flush()
     return ChatCheckpointView(
-        revision=conversation.revision, workflow_id=run.state.request_id,
+        revision=conversation.revision, trip_request=conversation.trip_request, workflow_id=run.state.request_id,
+        itinerary_display=_itinerary_display(run),
         episode_id=conversation.active_episode_id, transitions=run.transitions,
         questions=run.pending_questions, **_planning_projection(run),
         **_saved_trip_projection(session, conversation))
