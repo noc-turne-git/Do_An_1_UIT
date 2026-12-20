@@ -50,8 +50,8 @@ Chi tiết ràng buộc và objective ở [chính sách lập lịch](ai/PLANNIN
 
 ## Mock workflow
 
-Fixture adapters ở `ai/orchestration/mock_workflow.py`; state dùng chung ở
-`ai/orchestration/workflow_state.py`. Mock Engine/Validator trả dữ liệu mẫu,
+Fixture adapters ở `ai/workflows/planning/mock_workflow.py`; state dùng chung ở
+`ai/workflows/planning/workflow_state.py`. Mock Engine/Validator trả dữ liệu mẫu,
 không thực thi tối ưu/kiểm định nghiệp vụ. Fixture dùng Đà Lạt 14–16/11/2026,
 p001/p002/p003 và VND; input ngoài fixture có thể trả lỗi có cấu trúc.
 Các endpoint mock HTTP đã gỡ; mock được gọi bằng Python trong test.

@@ -8,11 +8,11 @@ import pytest
 
 from ai.agents.budget.contracts import BudgetEvaluation, EvaluatedPlace, Rating, RequiredCostAssessment, TripBudget
 from ai.agents.recommendation.agent import RecommendationResult
-from ai.orchestration.graph_workflow import GraphRun, LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.planning_handoff import PlanningHandoff
-from ai.orchestration.score_aggregation import ScoreWeights, aggregate_scores, normalize_place_score
-from ai.orchestration.turns import StaleTurn
+from ai.workflows.planning.graph_workflow import GraphRun, LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.planning_handoff import PlanningHandoff
+from ai.workflows.planning.score_aggregation import ScoreWeights, aggregate_scores, normalize_place_score
+from ai.workflows.turns import StaleTurn
 from shared.contracts import AnswerHistory, Finding, PlaceCandidate, RecommendationReport, TimeConstraints, TripRequest
 from shared.errors import ApplicationError
 
@@ -131,7 +131,7 @@ def build(graph_data, **kwargs):
 
 def test_missing_lodging_inventory_does_not_reask_default_nights(graph_data):
     from ai.agents.budget.contracts import BudgetDiagnostic, Group
-    from ai.orchestration.budget_interactions import budget_questions
+    from ai.workflows.planning.budget_interactions import budget_questions
     graph = build(graph_data)
     run = execute(graph)
     data = graph._budget_input(run, run.outputs)

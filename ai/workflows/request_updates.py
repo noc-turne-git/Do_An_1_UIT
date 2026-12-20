@@ -5,10 +5,10 @@ from pydantic import ValidationError
 from shared.contracts import (DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
                               SCHEDULING_PACES, SUPPORTED_SCHEDULING_PACES, TRIP_COLLECTION_FIELDS,
                               TripFieldState, TripRequest)
-from ai.orchestration.date_normalization import DATE_PATHS, InvalidCalendarDate, normalize_trip_dates
-from ai.orchestration.destination_resolution import clear_region_fields
+from ai.workflows.date_normalization import DATE_PATHS, InvalidCalendarDate, normalize_trip_dates
+from ai.agents.destination.resolution import clear_region_fields
 from ai.agents.destination.catalog import area_key
-from ai.orchestration.destination_timezone import timezone_or_none
+from ai.agents.destination.timezone import timezone_or_none
 from shared.budget_scope import ALIASES, budget_category
 
 

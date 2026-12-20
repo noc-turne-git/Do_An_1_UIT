@@ -13,8 +13,8 @@ from ai.agents.recommendation.agent import GoogleRecommendationAgent, structured
 from ai.agents.recommendation.features import FeatureChecks, validate_checks, verification_turn
 from ai.config import AISettings
 from ai.orchestration.context import _field_guide
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.request_updates import RequestPatch, apply_changes
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.request_updates import RequestPatch, apply_changes
 from shared.contracts import AdditionalConstraint, TaxonomyInterest, TripRequest
 from shared.errors import ApplicationError
 from test_place_recommendation import _day, _place

@@ -9,13 +9,13 @@ from ai.logging import state_snapshot, log_state_update, log_execution, trace_sp
 
 from pydantic import Field, model_validator
 from ai.agents.budget.contracts import BudgetEvaluation
-from ai.orchestration.planning_handoff import PlanningHandoff
-from ai.orchestration.interaction_contracts import (
+from ai.workflows.planning.planning_handoff import PlanningHandoff
+from ai.schemas.interaction_contracts import (
     ConfirmedBudgetFacts, RecommendationIssue, RouteDecision, RouteReason, SearchTarget,
     SupplementalSearchRequest, TargetOutcome,
 )
-from ai.orchestration.search_quota import SearchCharge, SearchLimits
-from ai.orchestration.search_progress import TargetMetrics
+from ai.workflows.planning.search_quota import SearchCharge, SearchLimits
+from ai.workflows.planning.search_progress import TargetMetrics
 from shared.clarification_config import destination_question_allowed
 
 from shared.contracts import (
@@ -143,7 +143,7 @@ class StateMachine:
 
     def issue_question(self, spec, *, request=None, question_id=None):
         """The sole workflow transition that can consume a clarification slot."""
-        from ai.orchestration.clarification_questions import askable_fields, prepare_question, QuestionSpec
+        from ai.workflows.clarification.clarification_questions import askable_fields, prepare_question, QuestionSpec
 
         # Apply the same gate for persisted and offline/guest issuance. Only a
         # newly issued question consumes a slot; an existing question stays valid.
@@ -192,7 +192,7 @@ class StateMachine:
             return issued
         # Offline/guest execution has the same actionable contract as persistence.
         from uuid import uuid4
-        from ai.orchestration.clarification_questions import attach_identity
+        from ai.workflows.clarification.clarification_questions import attach_identity
         from shared.contracts import DestinationEpisode, SelectionPolicy
         episode = self.run.state.destination_episode
         if episode is None:
@@ -216,7 +216,7 @@ class StateMachine:
         return issued
 
     def clarify(self, fields, *, request=None, wording=None):
-        from ai.orchestration.clarification_questions import askable_fields, QuestionSpec
+        from ai.workflows.clarification.clarification_questions import askable_fields, QuestionSpec
 
         fields = tuple(dict.fromkeys(fields))
         if request is not None:

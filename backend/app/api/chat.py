@@ -18,13 +18,13 @@ from app.services.conversations import ConversationRepository, ConversationWorkf
 from app.repositories.workflows import try_chat_turn_lock
 from shared.contracts import CostRange, PriceStatus, TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
 from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
-from ai.orchestration.graph_workflow import PlanningOutcome
+from ai.workflows.planning.graph_workflow import PlanningOutcome
 from ai.logging import log_execution, update_diagnostic_identity
 from app.services.workflow_factory import get_graph_orchestrator
-from ai.orchestration.turns import check_reference
-from ai.orchestration.interaction_contracts import InteractionAnswer, InteractionQuestion
-from ai.orchestration.planning_handoff import PlanningHandoff
-from ai.orchestration.progress import PlanningStage, planning_progress
+from ai.workflows.turns import check_reference
+from ai.schemas.interaction_contracts import InteractionAnswer, InteractionQuestion
+from ai.workflows.planning.planning_handoff import PlanningHandoff
+from ai.workflows.planning.progress import PlanningStage, planning_progress
 from app.core.logging import log_chat_turn
 from app.services.chat_context import (
     fill_itinerary_identities, itinerary_place_references, load_consultation, load_place_receipt,
@@ -32,7 +32,7 @@ from app.services.chat_context import (
 )
 from app.services.catalog_place_reader import get_catalog_place_reader
 from app.services.place_identity_resolver import PlaceIdentityResolver
-from ai.orchestration.destination_timezone import timezone_or_none
+from ai.agents.destination.timezone import timezone_or_none
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix='/api/v1/chat', tags=['Chat'])

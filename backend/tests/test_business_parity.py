@@ -8,9 +8,9 @@ import pytest
 import test_mock_workflow as business_helpers
 import test_full_backend as backend
 from shared.contracts import TripRequest
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.workflow_state import STEPS, StateMachine
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.workflow_state import STEPS, StateMachine
 
 IDENTITY = dict(trip_id=UUID(int=101), request_id=UUID(int=102))
 

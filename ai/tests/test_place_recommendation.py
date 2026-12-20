@@ -17,7 +17,7 @@ from ai.agents.recommendation.limiter import GoogleLimiter, TripAllowance
 from ai.agents.recommendation.scoring import export_score, pool_cap, popularity, quality, score
 from ai.agents.recommendation.selection import allocate_demand, demand, group_caps, priority_order, select
 from ai.agents.recommendation.validation import validate_classifications, validate_plan
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 from shared.contracts import ActivityWindow, TripRequest
 
 

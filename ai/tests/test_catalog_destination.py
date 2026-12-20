@@ -6,19 +6,19 @@ import pytest
 
 from ai.agents.destination.agent import AreaRanking, CatalogDestinationAgent
 from ai.agents.llm import MockLLMAdapter
-from ai.orchestration.turns import DestinationConsultation, StaleTurn
+from ai.workflows.turns import DestinationConsultation, StaleTurn
 from ai.config import AISettings
-from ai.orchestration.request_updates import Change, RequestPatch, apply_changes
+from ai.workflows.request_updates import Change, RequestPatch, apply_changes
 from ai.schemas.runtime import AgentResult, AgentStatus
 from shared.contracts import TripRequest
 from shared.errors import ApplicationError
 from test_destination_resolution import request
 from test_turn_processing import TurnStore, turn
 from orchestrator_support import chat, change, planning_call, finish
-from ai.orchestration.clarification_questions import render_question
+from ai.workflows.clarification.clarification_questions import render_question
 from test_graph_workflow import workflow
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture, mock_components
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
 
 
 class Catalog:

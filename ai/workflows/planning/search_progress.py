@@ -3,7 +3,7 @@ from typing import Literal
 
 from ai.agents.budget.contracts import Group, PriceStatus
 from ai.agents.budget.coverage import availability
-from ai.orchestration.interaction_contracts import OutcomeStatus, SearchPurpose
+from ai.schemas.interaction_contracts import OutcomeStatus, SearchPurpose
 from shared.contracts import Minutes, Model, clock_minutes
 
 

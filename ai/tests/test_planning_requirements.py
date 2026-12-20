@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from ai.agents.recommendation.agent import classifier_constraints
-from ai.orchestration.dependency_invalidation import planner_projection, recommendation_projection
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.request_updates import Change, RequestPatch, apply_changes
+from ai.workflows.planning.dependency_invalidation import planner_projection, recommendation_projection
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.request_updates import Change, RequestPatch, apply_changes
 from ai.planning.constraint_planner import ConstraintPlanningError, DeterministicConstraintPlanner, PlannerDefaults
 from ai.planning.meal_requirements import MEAL_POLICY
 from ai.planning.price_limits import check_price_limit

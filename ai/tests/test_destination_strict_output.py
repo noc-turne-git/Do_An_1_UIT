@@ -6,7 +6,7 @@ from pydantic import TypeAdapter, ValidationError
 from ai.agents.destination.output import DestinationAgentOutput
 from ai.agents.destination.agent import DestinationAgent
 from ai.agents.llm.openai import strict_schema
-from ai.orchestration.request_updates import RequestPatch, empty_request
+from ai.workflows.request_updates import RequestPatch, empty_request
 from shared.contracts import DestinationResult
 
 
@@ -62,7 +62,7 @@ def test_destination_validation_feedback_stays_with_agent_a(monkeypatch, recover
     from test_destination_resolution import result
     from test_graph_workflow import workflow
     from test_intent_action_pr2 import partial_destination
-    from ai.orchestration.mock_workflow import mock_components
+    from ai.workflows.planning.mock_workflow import mock_components
 
     invalid = result('selected').model_dump(mode='json')
     offer = result().model_dump(mode='json')

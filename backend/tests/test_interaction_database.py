@@ -9,13 +9,13 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import select, update
 
-from ai.orchestration.interaction_contracts import (
+from ai.schemas.interaction_contracts import (
     InteractionAnswer, InteractionQuestion, SearchUsage, SupplementalSearchRequest, SupplementalSearchResult,
 )
-from ai.orchestration.search_quota import SearchLimits
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.search_quota import SearchLimits
+from ai.workflows.planning.mock_workflow import fixture
 from ai.planning.routing_matrix import HaversineRoutingMatrix
-from ai.orchestration.interaction_contracts import SearchPurpose
+from ai.schemas.interaction_contracts import SearchPurpose
 from app.db.models import PlaceRecord, SupplementalOperationRecord
 from app.core.config import Settings
 from app.repositories.artifacts import ArtifactRepository
@@ -37,8 +37,8 @@ from test_budget_prices import snapshot  # noqa: F401
 def script_trip_decisions(monkeypatch, decisions):
     """Stub the chat decision only. Exercise the real tool, graph and SQL transactions."""
     from ai.orchestration.context import TurnContext
-    from ai.orchestration.orchestrator_contracts import PlanTripArgs
-    from ai.orchestration.plan_trip import PlanTripService
+    from ai.schemas.trip_tools import PlanTripArgs
+    from ai.workflows.planning.service import PlanTripService
     from orchestrator_support import change
 
     async def orchestrate(settings, graph, *, place_reader=None, place_resolver=None, **kwargs):
@@ -426,7 +426,7 @@ def test_chat_resumes_or_deletes_interrupted_supplement(workflow_db, graph_data,
 def test_guest_cannot_delete_while_chat_turn_is_running(workflow_db, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from ai.orchestration.turns import TurnResult
+    from ai.workflows.turns import TurnResult
     from app.db.session import get_session
     from app.main import create_app
 
@@ -578,8 +578,8 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
     from fastapi.testclient import TestClient
     from ortools.sat.python import cp_model
 
-    from ai.orchestration.graph_workflow import LangGraphOrchestrator
-    from ai.orchestration.mock_workflow import mock_components
+    from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+    from ai.workflows.planning.mock_workflow import mock_components
     from app.api.auth import get_current_user_id
     from app.db.session import get_session
     from app.main import create_app
@@ -667,7 +667,7 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
         assert response.status_code == 201, response.text
         turn = response.json()
         if first_turn == "live" and turn["planning_outcome"] != "completed":
-            from ai.orchestration.planning_handoff import PlanningHandoff
+            from ai.workflows.planning.planning_handoff import PlanningHandoff
             from ai.planning.configuration import default_optimization, default_solver_config, default_weights
             from ai.planning.handoff_adapter import build_planning_input
             from shared.errors import ApplicationError
@@ -871,8 +871,8 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
     from ai.agents.llm import MockLLMAdapter
     from ai.agents.recommendation.agent import GoogleRecommendationAgent
     from ai.agents.recommendation.contracts import QueryGroup
-    from ai.orchestration.graph_workflow import LangGraphOrchestrator
-    from ai.orchestration.mock_workflow import mock_components
+    from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+    from ai.workflows.planning.mock_workflow import mock_components
     from ai.planning import engine
     from app.api.auth import get_current_user_id
     from app.db.session import get_session
@@ -1052,7 +1052,7 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         changed = parsed.model_copy(deep=True)
         changed.budget.amount += 100_000
         from sqlalchemy.exc import OperationalError
-        from ai.orchestration.graph_workflow import GraphRun
+        from ai.workflows.planning.graph_workflow import GraphRun
         from app.db.models import WorkflowRequestRecord
 
         with workflow_db.sessions() as reader:

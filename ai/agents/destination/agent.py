@@ -25,7 +25,7 @@ class DestinationAgent:
             limits=ExecutionLimits(max_steps=1, max_tool_calls=0, max_retries=1, max_validation_retries=1,
                 timeout=self.settings.execution_timeout(self.settings.llm_timeout_seconds * 2 + 2),
                 llm_timeout=self.settings.execution_timeout(self.settings.llm_timeout_seconds)))
-        from ai.orchestration.destination_resolution import validate_destination_output
+        from ai.agents.destination.resolution import validate_destination_output
 
         def validate_output(output):
             context = data['context']

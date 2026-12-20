@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from pydantic import Field
 
 from ai.planning.handoff_adapter import build_planning_input
-from ai.orchestration.planning_handoff import PlanningHandoff
+from ai.workflows.planning.planning_handoff import PlanningHandoff
 from ai.planning.constraints import opening_windows
 from app.models.workspace import Input, Label
 from shared.contracts import TravelMatrix

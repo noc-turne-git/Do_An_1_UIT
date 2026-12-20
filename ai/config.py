@@ -3,10 +3,10 @@ from pathlib import Path
 from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from ai.orchestration.score_aggregation import ScoreWeights
-from ai.orchestration.search_quota import SearchLimits
+from ai.workflows.planning.score_aggregation import ScoreWeights
+from ai.workflows.planning.search_quota import SearchLimits
 from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
-from ai.orchestration.clarification_policy import (
+from ai.workflows.clarification.clarification_policy import (
     ApprovedPreferenceDefaults, ClarificationPolicy, TripRequestDefaults,
 )
 

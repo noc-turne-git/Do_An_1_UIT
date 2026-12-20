@@ -12,7 +12,7 @@ from shared.contracts import (
 from ai.planning.constraint_planner import DeterministicConstraintPlanner
 from ai.planning.place_references import match_place_references, resolve_places
 
-FIXTURES = Path(__file__).resolve().parents[2] / "shared" / "samples"
+FIXTURES = Path(__file__).resolve().parents[3] / "shared" / "samples"
 
 
 def fixture(name):
@@ -39,7 +39,7 @@ class MockDestinationAgent:
             result.update(selected_region={key: candidate.get(key) for key in ('city', 'province', 'country')},
                 selected_candidate_id=candidate['candidate_id'], selection_reason=candidate['reason'])
         else:
-            from ai.orchestration.destination_resolution import normalized_text
+            from ai.agents.destination.resolution import normalized_text
             rejected = {normalized_text(c['city']) for c in context.get('conversation', context).get('rejected_candidates', [])}
             cities = request.destination.candidate_cities or [result['selected_region']['city']]
             candidates = [dict(city=c, country=request.destination.country, province=request.destination.province, reason='Có trong dữ liệu gợi ý minh họa.',

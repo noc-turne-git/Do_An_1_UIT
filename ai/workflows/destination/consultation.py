@@ -3,12 +3,12 @@ from uuid import uuid4
 
 from ai.agents.destination.agent import AreaRanking
 from ai.logging import trace_span
-from ai.orchestration.clarification_questions import attach_identity, prepare_question, specifications
-from ai.orchestration.destination_resolution import (
+from ai.workflows.clarification.clarification_questions import attach_identity, prepare_question, specifications
+from ai.agents.destination.resolution import (
     apply_destination_action, apply_resolved_destination, validate_destination_output,
 )
-from ai.orchestration.destination_timezone import apply_destination_timezone
-from ai.orchestration.turns import DestinationConsultation, TurnResult
+from ai.agents.destination.timezone import apply_destination_timezone
+from ai.workflows.turns import DestinationConsultation, TurnResult
 from shared.errors import ApplicationError
 
 

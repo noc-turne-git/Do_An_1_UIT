@@ -16,7 +16,7 @@ planning = ["ortools>=9.15,<9.16"]
 "ai.planning" = ["mock_planing_engine.md"]
 
 [tool.setuptools]
-packages = {find = {where = [".."], include = ["ai", "ai.agents*", "ai.orchestration*", "ai.planning*", "ai.schemas*", "ai.prompts*"]}}
+packages = {find = {where = [".."], include = ["ai", "ai.agents*", "ai.orchestration*", "ai.tools*", "ai.workflows*", "ai.planning*", "ai.schemas*", "ai.prompts*"]}}
 package-dir = {"ai" = "."}
 
 [tool.pytest.ini_options]

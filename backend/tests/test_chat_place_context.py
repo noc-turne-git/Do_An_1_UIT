@@ -15,7 +15,7 @@ from ai.agents.destination.agent import ExplicitDestinationAgent
 from ai.agents.llm import MockLLMAdapter
 from ai.agents.tools import ToolExecutor
 from ai.orchestration.context import TurnContext
-from ai.orchestration.place_contracts import PlaceReference, PlaceTurnState
+from ai.schemas.place_contracts import PlaceReference, PlaceTurnState
 from app.api.auth import get_current_user_id
 from app.core.config import Settings
 from app.db.models import ConversationRecord, ConversationTurnRecord, PlaceRecord

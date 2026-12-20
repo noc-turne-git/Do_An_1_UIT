@@ -9,8 +9,8 @@ from ai.agents.destination.agent import CatalogDestinationAgent, DestinationAgen
 from ai.agents.recommendation.agent import GoogleRecommendationAgent, RecommendationResult
 from ai.config import AISettings
 from ai.interface import build_orchestrator
-from ai.orchestration.graph_workflow import GraphRun
-from ai.orchestration.mock_workflow import fixture, mock_components
+from ai.workflows.planning.graph_workflow import GraphRun
+from ai.workflows.planning.mock_workflow import fixture, mock_components
 from shared.contracts import PlaceCandidate, RecommendationReport, TripRequest
 from support import confirmed_trip_request
 

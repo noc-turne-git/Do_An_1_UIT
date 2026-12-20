@@ -4,11 +4,11 @@ from datetime import date
 from functools import lru_cache
 from uuid import UUID
 
-from ai.orchestration.destination_timezone import VIETNAM_TIMEZONE, timezone_or_none
-from ai.orchestration.graph_workflow import GraphRun
-from ai.orchestration.place_contracts import DetailFields, PlaceReference
-from ai.orchestration.request_updates import empty_request
-from ai.orchestration.turns import DestinationConsultation, StaleTurn, check_reference
+from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
+from ai.workflows.planning.graph_workflow import GraphRun
+from ai.schemas.place_contracts import DetailFields, PlaceReference
+from ai.workflows.request_updates import empty_request
+from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
 from shared.contracts import (AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, SCHEDULING_PACES,
                               SUPPORTED_SCHEDULING_PACES, TripRequest)
 

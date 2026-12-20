@@ -11,7 +11,7 @@ from app.db.session import get_session
 from shared.errors import ApplicationError
 from app.main import create_app
 from shared.contracts import CostRange, TravelMatrix, TripRequest
-from ai.orchestration.llm import MockLLMClient, create_llm_client
+from ai.agents.llm.legacy import MockLLMClient, create_llm_client
 
 
 @pytest.mark.smoke

@@ -4,8 +4,8 @@ from uuid import uuid4
 from pydantic import TypeAdapter, ValidationError
 
 from ai.agents.destination.catalog import AREA_CITIES, area_key
-from ai.orchestration.place_contracts import PlaceBatchResult, PlaceLookupResult, PlaceReference, PlaceTurnState
-from ai.orchestration.turns import TurnResult
+from ai.schemas.place_contracts import PlaceBatchResult, PlaceLookupResult, PlaceReference, PlaceTurnState
+from ai.workflows.turns import TurnResult
 
 
 LABELS = {

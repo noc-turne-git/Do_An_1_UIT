@@ -7,6 +7,22 @@ Schema mô tả bản code đang phát triển ở [Database.md](Database.md), c
 
 ## Luồng AI từ hội thoại đến lịch trình
 
+`ai/orchestration/` quản lý lượt chat, lựa chọn tool, policy gọi tool và phản hồi.
+`ai/tools/registry.py` đăng ký handler nghiệp vụ của từng lượt bằng hạ tầng
+`ToolRegistry` và `ToolExecutor` trong `ai/agents/tools/`. Handler lập lịch và
+tư vấn ở `ai/tools/itinerary/` và `ai/tools/destination/`, handler đọc catalog ở
+`ai/tools/places/`. Hợp đồng tool và tương tác được chia sẻ qua `ai/schemas/`.
+
+`ai/workflows/planning/` sở hữu `PlanTripService`, LangGraph, checkpoint,
+invalidation, tương tác tìm kiếm/ngân sách và PlanningHandoff. Chat và API có
+cấu trúc dùng chung service này. `ai/workflows/clarification/` giữ quy tắc câu hỏi,
+`ai/workflows/destination/` giữ quy trình tư vấn trước khi lập lịch; cập nhật
+TripRequest và tham chiếu giữa các lượt nằm ở `ai/workflows/`. Agent A/B/C và
+các chức năng chuyên biệt của chúng nằm ở `ai/agents/`. Agent A dùng chung quy tắc
+xác minh lựa chọn và múi giờ với workflow; Agent B dùng chung hợp đồng tương tác
+với graph. `ai/planning/` sở hữu constraint planner, adapter, routing, solver và
+validator. Backend lắp provider và persistence qua các interface hiện có.
+
 ```mermaid
 flowchart TD
     Chat[Chat API] --> Context[Context Manager]
@@ -174,7 +190,7 @@ lịch sử artifact và attempt cũ vẫn tồn tại. Component nhận bản s
 ## Phạm vi đang triển khai
 
 HTTP đã dùng provider thật và solver/validator; không còn endpoint mock. Các fixture
-trong `ai/orchestration/mock_workflow.py` phục vụ test và có Engine/Validator giả.
+trong `ai/workflows/planning/mock_workflow.py` phục vụ test và có Engine/Validator giả.
 CLI trong `ai/planning/standalone.py` chạy độc lập trên dữ liệu Markdown; cùng Engine
 nhưng cách chuẩn bị input và hai phase lưu trú thuộc CLI, không suy ra HTTP có đủ
 các khả năng đó. Xem [PLANNING_ENGINE.md](../ai/PLANNING_ENGINE.md).
@@ -194,12 +210,12 @@ automatic provider retry/reconciliation và không bảo đảm external exactly
 | Chuyến đi, chia sẻ, danh mục | `backend/app/api/workspace.py`, `backend/app/repositories/workspace.py`, `backend/app/api/catalog.py` | Chủ chuyến quản lý metadata, link và thành viên. Thành viên cùng sửa workspace theo revision. Nội dung chỉnh tay lưu riêng với artifact. |
 | Workflow HTTP | `backend/app/api/workflows.py:persist_run`, `backend/app/services/workflow_factory.py:get_graph_orchestrator` | Kiểm tra quyền, nạp snapshot, gắn WorkflowPersistence và chạy graph với catalog cùng Agent C. |
 | Tiếp tục lập lịch | `backend/app/api/workflows.py:solve_request`, `backend/app/services/planning.py:planning_input` | Kiểm tra ID PlanningHandoff và ma trận của caller. Dùng chung `build_planning_input` với Chat để ghép giá, điều kiện và tập địa điểm được chọn rồi chạy CP-SAT và Validator. |
-| Tiến độ chat | `backend/app/api/chat.py:chat_progress`, `frontend/src/features/chat/services/chatApi.ts` | Graph báo bước đang chạy và TripRequest đã kiểm tra qua `ai/orchestration/progress.py`. Tài khoản hoặc phiên khách đã gửi lượt đọc dữ liệu tạm bằng mã riêng của lượt. Frontend hiển thị thông tin này trong khi chờ kết quả lưu. |
+| Tiến độ chat | `backend/app/api/chat.py:chat_progress`, `frontend/src/features/chat/services/chatApi.ts` | Graph báo bước đang chạy và TripRequest đã kiểm tra qua `ai/workflows/planning/progress.py`. Tài khoản hoặc phiên khách đã gửi lượt đọc dữ liệu tạm bằng mã riêng của lượt. Frontend hiển thị thông tin này trong khi chờ kết quả lưu. |
 | Danh sách Chat và Trip đã lưu | `backend/app/api/chat.py:list_conversations/save_conversation_trip`, `backend/app/api/workflows.py:list_saved_trips` | Liệt kê hội thoại và Trip theo chủ sở hữu. Trip do workflow tạo là bản nháp cho tới khi người dùng lưu một artifact itinerary đã được Validator chấp nhận. |
 | Discover trong Chat | `frontend/src/features/chat/components/DiscoverPanel.tsx`, `backend/app/api/places.py:discover`, `backend/app/repositories/place_catalog.py:discover_places` | Đọc Trip đã lưu và truy vấn catalog theo Location của profile hoặc tọa độ được người dùng cho phép. |
-| Python nội bộ | `ai/interface.py:build_orchestrator`, `ai/orchestration/graph_workflow.py:LangGraphOrchestrator.run_turn` | Lắp component theo cấu hình và chạy một lượt. `run` là adapter tương thích. |
+| Python nội bộ | `ai/interface.py:build_orchestrator`, `ai/workflows/planning/graph_workflow.py:LangGraphOrchestrator.run_turn` | Lắp component theo cấu hình và chạy một lượt. `run` là adapter tương thích. |
 | Kiểm thử Planning độc lập | `scripts/test_planning_engine.py`, `ai/planning/standalone.py:execute_run` | Đọc mock Markdown, lọc ID trước khi dựng PlanningInput, chạy CP-SAT hai phase và validator độc lập; không cần graph, backend hoặc DB. |
-| Tiếp tục từ PlanningHandoff | `ai/orchestration/graph_workflow.py:_finish_handoff`, `ai/planning/handoff_adapter.py:build_planning_input` | Chat tiếp tục từ handoff hiệu lực sau khi graph kết thúc phần A/B/C. Adapter dựng PlanningInput và ma trận, Engine chạy CP-SAT một lần, Validator kiểm lịch trước khi công bố. Caller độc lập có thể dùng `ai/interface.py:plan_handoff`. |
+| Tiếp tục từ PlanningHandoff | `ai/workflows/planning/graph_workflow.py:_finish_handoff`, `ai/planning/handoff_adapter.py:build_planning_input` | Chat tiếp tục từ handoff hiệu lực sau khi graph kết thúc phần A/B/C. Adapter dựng PlanningInput và ma trận, Engine chạy CP-SAT một lần, Validator kiểm lịch trước khi công bố. Caller độc lập có thể dùng `ai/interface.py:plan_handoff`. |
 
 Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi `LangGraphOrchestrator.run_turn`. Các node LangGraph trong `graph_workflow.py` kiểm tra output theo contract và lưu artifact qua `WorkflowPersistence.save` nếu có DB. Graph gọi `WorkflowPersistence.finish_graph` khi dừng để ghi trạng thái và snapshot cùng nhau. Thứ tự thông thường là kiểm tra TripRequest → Destination → Constraint Planner → Places → Budget → Planning Input Builder → Engine → Validator → Explainer. `_route` có thể quay về bước trước hoặc dừng chờ dữ liệu. Chat dựng ma trận khi handoff sẵn sàng. Workflow HTTP có cấu trúc chờ caller gửi ma trận qua `/solve`.
 
@@ -210,21 +226,22 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 | `shared/taxonomy.py` | Sở hữu 12 mã taxonomy catalog, nhãn, alias, quy tắc đối chiếu sở thích và tương thích snapshot. Các bước truy xuất và lập lịch giữ taxonomy chính, tag phụ và vai trò hoạt động trong các trường riêng. |
 | `shared/contracts.py` | Hợp đồng `TripRequest`, `WorkflowState`, câu hỏi, câu trả lời, episode và provenance. `TripRequest.clear_declined_values`, `daily_days` và `RequestMeta.normalize_decisions` còn chuẩn hóa dữ liệu cũ, suy ra collection state, `missing_fields` và `parser_status` khi validate. |
 | `backend/app/api/chat.py`, `backend/app/services/chat_context.py`, `ai/orchestration/context.py` | `send_message` kiểm tra phiên bản và câu hỏi. `resume_context` khôi phục tham chiếu cho client. `TurnContext.model_input` chuẩn bị ngữ cảnh cho Orchestrator. |
-| `ai/orchestration/llm_orchestrator.py`, `business_tools.py`, `orchestrator_contracts.py` | `orchestrate`, `business_tools`, `ChatToolPolicy` và schema tool. |
-| `ai/orchestration/plan_trip.py`, `request_updates.py` | `PlanTripTool.execute`, `PlanTripService.update/run/solve`, `apply_changes`, `project_result`. |
-| `ai/orchestration/response_router.py`, `clarification_questions.py`, `composer.py` | `route_response`, `prepare_question`, `render_question` và `compose`. |
-| `ai/orchestration/place_tools.py`, `place_contracts.py`, `place_response.py` | Xác thực selector theo context, nhận kết quả đọc typed và hiển thị dữ kiện cùng trường thiếu, nguồn, trạng thái xác minh. |
+| `ai/orchestration/llm_orchestrator.py`, `ai/tools/registry.py`, `ai/orchestration/tool_policy.py`, `ai/agents/tools/__init__.py` | `orchestrate`, đăng ký `ToolDefinition`/`ToolSpec`, `ChatToolPolicy`, `ToolRegistry` và `ToolExecutor`. `ai/schemas/trip_tools.py` chứa schema tool lập lịch/tư vấn. |
+| `ai/tools/itinerary/plan_trip.py`, `ai/tools/destination/recommend_destination.py`, `ai/tools/itinerary/result.py` | Handler lập lịch, handler tư vấn dùng Agent A, và `project_result` chiếu dữ kiện đã kiểm tra. Binding theo lượt giữ kết quả có thẩm quyền cho router và `read_result`. |
+| `ai/workflows/planning/service.py`, `ai/workflows/request_updates.py` | `PlanTripService.update/run/solve` và `apply_changes`, dùng chung cho lập lịch, sửa lịch qua action và API có cấu trúc. |
+| `ai/orchestration/response_router.py`, `ai/workflows/clarification/clarification_questions.py`, `ai/orchestration/composer.py` | `route_response`, `prepare_question`, `render_question` và `compose`. |
+| `ai/tools/places/get_place_details.py`, `ai/schemas/place_contracts.py`, `ai/orchestration/place_response.py` | Xác thực selector theo context, nhận kết quả đọc typed và hiển thị dữ kiện cùng trường thiếu, nguồn, trạng thái xác minh. |
 | `backend/app/services/catalog_place_reader.py`, `place_identity_resolver.py`, `chat_context.py` | Reader mở phiên đọc riêng và dùng đường đọc PK chung với API catalog. Resolver tra đúng danh tính trong catalog. Chat giữ tham chiếu và nhóm lựa chọn trong JSON receipt của hội thoại. |
-| `ai/orchestration/graph_workflow.py` | `GraphRun`, lập lịch qua `_route`, invalidation, kiểm tra/lưu output tại `_node` và `_save`, xử lý kết quả tại `_outcome`, vòng đời lượt và resume tại `run_turn/_execute`. |
-| `ai/orchestration/workflow_state.py` | `WorkflowRun`, `StateMachine.update/fail/issue_question/clarify`: validate transition, tạo checkpoint, quản lý trạng thái câu hỏi và giới hạn lượt hỏi. |
+| `ai/workflows/planning/graph_workflow.py` | `GraphRun`, lập lịch qua `_route`, invalidation, kiểm tra/lưu output tại `_node` và `_save`, xử lý kết quả tại `_outcome`, vòng đời lượt và resume tại `run_turn/_execute`. |
+| `ai/workflows/planning/workflow_state.py` | `WorkflowRun`, `StateMachine.update/fail/issue_question/clarify`: validate transition, tạo checkpoint, quản lý trạng thái câu hỏi và giới hạn lượt hỏi. |
 | `ai/agents/recommendation/search_plan.py`, `agent.py`, `backend/app/repositories/place_catalog.py` | `build_groups` dùng ý định đã lưu và nhu cầu từng ngày. `GoogleRecommendationAgent.find_initial` truy xuất, kiểm tra và chọn điểm. `PlaceCatalog` đọc PostgreSQL và khoảng cách vector. Factory HTTP và `ai/interface.py:build_orchestrator` gắn các thành phần. |
 | `ai/planning/engine.py`, `solvers/cp_sat.py`, `validator.py` | `CPSATPlanningEngine` và `ItineraryValidator` thực thi tối ưu và kiểm định qua CatalogGraph. `mock_data.py` chỉ phục vụ adapter kiểm thử, `standalone.py` sở hữu hai phase và logging độc lập. |
 | `ai/agents/recommendation/features.py`, `ai/planning/handoff_adapter.py` | `verify_features` kiểm tra bằng chứng theo phạm vi. Adapter chỉ chuyển ID đã xác minh và đủ điều kiện giá sang `PlanningInput.required_place_groups`. CP-SAT và Validator kiểm tra số địa điểm khác nhau. |
-| `ai/agents/budget/contracts.py:confirmed_lodging_nights`, `hotel_prices.py`, `ai/orchestration/planning_handoff.py` | Agent C và tương tác ngân sách dùng chung số đêm hiệu lực. Ưu tiên lựa chọn không cần lưu trú, số đêm trong TripRequest, câu trả lời tương tác còn hiệu lực, rồi mặc định số ngày trừ một. Giá trị mặc định không ghi đè TripRequest và được tính lại khi đổi ngày. Agent C lấy yêu cầu phân phòng cấp chuyến đi từ phân tích sở thích và tính phương án cho từng sức chứa tham chiếu. Handoff chuyển phương án, khoảng giá, điểm và lineage sang adapter lập lịch. |
+| `ai/agents/budget/contracts.py:confirmed_lodging_nights`, `hotel_prices.py`, `ai/workflows/planning/planning_handoff.py` | Agent C và tương tác ngân sách dùng chung số đêm hiệu lực. Ưu tiên lựa chọn không cần lưu trú, số đêm trong TripRequest, câu trả lời tương tác còn hiệu lực, rồi mặc định số ngày trừ một. Giá trị mặc định không ghi đè TripRequest và được tính lại khi đổi ngày. Agent C lấy yêu cầu phân phòng cấp chuyến đi từ phân tích sở thích và tính phương án cho từng sức chứa tham chiếu. Handoff chuyển phương án, khoảng giá, điểm và lineage sang adapter lập lịch. |
 | `ai/planning/handoff_adapter.py`, `ai/planning/routing_matrix.py`, `shared/planning_endpoints.py` | Adapter đối chiếu endpoint chỉ định với pool và `endpoint_locations`. Provider dựng hai ma trận cho vị trí thực. Adapter bổ sung đầu mở vào ma trận mô hình. Hợp đồng chung xác định endpoint mặc định cho Engine, extraction và Validator. |
 | `ai/planning/engine.py`, `solvers/cp_sat.py`, `validator.py` | `CPSATPlanningEngine` thực thi Protocol Engine hiện có. Builder sở hữu biến, circuit, ràng buộc và objective mục 7.3. `ItineraryValidator` tính lại từ input và output. `standalone.py` sở hữu hai phase và logging cho CLI. |
 | `ai/planning/scheduling_policy.py`, `constraint_planner.py`, `objectives.py` | Sở hữu khung khả dụng 08:00–22:00 mặc định, ưu tiên bữa/khách sạn, policy pace và chuẩn hóa điểm. Rest được Solver phân bổ trong gap hợp lệ; extraction xuất `departure_time` và `time_blocks`, Validator tính lại độc lập. Không ép check-in đứng cuối hoặc ép ngày kết thúc muộn. Chi tiết tại `docs/ai/PLANNING_SCHEDULING_POLICY.md`. |
-| `backend/app/services/workflow_factory.py`, `ai/orchestration/planning_response.py` | Factory chat bật phần tiếp tục từ PlanningHandoff. Orchestrator lưu PlanningInput hiệu lực trong snapshot, cùng artifact lịch, kết quả Validator và attempt. Module trình bày dùng tên địa điểm và giờ từ lịch đã kiểm để soạn tin nhắn. Các caller yêu cầu checkpoint dừng ở bước đã chọn. |
+| `backend/app/services/workflow_factory.py`, `ai/workflows/planning/planning_response.py` | Factory chat bật phần tiếp tục từ PlanningHandoff. Orchestrator lưu PlanningInput hiệu lực trong snapshot, cùng artifact lịch, kết quả Validator và attempt. Module trình bày dùng tên địa điểm và giờ từ lịch đã kiểm để soạn tin nhắn. Các caller yêu cầu checkpoint dừng ở bước đã chọn. |
 | `backend/app/services/persistence.py` | `WorkflowPersistence`: giao dịch phát/nhận câu hỏi, artifact, projection, đối chiếu canonical DB với graph, JSON `GraphRun` snapshot và nạp lại. `backend/app/repositories/clarifications.py` giữ dữ liệu episode/câu hỏi/câu trả lời; `backend/app/repositories/workflows.py` giữ request projection. |
 
 `TripRequest` không có một nơi ghi duy nhất: `request_updates.apply_changes` gộp các thay đổi từ tool, `clarification_answers.accept_answer`, `trip_request_defaults.apply_trip_defaults`, `destination_resolution.apply_resolved_destination` và `turns.seed_after_failed` tạo bản cập nhật theo từng tình huống; graph quyết định khi nào áp dụng và lưu artifact; validators trong contract chuẩn hóa/kiểm tra khi `model_validate`. Khi điều tra giá trị bị đổi, bắt đầu từ nguồn cập nhật phù hợp rồi theo `meta.field_sources`, `field_decisions`, selection provenance và artifact ID. Không suy nguồn từ giá trị đơn lẻ.
@@ -273,12 +290,12 @@ Planning Handoff ghi rõ ứng viên phải dùng vé chung khi biểu giá đ�
 
 | Vấn đề | File/hàm đọc trước |
 | --- | --- |
-| Chọn sai tool hoặc gọi nhiều lần | `ai/orchestration/llm_orchestrator.py:orchestrate`, `ai/orchestration/business_tools.py:ChatToolPolicy`, `ai/agents/runtime/harness.py:AgentHarness.run`. |
-| Gộp sai câu trả lời hoặc gửi lại sau reload | `ai/orchestration/clarification_answers.py:validate_bindings/accept_answer`, `backend/app/services/chat_context.py:resume_context`, `frontend/src/features/chat/services/useChatTurn.ts:useChatTurn`. |
-| Đã có lịch nhưng phản hồi sai trạng thái | `ai/orchestration/plan_trip.py:project_result`, `ai/orchestration/response_router.py:route_response`. |
+| Chọn sai tool hoặc gọi nhiều lần | `ai/orchestration/llm_orchestrator.py:orchestrate`, `ai/orchestration/tool_policy.py:ChatToolPolicy`, `ai/agents/runtime/harness.py:AgentHarness.run`. |
+| Gộp sai câu trả lời hoặc gửi lại sau reload | `ai/workflows/clarification/clarification_answers.py:validate_bindings/accept_answer`, `backend/app/services/chat_context.py:resume_context`, `frontend/src/features/chat/services/useChatTurn.ts:useChatTurn`. |
+| Đã có lịch nhưng phản hồi sai trạng thái | `ai/tools/itinerary/result.py:project_result`, `ai/orchestration/response_router.py:route_response`. |
 | Giá trị `TripRequest`, `missing_fields` hoặc nguồn dữ liệu sai | `shared/contracts.py:TripRequest.clear_declined_values/daily_days/should_ask`, `RequestMeta.normalize_decisions`; sau đó hàm tạo cập nhật tương ứng ở bảng trên. |
-| Câu hỏi lặp, answer sai hoặc hết lượt hỏi | `ai/orchestration/workflow_state.py:StateMachine.issue_question/clarify`, `ai/orchestration/clarification_answers.py:accept_answer`; nếu có DB, `WorkflowPersistence.issue_question` và `ClarificationRepository.issue/answer`. |
-| Route, replan, invalidation hoặc retry sai | `ai/orchestration/graph_workflow.py:LangGraphOrchestrator._route/_node/_invalidate/_outcome`. |
+| Câu hỏi lặp, answer sai hoặc hết lượt hỏi | `ai/workflows/planning/workflow_state.py:StateMachine.issue_question/clarify`, `ai/workflows/clarification/clarification_answers.py:accept_answer`; nếu có DB, `WorkflowPersistence.issue_question` và `ClarificationRepository.issue/answer`. |
+| Route, replan, invalidation hoặc retry sai | `ai/workflows/planning/graph_workflow.py:LangGraphOrchestrator._route/_node/_invalidate/_outcome`. |
 | Resume, snapshot hoặc artifact lệch DB | `backend/app/services/persistence.py:WorkflowPersistence.load_graph/finish_graph/_validate_canonical/graph_transaction`, `graph_workflow.py:LangGraphOrchestrator.run_turn/_execute` và `backend/tests/test_checkpoint_batch.py`. |
 | Chat và đầu vào có cấu trúc khác nhau | `backend/app/api/chat.py:send_message`, `backend/app/api/workflows.py:persist_run`, `backend/app/services/workflow_factory.py`, `ai/interface.py:run_turn`. |
 | UI, route hoặc dữ liệu frontend | `frontend/src/app/routes.tsx`, trang tại `frontend/src/pages/`, feature tại `frontend/src/features/`, `frontend/src/services/api/client.ts`. |

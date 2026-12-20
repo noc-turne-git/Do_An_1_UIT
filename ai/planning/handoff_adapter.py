@@ -6,7 +6,7 @@ from ai.agents.destination.agent import constraint_areas
 from ai.agents.destination.catalog import area_key
 from ai.agents.recommendation.agent import banned_place_types, classifier_constraints, _hotel_amenity_requirements
 from ai.agents.recommendation.features import applies, supported
-from ai.orchestration.planning_handoff import PlanningHandoff, shared_purchase_exclusions
+from ai.workflows.planning.planning_handoff import PlanningHandoff, shared_purchase_exclusions
 from ai.planning.constraints import DINING_TYPES, MEALS, cost_in_scope, transport_mode_allowed
 from ai.planning.endpoint_references import resolve_endpoint_days
 from ai.planning.meal_requirements import planner_meal_requirements

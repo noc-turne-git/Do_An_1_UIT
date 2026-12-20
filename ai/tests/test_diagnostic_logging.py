@@ -3,7 +3,7 @@ import json
 
 from ai import logging as traces
 from ai.logging import configure_ai_logging, diagnostic_scope, log_execution, mask
-from ai.orchestration.request_updates import empty_request
+from ai.workflows.request_updates import empty_request
 
 
 def test_test_process_suppresses_traces_and_redacts_secrets(tmp_path):

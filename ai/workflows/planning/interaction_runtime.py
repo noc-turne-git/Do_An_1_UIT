@@ -1,16 +1,16 @@
 """Collect current graph evidence for the interaction policy."""
 from ai.agents.budget.contracts import BudgetEvaluation
 from ai.agents.destination.catalog import area_key
-from ai.orchestration.budget_interactions import (
+from ai.workflows.planning.budget_interactions import (
     budget_questions, identity_question, must_visit_conflict_question, scope_question, standalone_ticket_questions,
 )
-from ai.orchestration.dependency_invalidation import fingerprint
-from ai.orchestration.interaction_contracts import (
+from ai.workflows.planning.dependency_invalidation import fingerprint
+from ai.schemas.interaction_contracts import (
     RecommendationCode, ReferenceEvidence, RouteReason, ScopeEvidence, SearchArea, SearchPurpose, SearchTarget, SearchUsage,
 )
-from ai.orchestration.interaction_policy import PolicyInput, SearchOpportunity, select_route
-from ai.orchestration.search_quota import reserve_search
-from ai.orchestration.search_targets import build_search_targets, empty_pool_target, work_key
+from ai.workflows.planning.interaction_policy import PolicyInput, SearchOpportunity, select_route
+from ai.workflows.planning.search_quota import reserve_search
+from ai.workflows.planning.search_targets import build_search_targets, empty_pool_target, work_key
 
 
 def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_limit=False):

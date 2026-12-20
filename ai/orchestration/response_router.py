@@ -1,13 +1,13 @@
 """Map verified outcomes to exactly one response path."""
 import json
 from ai.agents.contracts import AgentStatus
-from ai.orchestration.clarification_questions import LABELS, render_question
+from ai.workflows.clarification.clarification_questions import LABELS, render_question
 from ai.orchestration.composer import compose
-from ai.orchestration.destination_response import render_confirmation
-from ai.orchestration.place_contracts import PlaceBatchResult
+from ai.workflows.destination.response import render_confirmation
+from ai.schemas.place_contracts import PlaceBatchResult
 from ai.orchestration.place_response import place_turn
-from ai.orchestration.place_tools import TOOL_NAME
-from ai.orchestration.turns import TurnResult
+from ai.tools.places.get_place_details import TOOL_NAME
+from ai.workflows.turns import TurnResult
 from ai.logging import log_execution, trace_span
 
 DESTINATION_NEXT_STEP = ('Bạn muốn mình lên lịch trình, tìm hiểu thêm về điểm đến, '

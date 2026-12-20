@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ai.agents.budget.prices import read_published_price
-from ai.orchestration.place_contracts import (
+from ai.schemas.place_contracts import (
     CatalogOpeningHours, PlaceAmount, PlaceDetailsData, PlaceDetailsResult, PlaceDetailField, PlacePhoto, PlacePrice,
 )
 from app.repositories.place_catalog import (

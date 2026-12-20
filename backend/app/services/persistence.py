@@ -179,7 +179,7 @@ class WorkflowPersistence(OwnedRepository):
         The repository row lock and trigger serialize competing issuers. Delivery
         retries reuse the open question ID; a new ID is never minted for them.
         """
-        from ai.orchestration.clarification_questions import attach_identity
+        from ai.workflows.clarification.clarification_questions import attach_identity
         from app.repositories.clarifications import conflict
         from shared.contracts import SelectionPolicy
 
@@ -227,7 +227,7 @@ class WorkflowPersistence(OwnedRepository):
             run.state.request_id, question.question_id, fingerprint=fingerprint, input_revision=revision)
 
     def begin_supplemental_search(self, run, draft, limits, capability):
-        from ai.orchestration.interaction_contracts import RouteReason, SupplementalSearchRequest
+        from ai.schemas.interaction_contracts import RouteReason, SupplementalSearchRequest
         from app.repositories.supplemental_operations import SupplementalOperationRepository
 
         repo = SupplementalOperationRepository(self.session, self.user_id)
@@ -276,7 +276,7 @@ class WorkflowPersistence(OwnedRepository):
         status = repo.finish(run.state.request_id, result, activate=persist)
         self._commit_search_checkpoint()
         if status == "stale":
-            from ai.orchestration.turns import StaleTurn
+            from ai.workflows.turns import StaleTurn
 
             raise StaleTurn("Supplemental result belongs to an older workflow revision")
         return run
@@ -308,7 +308,7 @@ class WorkflowPersistence(OwnedRepository):
         return self._load_graph(self.request(request_id, lock=not read_only, share=read_only), read_only=read_only)
 
     def _load_graph(self, row, *, read_only=False):
-        from ai.orchestration.graph_workflow import GraphRun
+        from ai.workflows.planning.graph_workflow import GraphRun
         from shared.errors import ApplicationError
         request_id = row.request_id
         if row.graph_snapshot is None:
@@ -341,7 +341,7 @@ class WorkflowPersistence(OwnedRepository):
         # Legacy snapshots can still contain questions for decisions now known
         # to be closed. Retire the entire wording, including grouped questions,
         # without refunding either counter or changing destination-agent choices.
-        from ai.orchestration.clarification_questions import askable_fields
+        from ai.workflows.clarification.clarification_questions import askable_fields
         collected = run.outputs.get('request_parser')
         if not read_only and collected is not None and run.state.status == 'clarifying' and any(
                 question.kind != 'planning_interaction'
@@ -349,7 +349,7 @@ class WorkflowPersistence(OwnedRepository):
                     constraint_proposal=question.constraint_proposal,
                     parser=run.state.current_step == 'request_parser') != tuple(question.fields)
                 for question in run.pending_questions):
-            from ai.orchestration.workflow_state import StateMachine
+            from ai.workflows.planning.workflow_state import StateMachine
             if row.active_episode_id:
                 self.supersede_questions(run)
             StateMachine(run).update(status='parsing', pending_questions=[], pending_fields=[])
@@ -362,7 +362,7 @@ class WorkflowPersistence(OwnedRepository):
         return run
 
     def _validate_active_graph_refs(self, run):
-        from ai.orchestration.workflow_state import REFS, STEPS
+        from ai.workflows.planning.workflow_state import REFS, STEPS
         from shared.errors import ApplicationError
 
         refs = {identifier: TYPES[step] for step, field in zip(STEPS, REFS, strict=True)
@@ -462,7 +462,7 @@ class WorkflowPersistence(OwnedRepository):
     def _sync(self, run, *, snapshot):
         # Close the episode before the workflow becomes immutable/terminal.
         if run.state.status in {'completed', 'failed'} and run.state.destination_episode:
-            from ai.orchestration.workflow_state import StateMachine
+            from ai.workflows.planning.workflow_state import StateMachine
             repo = self._clarifications()
             episode = repo.contract(repo.episode(run.state.request_id))
             if episode.status == 'active':
@@ -538,7 +538,7 @@ class WorkflowPersistence(OwnedRepository):
 
     def load(self, request_id):
         from shared.contracts import WorkflowState, ArtifactReferences, AnswerHistory, Attempt, WorkflowError
-        from ai.orchestration.workflow_state import WorkflowRun, STEPS, REFS
+        from ai.workflows.planning.workflow_state import WorkflowRun, STEPS, REFS
         request = self.request(request_id, lock=True)
         episode = None
         canonical_questions = []

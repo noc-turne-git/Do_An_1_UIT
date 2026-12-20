@@ -29,9 +29,9 @@ from app.models import (CostedPlaceCandidate, DestinationResult, Itinerary,
                         ValidationResult, WorkflowState)
 from app.repositories.artifacts import ArtifactRepository
 from ai.planning.constraint_planner import DeterministicConstraintPlanner, PlannerDefaults
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.graph_workflow import LangGraphOrchestrator, GraphRun
-from ai.orchestration.workflow_state import STEPS
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator, GraphRun
+from ai.workflows.planning.workflow_state import STEPS
 
 METHODS = ("parse", "select", "build", "find", "estimate", "build", "plan", "validate", "explain")
 @pytest.fixture(autouse=True)
@@ -140,8 +140,8 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
 
     from httpx import ASGITransport, AsyncClient
 
-    from ai.orchestration.progress import report_planning_stage
-    from ai.orchestration.turns import TurnResult
+    from ai.workflows.planning.progress import report_planning_stage
+    from ai.workflows.turns import TurnResult
     from shared.contracts import TripRequest
     from support import confirmed_trip_request
     from app.api.auth import ChatPrincipal, get_chat_principal

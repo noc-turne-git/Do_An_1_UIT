@@ -1,0 +1,31 @@
+"""Per-turn business registry. Schema-only declarations have no executable path."""
+from ai.agents.tools import ToolDefinition, ToolRegistry, ToolSpec
+from ai.schemas.place_contracts import BATCH_LIMIT, PlaceDetailsArgs, PlaceLookupResult
+from ai.schemas.trip_tools import PlanTripArgs, PlanTripResult, RecommendDestinationArgs
+from ai.tools.budget.contracts import PlaceCost
+from ai.tools.places.get_place_details import TOOL_NAME, TOOL_TIMEOUT_SECONDS
+from ai.tools.places.search_contracts import SearchPlaces
+
+
+def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None):
+    tools = ToolRegistry()
+    tools.register(ToolDefinition(name='plan_trip',
+        description='Lập, sửa, tiếp tục chuyến đi, tư vấn chọn điểm đến hoặc đọc kết quả đã lưu.',
+        input_schema=PlanTripArgs, output_schema=PlanTripResult, handler=plan_trip,
+        timeout=timeout, propagate_exceptions=True))
+    if recommend_destination is not None:
+        tools.register(ToolDefinition(name='recommend_destination',
+            description='Gợi ý tối đa ba điểm đến từ available_destinations trước khi lập lịch.',
+            input_schema=RecommendDestinationArgs, output_schema=PlanTripResult,
+            handler=recommend_destination, timeout=timeout, propagate_exceptions=True))
+    tools.register(ToolSpec(name='search_places', input_schema=SearchPlaces,
+        description='Tra cứu địa điểm độc lập theo từ khóa và khu vực.'))
+    if get_place_details is not None:
+        tools.register(ToolDefinition(name=TOOL_NAME, input_schema=PlaceDetailsArgs, output_schema=PlaceLookupResult,
+            description=f'Đọc dữ kiện catalog của tối đa {BATCH_LIMIT} địa điểm trong một lần gọi, '
+                        'theo tên, mã đã cung cấp hoặc tham chiếu hội thoại/lịch trình.',
+            handler=get_place_details, timeout=TOOL_TIMEOUT_SECONDS, side_effects=False))
+    tools.register(ToolSpec(name='estimate_place_cost', input_schema=PlaceCost,
+        description='Ước lượng chi phí riêng cho các địa điểm đã chọn.'))
+    return tools
+

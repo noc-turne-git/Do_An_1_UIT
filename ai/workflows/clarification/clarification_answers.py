@@ -12,7 +12,7 @@ class InvalidAnswer(ValueError):
 
 
 def is_unknown_reply(raw):
-    from ai.orchestration.destination_resolution import normalized_text
+    from ai.agents.destination.resolution import normalized_text
     return normalized_text(raw).strip(' .!?') in {
         'chua biet', 'khong biet', 'minh chua biet', 'toi chua biet',
         'minh khong biet', 'toi khong biet', 'chua ro', 'chua chac',
@@ -30,7 +30,7 @@ _COUNT_LABELS = {'travelers.adults': 'người lớn', 'travelers.children': 'tr
 
 def exact_trip_answer(context):
     """Bind a complete, literal reply to a referenced trip question or defer the entire turn."""
-    from ai.orchestration.orchestrator_contracts import PlanTripArgs
+    from ai.schemas.trip_tools import PlanTripArgs
     q = context.question
     if (not q or q.kind != 'trip_request' or not q.items or context.answer is not None
             or context.question_id != q.question_id or context.episode_id != q.episode_id
@@ -181,7 +181,7 @@ def validate_bindings(question, args, raw):
 
 def proposal_decision(question, raw, proposed, supplied):
     """Only a trusted answer envelope or an unambiguous reply may confirm a proposal."""
-    from ai.orchestration.destination_resolution import normalized_text
+    from ai.agents.destination.resolution import normalized_text
     proposal = question.constraint_proposal if question else None
     if proposed and (not proposal or proposed.proposal_id != proposal.proposal_id):
         raise InvalidAnswer('Stale proposal')
@@ -201,7 +201,7 @@ def proposal_decision(question, raw, proposed, supplied):
 
 def selected_option(raw, question):
     """Exact IDs, ranks and city names need no model interpretation."""
-    from ai.orchestration.destination_resolution import normalized_text
+    from ai.agents.destination.resolution import normalized_text
     if question is None or question.kind != 'destination_choice':
         return None
     raw = (raw or '').strip()

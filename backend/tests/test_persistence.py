@@ -11,7 +11,7 @@ from app.db.models import ClarificationRoundRecord, TripRecord, WorkflowRequestR
 from shared.contracts import AnswerHistory, TripRequest, WorkflowState
 from app.repositories.artifacts import ArtifactRepository
 from app.repositories.workflows import TripRepository, RequestRepository
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 
 
 def test_core_mapping():
@@ -33,7 +33,7 @@ def test_core_mapping():
 
 
 def test_legacy_graph_snapshot_defaults_clarification_kinds():
-    from ai.orchestration.graph_workflow import GraphRun
+    from ai.workflows.planning.graph_workflow import GraphRun
     state = WorkflowState(request_id=uuid4(), trip_id=uuid4(), status='clarifying',
         current_step='request_parser', completed_steps=[], artifacts={}, clarification_round=1,
         pending_fields=['trip.start_date'], retry_count=0).model_dump()

@@ -1678,7 +1678,7 @@ class PendingQuestion(Model):
             if self.question != '\n'.join(f'{i.no}. {i.text}' for i in self.items):
                 raise ValueError('Question text must match its numbered snapshot')
         if self.kind == "planning_interaction":
-            from ai.orchestration.interaction_contracts import InteractionQuestion
+            from ai.schemas.interaction_contracts import InteractionQuestion
 
             if self.interaction is None:
                 raise ValueError("planning question requires typed interaction")
@@ -1754,7 +1754,7 @@ class AnswerHistory(Model):
         if any(v is not None for v in ids) and not all(v is not None for v in ids):
             raise ValueError("canonical answer requires answer, episode and question identity")
         if self.kind == "planning_interaction":
-            from ai.orchestration.interaction_contracts import InteractionAnswer
+            from ai.schemas.interaction_contracts import InteractionAnswer
 
             if self.interaction is None or self.answer_id is None:
                 raise ValueError("planning answer requires canonical identity and typed action")
@@ -1793,7 +1793,7 @@ class AnswerHistory(Model):
         if set(self.resolved_fields) & set(self.declared_unknown_fields):
             raise ValueError("field cannot be resolved and unknown")
         if question.kind == "planning_interaction":
-            from ai.orchestration.interaction_contracts import InteractionAnswer, InteractionQuestion
+            from ai.schemas.interaction_contracts import InteractionAnswer, InteractionQuestion
 
             issued = InteractionQuestion.model_validate(question.interaction)
             submitted = InteractionAnswer.model_validate(self.interaction)

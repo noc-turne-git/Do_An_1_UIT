@@ -127,7 +127,7 @@ def authorize_selection(request, result, *, user_choice=False, candidates=(),
 
 def validate_destination_output(request, result, conversation):
     """Check against the current issued list before recording any decision."""
-    from ai.orchestration.clarification_questions import specifications
+    from ai.workflows.clarification.clarification_questions import specifications
 
     result.require_canonical_recovery()
     if result.selection_status == 'selected':
@@ -160,7 +160,7 @@ def validate_destination_output(request, result, conversation):
             excluded.add(key)
     for spec in specifications(result):
         if spec.constraint_proposal:
-            from ai.orchestration.clarification_answers import read_path
+            from ai.workflows.clarification.clarification_answers import read_path
             data = request.model_dump(mode='json')
             for path, expected in spec.constraint_proposal.current_values.items():
                 try:

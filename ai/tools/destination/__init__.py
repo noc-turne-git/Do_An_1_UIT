@@ -1,0 +1,1 @@
+"""Destination recommendation tool."""

@@ -7,9 +7,9 @@ import pytest
 from ai.agents.adapters.mock import runtime_mock_components
 from ai.agents.runtime.context import execution_identity
 from shared.contracts import TripRequest
-from ai.orchestration.graph_workflow import LangGraphOrchestrator, GraphRun
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.workflow_state import STEPS
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator, GraphRun
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.workflow_state import STEPS
 from support import confirmed_trip_request
 
 

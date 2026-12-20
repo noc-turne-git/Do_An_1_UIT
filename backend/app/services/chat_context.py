@@ -4,8 +4,8 @@ from sqlalchemy import select
 
 from ai.interface import GraphRun, empty_request
 from ai.logging import log_execution
-from ai.orchestration.place_contracts import PlaceReceipt, PlaceReference
-from ai.orchestration.turns import DestinationConsultation, check_reference
+from ai.schemas.place_contracts import PlaceReceipt, PlaceReference
+from ai.workflows.turns import DestinationConsultation, check_reference
 from app.db.models import ConversationTurnRecord, MessageRecord
 from app.services.conversations import ConversationWorkflowPersistence
 from shared.contracts import TripRequest

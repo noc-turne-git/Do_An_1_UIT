@@ -17,7 +17,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 from ai.planning.engine import CPSATPlanningEngine
 from ai.planning.road_routing import OSRMRoutingMatrix
 from ai.planning.validator import ItineraryValidator

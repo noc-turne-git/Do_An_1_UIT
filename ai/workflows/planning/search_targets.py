@@ -1,9 +1,9 @@
 """Translate Agent C evidence into bounded, scoped requests for Agent B."""
 from collections import defaultdict
 
-from ai.orchestration.dependency_invalidation import fingerprint
-from ai.orchestration.interaction_contracts import RouteReason, SearchPurpose, SearchTarget
-from ai.orchestration.interaction_policy import SearchOpportunity
+from ai.workflows.planning.dependency_invalidation import fingerprint
+from ai.schemas.interaction_contracts import RouteReason, SearchPurpose, SearchTarget
+from ai.workflows.planning.interaction_policy import SearchOpportunity
 from ai.planning.place_references import place_key
 from shared.contracts import clock_minutes
 

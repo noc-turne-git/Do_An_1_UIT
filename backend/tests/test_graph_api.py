@@ -9,9 +9,9 @@ from app.core.config import Settings
 from app.db.session import get_session
 from app.main import create_app
 from shared.contracts import DestinationEpisode, TripRequest
-from ai.orchestration.clarification_questions import attach_identity
-from ai.orchestration.graph_workflow import GraphRun, LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture, mock_components
+from ai.workflows.clarification.clarification_questions import attach_identity
+from ai.workflows.planning.graph_workflow import GraphRun, LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
 from app.services.persistence import WorkflowPersistence
 from app.services.workflow_factory import get_graph_orchestrator
 from support import confirmed_trip_request

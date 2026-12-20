@@ -317,7 +317,7 @@ class ClarificationRepository(OwnedRepository):
             seed = artifacts.latest(request_id, 'trip_request')
             if seed is None:
                 conflict('No validated TripRequest available to seed the new workflow')
-            from ai.orchestration.turns import seed_after_failed
+            from ai.workflows.turns import seed_after_failed
             baseline = (TripRequest.model_validate(seed.payload) if updated_request is None
                         else TripRequest.model_validate(updated_request.model_dump()))
             value = seed_after_failed(baseline, destination, raw_prompt)

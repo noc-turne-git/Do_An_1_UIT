@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import Field
 
-from ai.orchestration.interaction_contracts import SearchAllowance, SearchPurpose, SearchUsage
+from ai.schemas.interaction_contracts import SearchAllowance, SearchPurpose, SearchUsage
 from shared.contracts import Minutes, Model, PositiveInt
 
 

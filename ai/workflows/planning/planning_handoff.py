@@ -15,9 +15,9 @@ from ai.agents.budget.prices import requires_shared_purchase
 from ai.agents.budget.coverage import availability
 from ai.agents.recommendation.features import applies, supported
 from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION, room_occupancies
-from ai.orchestration.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
-from ai.orchestration.interaction_contracts import RouteReason
-from ai.orchestration.interaction_policy import confirmed_overrun
+from ai.workflows.planning.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
+from ai.schemas.interaction_contracts import RouteReason
+from ai.workflows.planning.interaction_policy import confirmed_overrun
 from ai.planning.endpoint_references import resolve_endpoint_days
 from ai.planning.place_references import bind_meal_requirements, bind_price_limits, match_place_references, resolve_budget_must_visits
 from ai.planning.meal_requirements import meal_matches, meal_service_fits

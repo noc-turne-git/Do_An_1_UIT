@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from sqlalchemy import event, text
 
-from ai.orchestration.place_contracts import PlaceDetailsArgs, PlaceDetailField, PlaceReference
+from ai.schemas.place_contracts import PlaceDetailsArgs, PlaceDetailField, PlaceReference
 from app.db.models import PlaceRecord
 from app.repositories.place_catalog import get_public_place
 from app.services.catalog_place_reader import CatalogPlaceReader, project_details

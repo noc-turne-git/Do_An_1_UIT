@@ -15,8 +15,8 @@ from app.db.models import WorkflowArtifactRecord, WorkflowRequestRecord
 from shared.contracts import AnswerHistory, PendingQuestion, TripRequest, WorkflowState
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
 from app.services.persistence import WorkflowPersistence
 from app.services.workflow_factory import get_graph_orchestrator
 from ai.interface import build_orchestrator
@@ -234,7 +234,7 @@ def test_canonical_migration_backfills_round_defaults_and_allows_kind_pair(datab
 
 @pytest.mark.postgres
 def test_persistence_round_kind_and_round_are_preserved(database):
-    from ai.orchestration.workflow_state import WorkflowRun
+    from ai.workflows.planning.workflow_state import WorkflowRun
     user, trip, request = seed(database)
     trip_answer = AnswerHistory(round=1, kind='trip_request', asked_fields=['trip.start_date'],
         question='Khi nào đi?', answer_raw='2026-12-01', resolved_fields=['trip.start_date'],
@@ -278,7 +278,7 @@ def test_persistence_round_kind_and_round_are_preserved(database):
 
 @pytest.mark.postgres
 def test_conversation_to_trip_with_real_persistence(database, monkeypatch):
-    from ai.orchestration.turns import TurnResult
+    from ai.workflows.turns import TurnResult
     from support import confirmed_trip_request
 
     async def chat_only(*args, **kwargs):

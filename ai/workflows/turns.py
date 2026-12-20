@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from pydantic import Field
-from ai.orchestration.place_contracts import PlaceTurnState
+from ai.schemas.place_contracts import PlaceTurnState
 from shared.contracts import (TripRequest, Destination, DestinationConversation, DestinationResult,
                               Model, PendingQuestion)
 from shared.errors import ApplicationError

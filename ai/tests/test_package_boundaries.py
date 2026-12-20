@@ -6,7 +6,7 @@ import pytest
 from jsonschema import ValidationError
 from shared.contracts import TripRequest
 from shared.validation import validate_trip_request
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 
 
 def test_ai_does_not_import_backend():

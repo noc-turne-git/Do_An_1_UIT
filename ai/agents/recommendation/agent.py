@@ -11,7 +11,7 @@ from ai.agents.destination.catalog import AREA_CITIES, area_key
 from ai.agents.llm import LLMRequest, ProviderError, TransientLLMError
 from ai.agents.llm.openai import OpenAILLMAdapter
 from ai.agents.runtime.context import execution_identity
-from ai.orchestration.interaction_contracts import (
+from ai.schemas.interaction_contracts import (
     InitialRecommendationResult, PoolEvidence, ProviderUsageEvidence, RecommendationCode,
     RecommendationIssue, ReferenceEvidence, ScopeEvidence, SearchUsage,
 )

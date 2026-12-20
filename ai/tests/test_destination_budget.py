@@ -4,11 +4,11 @@ from uuid import uuid4
 
 import pytest
 
-from ai.orchestration.clarification_policy import ClarificationPolicy
-from ai.orchestration.clarification_questions import QuestionSpec
-from ai.orchestration.graph_workflow import GraphRun, LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.workflow_state import StateMachine
+from ai.workflows.clarification.clarification_policy import ClarificationPolicy
+from ai.workflows.clarification.clarification_questions import QuestionSpec
+from ai.workflows.planning.graph_workflow import GraphRun, LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.planning.workflow_state import StateMachine
 from shared.clarification_config import destination_question_allowed
 from shared.contracts import DestinationEpisode, TripRequest, WorkflowState
 

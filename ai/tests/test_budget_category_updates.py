@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from ai.agents.llm import MockLLMAdapter
-from ai.orchestration.request_updates import InvalidBudgetCategories, RequestPatch, apply_changes
+from ai.workflows.request_updates import InvalidBudgetCategories, RequestPatch, apply_changes
 from orchestrator_support import change, chat, planning_call
 from shared.contracts import TripRequest
 from test_destination_resolution import request

@@ -250,7 +250,7 @@ sends the original text and turn references. The orchestrator constructs this ca
 
 Other actions are `itinerary_modification`, `destination_recommendation`,
 `destination_selection`, `selection_delegation` and `read_result`. Reading
-requires an empty patch. See `ai/orchestration/orchestrator_contracts.py`.
+requires an empty patch. See `ai/schemas/trip_tools.py`.
 
 | tool_status | Chat behavior |
 | --- | --- |

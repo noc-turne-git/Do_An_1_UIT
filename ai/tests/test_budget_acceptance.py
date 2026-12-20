@@ -10,8 +10,8 @@ from ai.agents.budget.contracts import BudgetInput, CatalogPrice, Group, PriceSe
 from ai.agents.budget.coverage import match_distinct
 from ai.agents.llm import LLMResponse, MockLLMAdapter
 from ai.config import AISettings
-from ai.orchestration.planning_handoff import PlanningHandoff, prepare_planning_handoff
-from ai.orchestration.score_aggregation import ScoreWeights
+from ai.workflows.planning.planning_handoff import PlanningHandoff, prepare_planning_handoff
+from ai.workflows.planning.score_aggregation import ScoreWeights
 from shared.contracts import MealWindow, SpecialHours, WeeklyHours
 from test_budget_agent import UnitCatalog, make_input
 from test_budget_prices import published_payload, snapshot

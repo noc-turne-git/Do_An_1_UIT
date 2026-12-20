@@ -38,39 +38,39 @@ from ai.planning.place_references import resolve_places
 from ai.planning.requirement_intent import (
     ROOM_CLARIFICATION, unresolved_requirements, unresolved_room_booking,
 )
-from ai.orchestration.workflow_state import InteractionState, OUTPUTS, REFS, STEPS, StateMachine, WorkflowRun
-from ai.orchestration.clarification_policy import ClarificationPolicy
-from ai.orchestration.clarification_questions import QuestionSpec
-from ai.orchestration.trip_request_defaults import apply_trip_defaults, MissingTripData
-from ai.orchestration.destination_resolution import (apply_destination_action, apply_resolved_destination,
+from ai.workflows.planning.workflow_state import InteractionState, OUTPUTS, REFS, STEPS, StateMachine, WorkflowRun
+from ai.workflows.clarification.clarification_policy import ClarificationPolicy
+from ai.workflows.clarification.clarification_questions import QuestionSpec
+from ai.workflows.planning.trip_request_defaults import apply_trip_defaults, MissingTripData
+from ai.agents.destination.resolution import (apply_destination_action, apply_resolved_destination,
     delegates_destination, validate_destination_output)
-from ai.orchestration.destination_response import render_confirmation
-from ai.orchestration.clarification_answers import accept_answer, option_request, selected_option, InvalidAnswer
+from ai.workflows.destination.response import render_confirmation
+from ai.workflows.clarification.clarification_answers import accept_answer, option_request, selected_option, InvalidAnswer
 from ai.agents.destination.catalog import area_key
-from ai.orchestration.destination_timezone import apply_destination_timezone
+from ai.agents.destination.timezone import apply_destination_timezone
 from ai.agents.budget.contracts import BudgetEvaluation, BudgetInput
 from ai.agents.budget.prices import requires_shared_purchase
-from ai.orchestration.planning_handoff import PlanningHandoff, prepare_planning_handoff
-from ai.orchestration.planning_handoff import HandoffLineage
-from ai.orchestration.score_aggregation import ScoreWeights
-from ai.orchestration.budget_interactions import apply_budget_answer, discard_stale_price_facts, effective_budget_facts
-from ai.orchestration.candidate_pool import merge_candidates
-from ai.orchestration.dependency_invalidation import (
+from ai.workflows.planning.planning_handoff import PlanningHandoff, prepare_planning_handoff
+from ai.workflows.planning.planning_handoff import HandoffLineage
+from ai.workflows.planning.score_aggregation import ScoreWeights
+from ai.workflows.planning.budget_interactions import apply_budget_answer, discard_stale_price_facts, effective_budget_facts
+from ai.workflows.planning.candidate_pool import merge_candidates
+from ai.workflows.planning.dependency_invalidation import (
     budget_projection, destination_projection, fingerprint, handoff_projection,
     planner_projection, recommendation_projection, semantic_request,
 )
-from ai.orchestration.interaction_contracts import (
+from ai.schemas.interaction_contracts import (
     ApproveScope, InitialRecommendationResult, InteractionQuestion, RecommendationCode, RecommendationIssue, ReferenceEvidence,
     RouteAction, RouteDecision, RouteReason, ScopeEvidence, SearchPurpose,
     SupplementalSearchRequest, SupplementalSearchResult,
 )
-from ai.orchestration.interaction_runtime import collect_interactions
-from ai.orchestration.interaction_policy import confirmed_overrun
-from ai.orchestration.search_quota import SearchLimits, reserve_search
-from ai.orchestration.search_progress import assess_progress, target_metrics
-from ai.orchestration.progress import report_planning_stage
-from ai.orchestration.workflow_state import ArtifactLineage, PendingProgress
-from ai.orchestration.planning_response import PLANNING_MESSAGES, render_itinerary
+from ai.workflows.planning.interaction_runtime import collect_interactions
+from ai.workflows.planning.interaction_policy import confirmed_overrun
+from ai.workflows.planning.search_quota import SearchLimits, reserve_search
+from ai.workflows.planning.search_progress import assess_progress, target_metrics
+from ai.workflows.planning.progress import report_planning_stage
+from ai.workflows.planning.workflow_state import ArtifactLineage, PendingProgress
+from ai.workflows.planning.planning_response import PLANNING_MESSAGES, render_itinerary
 
 PlanningOutcome = Literal["completed", "blocked", "shared_purchase_unsupported", "infeasible", "timeout", "validation_failed", "error"]
 
@@ -1672,7 +1672,7 @@ class LangGraphOrchestrator:
                 # same planning blockers used when it was resolved earlier.
                 self._collect_trip_request(r, request)
                 return
-            from ai.orchestration.clarification_questions import specifications
+            from ai.workflows.clarification.clarification_questions import specifications
             specs = specifications(value)
             if not specs:
                 sm.update(status='awaiting_relaxation', pending_questions=[], pending_fields=[])
@@ -1791,7 +1791,7 @@ class LangGraphOrchestrator:
     async def _run_turn(self, request, *, current_date, previous, requested_action, destination_action,
                         user_changed_fields, from_chat, workflow_id, episode_id, question_id,
                         expected_transitions, answer, answer_raw, trip_id, request_id, legacy, consultation=None):
-        from ai.orchestration.turns import check_reference, TurnResult, StaleTurn, seed_after_failed
+        from ai.workflows.turns import check_reference, TurnResult, StaleTurn, seed_after_failed
         question = check_reference(previous, workflow_id=workflow_id, episode_id=episode_id,
             question_id=question_id, answer=answer, expected_transitions=expected_transitions)
         if request is None:
@@ -1950,7 +1950,7 @@ class LangGraphOrchestrator:
             run=run)
 
     def _rebind_planning_question(self, run, request, question):
-        from ai.orchestration.turns import TurnResult
+        from ai.workflows.turns import TurnResult
 
         self._apply_request_edit(run, request)
         revision = run.interaction.input_revision
@@ -1969,8 +1969,8 @@ class LangGraphOrchestrator:
         return TurnResult(run.outputs["request_parser"], rebound.question, run=run)
 
     def _apply_planning_answer(self, previous, question, answer):
-        from ai.orchestration.interaction_contracts import InteractionAnswer
-        from ai.orchestration.turns import StaleTurn
+        from ai.schemas.interaction_contracts import InteractionAnswer
+        from ai.workflows.turns import StaleTurn
 
         run = previous.model_copy(deep=True)
         interaction = run.interaction
@@ -2100,7 +2100,7 @@ class LangGraphOrchestrator:
         if previous:
             if self.budget_agent is not None and answer_raw is None:
                 if old is not None and request != old:
-                    from ai.orchestration.turns import StaleTurn
+                    from ai.workflows.turns import StaleTurn
                     raise StaleTurn('Changed input requires an explicit edit to the workflow')
                 if old is not None and old != request:
                     invalidate = "constraint_planner" if old.meal_requirements != request.meal_requirements else "place_agent"

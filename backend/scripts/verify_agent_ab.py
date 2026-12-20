@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from ai.interface import build_orchestrator, empty_request, recommend_places, run_turn
 from ai.logging import configure_ai_logging, diagnostic_scope, diagnostic_snapshot, runtime_trace
-from ai.orchestration.clarification_questions import attach_identity
+from ai.workflows.clarification.clarification_questions import attach_identity
 from ai.planning.place_references import resolve_places
 from app.core.config import Settings
 from app.db.session import Database

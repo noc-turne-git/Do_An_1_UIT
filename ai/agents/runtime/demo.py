@@ -2,8 +2,8 @@
 import asyncio
 from datetime import date
 from shared.contracts import TripRequest
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture
 from ai.agents.adapters.mock import runtime_mock_components
 
 async def main():

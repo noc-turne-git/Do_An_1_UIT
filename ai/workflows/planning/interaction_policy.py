@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import Field
 
 from ai.agents.budget.contracts import RequiredCostAssessment
-from ai.orchestration.interaction_contracts import (
+from ai.schemas.interaction_contracts import (
     RecommendationCode, RecommendationIssue, RouteAction, RouteDecision, RouteReason, SearchTarget,
 )
 from shared.contracts import ArtifactReferences, Minutes, Model, NonEmpty, PositiveInt

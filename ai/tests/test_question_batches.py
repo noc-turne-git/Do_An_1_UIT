@@ -7,9 +7,9 @@ import pytest
 from pydantic import ValidationError
 
 from ai.agents.destination.agent import ExplicitDestinationAgent
-from ai.orchestration.mock_workflow import mock_components
-from ai.orchestration.clarification_questions import LABELS, QuestionSpec, askable_fields, prepare_question, attach_identity
-from ai.orchestration.graph_workflow import GraphRun
+from ai.workflows.planning.mock_workflow import mock_components
+from ai.workflows.clarification.clarification_questions import LABELS, QuestionSpec, askable_fields, prepare_question, attach_identity
+from ai.workflows.planning.graph_workflow import GraphRun
 from orchestrator_support import chat, change, finish, planning_call, MockLLMAdapter
 from shared.contracts import PendingQuestion, TripRequest
 from test_graph_workflow import execute, workflow
@@ -306,8 +306,8 @@ def test_ambiguous_or_mismatched_input_preserves_the_open_snapshot(text, item, e
 
 
 def test_numbered_quote_can_stop_before_an_extra_preference():
-    from ai.orchestration.clarification_answers import validate_bindings
-    from ai.orchestration.orchestrator_contracts import PlanTripArgs
+    from ai.workflows.clarification.clarification_answers import validate_bindings
+    from ai.schemas.trip_tools import PlanTripArgs
 
     legacy = prepare_question(QuestionSpec('trip_request', FIELDS)).model_dump()
     legacy['items'] = [dict(no=no, fields=[path], text=LABELS[path]) for no, path in enumerate(FIELDS, 1)]
@@ -512,8 +512,8 @@ def test_traveler_group_accepts_multiple_values_and_reasks_only_missing_fields()
 
 
 def test_budget_group_accepts_currency_in_same_binding_without_rewriting_output():
-    from ai.orchestration.clarification_answers import validate_bindings
-    from ai.orchestration.orchestrator_contracts import PlanTripArgs
+    from ai.workflows.clarification.clarification_answers import validate_bindings
+    from ai.schemas.trip_tools import PlanTripArgs
 
     question = attach_identity(prepare_question(QuestionSpec('trip_request', ('budget.amount', 'budget.scope'))),
         question_id=uuid4(), episode_id=uuid4(), intent_snapshot='EXPLICIT', round=1)
@@ -631,7 +631,7 @@ def test_repairs_a_saved_pace_while_answering_a_different_question():
 
 @pytest.mark.parametrize('old_blocked_checkpoint', [False, True])
 def test_replaces_an_unsupported_saved_pace_with_a_validated_answer(old_blocked_checkpoint):
-    from ai.orchestration.workflow_state import StateMachine
+    from ai.workflows.planning.workflow_state import StateMachine
 
     graph = workflow()
     data = confirmed_trip_request()
@@ -678,8 +678,8 @@ def test_chat_collects_interests_and_only_asks_pace_for_uncovered_days(covered_d
     ['trip.start_date', 'destination.city'], ['trip.start_date', 'preferences.pace'],
 ])
 def test_extra_fields_require_an_answer_and_cannot_claim_other_items(paths):
-    from ai.orchestration.clarification_answers import InvalidAnswer, validate_bindings
-    from ai.orchestration.orchestrator_contracts import PlanTripArgs
+    from ai.workflows.clarification.clarification_answers import InvalidAnswer, validate_bindings
+    from ai.schemas.trip_tools import PlanTripArgs
 
     question = attach_identity(prepare_question(QuestionSpec('trip_request', FIELDS)),
         question_id=uuid4(), episode_id=uuid4(), intent_snapshot='EXPLICIT', round=1)

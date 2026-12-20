@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from ai.agents.llm import MockLLMAdapter
 from shared.contracts import TripRequest
-from ai.orchestration.request_updates import RequestPatch, Change, apply_changes, empty_request
+from ai.workflows.request_updates import RequestPatch, Change, apply_changes, empty_request
 from orchestrator_support import chat, finish
 from test_graph_workflow import workflow
 

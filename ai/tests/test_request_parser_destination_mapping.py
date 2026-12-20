@@ -1,6 +1,6 @@
 import pytest
 
-from ai.orchestration.request_updates import Change, RequestPatch, apply_changes, empty_request
+from ai.workflows.request_updates import Change, RequestPatch, apply_changes, empty_request
 
 
 def apply_destination_change(path, decision, value_json='null', previous=None):

@@ -201,7 +201,7 @@ def test_invalid_coordinates_are_isolated_and_coincident_transfers_can_be_zero()
 def test_solver_and_validator_use_road_values_and_keep_their_provenance():
     import asyncio
 
-    from ai.orchestration.mock_workflow import fixture
+    from ai.workflows.planning.mock_workflow import fixture
     from ai.planning.engine import CPSATPlanningEngine
     from ai.planning.validator import ItineraryValidator
     from shared.contracts import PlanningInput

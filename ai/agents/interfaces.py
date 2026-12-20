@@ -11,7 +11,7 @@ from uuid import UUID
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from ai.orchestration.interaction_contracts import (
+    from ai.schemas.interaction_contracts import (
         InitialRecommendationResult, SupplementalSearchRequest, SupplementalSearchResult,
     )
 

@@ -7,13 +7,13 @@ from ai.agents.budget.contracts import confirmed_lodging_nights
 from ai.agents.budget.prices import profile, requires_shared_purchase, resolve_published_price
 from ai.agents.budget.published_conditions import uses_reviewed_child_age_tariff
 
-from ai.orchestration.dependency_invalidation import fingerprint
-from ai.orchestration.interaction_contracts import (
+from ai.workflows.planning.dependency_invalidation import fingerprint
+from ai.schemas.interaction_contracts import (
     ApproveScope, ConfirmAccommodationNights, ConfirmIdentity, ConfirmPriceFacts, ConfirmRequestPatch,
     Decline, FactProvenance, InteractionOption, InteractionQuestion, PriceEvidence,
     ReferenceEvidence, RequiredCostEvidence, RouteReason, ScopeEvidence, Unknown,
 )
-from ai.orchestration.interaction_policy import QuestionOpportunity, confirmed_overrun
+from ai.workflows.planning.interaction_policy import QuestionOpportunity, confirmed_overrun
 from ai.planning.place_references import match_place_references, place_key, required_place_references
 from shared.contracts import RoomRequirement, TripRequest
 

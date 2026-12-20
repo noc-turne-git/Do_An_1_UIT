@@ -1,9 +1,9 @@
 import pytest
 
-from ai.orchestration.clarification_policy import ClarificationPolicy
-from ai.orchestration.clarification_questions import QuestionSpec
-from ai.orchestration.trip_request_defaults import apply_trip_defaults
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.clarification.clarification_policy import ClarificationPolicy
+from ai.workflows.clarification.clarification_questions import QuestionSpec
+from ai.workflows.planning.trip_request_defaults import apply_trip_defaults
+from ai.workflows.planning.mock_workflow import fixture
 from shared.contracts import TripRequest
 from shared.errors import ApplicationError
 from test_graph_workflow import workflow, execute
@@ -105,8 +105,8 @@ def test_unspecified_or_explicit_pace_is_preserved():
     ('whole_trip', 6_000_000), ('per_person', 3_000_000),
     ('group_per_day', 2_000_000), ('per_person_per_day', 1_000_000), (None, 6_000_000)])
 def test_declined_budget_uses_daily_policy_without_rewriting_user_decisions(scope, expected):
-    from ai.orchestration.destination_response import trip_facts
-    from ai.orchestration.request_updates import RequestPatch, Change, apply_changes
+    from ai.workflows.destination.response import trip_facts
+    from ai.workflows.request_updates import RequestPatch, Change, apply_changes
     data = fixture('trip_request')
     data['budget'].update(amount=None, scope=scope, currency='VND')
     data['meta'].setdefault('field_decisions', {})['budget.amount'] = 'DECLINED'
@@ -131,7 +131,7 @@ def test_declined_budget_uses_daily_policy_without_rewriting_user_decisions(scop
 
 
 def test_default_budget_recomputes_for_changed_party_and_leaves_foreign_currency_untouched():
-    from ai.orchestration.request_updates import RequestPatch, Change, apply_changes
+    from ai.workflows.request_updates import RequestPatch, Change, apply_changes
     data = fixture('trip_request')
     data['budget'].update(amount=None, scope='whole_trip')
     data['meta'].setdefault('field_decisions', {})['budget.amount'] = 'DECLINED'
@@ -166,7 +166,7 @@ def test_unanswered_budget_is_asked_before_default_and_custom_rate_is_configurab
 
 
 def test_known_adults_default_unstated_children_and_allow_later_correction():
-    from ai.orchestration.request_updates import apply_changes, RequestPatch, Change
+    from ai.workflows.request_updates import apply_changes, RequestPatch, Change
     value = request()
     assert value.travelers.children == 0
     assert value.meta.field_sources['travelers.children'] == 'default'

@@ -5,11 +5,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from ai.orchestration.clarification_answers import InvalidAnswer
-from ai.orchestration.clarification_questions import attach_identity
-from ai.orchestration.graph_workflow import GraphRun
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.workflow_state import StateMachine
+from ai.workflows.clarification.clarification_answers import InvalidAnswer
+from ai.workflows.clarification.clarification_questions import attach_identity
+from ai.workflows.planning.graph_workflow import GraphRun
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.workflow_state import StateMachine
 from shared.contracts import AnswerHistory, DestinationEpisode, DestinationResult, SelectionPolicy, TripRequest
 from test_graph_workflow import execute, workflow
 from support import confirmed_trip_request

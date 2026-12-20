@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from shared.contracts import (AnswerHistory, Destination, DestinationEpisode,
     DestinationResult, PendingQuestion, SelectionPolicy, WorkflowState)
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 
 
 def question(**overrides):

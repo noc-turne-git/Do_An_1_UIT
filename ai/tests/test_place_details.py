@@ -9,7 +9,7 @@ from pydantic import TypeAdapter, ValidationError
 from ai.agents.llm.openai import OpenAILLMAdapter, strict_schema
 from ai.agents.llm import MockLLMAdapter
 from ai.agents.tools import ToolExecutor
-from ai.orchestration.place_contracts import (
+from ai.schemas.place_contracts import (
     BATCH_LIMIT, PlaceDetailsArgs, PlaceDetailsResult, PlacePrice, PlaceReference, PlaceResolution,
 )
 from ai.orchestration.place_response import render_details

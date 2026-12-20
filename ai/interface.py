@@ -1,13 +1,13 @@
 """Stable in-process entry points used by the API; no FastAPI or database imports."""
-from ai.orchestration.graph_workflow import GraphLimits, GraphRun, LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.request_updates import empty_request
-from ai.orchestration.workflow_state import WorkflowRun
+from ai.workflows.planning.graph_workflow import GraphLimits, GraphRun, LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.request_updates import empty_request
+from ai.workflows.planning.workflow_state import WorkflowRun
 from uuid import uuid4
 from ai.logging import current_diagnostic_identity, diagnostic_scope, log_execution
 from shared.validation import validate_trip_request
-from ai.orchestration.clarification_policy import ClarificationPolicy
-from ai.orchestration.turns import TurnResult, StaleTurn
+from ai.workflows.clarification.clarification_policy import ClarificationPolicy
+from ai.workflows.turns import TurnResult, StaleTurn
 
 
 def get_clarification_policy(settings) -> ClarificationPolicy:
@@ -39,7 +39,7 @@ async def recommend_places(settings, trip_request, *, google_usage_counter=None,
     from ai.agents.destination.agent import ExplicitDestinationAgent
     from ai.agents.recommendation.agent import GoogleRecommendationAgent
     from ai.planning.constraint_planner import DeterministicConstraintPlanner
-    from ai.orchestration.destination_timezone import apply_destination_timezone
+    from ai.agents.destination.timezone import apply_destination_timezone
     from shared.contracts import TripRequest
 
     request = TripRequest.model_validate(trip_request)

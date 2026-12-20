@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from ai.orchestration.graph_workflow import GraphRun
-from ai.orchestration.request_updates import empty_request
+from ai.workflows.planning.graph_workflow import GraphRun
+from ai.workflows.request_updates import empty_request
 from orchestrator_support import chat, planning_call, change, finish, MockLLMAdapter
 from shared.contracts import TripRequest
 from test_destination_resolution import request, result
@@ -55,8 +55,8 @@ def test_total_only_leaves_age_split_for_itinerary_collection():
 
 
 def test_traveler_summary_is_derived_and_legacy_total_can_be_read():
-    from ai.orchestration.destination_response import trip_facts
-    from ai.orchestration.request_updates import apply_changes, RequestPatch, Change
+    from ai.workflows.destination.response import trip_facts
+    from ai.workflows.request_updates import apply_changes, RequestPatch, Change
 
     changes = [Change(path='travelers.adults', value_json='2', decision='SPECIFIED'),
                Change(path='travelers.children', value_json='1', decision='SPECIFIED')]

@@ -15,10 +15,10 @@ from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.services.persistence import WorkflowPersistence
 from ai.interface import LangGraphOrchestrator, GraphRun
-from ai.orchestration.plan_trip import PlanTripService
+from ai.workflows.planning.service import PlanTripService
 from app.services.workflow_factory import CatalogGraph, get_graph_orchestrator
 from app.services.planning import RouteData, planning_input
-from ai.orchestration.planning_handoff import PlanningHandoff
+from ai.workflows.planning.planning_handoff import PlanningHandoff
 
 router = APIRouter(prefix='/api/v1', tags=['Persistence'])
 
@@ -200,7 +200,7 @@ def latest_artifact(request_id: UUID, artifact_type: str, user: UUID = Depends(g
         raise HTTPException(422, 'Invalid artifact type')
     row = RequestRepository(session, user).request(request_id, share=True)
     if row.graph_snapshot is not None:
-        from ai.orchestration.workflow_state import STEPS, REFS
+        from ai.workflows.planning.workflow_state import STEPS, REFS
         run = WorkflowPersistence(session, user).load_graph(request_id, read_only=True)
         step = next(s for s, kind in TYPES.items() if kind == artifact_type)
         identifier = getattr(run.state.artifacts, REFS[STEPS.index(step)])

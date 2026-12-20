@@ -13,9 +13,9 @@ from app.db.session import get_session
 from app.main import create_app
 from app.services.workflow_factory import get_graph_orchestrator
 from shared.contracts import TripRequest
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.request_updates import empty_request
-from ai.orchestration.turns import TurnResult
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.request_updates import empty_request
+from ai.workflows.turns import TurnResult
 from app.db.models import WorkflowRequestRecord, WorkflowArtifactRecord
 
 
@@ -56,7 +56,7 @@ def test_send_creates_conversation_without_trip_and_stores_unicode_message(caplo
 
 
 def test_place_lookup_returns_the_existing_trip_as_its_baseline():
-    from ai.orchestration.place_contracts import PlaceTurnState
+    from ai.schemas.place_contracts import PlaceTurnState
     from app.db.models import ConversationTurnRecord
     from support import confirmed_trip_request
 
@@ -300,7 +300,7 @@ def test_authenticated_offer_reload_and_button_use_no_workflow_or_extra_llm():
     from unittest.mock import AsyncMock
     from ai.agents.destination.agent import CatalogDestinationAgent
     from ai.interface import run_turn
-    from ai.orchestration.mock_workflow import mock_components
+    from ai.workflows.planning.mock_workflow import mock_components
     from orchestrator_support import MockLLMAdapter
     from test_graph_workflow import workflow
 

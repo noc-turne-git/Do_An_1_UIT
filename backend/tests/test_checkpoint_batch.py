@@ -11,10 +11,10 @@ from sqlalchemy import event, select, text
 
 from ai.agents.destination.agent import ExplicitDestinationAgent
 from ai.interface import run_turn
-from ai.orchestration.clarification_answers import InvalidAnswer
-from ai.orchestration.clarification_policy import ClarificationPolicy
-from ai.orchestration.mock_workflow import mock_components
-from ai.orchestration.plan_trip import PlanTripService
+from ai.workflows.clarification.clarification_answers import InvalidAnswer
+from ai.workflows.clarification.clarification_policy import ClarificationPolicy
+from ai.workflows.planning.mock_workflow import mock_components
+from ai.workflows.planning.service import PlanTripService
 from app.api.auth import get_current_user_id
 from app.core.config import Settings
 from app.db.models import (ClarificationAnswerRecord, ClarificationQuestionRecord,

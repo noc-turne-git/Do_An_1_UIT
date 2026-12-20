@@ -12,17 +12,17 @@ from ai.agents.recommendation.agent import (
 )
 from ai.agents.recommendation.contracts import GooglePlace
 from ai.config import AISettings
-from ai.orchestration.budget_interactions import (
+from ai.workflows.planning.budget_interactions import (
     apply_budget_answer, budget_questions, discard_stale_price_facts, effective_budget_facts,
 )
-from ai.orchestration.candidate_pool import merge_candidates
-from ai.orchestration.interaction_contracts import (
+from ai.workflows.planning.candidate_pool import merge_candidates
+from ai.schemas.interaction_contracts import (
     ConfirmedBudgetFacts, InteractionAnswer, SearchArea, SearchPurpose, SearchUsage,
     SupplementalSearchRequest, TargetOutcome,
 )
-from ai.orchestration.search_progress import TargetMetrics, assess_progress, target_metrics
-from ai.orchestration.search_quota import SearchLimits, reserve_search
-from ai.orchestration.search_targets import build_search_targets
+from ai.workflows.planning.search_progress import TargetMetrics, assess_progress, target_metrics
+from ai.workflows.planning.search_quota import SearchLimits, reserve_search
+from ai.workflows.planning.search_targets import build_search_targets
 from ai.planning.place_references import match_place_references
 from test_budget_acceptance import input_for, place, price_row, run, snapshot
 from test_interaction_contracts import batch_payload

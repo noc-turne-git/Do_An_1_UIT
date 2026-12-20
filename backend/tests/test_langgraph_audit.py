@@ -8,10 +8,10 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from shared.errors import ApplicationError
 from app.main import create_app
-from ai.orchestration.graph_workflow import GraphRun, GraphLimits, DataRequirement
+from ai.workflows.planning.graph_workflow import GraphRun, GraphLimits, DataRequirement
 from app.services.workflow_factory import get_graph_orchestrator
 from test_graph_workflow import workflow, execute, path, reject_once, offline
-from ai.orchestration.mock_workflow import fixture, mock_components
+from ai.workflows.planning.mock_workflow import fixture, mock_components
 from support import confirmed_trip_request
 
 

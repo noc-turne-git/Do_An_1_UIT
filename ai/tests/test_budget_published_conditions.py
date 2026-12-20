@@ -8,9 +8,9 @@ from ai.agents.budget.contracts import BudgetDiagnostic, PriceSelection, PriceTr
 from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.prices import resolve_published_price
 from ai.agents.budget.published_conditions import REVIEWED_DATASET
-from ai.orchestration.budget_interactions import apply_budget_answer, budget_questions
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
-from ai.orchestration.interaction_contracts import ConfirmedBudgetFacts, InteractionAnswer
+from ai.workflows.planning.budget_interactions import apply_budget_answer, budget_questions
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+from ai.schemas.interaction_contracts import ConfirmedBudgetFacts, InteractionAnswer
 from test_budget_acceptance import input_for, place, price_row, run
 from test_budget_agent import make_input
 from test_budget_prices import published_payload, snapshot

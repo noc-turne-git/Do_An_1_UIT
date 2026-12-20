@@ -7,9 +7,9 @@ import pytest
 from ai.agents.llm import MockLLMAdapter
 from ai.agents.llm.openai import strict_schema
 from ai.config import AISettings
-from ai.orchestration.business_tools import business_tools
+from ai.tools.registry import business_tools
 from ai.orchestration.orchestrator_contracts import ComposerOutput, FinishDecision
-from ai.orchestration.graph_workflow import GraphRun
+from ai.workflows.planning.graph_workflow import GraphRun
 from orchestrator_support import change, chat, finish, planning_call
 from shared.contracts import TripRequest
 from test_destination_resolution import request
@@ -205,7 +205,7 @@ def test_blank_conversation_reply_gets_one_retry_and_keeps_original_output():
 def test_failure_notice_uses_latest_error_and_names_missing_input():
     from types import SimpleNamespace
     from ai.orchestration.response_router import _planning_notice
-    from ai.orchestration.orchestrator_contracts import PlanTripResult
+    from ai.schemas.trip_tools import PlanTripResult
 
     old = SimpleNamespace(message='[missing_required_fields] No authorized value/default for: preferences.pace')
     run = SimpleNamespace(errors=[old])

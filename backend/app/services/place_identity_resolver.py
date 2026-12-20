@@ -4,7 +4,7 @@ from uuid import uuid4
 from pydantic import ValidationError
 
 from ai.agents.destination.catalog import AREA_CITIES, PROVINCES, area_key
-from ai.orchestration.place_contracts import (
+from ai.schemas.place_contracts import (
     CHOICE_LIMIT, PlaceDetailsResult, PlaceIdentity, PlaceReference, PlaceResolution,
 )
 from ai.planning.place_references import place_key

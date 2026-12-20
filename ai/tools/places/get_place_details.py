@@ -4,7 +4,7 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
-from ai.orchestration.place_contracts import (
+from ai.schemas.place_contracts import (
     DEFAULT_FIELDS, PlaceBatchItem, PlaceBatchResult, PlaceBindingError, PlaceDetailsArgs, PlaceDetailsResult,
     PlaceDetailField, PlaceReference, PlaceResolution, PlaceSelector,
 )

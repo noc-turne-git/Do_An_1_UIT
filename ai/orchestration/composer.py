@@ -2,7 +2,7 @@
 from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, ExecutionLimits
 from ai.agents.runtime.factory import create_agent_harness
 from ai.orchestration.orchestrator_contracts import ComposerOutput, PlaceAnswerOutput
-from ai.orchestration.place_contracts import PlaceBatchResult
+from ai.schemas.place_contracts import PlaceBatchResult
 from ai.prompts.composer import BATCH_PLACE_ANSWER_PROMPT, PLACE_ANSWER_PROMPT, PROMPT
 from ai.logging import traced
 

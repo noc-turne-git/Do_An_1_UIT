@@ -1,0 +1,1 @@
+"""Budget business tool declarations."""

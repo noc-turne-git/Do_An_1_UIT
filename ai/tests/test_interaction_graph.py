@@ -5,15 +5,15 @@ from uuid import uuid4
 import pytest
 
 from ai.agents.budget.contracts import BudgetInput, Group
-from ai.orchestration.clarification_policy import ClarificationPolicy
-from ai.orchestration.graph_workflow import GraphRun, LangGraphOrchestrator
-from ai.orchestration.interaction_contracts import (
+from ai.workflows.clarification.clarification_policy import ClarificationPolicy
+from ai.workflows.planning.graph_workflow import GraphRun, LangGraphOrchestrator
+from ai.schemas.interaction_contracts import (
     InitialRecommendationResult, InteractionAnswer, SearchPurpose, SupplementalSearchResult, TargetOutcome,
 )
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.request_updates import Change, RequestPatch, apply_changes
-from ai.orchestration.score_aggregation import ScoreWeights
-from ai.orchestration.turns import StaleTurn
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.request_updates import Change, RequestPatch, apply_changes
+from ai.workflows.planning.score_aggregation import ScoreWeights
+from ai.workflows.turns import StaleTurn
 from shared.contracts import AnswerHistory, BudgetResult, Destination, DestinationResult, MealRequirement, TripRequest
 from test_planning_handoff import build, candidate, evaluated, graph_data
 from test_budget_prices import published_payload
