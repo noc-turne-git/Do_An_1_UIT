@@ -28,11 +28,11 @@ def test_invalid_categories_preserve_entire_previous_request(field):
 
 @pytest.mark.parametrize('values', [[], ['food', 'accommodation', 'attraction_tickets'],
                                     ['local_transport'], ['all'], ['hotel', 'tickets']])
-def test_supported_categories_accept_legacy_aliases_and_preserve_raw_patch(values):
+def test_legacy_non_model_updates_keep_existing_alias_compatibility(values):
     from shared.budget_scope import budget_category
     seed = TripRequest.model_validate(request('EXPLICIT'))
     patch = RequestPatch.model_validate({'changes': [change('budget.includes', values)]})
-    updated = apply_changes(seed, patch, model_patch=True)
+    updated = apply_changes(seed, patch, model_patch=False)
     assert updated.budget.includes == [budget_category(item) or item for item in values]
     assert json.loads(patch.changes[0].value_json) == values
 

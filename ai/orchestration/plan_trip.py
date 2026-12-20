@@ -1,5 +1,6 @@
 """One planning service shared by chat tool calls, structured input and route continuation."""
 from contextlib import nullcontext
+import json
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -14,10 +15,27 @@ from ai.orchestration.destination_response import trip_facts
 from ai.orchestration.orchestrator_contracts import PlanTripArgs, PlanTripResult, RecommendDestinationArgs
 from ai.orchestration.planning_handoff import PlanningHandoff
 from ai.orchestration.request_updates import InvalidBudgetCategories, apply_changes, recommendation_request
-from ai.orchestration.turns import TurnResult
+from ai.orchestration.request_schema import InvalidTripValue
+from ai.orchestration.planning_answers import bind_planning_response
+from ai.orchestration.turns import StaleTurn, TurnResult
 from shared.contracts import AnswerHistory
 from shared.errors import ApplicationError
 from ai.logging import log_execution, trace_span
+
+
+def accepted_price_basis(itinerary, names):
+    selected = {activity.place_id for day in itinerary.days for activity in day.activities}
+    facts = []
+    for place_id in sorted(selected):
+        snapshot = itinerary.price_snapshots.get(place_id)
+        if snapshot is None or not snapshot.matches_evaluation():
+            continue
+        selection = snapshot.evidence.get('price_selection') or {}
+        calculations = selection.get('calculation_inputs') or {}
+        if calculations:
+            facts.append(dict(place=names.get(place_id, place_id), party_size=snapshot.party_size,
+                              service_scope=selection.get('service_scope'), calculation_inputs=calculations))
+    return facts
 
 
 def project_result(turn):
@@ -62,6 +80,8 @@ def project_result(turn):
             if itinerary.budget_cost_categories is not None:
                 result.facts['budget_categories'] = ', '.join(itinerary.budget_cost_categories)
             names = {place.place_id: place.name for place in outputs.get('place_agent', [])}
+            if basis := accepted_price_basis(itinerary, names):
+                result.facts['pricing_basis'] = json.dumps(basis, ensure_ascii=False, separators=(',', ':'))
             for day in itinerary.days[:7]:
                 parts = []
                 if day.departure_time:
@@ -144,6 +164,13 @@ class PlanTripService:
 
     async def update(self, context, args: PlanTripArgs, *, available=None):
         base, question = context.update_base(), context.question
+        if (question and question.kind == 'planning_interaction' and context.answer is None
+                and args.planning_response is None and args.action in {'itinerary_planning', 'itinerary_modification'}):
+            raise InvalidTripOutput('Use planning_response with an issued option_id or an action template for this planning interaction')
+        try:
+            planning_answer = bind_planning_response(context, args.planning_response) if args.planning_response else None
+        except ValueError as exc:
+            raise InvalidTripOutput(str(exc)) from exc
         try:
             with trace_span('answer_binding'):
                 validate_bindings(question, args, context.content)
@@ -162,11 +189,11 @@ class PlanTripService:
             issues = exc.errors(include_url=False, include_context=False, include_input=False)
             detail = ' | '.join(f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}" for issue in issues)
             raise InvalidTripOutput(detail) from exc
-        except InvalidBudgetCategories as exc:
+        except (InvalidBudgetCategories, InvalidTripValue) as exc:
             raise InvalidTripOutput(str(exc)) from exc
         except (ValueError, IndexError, KeyError, TypeError) as exc:
             raise InvalidTripOutput(f'Invalid trip changes: {exc}') from exc
-        answer = _answer_for_choice(context, args, request)
+        answer = planning_answer or _answer_for_choice(context, args, request)
         request.meta.raw_prompt = context.content
         action = args.destination_action
         if args.action == 'selection_delegation':
@@ -198,12 +225,17 @@ class PlanTripService:
                 from_chat=True, requested_action=args.action, destination_action=action,
                 consultation=context.consultation, answer_raw=context.content,
                 user_changed_fields=[c.path for c in args.changes])
-        return await self.run(request, current_date=context.current_date, previous=context.previous,
-            trip_id=context.trip_id, request_id=context.request_id, workflow_id=context.workflow_id,
-            episode_id=question.episode_id if question else context.episode_id,
-            question_id=question.question_id if question else None, answer=answer, answer_raw=context.content,
-            expected_transitions=context.expected_transitions, from_chat=True, requested_action=args.action,
-            destination_action=action, user_changed_fields=[c.path for c in args.changes])
+        try:
+            return await self.run(request, current_date=context.current_date, previous=context.previous,
+                trip_id=context.trip_id, request_id=context.request_id, workflow_id=context.workflow_id,
+                episode_id=question.episode_id if question else context.episode_id,
+                question_id=question.question_id if question else None, answer=answer, answer_raw=context.content,
+                expected_transitions=context.expected_transitions, from_chat=True, requested_action=args.action,
+                destination_action=action, user_changed_fields=[c.path for c in args.changes])
+        except StaleTurn as exc:
+            if planning_answer is None:
+                raise
+            raise InvalidTripOutput(str(exc)) from exc
 
 
 class DestinationFailure(Exception):

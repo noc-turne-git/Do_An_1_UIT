@@ -8,6 +8,7 @@ from ai.orchestration.date_normalization import DATE_PATHS, normalize_trip_dates
 from ai.orchestration.destination_resolution import clear_region_fields
 from ai.agents.destination.catalog import area_key
 from ai.orchestration.destination_timezone import timezone_or_none
+from ai.orchestration.request_schema import validate_model_value
 from shared.budget_scope import ALIASES, budget_category
 
 
@@ -102,9 +103,12 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
         if change.path in {'budget.includes', 'budget.excludes'} and value is not None:
             if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
                 raise ValueError(f'{change.path} requires a list of budget category strings')
-            invalid = [item for item in value if item != 'all' and budget_category(item) is None]
+            invalid = [item for item in value if item != 'all' and (
+                item not in ALIASES if model_patch else budget_category(item) is None)]
             if invalid:
                 raise InvalidBudgetCategories(change.path, invalid)
+        if model_patch and value is not None and change.path not in DATE_PATHS:
+            validate_model_value(change.path, value)
         # Deferring a destination-selection answer is intentionally a no-op for
         # the current selection state.  In particular, do not erase an existing
         # selection_mode merely because the user wants to settle it later.

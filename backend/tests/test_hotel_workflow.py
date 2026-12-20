@@ -374,9 +374,9 @@ def test_hotel_handoff_roundtrip_and_real_engine(dataset, snapshot, exclude):
     services = [activity for day in result.itinerary.days for activity in day.activities]
     assert [activity.kind for activity in services] == ["check_in", "check_out"]
     assert services[0].estimated_total_cost.max == 1_200_000
-    assert {(day.start_location_id, day.end_location_id) for day in result.itinerary.days} == {
-        (place.place_id, place.place_id)
-    }
+    assert [(day.start_location_id, day.end_location_id) for day in result.itinerary.days] == [
+        (VIRTUAL_START, place.place_id), (place.place_id, place.place_id), (place.place_id, VIRTUAL_END),
+    ]
     assert validation.validation.recomputed.cost_in_scope.max == (0 if exclude else 1_200_000)
 
     missing = planning.model_dump()
@@ -450,8 +450,8 @@ def test_partial_stay_uses_hotel_through_checkout_then_leaves_open_boundaries(da
     assert VIRTUAL_IDS <= set(planning.travel_time_matrix.locations)
     result = CPSATPlanningEngine().solve(planning)
     check_in, checkout, after = result.itinerary.days
-    assert (check_in.start_location_id, check_in.end_location_id) == (hotel_id, hotel_id)
-    assert (checkout.start_location_id, checkout.end_location_id) == (hotel_id, hotel_id)
+    assert (check_in.start_location_id, check_in.end_location_id) == (VIRTUAL_START, hotel_id)
+    assert (checkout.start_location_id, checkout.end_location_id) == (hotel_id, VIRTUAL_END)
     assert [activity.kind for activity in checkout.activities] == ["check_out"]
     assert (after.start_location_id, after.end_location_id) == (VIRTUAL_START, VIRTUAL_END)
     assert after.return_time is after.return_travel_minutes is None
@@ -494,7 +494,7 @@ def test_explicit_departure_leg_can_change_the_selected_hotel(dataset, snapshot,
     assert len(solves) == 1
     assert itinerary.selected_hotel_id == ids[preferred]
     assert [(day.start_location_id, day.end_location_id) for day in itinerary.days] == [
-        (ids[preferred], ids[preferred]), (ids[preferred], ids[preferred]), (ids[preferred], "terminal"),
+        (VIRTUAL_START, ids[preferred]), (ids[preferred], ids[preferred]), (ids[preferred], "terminal"),
     ]
     assert itinerary.days[-1].return_travel_minutes == itinerary.summary.total_travel_minutes == 7
 

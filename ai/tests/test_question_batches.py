@@ -322,7 +322,7 @@ def test_trip_answers_keep_extra_dates_and_interests_across_reload(together):
     second = chat(graph, f'1. {dates} 2. {counts} 3. {transport}', planning_call(
         change('trip.start_date', '2027-01-15'), change('trip.end_date', '2027-01-17'),
         change('travelers.adults', 2), change('travelers.children', 0),
-        change('preferences.transport_modes', ['ô tô']), bindings=[
+        change('preferences.transport_modes', ['car']), bindings=[
             dict(item_no=1, paths=['trip.start_date', 'trip.end_date'], evidence=dates),
             dict(item_no=2, paths=['travelers.adults', 'travelers.children'], evidence=counts),
             dict(item_no=3, paths=['preferences.transport_modes'], evidence=transport)]), previous=first.run)
@@ -335,7 +335,7 @@ def test_trip_answers_keep_extra_dates_and_interests_across_reload(together):
     assert second.request.meta.field_sources['trip.end_date'] == 'user'
 
     budget = 'Ngân sách chưa chốt, tính cho cả nhóm.'
-    changes = [change('budget.amount', None, 'DECLINED'), change('budget.scope', 'group')]
+    changes = [change('budget.amount', None, 'DECLINED'), change('budget.scope', 'whole_trip')]
     bindings = [dict(item_no=1, paths=['budget.amount', 'budget.scope'], evidence=budget)]
     if not together:
         partial = chat(graph, '1. ' + budget, planning_call(*changes, bindings=bindings), previous=restored)
@@ -346,7 +346,7 @@ def test_trip_answers_keep_extra_dates_and_interests_across_reload(together):
     interests = ['thư giãn, giảm stress', 'nghỉ ngơi', 'ngắm thiên nhiên', 'cà phê']
     reply = f'1. {budget} 2. {text}' if together else '1. ' + text
     final = chat(graph, reply, planning_call(*changes,
-        change('preferences.pace', 'thư thả, không xếp quá dày'),
+        change('preferences.pace', 'relaxed'),
         change('preferences.interests', interests),
         change('preferences.taxonomy_interests', [
             dict(text=i, query=i, origin='explicit', service_tags=['cafe'] if i == 'cà phê' else [])
@@ -356,7 +356,7 @@ def test_trip_answers_keep_extra_dates_and_interests_across_reload(together):
     assert final.run.answers_history[-1].resolved_fields == (
         ['budget.scope', 'preferences.pace'] if together else ['preferences.pace'])
     assert final.request.preferences.interests == interests
-    assert final.request.preferences.pace == 'thư thả, không xếp quá dày'
+    assert final.request.preferences.pace == 'relaxed'
     assert final.request.meta.field_decisions['budget.amount'] == 'DECLINED'
     assert not final.request.missing_fields
 
@@ -433,7 +433,7 @@ def test_chat_fills_each_batch_and_defers_only_the_fourth_group(remaining):
     restored = GraphRun.model_validate_json(first.run.model_dump_json())
     next_turn = chat(graph, '1. 15/03/2027, 2. 2 người lớn và 0 trẻ em, 3. ô tô',
         planning_call(change('trip.start_date', '2027-03-15'), change('travelers.adults', 2),
-            change('travelers.children', 0), change('preferences.transport_modes', ['ô tô']),
+            change('travelers.children', 0), change('preferences.transport_modes', ['car']),
             bindings=[dict(item_no=1, paths=['trip.start_date'], evidence='15/03/2027'),
                       dict(item_no=2, paths=['travelers.adults', 'travelers.children'],
                            evidence='2 người lớn và 0 trẻ em'),

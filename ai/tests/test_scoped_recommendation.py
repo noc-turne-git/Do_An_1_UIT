@@ -75,7 +75,7 @@ def find(catalog, request, llm=None, limit=10):
 
 def test_model_guide_and_round_trip():
     guide = _field_guide()
-    assert "service_tags:[cafe]" in guide["preferences"] and "scope:" in guide["additional_constraints"]
+    assert "service_tags?:[cafe]" in guide["preferences"] and "scope?:" in guide["additional_constraints"]
     r = request_with(FEATURE)
     assert TripRequest.model_validate_json(r.model_dump_json()) == r
     assert r.preferences.taxonomy_interests[0].origin == "inferred"
@@ -98,7 +98,7 @@ def test_new_model_edits_must_specify_routes_but_existing_form_snapshots_remain_
     for path, value in [("preferences.interests", ["nature"]),
                         ("additional_constraints", [dict(type="custom", description="x", is_hard=True)])]:
         patch = RequestPatch(changes=[dict(path=path, decision="SPECIFIED", value_json=json.dumps(value))])
-        with pytest.raises(ValueError, match="constraint_scopes|taxonomy_interests"):
+        with pytest.raises(ValueError, match="constraint_scopes|taxonomy_interests|invalid_trip_value"):
             apply_changes(legacy, patch, model_patch=True)
 
 

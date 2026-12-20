@@ -106,7 +106,7 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     from test_openai_infrastructure import FakeClient, response
 
     arguments = dict(action='itinerary_planning', changes=[], bindings=[], destination_action='none',
-                     selected_option_id=None, proposal_response=None)
+                     selected_option_id=None, proposal_response=None, planning_response=None)
     client = FakeClient([response([dict(type='function_call', id='fc_plan', call_id='plan',
         name='plan_trip', arguments=json.dumps(arguments), status='completed')])])
     llm = OpenAILLMAdapter(model='test-model', client=client)
@@ -128,7 +128,8 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     assert set(guide) == set(TripRequest.model_fields) - {'meta', 'schema_version', 'missing_fields'}
     assert 'duration_days:integer' in guide['trip'] and 'selection_authority' not in guide['destination']
     assert 'day:integer' in guide['daily_preferences'] and 'is_hard:boolean' in guide['additional_constraints']
-    assert 'service_tags:[cafe]' in guide['preferences']
+    assert 'service_tags?:[cafe]' in guide['preferences']
+    assert '@Taxonomy' in guide['preferences'] and 'local_food' in context['value_types']['Taxonomy']
     assert 'service' in context['constraint_scopes']['place_feature']
     assert context['constraint_scopes']['avoid_region'] == ['destination']
     assert len(wire) < len(json.dumps(TripRequest.model_json_schema())) // 3

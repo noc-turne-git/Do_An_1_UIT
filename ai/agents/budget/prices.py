@@ -458,6 +458,8 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         result.warnings.append("published_single_visit_pass_estimate")
 
     if resolution.route == "MATCH_SOURCE_TARIFF" and selection.rate_index is None:
+        if not resolution.conditional_rates:
+            return unresolved("published_tariff_missing")
         counts = tariff_counts(published, place_id, selection)
         if not counts or shared_key:
             return unresolved("published_tariff_selection_required")

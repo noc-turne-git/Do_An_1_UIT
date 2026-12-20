@@ -34,19 +34,18 @@ def test_selected_destination_checks_missing_travelers_before_planning_and_resum
     from test_destination_resolution import answer
 
     data = fixture('trip_request')
-    data['travelers']['children'] = None
-    data['meta']['field_sources'].pop('travelers.children', None)
+    data['travelers']['adults'] = None
+    data['meta']['field_sources'].pop('travelers.adults', None)
     graph = workflow()
     first = execute(graph, data)
     assert first.outputs['destination_agent'].selection_status == 'selected'
     assert first.state.status == 'clarifying'
-    assert first.pending_questions[0].fields == ['travelers.children']
+    assert first.pending_questions[0].fields == ['travelers.adults']
     assert 'constraint_planner' not in first.visits
     restored = GraphRun.model_validate_json(first.model_dump_json())
     answered = fixture('trip_request')
-    answered['travelers']['children'] = 0
     resumed = execute(graph, answered, previous=restored, answer=answer(restored,
-        answer_raw='Không có trẻ em', resolved_fields=['travelers.children'],
+        answer_raw='Có 2 người lớn', resolved_fields=['travelers.adults'],
         declared_unknown_fields=[]))
     assert resumed.state.status == 'completed', resumed.errors
     assert resumed.visits['constraint_planner'] == 1

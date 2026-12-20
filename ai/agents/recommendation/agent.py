@@ -169,10 +169,10 @@ async def structured(llm, prompt, data, schema, validate):
     for attempt in range(2):
         messages = [
             {"role": "system", "content": prompt},
-            {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+            {"role": "user", "content": json.dumps(data, ensure_ascii=False, separators=(',', ':'))},
         ]
         if error:
-            messages.append({"role": "user", "content": json.dumps(error, ensure_ascii=False)})
+            messages.append({"role": "user", "content": json.dumps(error, ensure_ascii=False, separators=(',', ':'))})
         try:
             response = await llm.respond(LLMRequest(messages=messages, tools=[],
                                                    output_schema=schema.model_json_schema()))

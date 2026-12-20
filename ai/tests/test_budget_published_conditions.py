@@ -118,7 +118,7 @@ def test_reviewed_tariff_question_requests_ages_and_preserves_price_evidence(sna
     assert handoff.budget_evaluation.places[0] == fare
 
 
-def test_garden_question_asks_about_the_basic_ticket_when_there_is_no_tariff_choice(snapshot):
+def test_garden_does_not_request_an_index_absent_from_the_catalog(snapshot):
     garden = place("garden")
     data = input_for(garden, adults=2, amount=500_000)
     row = price_row(garden)
@@ -131,20 +131,48 @@ def test_garden_question_asks_about_the_basic_ticket_when_there_is_no_tariff_cho
         code="PRICE_UNAVAILABLE", severity="WARNING", required=False, place_ids=[garden.place_id],
         facts_to_confirm=["rate_index", "service_scope"],
     )]
-    draft, = budget_questions(uuid4(), 0, evaluation, data)
-    assert draft.prompt == (
-        f"Bạn muốn dùng vé tham quan cơ bản tại {garden.name} chứ?\n"
-        "Vé dành cho người lớn, gồm ngắm cảnh và chụp ảnh. Thuê đồ, đồ uống và xe đưa đón tính riêng."
-    )
-    assert draft.question.evidence.rate_indexes == []
-    assert [option.action.kind for option in draft.question.options] == ["unknown"]
-    answer = InteractionAnswer(question_id=draft.question.question_id, expected_input_revision=0, action={
-        "kind": "confirm_price_facts", "place_id": garden.place_id,
-        "tariff_fingerprint": draft.question.evidence.tariff_fingerprint,
-        "selection": {"service_scope": "scenic_garden_admission"},
-    })
+    assert budget_questions(uuid4(), 0, evaluation, data) == []
+
+
+def test_known_child_age_asks_for_meal_applicability_instead_of_repeating_age(snapshot):
+    meal = place('family-meal', category='local_food')
+    data = input_for(meal, adults=2, amount=500_000, nights=0, includes=('food',))
+    data.request.travelers.children = 1
+    data.request.travelers.children_ages = [8]
+    row = price_row(meal)
+    row.price['agent_c_budget'] = reviewed(unit=Unit.MEAL, service_scope='main_dish_meal', requires_conditions=True)
+    evaluation, _ = run(snapshot, data, [row])
+    draft, = [q for q in budget_questions(uuid4(), 0, evaluation, data) if q.question.issue == 'PRICE_FACTS']
+    assert 'travelers.children_ages' not in draft.question.fields
+    assert set(draft.question.fields) == {'actual_attendees', 'conditions_confirmed', 'service_scope'}
+    option = next(o for o in draft.question.options if o.option_id == 'confirm_conditions')
+    assert option.action.selection.calculation_inputs == {'actual_attendees': 3}
+    assert '3' in option.label
+    action = option.action.model_dump()
+    action['selection']['calculation_inputs']['actual_attendees'] = 2
+    answer = InteractionAnswer(question_id=draft.question.question_id, expected_input_revision=0, action=action)
     _, facts = apply_budget_answer(answer, draft.question, data, evaluation, ConfirmedBudgetFacts(), uuid4())
-    assert facts.price_selections[garden.place_id].service_scope == "scenic_garden_admission"
+    assert facts.price_selections[meal.place_id].calculation_inputs == {'actual_attendees': 2}
+    assert data.request.travelers.children_ages == [8]
+
+
+def test_missing_source_tariff_is_a_catalog_gap_not_a_question_for_an_impossible_index(snapshot):
+    garden = place('garden-with-missing-tariff')
+    data = input_for(garden, adults=2, amount=500_000, nights=0)
+    row = price_row(garden)
+    payload = reviewed(unit=Unit.VISIT, service_scope='scenic_garden_admission', requires_conditions=True)
+    payload['resolution']['route'] = 'MATCH_SOURCE_TARIFF'
+    assert payload['resolution']['conditional_rates'] == []
+    published = PublishedPrice.model_validate(payload)
+    price = resolve_published_price(published, garden.place_id, 'museum', Unit.VISIT,
+                                    PriceSelection(trip=trip()), 0, 2)
+    assert price.price_min is None and 'published_tariff_missing' in price.warnings
+    assert price.published_price.model_dump() == payload
+    row.price['agent_c_budget'] = payload
+    evaluation, _ = run(snapshot, data, [row])
+    diagnostic = next(d for d in evaluation.diagnostics if d.code == 'PRICE_UNAVAILABLE')
+    assert not diagnostic.facts_to_confirm
+    assert not [d for d in budget_questions(uuid4(), 0, evaluation, data) if d.question.issue == 'PRICE_FACTS']
 
 
 def test_single_day_shared_admission_deduplicates_only_reviewed_product():
