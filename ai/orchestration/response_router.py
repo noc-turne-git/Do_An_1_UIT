@@ -1,4 +1,5 @@
 """Map verified outcomes to exactly one response path."""
+import json
 from ai.agents.contracts import AgentStatus
 from ai.orchestration.clarification_questions import LABELS, render_question
 from ai.orchestration.composer import compose
@@ -33,7 +34,22 @@ def _error_message(code):
     return 'Mình chưa thể xử lý tin nhắn này. Bạn vui lòng thử lại.'
 
 
+def _budget_category_notice(result):
+    try:
+        detail = json.loads(result.validation_error or 'null')
+    except (TypeError, ValueError):
+        detail = None
+    if isinstance(detail, dict) and detail.get('code') == 'invalid_budget_categories':
+        return ('Chưa thể ghi nhận phạm vi ngân sách vì hệ thống chưa nhận diện được nhóm chi phí. '
+                'Các nhóm được hỗ trợ gồm ăn uống, lưu trú, vé tham quan và di chuyển. '
+                'Thông tin chuyến đi đã lưu được giữ nguyên.')
+    return None
+
+
 def _planning_notice(run, result):
+    budget_notice = _budget_category_notice(result)
+    if budget_notice:
+        return budget_notice
     latest = run.errors[-1] if run and run.errors else None
     # WorkflowError preserves a code envelope for compatibility with stored runs.
     # Show only known notices, never provider payloads or exception text.
@@ -86,6 +102,11 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
     if result:
         turn.tool_status = result.status
         turn.handoff_id = result.handoff_id
+        budget_notice = _budget_category_notice(result)
+        if budget_notice:
+            _route('notice', 'invalid_budget_categories')
+            turn.reply = budget_notice
+            return turn
         if result.status == 'NEEDS_INPUT':
             _route('question_builder', 'pending_question', composer_skipped=True)
             question = turn.consultation.question if turn.consultation else turn.run.pending_questions[0]

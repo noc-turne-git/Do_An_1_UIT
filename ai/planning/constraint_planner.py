@@ -228,7 +228,7 @@ class DeterministicConstraintPlanner:
             available_start = (start['value'] if start['is_hard'] else
                                min(['08:00', *(r.earliest_start for r in timed_meals)]))
             available_end = (end['value'] if end['is_hard'] else
-                             max(['22:00', *(r.latest_end for r in timed_meals)]))
+                             max(['22:00', *(r.latest_end or "23:59" for r in timed_meals)]))
             days.append({"day": number, "date": trip.start_date + timedelta(days=number - 1),
                          "activity_window": {"start": start, "end": end}, "target_activity_count": counts,
                          "pace": pace, "transport_mode": transport, "meal_windows": meals,

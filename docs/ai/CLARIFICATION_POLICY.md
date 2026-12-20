@@ -3,6 +3,15 @@
 Tài liệu mô tả quy tắc đang áp dụng trong contracts, persistence và orchestration.
 Giữ tên selected_region, question, fields; không đổi tên theo ví dụ minh họa.
 
+Khi đã biết số người lớn và chưa có thông tin trẻ em, request dùng mặc định
+0 trẻ em với nguồn `default` và không hỏi riêng trường này. Giá trị người dùng
+đã cung cấp hoặc đã từ chối trả lời được giữ nguyên. Người dùng có thể cập nhật
+lại số trẻ em trong lượt sau.
+
+Agent C mặc định số người ăn bằng tổng thành viên chuyến đi. Số người ăn
+tường minh trong lựa chọn dịch vụ được ưu tiên. Đây là giả định để lập ngân sách,
+không xác nhận thay các điều kiện giá khác hoặc sửa giá nguồn.
+
 ## Intent và quyền chọn
 
 | selection_intent | Ý nghĩa | selection_authority |

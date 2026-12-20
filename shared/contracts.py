@@ -400,9 +400,9 @@ class MealRequirement(Model):
     def ordered_days(self):
         if self.last_day is not None and (self.first_day is None or self.last_day < self.first_day):
             raise ValueError("Meal day range requires an ordered first and last day")
-        if (self.earliest_start is None) != (self.latest_end is None):
-            raise ValueError("Meal time window requires both earliest_start and latest_end")
-        if self.earliest_start is not None and self.earliest_start >= self.latest_end:
+        if self.latest_end is not None and self.earliest_start is None:
+            raise ValueError("Meal end requires a start")
+        if self.earliest_start is not None and self.latest_end is not None and self.earliest_start >= self.latest_end:
             raise ValueError("Meal time window must be ordered")
         if self.earliest_start is not None and self.role == 'any':
             raise ValueError('A meal clock window requires a specific meal role')
@@ -510,6 +510,9 @@ class TripRequest(Contract):
 
     def should_ask(self, path: str) -> bool:
         """Collection eligibility; executable planning data is checked separately."""
+        if (path == "travelers.children" and self.travelers.children == 0
+                and self.meta.field_sources.get(path) == 'default'):
+            return False
         if path == "preferences.interests" and self.preferences.has_unmapped_required_interest:
             return True
         if path == "preferences.transport_modes" and self.preferences.transport_modes is not None:
@@ -566,6 +569,13 @@ class TripRequest(Contract):
 
     @model_validator(mode="after")
     def daily_days(self):
+        # Approved omission default, never replace an explicit answer or refusal.
+        if (self.travelers.adults is not None and self.travelers.children is None
+                and not self.travelers.children_ages
+                and self.meta.field_decisions.get('travelers.children', 'UNASKED') == 'UNASKED'
+                and self.meta.field_sources.get('travelers.children') not in {'user', 'inferred'}):
+            self.travelers.children = 0
+            self.meta.field_sources['travelers.children'] = 'default'
         days = [p.day for p in self.daily_preferences]
         if len(days) != len(set(days)):
             raise ValueError("daily_preferences days must be unique")
@@ -588,7 +598,9 @@ class TripRequest(Contract):
                 decision = 'UNASKED'
             self.meta.field_decisions[path] = decision
         # Derived data, never trust a stale parser-provided list.
-        self.missing_fields = [path for path in TRIP_COLLECTION_FIELDS if self.meta.field_decisions[path] == "UNASKED"
+        self.missing_fields = [path for path in TRIP_COLLECTION_FIELDS if (self.meta.field_decisions[path] == "UNASKED" and not (
+                                   path == 'travelers.children' and self.travelers.children == 0
+                                   and self.meta.field_sources.get(path) == 'default'))
                                or path == "preferences.interests" and self.preferences.has_unmapped_required_interest]
         if self.should_ask('destination.selection_mode'):
             self.missing_fields.insert(0, 'destination.selection_mode')

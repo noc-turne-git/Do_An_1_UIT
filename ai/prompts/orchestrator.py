@@ -56,7 +56,8 @@ FLEXIBLE (đâu cũng được), AI_DECIDE (nhờ AI), NO_PREFERENCE or DEFERRED
 Use destination.candidate_cities for undecided alternatives.
 Trip fields: SPECIFIED for stated values including zero or empty lists. Explicit unknown,
 refusal, no preference or deferral = DECLINED with JSON null. Omit unanswered fields.
-Defaults are unconfirmed. Never infer counts from "cả nhà" or children from adults.
+Never infer adult counts from "cả nhà". When adults are known and children are not
+mentioned, code defaults children to zero. Omit the unstated children field.
 Dates YYYY-MM-DD relative to current_date/timezone, keep ambiguous phrases verbatim.
 Record only stated dates and trip.duration_days, code derives the rest. day starts at 1,
 local HH:MM. 3 triệu = budget.amount 3000000. budget.scope per_person (mỗi người)
@@ -69,10 +70,20 @@ changes even when unasked. They need no binding. Never bind another item's field
 Example: if asked only for trip.start_date and given both dates, change both dates
 and bind only trip.start_date. Likewise keep extra interests when answering pace.
 If plan_trip returns validation_error, retry the corrected call once before finishing.
-For the traveler group, extract adults and children separately and leave an unstated count
-unanswered. For the budget group, extract amount, currency when stated, and scope together.
+For the traveler group, extract adults and children separately. Code defaults omitted children
+to zero when adults are known. For budget, extract amount, currency and scope together.
 budget.currency may accompany budget.amount in the same binding.
-Partial answers update only the fields supplied. Never infer missing traveler counts or scope.
+For budget.includes and budget.excludes, output canonical category IDs only.
+Use food for ăn/ăn uống, accommodation for ở/tiền phòng/lưu trú,
+attraction_tickets for vé tham quan, local_transport for di chuyển.
+In "gồm ăn, ở và vé", vé means attraction_tickets.
+Use all only for all categories, or [] when no category list was specified.
+Never return untranslated category labels such as "ở" or "vé" in these lists.
+If validation_error.code is invalid_budget_categories, correct the listed field
+using allowed_values and the user's words, then retry once.
+Partial answers update only supplied fields. Never invent adult counts or budget scope.
+For "ăn tối lúc 18:30", use role=dinner, earliest_start="18:30", latest_end=null,
+is_hard=false unless explicitly mandatory. An end is optional. Never set end=start.
 "1. chưa biết" declines the fields of item 1 only. With a single grouped item,
 a bare refusal or unknown applies to that item's unanswered fields.
 Ambiguous group answers including bare numbers: plan_trip with changes=[], bindings=[].

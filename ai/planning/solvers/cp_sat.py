@@ -367,7 +367,8 @@ def build_model(planning_input):
         if meal.earliest_start is not None:
             for node in matching:
                 m.add(node.start >= clock_minutes(meal.earliest_start)).only_enforce_if(node.present)
-                m.add(node.start+node.duration <= clock_minutes(meal.latest_end)).only_enforce_if(node.present)
+                if meal.latest_end is not None:
+                    m.add(node.start+node.duration <= clock_minutes(meal.latest_end)).only_enforce_if(node.present)
         m.add(sum(node.present for node in matching) >= meal.minimum_count)
     for cap in p.price_limits:
         if not cap.is_hard:

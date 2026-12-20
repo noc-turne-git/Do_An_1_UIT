@@ -13,7 +13,7 @@ from ai.orchestration.destination_consultation import consult
 from ai.orchestration.destination_response import trip_facts
 from ai.orchestration.orchestrator_contracts import PlanTripArgs, PlanTripResult, RecommendDestinationArgs
 from ai.orchestration.planning_handoff import PlanningHandoff
-from ai.orchestration.request_updates import apply_changes, recommendation_request
+from ai.orchestration.request_updates import InvalidBudgetCategories, apply_changes, recommendation_request
 from ai.orchestration.turns import TurnResult
 from shared.contracts import AnswerHistory
 from shared.errors import ApplicationError
@@ -162,6 +162,8 @@ class PlanTripService:
             issues = exc.errors(include_url=False, include_context=False, include_input=False)
             detail = ' | '.join(f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}" for issue in issues)
             raise InvalidTripOutput(detail) from exc
+        except InvalidBudgetCategories as exc:
+            raise InvalidTripOutput(str(exc)) from exc
         except (ValueError, IndexError, KeyError, TypeError) as exc:
             raise InvalidTripOutput(f'Invalid trip changes: {exc}') from exc
         answer = _answer_for_choice(context, args, request)

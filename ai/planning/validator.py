@@ -277,7 +277,7 @@ class ItineraryValidator:
                     rest_deadlines[end] = (max((z for a, z in windows if a <= start <= end <= z), default=end)
                                            if kind == 'visit' else available_end)
                 busy_intervals.append((start, end))
-                preferred = preferred_node_window(activity, source_day, hotels)
+                preferred = preferred_node_window(activity, source_day, hotels, p.meal_requirements)
                 if preferred:
                     time_penalty += (max(0, preferred[0]-start)+max(0, start-preferred[1]))/(TIME_SCALE*len(itinerary.days))
                 if kind == 'visit' and place.suitable_time_slots and not any(
@@ -516,7 +516,8 @@ class ItineraryValidator:
                 and meal_matches(requirement, day.day, activity.meal_type, activity.place_id,
                                  place_tags.get(activity.place_id, (Taxonomy.hotel,) if activity.kind == "hotel_breakfast" else ()))]
             timed = [a for a in matching if requirement.earliest_start is None or
-                     requirement.earliest_start <= a.start_time <= a.departure_time <= requirement.latest_end]
+                     (requirement.earliest_start <= a.start_time and
+                      (requirement.latest_end is None or a.departure_time <= requirement.latest_end))]
             if requirement.is_hard and len(timed) != len(matching):
                 fail('meal_window', 'Meal violates its explicit required clock window',
                      pid=requirement.place_id, expected=[requirement.earliest_start, requirement.latest_end])

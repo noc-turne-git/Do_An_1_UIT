@@ -45,7 +45,7 @@ def meal_windows_for_day(defaults, requirements, day, total_days):
         for role in roles:
             meal = windows.get(role, MEAL_POLICY[role])
             if requirement.earliest_start is not None:
-                a, z = requirement.earliest_start, requirement.latest_end
+                a, z = requirement.earliest_start, requirement.latest_end or "23:59"
                 if requirement.is_hard:
                     if role in hard_times:
                         a, z = max(a, hard_times[role][0]), min(z, hard_times[role][1])
@@ -55,7 +55,7 @@ def meal_windows_for_day(defaults, requirements, day, total_days):
                     meal = meal.model_copy(update={'start': a, 'end': z, 'preferred_start': None, 'preferred_end': None})
                 elif role not in hard_times:
                     meal = meal.model_copy(update={'start': min(a, meal.start), 'end': max(z, meal.end),
-                                                   'preferred_start': a, 'preferred_end': z})
+                                                   'preferred_start': a, 'preferred_end': z if requirement.latest_end else a})
             single_day = requirement.first_day == day == (requirement.last_day or requirement.first_day)
             required = requirement.is_hard and role == requirement.role and (single_day or total_days == 1)
             windows[role] = meal.model_copy(update={"required": meal.required or required})

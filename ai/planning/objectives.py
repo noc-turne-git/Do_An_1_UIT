@@ -85,7 +85,7 @@ def add_objective(built):
                 m.add(node.start >= 720).only_enforce_if(afternoon)
                 m.add(node.start < 720).only_enforce_if(afternoon.Not())
                 morning_visits.append(node.present-afternoon)
-            preferred = preferred_node_window(node, day, hotels)
+            preferred = preferred_node_window(node, day, hotels, p.meal_requirements)
             if preferred:
                 a, z = preferred
                 early_time = m.new_int_var(0, 1440, f'preferred_early[{node.key},{day.day}]')

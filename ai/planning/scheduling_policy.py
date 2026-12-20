@@ -82,10 +82,16 @@ def score_denominators(p):
             100 if p.hotel_candidates else 0)
 
 
-def preferred_node_window(node, day, hotels):
+def preferred_node_window(node, day, hotels, requirements=()):
     if node.kind in {'meal', 'hotel_breakfast'}:
         role = node.meal if hasattr(node, 'meal') else node.meal_type
         duration = node.duration if hasattr(node, 'duration') else clock_minutes(node.departure_time)-clock_minutes(node.start_time)
+        start_only = [r for r in requirements if r.applies_on(day.day) and r.role == role
+                      and not r.is_hard and r.earliest_start is not None and r.latest_end is None
+                      and (not r.place_reference or getattr(r, 'place_id', None) == node.place_id)]
+        if start_only:
+            a = clock_minutes(start_only[0].earliest_start)
+            return a, a
         meal = next((m for m in day.meal_windows if m.type == role), None)
         if meal and meal.preferred_start is not None:
             a = clock_minutes(meal.preferred_start)

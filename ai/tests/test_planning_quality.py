@@ -216,3 +216,25 @@ def test_evening_preference_requires_evidence_and_interest(trip):
     assert evening_opportunity(market, window, [('shopping_market',)])
     assert not evening_opportunity(market, window, [('beach',)])
     assert not evening_opportunity(market, [(480, 1320)], [('shopping_market',)])
+
+
+@pytest.mark.parametrize('hard', [False, True])
+def test_start_only_dinner_reaches_solver_and_validator(trip, hard):
+    requirement = PlaceMealRequirement(role='dinner', first_day=1, last_day=2, minimum_count=2,
+        earliest_start='18:30', is_hard=hard, provenance={'source':'user','evidence':'Dinner at 18:30'})
+    trip.meal_requirements = [requirement]
+    for day in trip.time_constraints.days:
+        next(m for m in day.meal_windows if m.type=='dinner').required = True
+    result = solve(trip)
+    dinners = [a for d in result.itinerary.days for a in d.activities if a.meal_type=='dinner']
+    assert len(dinners) == 2
+    if hard:
+        assert all(a.start_time >= '18:30' for a in dinners)
+    else:
+        from ai.planning.scheduling_policy import preferred_node_window
+        for day in result.itinerary.days:
+            dinner = next(a for a in day.activities if a.meal_type == 'dinner')
+            assert preferred_node_window(dinner, trip.time_constraints.days[day.day-1], {},
+                                         trip.meal_requirements) == (1110, 1110)
+            assert '18:00' <= dinner.start_time < dinner.departure_time <= '21:00'
+    assert requirement.latest_end is None

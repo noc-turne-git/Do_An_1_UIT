@@ -55,10 +55,19 @@ def test_public_access_is_free_for_family_and_scoped_to_public_path():
     assert resolve(payload, service_scope="guided_tour").price_min is None
 
 
-def test_seafood_cost_requires_catalog_party_size():
+def test_seafood_cost_defaults_to_trip_party_size():
     payload = reviewed(service_scope="shared_seafood_meal", requires_conditions=True)
-    assert resolve(payload, role="meal", unit=Unit.MEAL).price_min is None
+    price = resolve(payload, role="meal", unit=Unit.MEAL)
+    assert price.price_min == 40000
+    assert "meal_attendees_default_trip_party" in price.warnings
+    assert price.price_status == "ESTIMATED"
+    assert price.published_price.model_dump() == payload
     assert resolve(payload, role="meal", unit=Unit.MEAL, context=trip(adults=3, party_size=3)).price_min == 40000
+    partial = resolve(payload, role="meal", unit=Unit.MEAL, calculation_inputs={"actual_attendees": 1})
+    assert partial.price_min == 20000
+    assert "meal_attendees_default_trip_party" not in partial.warnings
+    assert resolve(payload, role="meal", unit=Unit.MEAL,
+                   calculation_inputs={"actual_attendees": 3}).price_min is None
 
 
 def ha_long_tariff():
@@ -243,3 +252,18 @@ def test_standalone_tariff_for_place_with_shared_ticket_requires_confirmed_scope
     assert independent.shared_product_key == "pair" and independent.shared_cost_key is None
     assert independent.source_urls == ["https://example.com/single"]
     assert independent.source_price_status == "VERIFIED_PRICE"
+
+
+def test_agent_c_does_not_ask_known_party_for_seafood_attendees(snapshot):
+    item = place('seafood', category='local_food', must=True)
+    data = input_for(item, adults=2, amount=2_000_000, includes=('food',))
+    row = price_row(item, 200_000, 300_000, scope='shared_seafood_meal', unit=Unit.MEAL)
+    row.price['agent_c_budget'] = reviewed(
+        min_vnd=200_000, max_vnd=300_000, unit=Unit.MEAL,
+        service_scope='shared_seafood_meal', requires_conditions=True)
+    evaluation, _ = run(snapshot, data, [row])
+    priced = next(p for p in evaluation.places if p.candidate.place_id == item.place_id)
+    assert priced.price_min is not None
+    questions = budget_questions(uuid4(), 0, evaluation, data)
+    assert not any('actual_attendees' in q.question.fields for q in questions)
+    assert data.price_selections == {}

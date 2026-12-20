@@ -110,3 +110,14 @@ def test_legacy_approved_vietnamese_pace_is_used_without_rewriting_the_value():
     assert times.days[0].pace.value=='thư thả'
     assert times.days[0].visit_target==2 and times.days[0].rest_minutes.value==90
     assert r.model_dump_json()==before
+
+
+def test_start_only_meal_keeps_raw_requirement_without_inventing_end():
+    from ai.planning.meal_requirements import meal_windows_for_day
+    meal = timed_meal( ).model_dump()
+    meal['latest_end'] = None
+    original = MealRequirement.model_validate(meal)
+    assert original.latest_end is None
+    windows = list(meal_windows_for_day(MEAL_POLICY.values(), [original], 1, 2))
+    assert next(m for m in windows if m.type=='dinner').start == '17:00'
+    assert original.latest_end is None

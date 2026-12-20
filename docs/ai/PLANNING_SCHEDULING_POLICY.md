@@ -36,8 +36,11 @@ tính lại độc lập. Không dùng LLM để tối ưu hoặc sửa output s
 | Trưa | 11:30–14:00 | 12:00–13:00 |
 | Tối | 18:00–21:00 | 18:30–20:00 |
 
-Ưu tiên mềm có tính thời lượng. `MealRequirement.earliest_start/latest_end`
-truyền yêu cầu giờ tường minh: yêu cầu hard thay khung mặc định, nhiều khung
+`MealRequirement.earliest_start/latest_end` cho phép chỉ có giờ bắt đầu.
+Khi đó ưu tiên mềm nhắm giờ bắt đầu đó, còn yêu cầu
+hard đặt cận dưới cho giờ bắt đầu. Thời lượng phục vụ vẫn lấy từ địa điểm và
+khung bữa ăn. Không bổ sung giờ kết thúc vào yêu cầu gốc.
+Khi có đủ hai mốc, yêu cầu hard thay khung mặc định. Nhiều khung
 hard cùng vai trò/ngày phải giao nhau; yêu cầu soft tạo khoảng mong muốn.
 Không phân tích lại câu người dùng bằng code. Bữa hard vẫn bắt buộc theo scope;
 không tự bắt buộc mọi bữa chỉ để lấp lịch. Giá/thời lượng bữa lấy từ input.

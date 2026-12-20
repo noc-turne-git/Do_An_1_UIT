@@ -8,6 +8,14 @@ from ai.orchestration.date_normalization import DATE_PATHS, normalize_trip_dates
 from ai.orchestration.destination_resolution import clear_region_fields
 from ai.agents.destination.catalog import area_key
 from ai.orchestration.destination_timezone import timezone_or_none
+from shared.budget_scope import ALIASES, budget_category
+
+
+class InvalidBudgetCategories(ValueError):
+    def __init__(self, path, invalid):
+        self.detail = dict(code='invalid_budget_categories', field=path, invalid_values=invalid,
+                           allowed_values=[*ALIASES, 'all'])
+        super().__init__(json.dumps(self.detail, ensure_ascii=False))
 
 DECISIONS = TripFieldState | DestinationFieldDecision
 DESTINATION_SELECTION_PATHS = frozenset({'destination.selection_mode', 'destination.city'})
@@ -91,6 +99,12 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
             raise ValueError('SPECIFIED requires a valid value')
         if change.path == 'trip.timezone' and value is not None and not timezone_or_none(value):
             raise ValueError('trip.timezone must be an IANA time zone')
+        if change.path in {'budget.includes', 'budget.excludes'} and value is not None:
+            if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+                raise ValueError(f'{change.path} requires a list of budget category strings')
+            invalid = [item for item in value if item != 'all' and budget_category(item) is None]
+            if invalid:
+                raise InvalidBudgetCategories(change.path, invalid)
         # Deferring a destination-selection answer is intentionally a no-op for
         # the current selection state.  In particular, do not erase an existing
         # selection_mode merely because the user wants to settle it later.

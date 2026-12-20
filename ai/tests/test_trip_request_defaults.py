@@ -152,3 +152,27 @@ def test_unanswered_budget_is_asked_before_default_and_custom_rate_is_configurab
     result.budget.currency = 'USD'
     assert apply_trip_defaults(result, specs, policy=custom,
         exhausted=False, question_open=False).budget.amount is None
+
+
+def test_known_adults_default_unstated_children_and_allow_later_correction():
+    from ai.orchestration.request_updates import apply_changes, RequestPatch, Change
+    value = request()
+    assert value.travelers.children == 0
+    assert value.meta.field_sources['travelers.children'] == 'default'
+    assert not value.should_ask('travelers.children')
+    assert 'travelers.children' not in value.missing_fields
+    updated = apply_changes(value, RequestPatch(changes=[
+        Change(path='travelers.children', value_json='1', decision='SPECIFIED'),
+        Change(path='travelers.children_ages', value_json='[8]', decision='SPECIFIED')]))
+    assert updated.travelers.children == 1 and updated.travelers.children_ages == [8]
+    assert updated.meta.field_sources['travelers.children'] == 'user'
+
+
+def test_children_default_preserves_explicit_unknown_and_unknown_adults():
+    payload = fixture('trip_request')
+    payload['travelers'].update(children=None)
+    payload['meta'].setdefault('field_decisions', {})['travelers.children'] = 'DECLINED'
+    assert TripRequest.model_validate(payload).travelers.children is None
+    payload['meta']['field_decisions'].pop('travelers.children')
+    payload['travelers']['adults'] = None
+    assert TripRequest.model_validate(payload).travelers.children is None
