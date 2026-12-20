@@ -9,6 +9,7 @@ from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpo
 from shared.taxonomy import Taxonomy, matches_interest, planning_interest, planning_place_tags
 from ai.planning.meal_requirements import meal_matches
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
+from ai.planning.routing_matrix import itinerary_routing_legs
 from ai.planning.scheduling_policy import (
     EVENING_BONUS, EXCESS_GAP_WEIGHT, IDLE_WEIGHT, REPEAT_PENALTY, TIME_SCALE, TIME_SLOTS,
     REST_ORIGINS, day_bounds, evening_opportunity, full_day, gap_allowance, preferred_node_window,
@@ -57,6 +58,8 @@ class ItineraryValidator:
         place_tags = {place_id: planning_place_tags(place) for place_id, place in places.items()}
         hotels = {h.place_id: h for h in p.hotel_candidates}
         locations = {pid: i for i, pid in enumerate(p.travel_time_matrix.locations)}
+        provenance = p.travel_distance_matrix.provenance
+        distance_limit = provenance.daily_distance_limit_m if provenance is not None else None
         limit = budget_limit(p.budget)
         total_low = total_high = total_travel = distance = waiting = total_score = 0
         visit_score_total = meal_score_total = total_rest = 0
@@ -107,11 +110,13 @@ class ItineraryValidator:
             if not price_snapshot.matches_evaluation():
                 fail("price_integrity", "Price snapshot differs from Agent C evidence", pid=place_id)
         route = itinerary.routing_estimate
-        provenance = p.travel_distance_matrix.provenance
         if itinerary.status == "feasible" and (
                 (route is None) != (provenance is None) or route is not None and
                 (route.provenance != provenance or route.mode != p.travel_distance_matrix.mode)):
             fail("route", "Routing estimate mode or provenance differs from the active input")
+        if route is not None and (route.legs is not None or p.travel_distance_matrix.estimated_pairs):
+            if route.legs != itinerary_routing_legs(p, itinerary.days):
+                fail("route", "Saved routing legs differ from the active input")
         unknown = {a.place_id for day in itinerary.days for a in day.activities} - (places.keys() | hotels.keys())
         unknown |= {d.place_id for d in itinerary.dropped_places} - places.keys()
         if unknown:
@@ -169,6 +174,16 @@ class ItineraryValidator:
             if (output_day.start_location_id, output_day.end_location_id) != (actual_start, actual_end):
                 fail("route", "Day endpoints differ from the endpoint policy", num,
                      actual=[output_day.start_location_id, output_day.end_location_id], expected=[actual_start, actual_end])
+            route_ids = [actual_start, *(activity.place_id for activity in output_day.activities), actual_end]
+            for pid in route_ids:
+                i = locations[pid]
+                if p.travel_time_matrix.values[i][i] is None:
+                    fail("route", "Routing coordinates are unavailable", num, pid)
+                    return finish()
+            for origin, destination in zip(route_ids, route_ids[1:]):
+                if p.travel_time_matrix.values[locations[origin]][locations[destination]] is None:
+                    fail("route", f"Transfer from {origin} to {destination} is unavailable", num, destination)
+                    return finish()
             if actual_start in VIRTUAL_IDS or actual_end in VIRTUAL_IDS:
                 warn("route", OPEN_ROUTE_WARNING, num)
             previous_id = actual_start
@@ -374,12 +389,11 @@ class ItineraryValidator:
             late = max(late, return_time-right)
             total_travel += travel
             distance += meters
-            provenance = p.travel_distance_matrix.provenance
-            if provenance is not None and provenance.daily_distance_limit_m is not None:
+            if distance_limit is not None:
                 day_distance = distance - distance_before_day
-                if day_distance > provenance.daily_distance_limit_m:
+                if day_distance > distance_limit:
                     fail("distance", "Daily transfer distance exceeds the configured limit", num,
-                         actual=day_distance, expected=provenance.daily_distance_limit_m)
+                         actual=day_distance, expected=distance_limit)
             if transport_rate is not None:
                 transport = (meters * transport_rate + 999) // 1000
                 breakdown["transport"]["min"] += transport

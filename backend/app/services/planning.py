@@ -49,9 +49,9 @@ def planning_input(run, routes: RouteData):
             setattr(day, key, value)
             locations.add(value)
     for matrix in (routes.travel_time_matrix, routes.travel_distance_matrix):
-        if set(matrix.locations) != locations or any(row[i] or max(row) > 2**31 - 1
+        if set(matrix.locations) != locations or any(row[i] not in (0, None)
                                                      for i, row in enumerate(matrix.values)):
-            raise HTTPException(422, 'Route matrices must cover selected places and endpoints with zero diagonals')
+            raise HTTPException(422, 'Route matrices must cover selected locations with zero or unavailable diagonals')
     evaluation = handoff.budget_evaluation
     party = evaluation.trip_budget.party_size
     if not party or handoff.total_group_budget_vnd is None or handoff.request.budget.currency != 'VND':

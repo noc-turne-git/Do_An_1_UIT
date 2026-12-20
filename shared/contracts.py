@@ -1212,6 +1212,7 @@ class RoadRoutingProvenance(Model):
     network_mode: Literal["car", "motorbike", "walking", "bicycle"] = "car"
     exclude: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     daily_distance_limit_m: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
+    fallback: EstimatedRoutingProvenance | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 RoutingProvenance = Annotated[EstimatedRoutingProvenance | RoadRoutingProvenance, Field(discriminator="method")]
@@ -1221,8 +1222,9 @@ class TravelMatrix(Model):
     locations: list[str] = Field(description="Canonical locations and optional reserved open boundaries. Open boundary rows and columns use model zeros.")
     mode: str
     unit: Literal["minutes", "m"]
-    values: list[list[Minutes]]
+    values: list[list[Minutes | None]]  # Null cells cannot be traversed.
     provenance: RoutingProvenance | None = None
+    estimated_pairs: list[tuple[Minutes, Minutes]] = Field(default_factory=list, exclude_if=lambda value: not value)
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
@@ -1237,8 +1239,17 @@ class TravelMatrix(Model):
         if len(set(self.locations)) != n or len(self.values) != n or any(len(row) != n for row in self.values):
             raise ValueError("Matrix must be square with unique locations")
         for index, place_id in enumerate(self.locations):
-            if place_id in VIRTUAL_IDS and (any(self.values[index]) or any(row[index] for row in self.values)):
+            if place_id in VIRTUAL_IDS and (
+                any(value != 0 for value in self.values[index]) or any(row[index] != 0 for row in self.values)
+            ):
                 raise ValueError("Virtual endpoints require zero model travel in both directions")
+        fallback = isinstance(self.provenance, RoadRoutingProvenance) and self.provenance.fallback
+        if bool(self.estimated_pairs) != bool(fallback) or len(set(self.estimated_pairs)) != len(self.estimated_pairs):
+            raise ValueError("Estimated pairs require matching fallback provenance")
+        if any(i == j or i >= n or j >= n or self.values[i][j] is None
+               or self.locations[i] in VIRTUAL_IDS or self.locations[j] in VIRTUAL_IDS
+               for i, j in self.estimated_pairs):
+            raise ValueError("Invalid estimated routing pair")
         return self
 
 
@@ -1382,6 +1393,12 @@ class PlanningInput(Contract):
             raise ValueError("matrix locations/order and modes must agree")
         if times.provenance != distances.provenance:
             raise ValueError("matrix provenance must agree")
+        if times.estimated_pairs != distances.estimated_pairs or any(
+            (time is None) != (distance is None)
+            for time_row, distance_row in zip(times.values, distances.values)
+            for time, distance in zip(time_row, distance_row)
+        ):
+            raise ValueError("matrix availability and fallback pairs must agree")
         ids = [place.place_id for place in self.candidate_places]
         for group in self.required_place_groups:
             if (not set(group.place_ids) <= set(ids) or len(set(group.place_ids)) != len(group.place_ids)
@@ -1502,10 +1519,20 @@ class Diagnostics(Model):
     native_solver_status: Literal["OPTIMAL", "FEASIBLE", "INFEASIBLE", "UNKNOWN", "MODEL_INVALID"] | None = None
 
 
+class RoutingLeg(Model):
+    day: PositiveInt
+    from_place_id: str
+    to_place_id: str
+    duration_minutes: Minutes
+    distance_m: Minutes
+    method: Literal["OSRM", "HAVERSINE", "COLOCATED"]
+
+
 class RoutingEstimate(Model):
     mode: str
     total_distance_m: Money
     provenance: RoutingProvenance
+    legs: list[RoutingLeg] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Itinerary(Contract):

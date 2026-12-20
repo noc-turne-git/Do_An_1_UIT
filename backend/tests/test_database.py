@@ -62,6 +62,55 @@ def seed(db):
 
 
 @pytest.mark.postgres
+def test_saved_itinerary_round_trips_mixed_routing(database):
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from ai.planning.engine import CPSATPlanningEngine
+    from ai.planning.mock_data import load_mock
+    from ai.planning.road_routing import OSRMRoutingMatrix
+    from ai.planning.routing_matrix import with_open_endpoints
+    from ai.planning.validator import ItineraryValidator
+    from app.api.auth import get_current_user_id
+    from app.db.models import TripRecord
+    from app.db.session import get_session
+    from app.main import create_app
+    from shared.planning_endpoints import VIRTUAL_IDS
+    from test_planning_engine import problem
+
+    user, trip_id, request_id = seed(database)
+    planning = problem(load_mock(), "A B C D", target_activities_per_day=4)
+    payload = planning.model_dump()
+    ids = sorted(set(planning.travel_time_matrix.locations) - VIRTUAL_IDS)
+    locations = {pid: (11.94, 108.44 + i / 1000) for i, pid in enumerate(ids)}
+    durations = [[0 if i == j else 120 for j in range(len(ids))] for i in range(len(ids))]
+    distances = [[0 if i == j else 'unknown' if i == 0 or j == 0 else 500
+                  for j in range(len(ids))] for i in range(len(ids))]
+    mock = httpx.MockTransport(lambda _: httpx.Response(
+        200, json={'code': 'Ok', 'durations': durations, 'distances': distances}))
+    with httpx.Client(transport=mock) as client:
+        matrices = OSRMRoutingMatrix(mode=planning.travel_time_matrix.mode,
+                                     motorbike_base_url='https://routing-test.example', client=client).build(locations)
+    ends = set(planning.travel_time_matrix.locations) & VIRTUAL_IDS
+    planning = type(planning).model_validate(payload | {
+        'trip_id': trip_id, 'travel_time_matrix': with_open_endpoints(matrices.time, ends),
+        'travel_distance_matrix': with_open_endpoints(matrices.distance, ends),
+    })
+    itinerary = CPSATPlanningEngine().solve(planning).itinerary
+    assert ItineraryValidator().check(itinerary, planning).validation.is_valid
+    assert {leg.method for leg in itinerary.routing_estimate.legs} == {'OSRM', 'HAVERSINE'}
+    with database.sessions.begin() as session:
+        artifact = ArtifactRepository(session, user).add(request_id, 'itinerary', itinerary)
+        session.get(TripRecord, trip_id).saved_itinerary_id = artifact.artifact_id
+    app = create_app(Settings(_env_file=None, database_url=None))
+    app.dependency_overrides.update({get_session: database.session, get_current_user_id: lambda: user})
+    with TestClient(app) as client:
+        saved = client.get(f'/api/v1/trips/{trip_id}/itinerary', params={'include_details': True})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()['itinerary'] == itinerary.model_dump(mode='json')
+
+
+@pytest.mark.postgres
 def test_seeded_itinerary_is_persisted_and_readable_by_trip_owner(database):
     from fastapi.testclient import TestClient
     from app.api.auth import get_current_user_id

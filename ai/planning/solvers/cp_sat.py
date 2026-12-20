@@ -85,6 +85,8 @@ def build_model(planning_input):
     b = BuiltModel(p)
     m = b.model
     ids = {pid: index for index, pid in enumerate(p.travel_time_matrix.locations)}
+    provenance = p.travel_distance_matrix.provenance
+    distance_limit = provenance.daily_distance_limit_m if provenance is not None else None
     if any(d.activity_window.start.value == d.activity_window.end.value for d in p.time_constraints.days):
         raise ValueError("Nonempty day windows are required")
     zones = {place.opening_hours.timezone for place in p.candidate_places}
@@ -182,6 +184,8 @@ def build_model(planning_input):
                 selections[node.place_id].append(node.present)
             if node.place_id in p.avoid_place_ids:
                 m.add(node.present == 0)
+            if p.travel_time_matrix.values[ids[node.place_id]][ids[node.place_id]] is None:
+                m.add(node.present == 0)
             if node.kind in {"check_in", "check_out"}:
                 m.add(node.present == b.hotel_vars[node.place_id])
             if node.kind == "hotel_breakfast":
@@ -253,7 +257,9 @@ def build_model(planning_input):
                     target_windows = [(max(a, earliest), min(z, latest)) for a, z in target.windows
                                       if min(z, latest)-max(a, earliest) >= target.duration]
                     travel_time = values(source.place_id, target.place_id)[0]
-                    if not any(a+source.duration+travel_time+target.duration <= z
+                    if travel_time is None:
+                        reason = "routing transfer is unavailable"
+                    elif not any(a+source.duration+travel_time+target.duration <= z
                                for a, _ in source_windows for _, z in target_windows):
                         reason = "no pair of opening/meal windows admits this precedence"
                 if reason:
@@ -269,23 +275,29 @@ def build_model(planning_input):
                 dynamic = (i == 0 and start_is_hotel) or (j == 1 and end_is_hotel)
                 if dynamic:
                     tterms, dterms, cterms = [], [], []
+                    max_cost = 0
                     for hotel_id, selected in b.hotel_vars.items():
+                        actual_from = hotel_id if i == 0 and start_is_hotel else from_id
+                        actual_to = hotel_id if j == 1 and end_is_hotel else to_id
+                        t, distance = values(actual_from, actual_to)
+                        if t is None:
+                            m.add(arc + selected <= 1)
+                            continue
                         conjunction = m.new_bool_var(f"hotel_edge[{hotel_id},{src},{dst},{day.day}]")
                         m.add(conjunction <= arc)
                         m.add(conjunction <= selected)
                         m.add(conjunction >= arc+selected-1)
-                        actual_from = hotel_id if i == 0 and start_is_hotel else from_id
-                        actual_to = hotel_id if j == 1 and end_is_hotel else to_id
-                        t, distance = values(actual_from, actual_to)
                         cost = edge_cost(distance, transport_rate) or 0
+                        max_cost = max(max_cost, cost)
                         tterms.append(t*conjunction)
                         dterms.append(distance*conjunction)
                         cterms.append(cost*conjunction)
                     time_expr, dist_expr, cost_expr = sum(tterms), sum(dterms), sum(cterms)
-                    max_cost = max(edge_cost(values(hid if i == 0 and start_is_hotel else from_id,
-                        hid if j == 1 and end_is_hotel else to_id)[1], transport_rate) or 0 for hid in b.hotel_vars)
                 else:
                     t, distance = values(from_id, to_id)
+                    if t is None:
+                        m.add(arc == 0)
+                        continue
                     cost = edge_cost(distance, transport_rate) or 0
                     time_expr, dist_expr, cost_expr = t*arc, distance*arc, cost*arc
                     max_cost = cost
@@ -318,9 +330,8 @@ def build_model(planning_input):
                     if other.kind == "hotel_breakfast" and other.place_id == node.place_id:
                         m.add(node.start >= other.start+other.duration).only_enforce_if([node.present, other.present])
         m.add_circuit(circuit)
-        provenance = p.travel_distance_matrix.provenance
-        if provenance is not None and provenance.daily_distance_limit_m is not None:
-            m.add(sum(edge[1] for edge in data.values()) <= provenance.daily_distance_limit_m)
+        if distance_limit is not None:
+            m.add(sum(edge[1] for edge in data.values()) <= distance_limit)
         waiting = sum(node.start-node.earliest_arrival for node in nodes)
         b.day_waiting.append(waiting)
         rest = sum(rest_allocations.values())

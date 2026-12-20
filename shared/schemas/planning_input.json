@@ -1654,6 +1654,17 @@
           ],
           "default": null,
           "title": "Daily Distance Limit M"
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EstimatedRoutingProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1983,9 +1994,16 @@
         "values": {
           "items": {
             "items": {
-              "maximum": 2147483647,
-              "minimum": 0,
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "type": "array"
           },
@@ -2017,6 +2035,27 @@
           ],
           "default": null,
           "title": "Provenance"
+        },
+        "estimated_pairs": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Estimated Pairs",
+          "type": "array"
         }
       },
       "required": [

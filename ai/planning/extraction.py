@@ -3,6 +3,7 @@ from shared.contracts import Activity, Itinerary, ItineraryDay
 from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
 from ai.planning.constraints import activity_cost_status, budget_cost_categories, clock, cost_group, cost_in_scope, legacy_transport_rate, money_status
 from ai.planning.scheduling_policy import day_bounds, visit_preferences
+from ai.planning.routing_matrix import itinerary_routing_legs
 
 
 def snapshot(built, value):
@@ -146,7 +147,7 @@ def extract_itinerary(built, solver, native_status):
     itinerary = Itinerary(trip_id=p.trip_id, status=status, currency=p.budget.currency, days=days,
         budget_cost_categories=budget_cost_categories(p), price_snapshots=p.price_snapshots,
         routing_estimate=dict(mode=p.travel_distance_matrix.mode, provenance=p.travel_distance_matrix.provenance,
-                              total_distance_m=metrics["distance_m"])
+                              total_distance_m=metrics["distance_m"], legs=itinerary_routing_legs(p, days))
         if metrics and p.travel_distance_matrix.provenance is not None else None,
         summary=dict(total_scheduled_places=sum(len(d.activities) for d in days), total_cost=total_cost,
             price_status=money_status(total_cost["min"], total_cost["max"],

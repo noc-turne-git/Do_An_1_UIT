@@ -82,8 +82,8 @@ export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItin
           {transportLabels[route.mode] ?? route.mode} · Estimated {itinerary.summary.total_travel_minutes} min
           {' · '}{amountFormat.format(route.total_distance_m / 1000)} km on legs with route estimates.
           {route.mode === 'public_transport' && ' Routes, stops, service areas and schedules are unverified.'}
-          {route.provenance?.method === 'HAVERSINE'
-            && ' Saved times use previous straight-line estimates. Replan to update road travel times.'}
+          {(route.provenance?.method === 'HAVERSINE' || route.legs?.some((leg) => leg.method === 'HAVERSINE'))
+            && ' Some transfers use straight-line estimates.'}
           {route.mode === 'motorbike' && route.provenance?.network_mode === 'car'
             && ' Uses car-road estimates; motorcycle-specific restrictions are unverified.'}
         </p>

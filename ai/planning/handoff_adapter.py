@@ -292,6 +292,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     if selected is None or handoff.request.meta.field_sources.get("preferences.transport_modes") == "default":
         raise ApplicationError("unsupported_transport_mode" if requested_modes else "missing_transport_mode",
                                "Select one supported local transport mode")
+    modeled = {item.place_id for item in [*activities, *hotels]}
     if travel_time_matrix is None:
         provider = OSRMRoutingMatrix(mode=selected) if routing_provider is None else routing_provider
         matrices = provider.build(_routing_locations(handoff, endpoint_ids - VIRTUAL_IDS))
@@ -310,12 +311,18 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     if (transport_mode(travel_time_matrix.mode) != selected or transport_mode(travel_distance_matrix.mode) != selected
             or any(not transport_mode_allowed(day, travel_time_matrix.mode) for day in times.days)):
         raise ApplicationError("unsupported_transport_mode", "Routing data does not cover the requested transport mode")
-    modeled = {item.place_id for item in [*activities, *hotels]}
     if selected_place_ids is not None and modeled != selected_place_ids:
         raise ApplicationError("invalid_place_selection", "Selected places must have eligible prices and scores")
     ids = endpoint_ids | modeled
     if not (ids <= set(travel_time_matrix.locations) and ids <= set(travel_distance_matrix.locations)):
         raise ApplicationError("missing_matrix_locations", "Matrices must cover activities, hotels and day endpoints")
+    invalid_required = sorted(
+        place_id for i, place_id in enumerate(travel_time_matrix.locations)
+        if travel_time_matrix.values[i][i] is None and place_id in endpoint_ids | required_activities
+    )
+    if invalid_required:
+        raise ApplicationError("required_routing_coordinates_unavailable",
+                               f"Invalid routing coordinates for required locations: {', '.join(invalid_required)}")
     overrides = interest_types or {}
     mapped_interests = {}
 

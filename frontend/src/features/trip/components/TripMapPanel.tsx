@@ -92,7 +92,7 @@ export function SavedTripMap({ destination, workspace, userId, saved }: { destin
       grouped.set(activity.day, ids)
     }
     const days = Array.from(grouped, ([day, placeIds]) => ({ id: String(day), label: 'Ngày ' + day, placeIds }))
-    return { places, days, routing: itineraryRouting(saved?.itinerary.routing_estimate) }
+    return { places, days, routing: itineraryRouting(saved?.itinerary.routing_estimate, false) }
   }, [query.data, revision, workspace.activities, saved])
   if (query.isError) return <p role="alert">Could not load trip map. <button onClick={() => void query.refetch()}>Retry</button></p>
   if (!data) return <p role="status">Loading map…</p>

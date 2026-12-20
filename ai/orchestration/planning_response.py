@@ -79,6 +79,8 @@ def render_itinerary(handoff, planning_input, itinerary):
                      "cho các chặng có dữ liệu tọa độ.")
         if route.mode == "public_transport":
             lines.append("Chưa xác minh tuyến, trạm dừng, vùng phục vụ và lịch chạy thực tế.")
+        if any(leg.method == "HAVERSINE" for leg in route.legs or []):
+            lines.append("Một số chặng dùng ước tính từ khoảng cách đường chim bay.")
         if route.mode == "motorbike" and getattr(route.provenance, "network_mode", None) == "car":
             lines.append("Tuyến và thời gian xe máy đang tham khảo mạng đường ô tô; chưa xác minh hạn chế dành riêng cho xe máy.")
     if any(key in VIRTUAL_IDS for day in itinerary.days for key in (day.start_location_id, day.end_location_id)):

@@ -159,6 +159,9 @@ def get_trip_itinerary(trip_id: UUID, user: UUID = Depends(get_current_user_id),
             location = candidate.get('location') or {}
             if location.get('latitude') is not None and location.get('longitude') is not None:
                 coordinates[place_id] = (location['latitude'], location['longitude'])
+        for place_id, location in (handoff.get('endpoint_locations') or {}).items():
+            if place_id in place_ids and location.get('latitude') is not None and location.get('longitude') is not None:
+                coordinates[place_id] = (location['latitude'], location['longitude'])
         missing_coordinates = place_ids - coordinates.keys()
         if missing_coordinates:
             rows = session.execute(select(PlaceRecord.place_id, PlaceRecord.latitude, PlaceRecord.longitude)
