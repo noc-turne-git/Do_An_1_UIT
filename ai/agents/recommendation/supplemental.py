@@ -3,6 +3,7 @@ import httpx
 
 from ai.agents.recommendation.agent import classifier_constraints, place_filter
 from ai.agents.recommendation.contracts import Match, Taxonomy
+from ai.agents.recommendation.features import verify_features
 from ai.agents.recommendation.google_places import GoogleHTTP, GooglePlacesProvider, in_destination
 from ai.agents.recommendation.limiter import TripAllowance
 from ai.agents.recommendation.scoring import pool_cap
@@ -13,7 +14,7 @@ from ai.orchestration.interaction_contracts import (
 from ai.planning.place_references import match_place_references
 from ai.planning.meal_requirements import named_meal_available
 from shared.contracts import clock_minutes
-from shared.taxonomy import CANONICAL_IDS
+from shared.taxonomy import CANONICAL_IDS, SERVICE_TYPES
 
 
 _ROLE_TAXONOMY = {
@@ -36,7 +37,7 @@ def supplemental_capabilities(agent):
         purposes.update({SearchPurpose.PRICED_ALTERNATIVE, SearchPurpose.WITHIN_REFERENCE})
     capabilities = {
         (purpose, role) for role, taxonomy in _ROLE_TAXONOMY.items() for purpose in purposes
-        if agent.catalog is None or taxonomy.value in CANONICAL_IDS
+        if agent.catalog is None or taxonomy.value in CANONICAL_IDS or taxonomy.value in SERVICE_TYPES
     }
     capabilities.add((SearchPurpose.RESOLVE_MUST_VISIT, "must_visit"))
     if agent.catalog is not None:
@@ -67,7 +68,7 @@ async def search_supplemental(agent, request):
     quota = request.quota.provider_attempts_remaining
     allowance = TripAllowance(limit=quota, trip_id=str(request.trip_id) if request.trip_id else None,
                              shared_trip_limit=request.provider_trip_limit)
-    async with httpx.AsyncClient(timeout=agent.settings.llm_timeout_seconds, trust_env=True) as client:
+    async with httpx.AsyncClient(timeout=agent.settings.execution_timeout(agent.settings.llm_timeout_seconds), trust_env=True) as client:
         provider = GooglePlacesProvider(GoogleHTTP(client, agent.settings, agent.limiter, allowance, supplemental=True),
                                         request.request.trip.timezone, agent.settings.place_min_rating)
         return await _search(agent, request, provider=provider, allowance=allowance)
@@ -150,6 +151,7 @@ async def _search(agent, request, *, provider=None, allowance=None):
             else:
                 rows = await agent.catalog.fetch_candidates_by_taxonomy(city, timezone, taxonomy.value, **filters)
         rows = list({row.place_id: row for row in rows if keep(row) and row.google_place_id not in excluded}.values())
+        sources = {row.place_id: row for row in rows}
         hotel_rows = {row.place_id: row for row in rows if row.primary_type == "hotel"}
         hotel_matches = [Match(row, Taxonomy.hotel, index,
                                target.must_visit_reference if reference and len(matches) == 1 else None)
@@ -180,10 +182,20 @@ async def _search(agent, request, *, provider=None, allowance=None):
             candidates.setdefault(place.place_id, place)
             ids.append(place.place_id)
             price_evidence[place.place_id] = "CATALOG_RECORD_PRESENT" if row.price_record_present else "NOT_OBSERVED"
+        # Supplemental searches reserve no model calls. Reuse structured evidence
+        # and never admit an unverified candidate under a universal requirement.
+        warnings = []
+        verified = await verify_features(request.request, [candidates[pid] for pid in ids], sources, None, warnings)
+        accepted = {p.place_id for p in verified}
+        for pid in set(ids) - accepted:
+            candidates.pop(pid)
+            price_evidence.pop(pid)
+        ids = [pid for pid in ids if pid in accepted]
         status = (OutcomeStatus.FOUND if len(ids) >= target.requested_count else
                   OutcomeStatus.PARTIAL if ids else OutcomeStatus.NO_MATCH)
+        reason = "CLASSIFIER_CAP" if "feature_review_limit" in warnings else "NO_ELIGIBLE_MATCH"
         outcomes.append(TargetOutcome(target_id=target.target_id, status=status, place_ids=ids, price_evidence=price_evidence,
-                                      reason_code=None if ids else "NO_ELIGIBLE_MATCH"))
+                                      reason_code=None if ids else reason))
     result = SupplementalSearchResult(
         operation_id=request.operation_id, input_revision=request.input_revision,
         pool_artifact_id=request.pool_artifact_id, candidates=list(candidates.values()),

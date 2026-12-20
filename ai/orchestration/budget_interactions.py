@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
 from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION
+from ai.agents.budget.contracts import confirmed_lodging_nights
 from ai.agents.budget.prices import profile, requires_shared_purchase, resolve_published_price
 from ai.agents.budget.published_conditions import uses_reviewed_child_age_tariff
 
@@ -440,7 +441,7 @@ def effective_budget_facts(facts, request, times, destination, places):
     context = price_context_key(request, times, destination)
     nights_receipt = facts.provenance.get("accommodation_nights")
     nights = facts.accommodation_nights if nights_receipt and nights_receipt.dependency_fingerprint == context else None
-    confirmed = request.trip.lodging_nights if request.trip.lodging_nights is not None else nights
+    confirmed = confirmed_lodging_nights(request.trip, nights, trip_days=len(times.days))
     hotel_context = hotel_price_context(context, confirmed, request.budget)
     hotels = {place.place_id for place in places if place.category == "hotel"}
     prices = {identifier: selection for identifier, selection in facts.price_selections.items()

@@ -88,16 +88,17 @@ def validate_bindings(question, args, raw):
     """Check model associations against issued items, not the order of a reply."""
     if question is None:
         if args.bindings or args.selected_option_id or args.proposal_response:
-            raise InvalidAnswer('No active question')
+            raise InvalidAnswer('No active question. Omit bindings, selected_option_id and proposal_response. '
+                                'Keep any explicit trip edits in changes.')
         return
     question.require_actionable()
     items = {i.no: set(i.fields) for i in question.items} or {1: set(question.fields)}
     changes = {change.path: change for change in args.changes}
-    asked_paths = set(question.fields)
-    if 'trip.end_date' in asked_paths:
-        asked_paths.add('trip.duration_days')
-    if 'destination.selection_mode' in asked_paths:
-        asked_paths.add('destination.city')
+    supported_paths = set(changes)
+    if question.kind == 'destination_choice' and args.selected_option_id is not None:
+        if not any(option.option_id == args.selected_option_id for option in question.options):
+            raise InvalidAnswer('selected_option_id must belong to the active destination options')
+        supported_paths.add('destination.city')
     seen = set()
     # Keep dates and decimal prices intact. Also accept "Câu 2:0" and "3)0".
     markers = list(_MARKER.finditer(raw)) if len(items) > 1 else []
@@ -108,33 +109,65 @@ def validate_bindings(question, args, raw):
             raise InvalidAnswer('Unknown or repeated item number')
         end = markers[index + 1].start() if index + 1 < len(markers) else len(raw)
         numbered[no] = (raw[match.start():end].strip(' ,;\n'), raw[match.end():end].strip(' ,;\n'))
-    bound_paths = set()
-    for binding in args.bindings:
-        no = binding.item_no
-        fields = set(items.get(no, ()))
+    # A trip reply can volunteer other collection facts in the same quote.
+    # Reserve every issued field (including its alternatives) for its own item.
+    extras = set()
+    if question.kind == 'trip_request' and not question.constraint_proposal:
+        extras = set(TRIP_COLLECTION_FIELDS) - set(question.fields)
+        if 'preferences.interests' in changes and 'preferences.interests' not in question.fields:
+            extras.add('preferences.taxonomy_interests')
+        if 'trip.end_date' not in question.fields:
+            extras.add('trip.duration_days')
+        if 'budget.amount' not in question.fields:
+            extras.add('budget.currency')
+        extras.difference_update(question.fields)
+
+    def related(paths):
+        fields = set(paths)
         if 'trip.end_date' in fields:
             fields.add('trip.duration_days')
         if 'trip.duration_days' in fields:
             fields.add('trip.lodging_nights')
+        if fields & {'trip.start_date', 'trip.end_date'}:
+            fields.add('trip.timing_note')
         if 'destination.selection_mode' in fields:
             fields.add('destination.city')
-        fields -= set(question.fields) - items.get(no, set())
+        if 'preferences.interests' in fields:
+            fields.add('preferences.taxonomy_interests')
+        if question.kind == 'trip_request' and 'budget.amount' in fields:
+            fields.add('budget.currency')
+        return fields
+
+    item_fields = {no: related(paths) - (set(question.fields) - paths) for no, paths in items.items()}
+    reserved_fields = set().union(*item_fields.values())
+    bound_paths = set()
+    for binding in args.bindings:
+        no = binding.item_no
+        fields = item_fields.get(no, set())
+        anchors = (fields - {'trip.timing_note', 'trip.lodging_nights', 'budget.currency',
+                             'preferences.taxonomy_interests'}) | items.get(no, set())
         source, body = numbered.get(no, ('', '') if numbered else (raw, raw))
+        # A verbatim quote may include the item number and stop before an
+        # additional preference in the same item. The number alone is not evidence.
+        includes_prefix = (numbered and source.startswith(binding.evidence)
+                           and len(binding.evidence.rstrip()) > len(source) - len(body))
         paths = set(binding.paths)
-        # An answer may also supply additional TripRequest fields. Their types
-        # and consistency are validated when applying the complete patch.
-        if (no in seen or not paths & fields or not paths <= changes.keys()
-                or paths & (asked_paths - fields)):
-            raise InvalidAnswer(f'Binding item {no} must include one of {sorted(fields)} in changes '
-                                'and cannot bind fields asked by another item')
-        if (not body or binding.evidence not in source
-                or (binding.evidence not in body and body not in binding.evidence)):
+        allowed = fields | (extras - reserved_fields) if fields.intersection(TRIP_COLLECTION_FIELDS) else fields
+        if (not paths & anchors or not paths <= allowed & supported_paths or paths & bound_paths
+                or ('preferences.taxonomy_interests' in paths and 'preferences.interests' not in paths)):
+            raise InvalidAnswer(
+                f'Item {no} must bind an issued field from {sorted(fields)}. '
+                'Use paths from changes only, once each. Bind other issued fields to their '
+                'own items and keep extra facts in changes. Retry plan_trip with corrected bindings.')
+        if (no in seen or not body
+                or binding.evidence not in source
+                or (binding.evidence not in body and body not in binding.evidence and not includes_prefix)):
             raise InvalidAnswer(f'Binding item {no} evidence must match the current user message for that item')
         if numbered and body.isdecimal():
-            for path in set(binding.paths) & {'travelers.adults', 'travelers.children', 'trip.duration_days'}:
+            for path in paths & {'travelers.adults', 'travelers.children', 'trip.duration_days'}:
                 if changes[path].value_json.strip() != body:
                     raise InvalidAnswer('The supplied count differs from the numbered answer')
-        bound_paths.update(binding.paths)
+        bound_paths.update(paths)
         seen.add(no)
     if len(items) > 1:
         if raw.strip().isdigit():
@@ -307,7 +340,8 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
         except (KeyError, TypeError, IndexError, ValueError):
             continue
         if path in TRIP_COLLECTION_FIELDS:
-            if parsed.meta.field_decisions[path] == 'SPECIFIED':
+            if parsed.meta.field_decisions[path] == 'SPECIFIED' and (
+                    path != 'preferences.pace' or not parsed.should_ask(path)):
                 resolved.append(path)
             elif parsed.meta.field_decisions[path] == 'DECLINED':
                 unknown.append(path)

@@ -3,11 +3,20 @@ import json
 from copy import deepcopy
 from pydantic import ValidationError
 from shared.contracts import (DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
-                              TRIP_COLLECTION_FIELDS, TripFieldState, TripRequest)
+                              SCHEDULING_PACES, SUPPORTED_SCHEDULING_PACES, TRIP_COLLECTION_FIELDS,
+                              TripFieldState, TripRequest)
 from ai.orchestration.date_normalization import DATE_PATHS, InvalidCalendarDate, normalize_trip_dates
 from ai.orchestration.destination_resolution import clear_region_fields
 from ai.agents.destination.catalog import area_key
 from ai.orchestration.destination_timezone import timezone_or_none
+from shared.budget_scope import ALIASES, budget_category
+
+
+class InvalidBudgetCategories(ValueError):
+    def __init__(self, path, invalid):
+        self.detail = dict(code='invalid_budget_categories', field=path, invalid_values=invalid,
+                           allowed_values=[*ALIASES, 'all'])
+        super().__init__(json.dumps(self.detail, ensure_ascii=False))
 
 DECISIONS = TripFieldState | DestinationFieldDecision
 DESTINATION_SELECTION_PATHS = frozenset({'destination.selection_mode', 'destination.city'})
@@ -43,7 +52,7 @@ class RequestPatch(Model):
     changes: list[Change]
 
 
-def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=None):
+def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=None, model_patch=False):
     payload = deepcopy(previous.model_dump(mode='json'))
     payload['meta'].setdefault('field_decisions', {})
     date_updates = {}
@@ -89,9 +98,17 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
         if decision == 'SPECIFIED' and change.path in TRIP_COLLECTION_FIELDS and (
                 value is None or isinstance(value, str) and not value.strip()):
             raise ValueError('SPECIFIED requires a valid value')
+        if (model_patch and change.path == 'preferences.pace' and value is not None
+                and value not in SUPPORTED_SCHEDULING_PACES):
+            raise ValueError(f"preferences.pace must use a scheduling profile: {', '.join(SCHEDULING_PACES)}")
         if change.path == 'trip.timezone' and value is not None and not timezone_or_none(value):
-            # Invalid model/user text cannot erase a valid saved timezone.
-            continue
+            raise ValueError('trip.timezone must be an IANA time zone')
+        if change.path in {'budget.includes', 'budget.excludes'} and value is not None:
+            if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+                raise ValueError(f'{change.path} requires a list of budget category strings')
+            invalid = [item for item in value if item != 'all' and budget_category(item) is None]
+            if invalid:
+                raise InvalidBudgetCategories(change.path, invalid)
         # Deferring a destination-selection answer is intentionally a no-op for
         # the current selection state.  In particular, do not erase an existing
         # selection_mode merely because the user wants to settle it later.
@@ -109,7 +126,11 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
         if change.path in DESTINATION_SELECTION_PATHS:
             destination_changes[change.path] = (decision, value)
         payload['meta']['field_decisions'][change.path] = decision
-        payload['meta']['field_sources'][change.path] = 'user'
+        if parts[:2] == ['preferences', 'taxonomy_interests']:
+            # Each entry has its own origin. A mixed list has no single user source or confidence.
+            payload['meta']['field_sources'].pop(change.path, None)
+        else:
+            payload['meta']['field_sources'][change.path] = 'user'
         payload['meta']['field_confidences'].pop(change.path, None)
         if change.path == 'daily_preferences' and isinstance(value, list):
             # Planner reads leaf provenance to distinguish hard windows from defaults.
@@ -132,6 +153,16 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
                             metadata[path] = old[prior]
                         elif key == 'field_sources':
                             metadata[path] = 'user'
+    if any(path == 'preferences.taxonomy_interests' or path.startswith('preferences.taxonomy_interests.')
+           for path in seen):
+        interests = payload['preferences']['interests'] or []
+        tags = payload['preferences'].get('taxonomy_interests')
+        if isinstance(tags, list) and any(isinstance(item, dict) and item.get('text') not in interests
+                                          for item in tags):
+            raise ValueError('preferences.taxonomy_interests must refer to active preferences.interests')
+        if isinstance(tags, list) and any(isinstance(t, dict) and t.get('origin') for t in tags):
+            if any(not any(isinstance(t, dict) and t.get("text") == i for t in tags) for i in interests):
+                raise ValueError('Include a taxonomy_interests entry for every active interest')
     normalized = normalize_trip_dates(previous, date_updates, current_date=current_date)
     for issue in normalized.issues:
         if issue.reason in {'invalid_date', 'past_date'}:
@@ -204,6 +235,16 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
                 selection_authority=None, destination_source=None, selection_provenance=None)
     payload['meta']['parser_status'] = 'clarifying'
     request = TripRequest.model_validate(payload)
+    if model_patch:
+        # Preserve old artifacts when resuming. Check only newly supplied tool data.
+        if any(p.split('.')[0] == 'additional_constraints' for p in seen):
+            if any(c.scope is None and c not in previous.additional_constraints
+                   for c in request.additional_constraints):
+                raise ValueError("New additional_constraints require a type and scope from constraint_scopes")
+        if 'preferences.interests' in seen or 'preferences.taxonomy_interests' in seen:
+            mapped = {i.text for i in request.preferences.taxonomy_interests if i.query and i.origin}
+            if set(request.preferences.interests or ()) - mapped:
+                raise ValueError("Provide preferences.taxonomy_interests with text, query and origin for each interest")
     request.meta.parser_status = 'clarifying' if request.missing_fields else 'ready'
     return request
 

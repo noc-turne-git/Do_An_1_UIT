@@ -8,7 +8,7 @@ its messages and turn receipt. Advice and ordinary conversation preserve the cur
 planning state. Reloading the URL restores the latest 100 messages and the active
 workflow can be restored from its relational state plus GraphRun snapshot.
 
-Chat uses `load_chat_context` and `TurnContext` before calling the orchestrator.
+The `send_message` handler loads the active workflow and checks references before orchestration.
 The conversation row lock, revision and workflow transition count serialize writes.
 A stale workflow, episode or question reference returns 409 before a model call.
 The model sees up to 12 messages, the form, prior TripRequest, current date in the
@@ -31,18 +31,21 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
 
 - POST `/api/v1/chat/conversations` creates an empty conversation (201) with optional title and trip_id.
 - GET `/api/v1/chat/conversations` lists conversations and accepts trip_id, limit and offset.
-- PATCH or DELETE `/api/v1/chat/conversations/{id}` changes the title or deletes a chat.
+- PATCH or DELETE `/api/v1/chat/conversations/{id}` changes the title (1–250 characters) or deletes a chat.
+  DELETE returns 204 on success and 409 while a turn is in progress. Saved trips are retained.
 - POST `/api/v1/chat/messages`: `{ "input_id": "<uuid>", "content": "Đi Đà Lạt",
   "conversation_id": null, "workflow_id": null, "episode_id": null,
-  "question_id": null, "expected_revision": null, "expected_transitions": null }`.
+  "question_id": null, "expected_revision": null, "expected_input_revision": null, "expected_transitions": null }`.
   Omitting conversation_id creates one atomically with the first message (201).
   Response: `{ message_id, conversation_id, role, content, created_at, assistant,
   trip_id, trip_summary, trip_request, parser_status, missing_fields, error_code, tool_status, handoff_id,
-  input_id, revision, workflow_id,
+  input_id, revision, input_revision, workflow_id,
   episode_id, workflow_status, questions, clarification_round, destination_round,
   remaining_destination_rounds, selection_policy, transitions }`. The full issued
   question/options snapshot and selection authority are returned for the UI. A response
   can have `remaining_destination_rounds=0` while a question remains open.
+  For newly accepted itineraries, the reply carries `assistant.itinerary_display`.
+  Older saved receipts can still contain a separate `trip_summary` message.
   The information cap does not revoke the user's ability to choose, refine or delegate.
   `input_id` is an idempotency identity: an identical committed retry returns the stored
   response, while reuse with different content returns 409.
@@ -64,6 +67,8 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
 - GET `/api/v1/chat/conversations/{id}`: `{ conversation_id, trip_id, request_id,
   active_episode_id, revision, trip_request, trip_details, turn_context }`.
   Copy `turn_context` fields into the next POST and generate a fresh `input_id`.
+  For interactive planning, send the returned `input_revision` as `expected_input_revision`
+  on free-text turns. Typed answers carry it as `planning_answer.expected_input_revision`.
   A timeout retry must repeat the entire original payload. Reload on a 409.
 - GET `/api/v1/chat/conversations/{id}/workflows`: returns current and historical
   workflow identities, active episode identities and statuses for this chat.
@@ -84,6 +89,75 @@ are set and the adult and child counts are known and total at least one.
 The chat graph can ask for input before reaching this point.
 Preparation saves the accepted input. Continue with the next chat turn or the
 [structured workflow endpoints](WORKSPACE.md).
+
+## Checkpoint và lập lịch tương tác
+
+- GET `/api/v1/chat/conversations/{id}/checkpoint` returns the current `revision`,
+  `workflow_id`, `episode_id`, `transitions` and actionable `questions`. The versioned
+  planning workflow also returns `input_revision`, `phase` and the current `readiness`
+  after a handoff has been built. It also exposes the current `planning_outcome`
+  and `itinerary` for reloading the active plan.
+
+### Planning interaction
+
+Account-owned workflows created with `PLANNING_INTERACTIONS_ENABLED=true` persist their
+policy version and separate input revision. For subsequent turns, send
+`expected_revision` with the conversation revision and `expected_input_revision` with
+the current workflow input revision. The current checkpoint exposes both values.
+`MAX_PLANNING_QUESTIONS` sets the per-workflow question cap from zero to three.
+`PLANNING_SEARCH_LIMITS` accepts the JSON object defined by `SearchLimits`. The
+workflow snapshot retains the configured limits for later turns.
+
+Each `planning_interaction` question has a typed `interaction` object. Submit the
+action and option ID from the issued question together with its identity and revision.
+For an exact budget conflict, the following example retains the current budget.
+
+```json
+{
+  "input_id": "720cc442-aeb8-472d-baf8-4bba8b681106",
+  "conversation_id": "4e3a6673-2d83-4c92-a13d-0afc87ee77ad",
+  "workflow_id": "3cf7436a-b5da-4df2-9d70-ec3de7070af5",
+  "episode_id": "ad6f375e-7ea9-441e-86f3-2c24040e58c7",
+  "question_id": "15120c67-a551-4273-a21b-18d31a205843",
+  "expected_revision": 9,
+  "expected_input_revision": 3,
+  "content": "Giữ nguyên",
+  "planning_answer": {
+    "question_id": "15120c67-a551-4273-a21b-18d31a205843",
+    "expected_input_revision": 3,
+    "option_id": "decline",
+    "action": { "kind": "decline" }
+  }
+}
+```
+
+The server validates options and structured facts against the issued snapshot before
+updating the workflow. Use a regular message with both revisions for an edit beyond
+the question. If the response is lost, retry the identical body with the same
+`input_id`. A conflicting retry returns 409.
+
+GET `/api/v1/requests/{request_id}/planning-handoff` returns the current typed
+`PlanningHandoff` for the authenticated owner. A 409 means the current workflow has
+no handoff checkpoint. The handoff remains available after planning for inspection.
+The schema is available in [planning_handoff.json](../../shared/schemas/planning_handoff.json).
+
+Chat continues from `READY` and `READY_WITH_WARNINGS`. A `completed` outcome carries
+the accepted `Itinerary`. Other final outcomes are `blocked` (handoff or routing data
+cannot support planning), `infeasible`, `timeout` (solver returned without a feasible
+solution or proof of infeasibility), `validation_failed`, and `error`. These outcomes
+leave the workflow in `awaiting_relaxation` so the user can edit it. A fresh planning
+turn can retry a timeout. A committed replay with the same `input_id` returns the
+original response. The current checkpoint reflects any subsequent edit.
+
+Use `GET /api/v1/requests/{request_id}/result` to read the accepted current result.
+For the trip, `POST /api/v1/chat/conversations/{id}/save-trip` takes the accepted
+`itinerary_id` and `expected_revision`. The saved itinerary remains available at
+`GET /api/v1/trips/{trip_id}/itinerary` across edits and chat deletion until the
+owner saves an updated result. The interactive workflow must resume via chat.
+An attempt to resume it through the structured `/run` or `/solve` endpoint returns 409.
+
+See [collection and tool status](CHAT.md#tool-contract) for the destination,
+date, traveler and budget rules.
 
 ## Dữ liệu và kiểm thử
 
@@ -130,14 +204,27 @@ Configure `LLM_PROVIDER=openai`, `OPENAI_MODEL` and `OPENAI_API_KEY` (or
 the place catalog. `OPENAI_BASE_URL` optionally selects a compatible provider.
 The chat orchestrator always uses AgentHarness. Default timeouts are 330 seconds
 for the orchestrator including tools, 300 for plan_trip, and 10 for the composer.
+For local experiments, `DISABLE_EXECUTION_TIMEOUTS=true` disables these execution
+deadlines and LLM/embedding client HTTP timeouts. Manual cancellation still works.
+The solver keeps its own configured search limit.
+Set it back to false to restore the configured deadlines. External providers and
+proxies may still impose their own time limits.
+Set `VITE_DISABLE_EXECUTION_TIMEOUTS=true` in the root `.env.local` to also
+disable the browser chat-message request deadline. Progress polling retains its
+short request timeout and does not cancel the chat turn.
 Configure `ORCHESTRATOR_TIMEOUT_SECONDS`, `PLAN_TRIP_TIMEOUT_SECONDS` and
 `COMPOSER_TIMEOUT_SECONDS` respectively.
 
-The model selects one tool at a time. Only `plan_trip` executes business logic.
+The model selects one tool at a time. Before a catalog-backed chat starts planning,
+`recommend_destination` accepts up to three ranked area IDs and their reasons.
+An offer may have an episode and open question while `workflow_id` is null.
+To select an option directly, send `destination_option_id`, its city as `content`,
+and the current `expected_revision`, `episode_id` and `question_id` with a new input ID.
+Text replies and combined selection and planning requests use the regular chat path.
 The schema-only tools `search_places(query, area?)`, `get_place_details(place_id)`
 and `estimate_place_cost(place_ids, party_size)` immediately stop with
 `error_code=tool_status=NOT_IMPLEMENTED` and preserve the previous planning state.
-A final decision has `kind` (conversation, information or compose_results) and
+A final decision has `kind` (conversation, information, compose_results or destination_next_step) and
 `focus`. A result claim without verified tool data is rejected.
 
 The following example shows internal `PlanTripArgs` for “3. 0, 1. 14/11/2027”.
@@ -168,10 +255,11 @@ requires an empty patch. See `ai/orchestration/orchestrator_contracts.py`.
 | tool_status | Chat behavior |
 | --- | --- |
 | NEEDS_INPUT | Display the saved question, numbered items and optional lettered choices. No composer. |
-| HANDOFF_READY | Wait for validated RouteData via the authenticated [solve endpoint](WORKSPACE.md). Only an authenticated response exposes handoff_id. |
+| HANDOFF_READY | Structured workflows accept RouteData via the [solve endpoint](WORKSPACE.md). Continue interactive workflows through [chat](CHAT.md#planning-interaction). Only authenticated responses expose handoff_id. |
 | BLOCKED, CHECKPOINT, AWAITING_RELAXATION, FAILED | Deterministic notice. An unresolved input or failed plan cannot be presented as a schedule. |
-| COMPLETED, DESTINATION_RESOLVED | The orchestrator may continue. A separate composer gets verified facts. Only a feasible itinerary accepted by the validator qualifies for COMPLETED. |
-| null | No tool result. General information and conversation can use the composer without updating the trip. |
+| DESTINATION_RESOLVED | Confirm the destination and ask what to do next. |
+| COMPLETED | The composer receives verified facts from a feasible itinerary accepted by the validator. |
+| null | No tool result. Conversation returns the validated FinishDecision.reply directly. Information uses the composer. |
 
 `questions[0].items` holds up to three objects with `no`, `fields` and `text`.
 One persisted question consumes one round. An accepted partial response produces

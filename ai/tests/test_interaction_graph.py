@@ -143,12 +143,15 @@ async def test_versioned_graph_handoff_and_dependency_edits(graph_data):
     assert second.interaction.input_revision == 1
     assert second.state.artifacts.destination_result_id == refs.destination_result_id
     assert second.state.artifacts.time_constraints_id == refs.time_constraints_id
-    assert second.state.artifacts.candidates_id != refs.candidates_id
+    assert second.state.artifacts.candidates_id == refs.candidates_id
+    assert second.state.artifacts.costed_candidates_id != refs.costed_candidates_id
+    assert GraphRun.model_validate_json(second.model_dump_json()) == second
     assert second.outputs["planning_input_builder"].request.budget.amount == request.budget.amount
     assert refs.planning_input_id in second.artifacts
     components, budget = graph_data
     components.planning_engine.plan.assert_not_called()
-    assert components.place_agent.find.await_count == budget.evaluate.await_count == 2
+    assert components.place_agent.find.await_count == 1
+    assert budget.evaluate.await_count == 2
 
 
 @pytest.mark.anyio
@@ -925,3 +928,30 @@ async def test_shared_ticket_offer_can_confirm_a_separate_catalog_price(graph_da
     assert item.price_status == "VERIFIED_PRICE" and item.shared_cost_key is None
     assert item.price_min == 20_000
     assert revised.planning_outcome != "shared_purchase_unsupported"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('interactions', [False, True])
+async def test_collection_order_is_independent_of_domain_interactions(graph_data, interactions):
+    from test_intent_action_pr2 import partial_destination
+
+    graph = build(graph_data, interactions_enabled=interactions, execute_handoff=True)
+    request = partial_destination()
+    request.preferences.transport_modes = None
+    request.budget.includes = ['local_transport']
+    first = (await graph.run_turn(request, current_date=TODAY)).run
+    choice, = first.pending_questions
+    assert choice.kind == 'destination_choice'
+    option = choice.options[0]
+    answer = AnswerHistory(answer_id=uuid4(), question_id=choice.question_id, episode_id=choice.episode_id,
+        round=choice.round, kind=choice.kind, asked_fields=choice.fields, question=choice.question,
+        answer_raw=option.option_id, selected_option_id=option.option_id, resolved_fields=['destination.city'],
+        declared_unknown_fields=[])
+    second = (await graph.run_turn(request, previous=first, current_date=TODAY, answer=answer)).run
+    question, = second.pending_questions
+    assert question.kind == 'trip_request'
+    assert question.fields[:2] == ['trip.start_date', 'trip.end_date']
+    assert 'preferences.transport_modes' not in question.fields
+    assert 'constraint_planner' not in second.visits
+    graph_data[0].place_agent.find.assert_not_called()
+    graph_data[1].evaluate.assert_not_called()

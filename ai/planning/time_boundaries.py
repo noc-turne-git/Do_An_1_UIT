@@ -36,6 +36,8 @@ def _clock(minute):
 
 def clip_time_constraints(request, times):
     from ai.planning.constraint_planner import ConstraintPlanningError, PlannerIssue
+    from ai.planning.meal_requirements import clipped_meal
+    from ai.planning.scheduling_policy import day_bounds
 
     trip = request.trip
     if not (trip.arrival.datetime or trip.departure.datetime):
@@ -57,10 +59,23 @@ def clip_time_constraints(request, times):
                         and request.meta.field_sources.get("trip.arrival.datetime") == "user")
         hard_departure = (departure is not None and departure.date() == day.date
                           and request.meta.field_sources.get("trip.departure.datetime") == "user")
-        if hard_arrival and not window.start.is_hard:
-            start = _minutes(arrival, round_up=True)
         if hard_departure and not window.end.is_hard:
             end = _minutes(departure)
+        available_start, available_end = day_bounds(day)
+        if hard_departure and not window.start.is_hard and _minutes(departure) <= available_start:
+            available_start = start = 0
+        if hard_arrival and not window.end.is_hard and _minutes(arrival) >= available_end:
+            available_end = end = 1439
+        if arrival and arrival.date() == day.date:
+            available_start = max(available_start, _minutes(arrival, round_up=True))
+        if departure and departure.date() == day.date:
+            available_end = (_minutes(departure) if hard_departure and not window.end.is_hard
+                             else min(available_end, _minutes(departure)))
+        start, end = max(start, available_start), min(end, available_end)
+        if hard_arrival and not window.start.is_hard:
+            start = available_start
+        if hard_departure and not window.end.is_hard:
+            end = available_end
         fields = [f"trip.{name}.datetime" for name, value, _ in boundaries if value.date() == day.date]
         if start >= end and fields:
             issues.append(PlannerIssue(code="trip_boundary_conflict", fields=fields, day=day.day,
@@ -74,11 +89,12 @@ def clip_time_constraints(request, times):
         for meal in day.meal_windows:
             left, right = max(start, clock_minutes(meal.start)), min(end, clock_minutes(meal.end))
             if left <= right and right - left >= meal.duration_minutes:
-                meals.append(meal.model_copy(update={"start": _clock(left), "end": _clock(right)}))
+                meals.append(clipped_meal(meal, _clock(left), _clock(right)))
             elif meal.required:
                 issues.append(PlannerIssue(code="trip_boundary_conflict", fields=fields, day=day.day,
                                            message=f"Trip boundary conflicts with required {meal.type}"))
-        projections.append(day.model_dump() | {"activity_window": activity, "meal_windows": meals})
+        projections.append(day.model_dump() | {"activity_window": activity, "meal_windows": meals,
+                           "availability": {'start': _clock(available_start), 'end': _clock(available_end)}})
     if issues:
         raise ConstraintPlanningError(issues)
     return TimeConstraints.model_validate(times.model_dump() | {"days": projections})

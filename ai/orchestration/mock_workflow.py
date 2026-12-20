@@ -108,6 +108,11 @@ class MockPlanningEngine:
         data = fixture("itinerary")
         # Do not present a fixture for a different trip as a computed solution.
         expected = fixture("planning_input")
+        reference_times = fixture('time_constraints_policy')
+        for day in reference_times['days']:
+            day['start_location_id'] = day['start_location_id'] or 'hotel'
+            day['end_location_id'] = day['end_location_id'] or 'hotel'
+        expected['time_constraints'] = reference_times
         if (planning_input.time_constraints.model_dump(mode="json") != expected["time_constraints"]
                 or [p.place_id for p in planning_input.candidate_places] != [p["place_id"] for p in expected["candidate_places"]]):
             raise ApplicationError("mock_fixture_unsupported", "Engine fixture requires the sample dates, constraints and places")

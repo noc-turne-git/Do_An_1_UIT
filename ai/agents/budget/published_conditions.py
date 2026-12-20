@@ -82,10 +82,10 @@ def standard_planning_rate(published, place_id, selection, unit, required):
         return "published_access_scenario_estimate", None
     if not trip.adults or trip.children != 0:
         return None, "published_audience_details_required"
-    if scope == "shared_dish_meal" and (trip.party_size or 0) < 2:
-        return None, "published_diner_count_required"
-    if scope == "shared_seafood_meal" and trip.party_size not in {3, 4}:
-        return None, "published_diner_count_required"
+    if scope in {"shared_dish_meal", "shared_seafood_meal"}:
+        diners = selection.calculation_inputs.get("actual_attendees", trip.party_size)
+        if type(diners) is not int or diners < 1 or not trip.party_size or diners > trip.party_size:
+            return None, "published_diner_count_required"
     if scope in STANDARD_ADULT and rate.price_status == "ESTIMATED" and policy.route == "LLM_ESTIMATE_IF_NEEDED":
         return "published_standard_adult_estimate", None
     if scope in ADULT_SCENARIOS and unit == Unit.ROUND_TRIP and not required:

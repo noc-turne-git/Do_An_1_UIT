@@ -16,50 +16,8 @@
   display: none;
 }
 
-.chat-markdown:has(> .chat-markdown-fact) {
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.625rem;
-}
-
-.chat-markdown:has(> .chat-markdown-fact) > * {
-  grid-column: 1 / -1;
-  margin-top: 0;
-}
-
-.chat-markdown:has(> .chat-markdown-fact) > .chat-markdown-fact {
-  grid-column: auto;
-  min-width: 0;
-  border: 1px solid #dae7da;
-  border-radius: 0.875rem;
-  background: linear-gradient(135deg, #f7faf6, #edf5ee);
-  padding: 0.75rem 0.875rem;
-  color: #203a2b;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.65;
-}
-
-.chat-markdown .chat-markdown-fact strong {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #52705a;
-}
-
-.chat-markdown-fact strong::after {
-  display: block;
-  content: '';
-}
-
-@container (max-width: 300px) {
-  .chat-markdown:has(> .chat-markdown-fact) > .chat-markdown-fact {
-    grid-column: 1 / -1;
-  }
-}
-
 .chat-markdown h1,
-.chat-markdown h2,
+.chat-markdown h2:not(.chat-trip-overview *),
 .chat-markdown h3,
 .chat-markdown h4,
 .chat-markdown h5,
@@ -71,7 +29,7 @@
 }
 
 .chat-markdown h1 { font-size: 1.25rem; }
-.chat-markdown h2 { font-size: 1.125rem; }
+.chat-markdown h2:not(.chat-trip-overview *) { font-size: 1.125rem; }
 .chat-markdown h3 { font-size: 1rem; }
 .chat-markdown h4,
 .chat-markdown h5,
@@ -82,18 +40,18 @@
   font-weight: 700;
 }
 
-.chat-markdown ul,
+.chat-markdown ul:not(.chat-trip-overview *),
 .chat-markdown ol {
   padding-inline-start: 1.5em;
 }
 
-.chat-markdown ul { list-style: disc; }
+.chat-markdown ul:not(.chat-trip-overview *) { list-style: disc; }
 .chat-markdown ol { list-style: decimal; }
-.chat-markdown li + li { margin-top: 0.3rem; }
-.chat-markdown li::marker { color: #426b48; }
-.chat-markdown li > p + p,
-.chat-markdown li > ul,
-.chat-markdown li > ol { margin-top: 0.3rem; }
+.chat-markdown li:not(.chat-trip-overview *) + li { margin-top: 0.3rem; }
+.chat-markdown li:not(.chat-trip-overview *)::marker { color: #426b48; }
+.chat-markdown li:not(.chat-trip-overview *) > p + p,
+.chat-markdown li:not(.chat-trip-overview *) > ul,
+.chat-markdown li:not(.chat-trip-overview *) > ol { margin-top: 0.3rem; }
 
 .chat-markdown a {
   color: #32613b;

@@ -14,7 +14,7 @@ def embedding_client(settings):
     # The SDK retries transient failures, including 429s, with backoff and honors Retry-After.
     return AsyncOpenAI(api_key=key.get_secret_value().strip(),
                        base_url=settings.place_embedding_base_url,
-                       timeout=settings.llm_timeout_seconds, max_retries=2)
+                       timeout=settings.execution_timeout(settings.llm_timeout_seconds), max_retries=2)
 
 
 async def embed_texts(client, settings, texts):

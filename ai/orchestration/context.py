@@ -7,8 +7,9 @@ from uuid import UUID
 from ai.orchestration.destination_timezone import VIETNAM_TIMEZONE, timezone_or_none
 from ai.orchestration.graph_workflow import GraphRun
 from ai.orchestration.request_updates import empty_request
-from ai.orchestration.turns import StaleTurn, check_reference
-from shared.contracts import AnswerHistory, PendingQuestion, TripRequest
+from ai.orchestration.turns import DestinationConsultation, StaleTurn, check_reference
+from shared.contracts import (AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, SCHEDULING_PACES,
+                              SUPPORTED_SCHEDULING_PACES, TripRequest)
 
 
 @lru_cache(maxsize=1)
@@ -67,12 +68,14 @@ class TurnContext:
     conversation_id: str | None
     current_date: date
     previous: GraphRun | None = None
+    consultation: DestinationConsultation | None = None
     seed: TripRequest | None = None
     trip_id: UUID | None = None
     request_id: UUID | None = None
     workflow_id: UUID | None = None
     episode_id: UUID | None = None
     question_id: UUID | None = None
+    destination_option_id: str | None = None
     answer: AnswerHistory | None = None
     expected_transitions: int | None = None
     trip_details: dict = field(default_factory=dict)
@@ -80,16 +83,27 @@ class TurnContext:
     request: TripRequest = field(init=False)
 
     def __post_init__(self):
-        self.question = check_reference(self.previous, workflow_id=self.workflow_id,
+        self.question = check_reference(self.previous, consultation=self.consultation, workflow_id=self.workflow_id,
             episode_id=self.episode_id, question_id=self.question_id, answer=self.answer,
             expected_transitions=self.expected_transitions)
         if self.answer and self.answer.answer_raw != self.content:
             raise StaleTurn('Answer text differs from its reference')
+        if self.destination_option_id is not None:
+            if (self.answer or not self.question or self.question.kind != 'destination_choice'
+                    or self.question_id != self.question.question_id or self.episode_id != self.question.episode_id
+                    or not any(o.option_id == self.destination_option_id for o in self.question.options)):
+                raise StaleTurn('Select an option from the open destination question')
         previous = self.previous
         if previous and self.question is None:
             self.question = next((q for q in previous.pending_questions if q.status == 'open'), None)
         source = previous.outputs.get('request_parser') if previous else None
         self.request = (source or self.seed or empty_request()).model_copy(deep=True)
+
+    @property
+    def saved_pace_requires_profile(self) -> bool:
+        pace = self.request.preferences.pace
+        return (pace is not None and pace not in SUPPORTED_SCHEDULING_PACES
+                and self.request.meta.field_sources.get('preferences.pace') == 'user')
 
     def update_base(self):
         request = self.request.model_copy(deep=True)
@@ -131,7 +145,14 @@ class TurnContext:
             current_date=self.current_date.isoformat(), timezone=zone.key,
             previous_request=_previous_request(base),
             active_question=active, itinerary_requested=run.itinerary_requested if run else False,
-            destination_phase=run.destination_conversation.phase if run else None,
+            destination_phase=(run.destination_conversation.phase if run else
+                               self.consultation.conversation.phase if self.consultation else None),
             workflow_status=run.state.status if run else None,
-            trip_request_schema=_field_guide().copy())
+            trip_request_schema=_field_guide().copy(), constraint_scopes=CONSTRAINT_SCOPES.copy())
+        if self.saved_pace_requires_profile:
+            projection['saved_pace_requires_profile'] = {
+                'field': 'preferences.pace',
+                'saved_value': base.preferences.pace,
+                'allowed_values': SCHEDULING_PACES,
+            }
         return {k: v for k, v in projection.items() if v is not None and v != {}}

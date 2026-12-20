@@ -14,7 +14,7 @@ Do not mechanically ask every missing field or repeat a known/declined answer.
 When context.can_ask_more is false, use available facts to suggest candidates;
 if hard constraints prevent suggestions, return no_valid_candidate and explain.
 Only context.delegated_candidate_ids grants permission to select exactly one of
-the already offered context.conversation.candidates. selection_intent or AGENT
+the already offered context.candidates. selection_intent or AGENT
 authority alone never grants permission. Choose the best fit and explain briefly.
 If none of the authorized candidates fits new requirements, propose a new list
 and wait for a new user decision; do not choose outside the delegated snapshot.

@@ -129,6 +129,20 @@ def test_abc_six_permutation_oracle(dataset):
     assert result.metrics["objective_components"]["P_soft"] == 0
 
 
+def test_venue_feature_minimum_checked_by_solver_and_validator(dataset):
+    from shared.contracts import RequiredPlaceGroup
+    p = problem(dataset, "A", optional_places="B C")
+    p.required_place_groups = [RequiredPlaceGroup(constraint_id="feature", place_ids=["B", "C"], min_count=2)]
+    result = solve(p)
+    assert {"B", "C"} <= set(result.metrics["visited_ids"])
+    altered = result.itinerary.model_copy(deep=True)
+    altered.days[0].activities = [a for a in altered.days[0].activities if a.place_id != "B"]
+    report = ItineraryValidator().check(altered, p)
+    assert any("Required venue group" in v.message for v in report.validation.violations)
+    p.avoid_place_ids = ["C"]
+    assert CPSATPlanningEngine().solve(p).native_status == "INFEASIBLE"
+
+
 def test_asymmetric_matrix_oracle(dataset):
     p = problem(dataset)
     weights(p)
@@ -201,12 +215,13 @@ def test_hard_budget_uses_max_and_objective_uses_midpoint(dataset):
     assert result.metrics["utility"] == -.7
 
 
-def test_chat_budget_prefers_near_target_without_exceeding_cap(dataset):
+def test_chat_budget_uses_cost_efficiency_without_inventing_a_spending_target(dataset):
     p = problem(dataset, "A", optional_places="C", budget=100000)
     p.weights, p.optimization = chat_optimization(p.budget)
     result = solve(p)
     assert result.metrics["total_cost"] == dict(min=60000, max=80000)
-    assert result.metrics["objective_components"]["C_total"] == pytest.approx(.2)
+    assert result.metrics["objective_components"]["C_total"] == pytest.approx(.7)
+    assert p.optimization.target_budget_percent is None
     assert result.metrics["total_cost"]["max"] <= p.budget.amount
     p.budget.preferences = {"spending_style": "economical"}
     p.weights, p.optimization = chat_optimization(p.budget)

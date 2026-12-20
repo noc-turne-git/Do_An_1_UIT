@@ -31,7 +31,6 @@ export function SavedCalendar({ itinerary, place_names: names }: SavedItinerary)
     </section>
   )
 }
-
 export function SavedPreferences({ details }: SavedItinerary) {
   const preferences = [
     { title: 'Interests', values: details?.interests ?? [] },

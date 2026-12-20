@@ -1,6 +1,7 @@
 """Map verified outcomes to exactly one response path."""
+import json
 from ai.agents.contracts import AgentStatus
-from ai.orchestration.clarification_questions import render_question
+from ai.orchestration.clarification_questions import LABELS, render_question
 from ai.orchestration.composer import compose
 from ai.orchestration.destination_response import render_confirmation
 from ai.orchestration.turns import TurnResult
@@ -20,6 +21,14 @@ def _error_message(code):
         return 'Ngày bạn nhập đã qua rồi. Nếu chưa chốt ngày mới, bạn có thể cho mình biết khoảng thời gian dự kiến.'
     if code == 'INVALID_DATE':
         return 'Ngày bạn nhập có vẻ chưa hợp lệ. Bạn có thể gửi ngày theo dạng ngày/tháng/năm hoặc cho mình biết khoảng thời gian dự kiến.'
+    if code == 'place_embedding_not_configured':
+        return ('Chưa thể tìm địa điểm vì dịch vụ tìm kiếm chưa được cấu hình. '
+                'Quản trị viên cần bổ sung PLACE_EMBEDDING_API_KEY và PLACE_EMBEDDING_BASE_URL. '
+                'Yêu cầu chuyến đi đã được lưu.')
+    if code in {'place_embedding_unavailable', 'places_db_unavailable'}:
+        return 'Dịch vụ tìm kiếm địa điểm đang không khả dụng. Yêu cầu đã được lưu, bạn vui lòng thử lại sau.'
+    if code == 'no_valid_candidate':
+        return 'Mình chưa tìm thấy điểm đến phù hợp trong danh mục. Bạn muốn điều chỉnh yêu cầu nào?'
     if code == 'NOT_IMPLEMENTED':
         return 'Tính năng này chưa được triển khai. Mình chưa thực hiện thao tác này.'
     if code == 'INVALID_ANSWER':
@@ -29,7 +38,40 @@ def _error_message(code):
     return 'Mình chưa thể xử lý tin nhắn này. Bạn vui lòng thử lại.'
 
 
+def _budget_category_notice(result):
+    try:
+        detail = json.loads(result.validation_error or 'null')
+    except (TypeError, ValueError):
+        detail = None
+    if isinstance(detail, dict) and detail.get('code') == 'invalid_budget_categories':
+        return ('Chưa thể ghi nhận phạm vi ngân sách vì hệ thống chưa nhận diện được nhóm chi phí. '
+                'Các nhóm được hỗ trợ gồm ăn uống, lưu trú, vé tham quan và di chuyển. '
+                'Thông tin chuyến đi đã lưu được giữ nguyên.')
+    return None
+
+
 def _planning_notice(run, result):
+    budget_notice = _budget_category_notice(result)
+    if budget_notice:
+        return budget_notice
+    latest = run.errors[-1] if run and run.errors else None
+    # WorkflowError preserves a code envelope for compatibility with stored runs.
+    # Show only known notices, never provider payloads or exception text.
+    reason = latest.message.partition(']')[0].removeprefix('[') if latest else None
+    if reason in {'place_embedding_not_configured', 'place_embedding_unavailable', 'places_db_unavailable'}:
+        return _error_message(reason)
+    if reason == 'missing_required_fields':
+        request = getattr(run, 'outputs', {}).get('request_parser')
+        if request and request.calendar_deferred:
+            return _timing_acknowledgement(request) + (
+                ' Khi nào chốt được ngày đi, bạn có thể nhắn mình để tiếp tục xếp lịch.')
+        prefix = '[missing_required_fields] No authorized value/default for: '
+        paths = latest.message.removeprefix(prefix).split(', ') if latest.message.startswith(prefix) else []
+        questions = [LABELS[path] for path in paths if path in LABELS]
+        if questions:
+            return ('Chưa thể lập lịch vì còn thiếu thông tin và chưa có giá trị mặc định phù hợp. '
+                    'Bạn có thể bổ sung để tiếp tục.\n\n' + '\n'.join(questions))
+        return 'Chưa thể lập lịch vì thiếu dữ liệu bắt buộc. Bạn có thể bổ sung thông tin để tiếp tục.'
     if result.status == 'HANDOFF_READY':
         return 'Đã chuẩn bị danh sách địa điểm và chi phí. Cần dữ liệu di chuyển để xếp lịch.'
     if result.status == 'BLOCKED':
@@ -42,13 +84,7 @@ def _planning_notice(run, result):
         return 'Chưa đủ dữ liệu về địa điểm, thời gian hoặc giá để xếp lịch.'
     if result.status == 'CHECKPOINT':
         return 'Đã lưu tiến độ lập lịch.'
-    if run and run.errors and '[missing_required_fields]' in run.errors[-1].message:
-        request = run.outputs.get('request_parser')
-        if request and request.calendar_deferred:
-            return _timing_acknowledgement(request) + (
-                ' Khi nào chốt được ngày đi, bạn có thể nhắn mình để tiếp tục xếp lịch.')
-        return 'Chưa thể lập lịch vì thiếu dữ liệu bắt buộc. Mình đã giữ các lựa chọn của bạn.'
-    if run and any(e.message.startswith('[place_reference_conflict]') for e in run.errors):
+    if reason == 'place_reference_conflict':
         return 'Có địa điểm vừa được yêu cầu ghé vừa nằm trong danh sách cần tránh.'
     if result.status == 'AWAITING_RELAXATION':
         if run.explanation:
@@ -85,14 +121,22 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
     if result:
         turn.tool_status = result.status
         turn.handoff_id = result.handoff_id
+        budget_notice = _budget_category_notice(result)
+        if budget_notice:
+            _route('notice', 'invalid_budget_categories')
+            turn.reply = budget_notice
+            return turn
         if result.status == 'NEEDS_INPUT':
             _route('question_builder', 'pending_question', composer_skipped=True)
-            question = turn.run.pending_questions[0]
-            prefix = turn.run.destination_confirmation if not turn.error and turn.run is not context.previous else None
+            question = turn.consultation.question if turn.consultation else turn.run.pending_questions[0]
+            prefix = (turn.run.destination_confirmation
+                      if turn.run and not turn.error and turn.run is not context.previous else None)
             if tool.needs_item_number:
                 prefix = 'Bạn ghi kèm số câu để mình biết thông tin nào còn bỏ ngỏ, ví dụ “1. chưa biết”.'
             elif result.validation_error:
-                prefix = 'Mình chưa xử lý được lựa chọn này. Bạn có thể trả lời lại câu hỏi bên dưới.'
+                prefix = ('Mình chưa xử lý được lựa chọn này. Bạn có thể trả lời lại câu hỏi bên dưới.'
+                          if question.kind == 'destination_choice'
+                          else 'Mình chưa xử lý được câu trả lời này. Bạn có thể thử lại theo các mục bên dưới.')
             with trace_span('question_builder.render'):
                 turn.reply = ((prefix + '\n\n') if prefix else '') + render_question(question)
                 if (not turn.error and turn.request.calendar_deferred
@@ -105,27 +149,36 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
             return turn
         if turn.error:
             _route('notice', turn.error)
-            turn.reply = _error_message(turn.error)
+            turn.reply = (_planning_notice(turn.run, result) if turn.run and result.status == 'FAILED'
+                          else _error_message(turn.error))
             return turn
         if result.status == 'DESTINATION_RESOLVED':
             _route('question_builder', 'destination_next_step', composer_skipped=True)
-            confirmation = render_confirmation(turn.request, turn.run.resolved_destination,
+            resolved = turn.consultation.resolved if turn.consultation else turn.run.resolved_destination
+            confirmation = render_confirmation(turn.request, resolved,
                                                itinerary_requested=False)
             turn.reply = confirmation + '\n\n' + DESTINATION_NEXT_STEP
             return turn
         if result.status != 'COMPLETED':
             _route('notice', result.status)
             turn.reply = _planning_notice(turn.run, result)
+            if turn.request.meta.field_sources.get('budget.amount') == 'default' and 'budget' in result.facts:
+                turn.reply = f"Mình đang dùng ngân sách {result.facts['budget']}.\n\n" + turn.reply
             turn.error = result.error_code
             return turn
         # A successful write remains authoritative if a later model step fails.
         purpose = 'compose_results'
-    elif (decision and decision.kind == 'destination_next_step' and context.previous
-          and context.previous.resolved_destination and not context.previous.itinerary_requested):
+    elif (decision and decision.kind == 'destination_next_step' and (
+          (context.consultation and context.consultation.resolved) or
+          (context.previous and context.previous.resolved_destination and not context.previous.itinerary_requested))):
         _route('question_builder', 'destination_next_step', composer_skipped=True)
         turn.reply = DESTINATION_NEXT_STEP
         return turn
-    elif decision and decision.kind in {'conversation', 'information'}:
+    elif decision and decision.kind == 'conversation':
+        _route('orchestrator_reply', 'conversation', composer_skipped=True)
+        turn.reply = decision.reply
+        return turn
+    elif decision and decision.kind == 'information':
         purpose = decision.kind
     else:
         _route('notice', agent.error.code if agent.error else 'NO_VERIFIED_TOOL_RESULT')

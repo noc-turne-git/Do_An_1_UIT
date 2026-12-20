@@ -4,27 +4,8 @@
 
 Đây là schema của **bản code đang phát triển, chưa được đưa lên Supabase chính**.
 Tài liệu đối chiếu [ORM](../../backend/app/db/models.py),
-[SQL](../../backend/alembic/sql/) và [định nghĩa schema bổ sung](../../backend/alembic/versions/).
+[SQL](../../backend/alembic/sql) và [định nghĩa schema bổ sung](../../backend/alembic/versions).
 Không suy ra rằng database được trỏ bởi `.env` đã có đầy đủ các bảng/cột này.
-Đợt dọn tài liệu không kết nối hoặc thay đổi Supabase chính.
-
-Ngày 17/12/2026, Supabase development **BichNgan** đã được cập nhật đến
-`20261217_chat_notifications`. Revision này bổ sung bảng `notifications` và
-cột `conversations.trip_details` sau `20261216_workspace`. Dữ liệu từ **ThienNgan** được sao chép bổ sung sang đích,
-giữ lại dữ liệu BichNgan có sẵn. Sau chuyển, đích có 900 địa điểm, 5 tài khoản
-và hồ sơ, 30 cuộc trò chuyện và 283 tin nhắn. Supabase nguồn được truy cập chỉ đọc
-và vẫn ở revision `20261130_profile_names_backfill`.
-
-Đã sao lưu schema public/auth và dữ liệu của cả hai project trong
-`backend/.local-backups/20261216T170758Z/`; thư mục này được bỏ qua bởi Git.
-Luồng chuyển chép `auth.users`, `auth.identities` và các bảng ứng dụng có dữ liệu,
-giữ UUID tài khoản. Phiên đăng nhập và cấu hình nhà cung cấp Auth không được chuyển.
-Project BichNgan hiện bật email và chưa bật Google. Storage nguồn không có tệp.
-
-Frontend `.env.local` và backend `backend/.env` hiện cùng trỏ BichNgan.
-Đã kiểm tra API catalog và các thao tác chuyến/workspace/lưu địa điểm/chia sẻ trên
-DB đích, rollback toàn bộ dữ liệu của lượt kiểm tra. Việc này chưa xác nhận tất cả
-màn hình frontend đã nối API; Explore hiện còn dữ liệu viết sẵn.
 
 ORM mô tả bảng ứng dụng; CHECK, trigger, RLS, embedding và một số bảng kỹ thuật
 được định nghĩa bằng SQL. Không dùng `create_all()` để thay thế schema SQL.
@@ -112,7 +93,7 @@ Upscale thành `trips.budget`. Chat hiện chưa tự đọc profile để đi�
 
 | Bảng | Dữ liệu và quy tắc |
 | --- | --- |
-| `trips` | UUID `trip_id`, chủ sở hữu `user_id`, title, destination, start_date/end_date, budget BIGINT không âm, currency mặc định VND, travelers TEXT[], cover_url, archived_at, created_at/updated_at. Ngày có thể thiếu khi đang lên kế hoạch; end_date không trước start_date. |
+| `trips` | UUID `trip_id`, chủ sở hữu `user_id`, title, destination, start_date/end_date, budget BIGINT không âm, currency mặc định VND, travelers TEXT[], cover_url, archived_at, created_at/updated_at, `is_chat_draft` đánh dấu bản nháp do Chat tạo, `saved_itinerary_id` trỏ đến lịch đã lưu. Ngày có thể thiếu khi đang lên kế hoạch; end_date không trước start_date. |
 | `trips.workspace` | JSONB chứa ideas, notes, preferences, activities do người dùng chỉnh tay; `workspace_revision` là số phiên bản để tránh ghi đè đồng thời. |
 | `saved_places` | PK ghép user_id/place_id và saved_at; place_id phải tồn tại trong catalog. |
 | `trip_members` | PK ghép trip_id/user_id và joined_at; thành viên có thể sửa workspace theo quyền API. |
@@ -130,7 +111,7 @@ Chi tiết payload và xử lý revision 409 nằm ở [WORKSPACE.md](../api/WOR
 | Bảng | Vai trò |
 | --- | --- |
 | `anonymous_sessions` | anonymous_session_id, created_at, expires_at, last_seen_at; danh tính chat khách. |
-| `conversations` | UUID, chủ tài khoản hoặc anonymous_session_id, trip_id tùy chọn, title, request_id, trip_details JSONB lưu các lựa chọn trong Chats, trip_request JSONB, guest_graph_snapshot, active_episode_id, revision và timestamps. |
+| `conversations` | UUID, chủ tài khoản hoặc anonymous_session_id, trip_id tùy chọn, title TEXT (API tối đa 250 ký tự), request_id, trip_details JSONB lưu các lựa chọn trong Chats, trip_request JSONB, guest_graph_snapshot, active_episode_id, revision và timestamps. |
 | `messages` | message_id, conversation_id, role, content, created_at; trip_id nullable để tương thích. Tin nhắn mới dùng conversation_id. |
 | `conversation_turns` | input_id, conversation_id, input_payload, response_payload, request_id, message_id; receipt dùng trả lại kết quả của retry đã commit. |
 
@@ -182,6 +163,18 @@ request của dòng con khớp kết quả cha. Phiên bản mới tạo ID mớ
 không sửa trực tiếp. SQL chưa ngăn toàn bộ việc thêm dòng con sau khi công bố,
 nên backend phải hoàn tất projection trong cùng transaction.
 
+### Snapshot giá và định tuyến
+
+Artifact Itinerary giữ `price_snapshots`, `routing_estimate` và phạm vi
+`budget_cost_categories` khi có. Snapshot giữ bằng chứng và giá dùng khi lập lịch;
+API đọc artifact đã lưu để thay đổi catalog không đổi dữ kiện của lịch đã công bố.
+Lịch cũ có thể thiếu các trường snapshot.
+
+Trạng thái giá nguồn và chi phí dự toán là hai lớp riêng; xem
+[Planning contracts](../ai/PLANNING_CONTRACTS.md#bằng-chứng-giá-nguồn-và-chi-phí-của-chuyến-đi).
+Migration `20261218_estimated_free_cost` bổ sung `ESTIMATED_FREE` cho chi phí
+ước tính bằng 0; không gán nhãn giá đã xác minh cho khoản ước tính này.
+
 ## Catalog và dữ liệu di chuyển
 
 `places` dùng place_id TEXT, google_place_id duy nhất nếu có; chứa tên/mô tả,
@@ -207,8 +200,9 @@ không ghi đè catalog bằng lựa chọn của một user.
 
 - ID tài khoản/trip/request/artifact/kết quả là UUID; place/location ID là TEXT.
   JSON biểu diễn UUID bằng chuỗi. trip_id và request_id là hai identity riêng.
-- Tiền là số nguyên; `UNKNOWN` giữ giá null, `VERIFIED_FREE` có min=max=0,
-  `ESTIMATED` có min>0 và max≥min. Không suy nguồn từ giá 0. Contract kiểm tra
+- Tiền là số nguyên; `UNKNOWN` giữ giá null; `VERIFIED_FREE` và
+  `ESTIMATED_FREE` có min=max=0, phân biệt đã xác minh và dự toán.
+  `ESTIMATED` có min≥0, max>0 và max≥min. Không suy nguồn từ giá 0. Contract kiểm tra
   thêm shape/provenance; SQL CHECK không thay thế Pydantic hoặc Validator.
 - Timestamps dùng TIMESTAMPTZ; ngày chuyến là DATE theo múi giờ địa phương.
   Giờ hoạt động là TIME trong một ngày; hoạt động qua nửa đêm cần tách ngày.

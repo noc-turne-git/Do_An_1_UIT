@@ -1,5 +1,7 @@
 # Thiết kế lưu trữ Backend
 
+> Tài liệu lịch sử: số liệu và trạng thái áp dụng cho đợt ghi nhận, không xác nhận thiết kế hoặc môi trường hiện tại. Xem [mục lục tài liệu](../README.md).
+
 ## Canonical clarification persistence (Commit 3)
 
 Phần skeleton bên dưới là lịch sử thiết kế. Bảng thực tế dùng workflow_requests,
@@ -27,7 +29,7 @@ Contracts/persistence được triển khai riêng; orchestration/parser/Chat in
 
 ## Skeleton lịch sử (không dùng để suy ra schema hiện tại)
 
-Nguồn: [Cấu trúc schema.md](<Cấu trúc schema.md>), đặc biệt mục 2–10. Architecture.md mô tả Frontend; không thay đổi cấu trúc đó. Đây là đề xuất lưu trữ kỹ thuật, không bổ sung quy tắc nghiệp vụ. Chưa có Orchestrator, Agent, Planner hoặc Validator thật.
+Nguồn: [Cấu trúc schema.md](<../architecture/Cấu trúc schema.md>), đặc biệt mục 2–10. Architecture.md mô tả Frontend; không thay đổi cấu trúc đó. Đây là đề xuất lưu trữ kỹ thuật, không bổ sung quy tắc nghiệp vụ. Chưa có Orchestrator, Agent, Planner hoặc Validator thật.
 
 ```mermaid
 erDiagram

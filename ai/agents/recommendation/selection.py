@@ -66,9 +66,9 @@ def allocate_demand(groups, dining, others):
             **allocate([g for g in groups if g.taxonomy not in DINING], others)}
 
 
-def select(scored, groups, quotas, limit, *, required_interests=()):
+def select(scored, groups, quotas, limit, *, required_interests=(), reserved_ids=()):
     ordered = sorted(scored, key=lambda p: (-p.recommendation.score.place_score, p.place_id))
-    mandatory = [p for p in ordered if p.source.type == "user_requested"]
+    mandatory = [p for p in ordered if p.source.type == "user_requested" or p.place_id in reserved_ids]
     selected = mandatory.copy()
     adjusted = quotas.copy()
     for dining in (True, False):
@@ -97,7 +97,8 @@ def select(scored, groups, quotas, limit, *, required_interests=()):
             adjusted[key] -= shift
             moved -= shift
         selected.extend(chosen)
-    optional = sorted(selected[len(mandatory):], key=lambda p: (-p.recommendation.score.place_score, p.place_id))
+    optional = sorted((p for p in selected[len(mandatory):] if p.place_id not in reserved_ids),
+                      key=lambda p: (-p.recommendation.score.place_score, p.place_id))
     for tags in required_interests:
         if len(mandatory) >= limit or any(matches_interest(p.taxonomy_tags, tags) for p in mandatory):
             continue

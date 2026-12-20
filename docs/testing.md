@@ -7,13 +7,19 @@ Run Python commands from the repository root after installing dependencies as de
 | --- | --- | --- |
 | Smoke | `python -m pytest -q -m smoke` | Fast API, access control, and contract checks. |
 | Focused | `python -m pytest -q -m "not live and not postgres"` | Offline Backend and AI behavior. |
-| Full regression | `python -m pytest -q` | All Python tests, including local PostgreSQL tests when `TEST_DATABASE_URL` is set. |
+| Full regression | `python -m pytest -q` | All Python tests, including the configured local PostgreSQL suites. |
 
-The PostgreSQL suite requires a dedicated, empty local test database with
-pgvector available to the migration. Use `python -m pytest -q -m "postgres and not live"`
-to run it separately. The schema persists after the tests, so use a fresh database
-for each run.
-Without `TEST_DATABASE_URL`, those tests skip.
+Run `python -m pytest -q -m "postgres and not live"` to check PostgreSQL separately.
+Use fresh, empty local databases with `test` in their names. Migrations require pgvector.
+CI uses four databases because the import tests create their own tables.
+Each suite skips when its URL is unset.
+
+| Variable | Suite |
+| --- | --- |
+| `TEST_DATABASE_URL` | Canonical migrations and workflow persistence |
+| `INTERACTION_TEST_DATABASE_URL` | Chat interactions and planning checkpoints |
+| `HOTEL_TEST_DATABASE_URL` | Hotel import |
+| `IMPORT_TEST_DATABASE_URL` | Place import and price rollback |
 
 Run frontend checks from the repository root:
 
@@ -23,6 +29,24 @@ Run frontend checks from the repository root:
 | Frontend build | `npm --prefix frontend run build` | Check TypeScript and build the application. |
 
 See [the documentation index](README.md) for setup and feature-specific checks.
+
+Kiểm tra định tuyến đường bộ với `python -B -m pytest -q ai/tests/test_road_routing.py ai/tests/test_routing_matrix.py`.
+Suite OSRM dùng HTTP double để kiểm tra ma trận có hướng, đổi đơn vị, chia khối, lỗi dịch vụ,
+chặng không có đường đi và việc giữ provenance qua CP-SAT/Validator. Các fixture solver/interaction
+offline truyền hoặc thay provider bằng Haversine một cách tường minh; ứng dụng không dùng provider này làm fallback.
+`frontend/tests/trip-map.test.tsx` kiểm tra tab Map của lịch đã lưu dùng bản đồ tương tác chung,
+giữ ngày trống/điểm thiếu tọa độ và không thay tuyến lỗi bằng đoạn thẳng.
+
+Chính sách giờ ngày, khách sạn, bữa ăn, hoạt động tối và pace được kiểm tra bằng
+`python -B -m pytest -q ai/tests/test_planning_quality.py ai/tests/test_planning_quality_contracts.py`.
+Fixture ứng viên trong suite này là dữ liệu kiểm thử; ma trận có hướng được đóng băng từ OSRM.
+`frontend/tests/planning-time-blocks.test.tsx` kiểm tra hiển thị nghỉ/thời gian tự do.
+
+Benchmark trước/sau dùng `python -B scripts/benchmark_planning_quality.py --root "logs/planning engine/quality_20261220" --phase after --repeats 5`.
+Chạy phase `before` trên phiên bản trước khi sửa; không ghi đè input hay kết quả đã lưu.
+Thư mục chứa hash nguồn, input/output từng lần, model, solver log, Validator, metrics,
+`comparison.json`, `comparison.csv` và `report.md`. Các ca đã chạy được giữ nguyên khi tiếp tục.
+Chi tiết ràng buộc và objective ở [chính sách lập lịch](ai/PLANNING_SCHEDULING_POLICY.md).
 
 ## Mock workflow
 

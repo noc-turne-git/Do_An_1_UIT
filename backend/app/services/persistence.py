@@ -19,6 +19,7 @@ TYPES = dict(request_parser='trip_request', destination_agent='destination_resul
 
 
 class WorkflowPersistence(OwnedRepository):
+    creates_chat_drafts = False
     _tool_active = False
     _graph_active = False
 
@@ -105,7 +106,8 @@ class WorkflowPersistence(OwnedRepository):
             return row.trip_id, row.request_id
         if request_id is None:
             if trip_id is None:
-                trip_id = TripRepository(self.session, self.user_id).create(title=request.destination.city,
+                trip_id = TripRepository(self.session, self.user_id).create(
+                    title=request.destination.city, is_chat_draft=self.creates_chat_drafts,
                     destination=request.destination.city, start_date=request.trip.start_date,
                     end_date=request.trip.end_date, budget=request.budget.amount, currency=request.budget.currency).trip_id
             request_id = RequestRepository(self.session, self.user_id).create(

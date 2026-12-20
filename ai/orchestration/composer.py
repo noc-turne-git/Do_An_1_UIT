@@ -8,7 +8,7 @@ from ai.logging import traced
 
 @traced('llm_composer')
 async def compose(settings, context, *, purpose, result=None, focus='', llm=None):
-    timeout = settings.composer_timeout_seconds
+    timeout = settings.execution_timeout(settings.composer_timeout_seconds)
     definition = AgentDefinition(name='llm_composer', description='Compose the user-facing response',
         system_prompt=PROMPT, output_schema=ComposerOutput,
         limits=ExecutionLimits(max_steps=1, max_tool_calls=0, max_retries=0,

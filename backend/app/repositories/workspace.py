@@ -11,7 +11,7 @@ from app.db.models import (ConversationRecord, PlaceRecord, TripLinkRecord, Trip
                            TripRecord, WorkflowRequestRecord)
 from app.models.workspace import Activity, CatalogPrice, Workspace, WorkspaceView
 from app.repositories.artifacts import ArtifactRepository
-from app.repositories.workflows import TripRepository
+from app.repositories.workflows import TripRepository, try_chat_turn_lock
 from shared.contracts import Itinerary
 from shared.errors import ApplicationError
 
@@ -89,7 +89,12 @@ def workspace_view(session, trip):
     data = Workspace.model_validate(trip.workspace)
     generated = 'activities' not in trip.workspace
     if generated:
-        artifact = ArtifactRepository(session, trip.user_id).latest_itinerary_for_trip(trip.trip_id)
+        repository = ArtifactRepository(session, trip.user_id)
+        if trip.saved_itinerary_id is not None:
+            accepted = repository.accepted_itinerary_for_trip(trip.trip_id, artifact_id=trip.saved_itinerary_id)
+            artifact = accepted[0] if accepted else None
+        else:
+            artifact = repository.latest_itinerary_for_trip(trip.trip_id)
         if artifact:
             itinerary = Itinerary.model_validate(artifact.payload)
             for day in itinerary.days:
@@ -119,7 +124,11 @@ class WorkspaceRepository(TripRepository):
 
     def list_trips(self, scope, archived, limit, offset):
         query = select(TripRecord)
-        if scope == 'shared':
+        if scope == 'library':
+            member = exists().where(TripMemberRecord.trip_id == TripRecord.trip_id,
+                                    TripMemberRecord.user_id == self.user_id)
+            query = query.where(((TripRecord.user_id == self.user_id) | member), TripRecord.is_chat_draft.is_(False))
+        elif scope == 'shared':
             query = query.join(TripMemberRecord).where(TripMemberRecord.user_id == self.user_id)
         else:
             query = query.where(TripRecord.user_id == self.user_id)
@@ -173,10 +182,14 @@ class WorkspaceRepository(TripRepository):
 
     def remove(self, trip_id):
         trip = self.accessible(trip_id, edit=True, owner_only=True)
-        # Remove receipts and conversation episode references before cascading
-        # through requests and immutable results.
-        self.session.execute(delete(ConversationRecord).where(
-            ConversationRecord.trip_id == trip_id, ConversationRecord.user_id == self.user_id))
+        linked = (ConversationRecord.trip_id == trip_id, ConversationRecord.user_id == self.user_id)
+        if self.session.bind is not None and self.session.bind.dialect.name == 'postgresql':
+            # A supplemental search can release its row locks between checkpoints.
+            ids = self.session.scalars(select(ConversationRecord.conversation_id).where(*linked))
+            if any(not try_chat_turn_lock(self.session, chat_id) for chat_id in ids):
+                raise HTTPException(409, 'A chat turn is still being processed')
+        # Remove receipts and episode references before cascading through requests.
+        self.session.execute(delete(ConversationRecord).where(*linked))
         self.session.delete(trip)
         self.session.flush()
 

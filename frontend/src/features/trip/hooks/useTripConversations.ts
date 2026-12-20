@@ -84,7 +84,7 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
           method: 'POST', body: JSON.stringify({ trip_id: tripId, title: text.slice(0, 120) }),
         })
         id = row.conversation_id
-        client.setQueryData<ConversationSummary[]>([...key, tripId], (rows = []) => [row, ...rows])
+        client.setQueryData<ConversationSummary[]>([...key, tripId], (rows = []) => [row, ...rows.filter(existing => existing.conversation_id !== row.conversation_id)])
         selectChat(id)
       }
       setPendingMessage({

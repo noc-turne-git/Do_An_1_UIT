@@ -1,7 +1,7 @@
 """Chat ownership and the explicit boundary from a draft to a workflow request."""
 from datetime import datetime, timezone
 from uuid import uuid4
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from shared.errors import ApplicationError
 from app.api.auth import ChatPrincipal
@@ -9,14 +9,6 @@ from app.db.models import AnonymousSessionRecord, ConversationRecord
 from shared.contracts import TripRequest
 from app.repositories.workflows import OwnedRepository, TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
-
-
-def try_chat_turn_lock(executor, conversation_id):
-    # The two-integer advisory lock namespace is separate from the existing
-    # bigint input-id and Google usage locks.
-    high = int.from_bytes(conversation_id.bytes[:4], 'big', signed=True)
-    low = int.from_bytes(conversation_id.bytes[4:8], 'big', signed=True)
-    return executor.scalar(select(func.pg_try_advisory_xact_lock(high, low)))
 
 
 def require_ready(value: TripRequest) -> TripRequest:
@@ -55,7 +47,8 @@ class ConversationRepository(OwnedRepository):
         if lock or share:
             query = query.with_for_update(nowait=nowait, read=share)
         try:
-            row = self.session.scalar(query.execution_options(populate_existing=True))
+            # Flushing the guest heartbeat first would block before FOR UPDATE NOWAIT.
+            row = self.session.scalar(query.execution_options(populate_existing=True, autoflush=not nowait))
         except DBAPIError as exc:
             if nowait and getattr(exc.orig, 'sqlstate', None) == '55P03':
                 from ai.interface import StaleTurn
@@ -109,6 +102,7 @@ class ConversationRepository(OwnedRepository):
         ArtifactRepository(self.session, self.user_id).add(workflow.request_id, 'trip_request', request)
         conversation.trip_id = trip.trip_id
         conversation.request_id = workflow.request_id
+        conversation.guest_graph_snapshot = None
         conversation.trip_request = payload
         self.session.flush()
         return conversation
@@ -119,6 +113,8 @@ from app.services.persistence import WorkflowPersistence
 
 class ConversationWorkflowPersistence(WorkflowPersistence):
     """Associate the conversation at every durable graph checkpoint."""
+    creates_chat_drafts = True
+
     def __init__(self, session, user_id, conversation, receipt):
         super().__init__(session, user_id)
         self.conversation = conversation
@@ -138,6 +134,7 @@ class ConversationWorkflowPersistence(WorkflowPersistence):
         conversation = self.conversation
         conversation.trip_id = run.state.trip_id
         conversation.request_id = run.state.request_id
+        conversation.guest_graph_snapshot = None
         conversation.active_episode_id = (run.state.destination_episode.episode_id
                                            if run.state.destination_episode else None)
         if 'request_parser' in run.outputs:

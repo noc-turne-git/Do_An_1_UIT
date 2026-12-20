@@ -1,5 +1,6 @@
 """Question groups have a single immutable identity, even across restarts."""
 from itertools import permutations
+import json
 from uuid import uuid4
 
 import pytest
@@ -7,7 +8,7 @@ from pydantic import ValidationError
 
 from ai.agents.destination.agent import ExplicitDestinationAgent
 from ai.orchestration.mock_workflow import mock_components
-from ai.orchestration.clarification_questions import QuestionSpec, askable_fields, prepare_question, attach_identity
+from ai.orchestration.clarification_questions import LABELS, QuestionSpec, askable_fields, prepare_question, attach_identity
 from ai.orchestration.graph_workflow import GraphRun
 from orchestrator_support import chat, change, finish, planning_call, MockLLMAdapter
 from shared.contracts import PendingQuestion, TripRequest
@@ -138,7 +139,8 @@ def test_invalid_date_reply_explains_error_without_repeating_question(date_text,
 def test_group_is_numbered_bounded_and_has_legacy_wire_compatibility():
     draft = prepare_question(QuestionSpec('trip_request', (*FIELDS, 'budget.amount')))
     assert [i.no for i in draft.items] == [1, 2, 3]
-    assert draft.fields == list(FIELDS)
+    assert draft.fields == [*FIELDS, 'budget.amount']
+    assert draft.items[1].fields == ['travelers.adults', 'travelers.children']
     assert draft.question.splitlines() == [f'{i.no}. {i.text}' for i in draft.items]
     issued = attach_identity(draft, question_id=uuid4(), episode_id=uuid4(),
                              intent_snapshot='EXPLICIT', round=1)
@@ -163,7 +165,7 @@ def test_resume_one_group_consumes_one_slot_and_only_reasks_unanswered_fields():
     restored = GraphRun.model_validate_json(run.model_dump_json())
     edited = confirmed_trip_request()
     edited['travelers'].update(adults=None, children=0)
-    updated = execute(graph, edited, previous=restored, answer_raw='3. 0 trẻ em, 1. 14/11/2026')
+    updated = execute(graph, edited, previous=restored, answer_raw='2. 0 trẻ em, 1. 14/11/2026')
     assert updated.answers_history[-1].question_id == question.question_id
     assert updated.answers_history[-1].resolved_fields == ['trip.start_date', 'travelers.children']
     assert updated.answers_history[-1].declared_unknown_fields == []
@@ -174,6 +176,7 @@ def test_resume_one_group_consumes_one_slot_and_only_reasks_unanswered_fields():
 
 
 def start_batch(graph):
+    """Restore a persisted pre-grouping question to exercise existing conversations."""
     data = confirmed_trip_request()
     data['trip'].update(start_date=None, duration_days=None)
     data['travelers'].update(adults=None, children=None)
@@ -183,7 +186,13 @@ def start_batch(graph):
     assert first.tool_status == 'NEEDS_INPUT' and first.run.pending_questions[0].fields == list(FIELDS)
     assert first.reply.endswith(first.run.pending_questions[0].question)
     assert len(llm.requests) == 1 and not composer.requests
-    return GraphRun.model_validate_json(first.run.model_dump_json())
+    restored = GraphRun.model_validate_json(first.run.model_dump_json())
+    legacy = restored.pending_questions[0].model_dump()
+    legacy['items'] = [dict(no=no, fields=[path], text=LABELS[path])
+                       for no, path in enumerate(FIELDS, 1)]
+    legacy['question'] = '\n'.join(f"{item['no']}. {item['text']}" for item in legacy['items'])
+    restored.pending_questions[0] = PendingQuestion.model_validate(legacy)
+    return restored
 
 
 @pytest.mark.parametrize('raw, adults, children, declined', [
@@ -296,6 +305,27 @@ def test_ambiguous_or_mismatched_input_preserves_the_open_snapshot(text, item, e
     assert len(llm.requests) == 2
 
 
+def test_numbered_quote_can_stop_before_an_extra_preference():
+    from ai.orchestration.clarification_answers import validate_bindings
+    from ai.orchestration.orchestrator_contracts import PlanTripArgs
+
+    legacy = prepare_question(QuestionSpec('trip_request', FIELDS)).model_dump()
+    legacy['items'] = [dict(no=no, fields=[path], text=LABELS[path]) for no, path in enumerate(FIELDS, 1)]
+    legacy['question'] = '\n'.join(f"{item['no']}. {item['text']}" for item in legacy['items'])
+    question = attach_identity(PendingQuestion.model_validate(legacy),
+        question_id=uuid4(), episode_id=uuid4(), intent_snapshot='EXPLICIT', round=1)
+    text = '1. 15/03/2027, 2. 2 người lớn, 3. 0 trẻ em. Nhịp độ tham quan thì tôi chưa chốt.'
+    values = ['2027-03-15', 2, 0]
+    quotes = ['1. 15/03/2027', '2. 2 người lớn', '3. 0 trẻ em.']
+    bindings = [dict(item_no=i+1, paths=[path], evidence=quotes[i]) for i, path in enumerate(FIELDS)]
+    changes = [change(path, value) for path, value in zip(FIELDS, values)]
+    args = PlanTripArgs(action='itinerary_planning', bindings=bindings,
+        changes=[*changes, change('preferences.pace', None, 'DECLINED')])
+    original = args.model_dump()
+    validate_bindings(question, args, text)
+    assert args.model_dump() == original
+
+
 def test_semantic_answers_without_numbers_use_verbatim_evidence():
     graph = workflow()
     previous = start_batch(graph)
@@ -340,9 +370,12 @@ def test_destination_edit_during_date_questions_retries_invalid_history_binding(
     graph = workflow(components, interactions_enabled=interactions_enabled,
                      execute_handoff=interactions_enabled,
                      budget_agent=AsyncMock() if interactions_enabled else None)
-    previous = chat(graph, 'Lập lịch đi Đà Lạt 2 người lớn bằng ô tô', planning_call(
+    previous = chat(graph, 'Lập lịch đi Đà Lạt 2 người lớn bằng ô tô, đi thư thả và không có sở thích riêng', planning_call(
         change('destination.city', 'Đà Lạt'), change('travelers.adults', 2),
-        change('travelers.children', 0), change('preferences.transport_modes', ['car']))).run
+        change('travelers.children', 0), change('preferences.transport_modes', ['car']),
+        change('preferences.pace', 'thư thả'),
+        change('preferences.interests', []),
+        change('budget.amount', 7_000_000), change('budget.scope', 'whole_trip'))).run
     question = previous.pending_questions[0]
     assert question.fields == ['trip.start_date', 'trip.end_date']
     historical_answer = 'khởi hành ngày mai, đi trong 4 ngày 3 đêm'
@@ -379,7 +412,6 @@ def test_resume_blocked_constraint_planning_without_new_trip_values():
                      message='No authorized default for preferences.interests', day=1)])
     graph = workflow(components, interactions_enabled=True, execute_handoff=True, budget_agent=AsyncMock())
     data = confirmed_trip_request()
-    data['travelers']['adults'] = None
     data['preferences']['interests'] = None
     data['meta']['field_decisions']['preferences.interests'] = 'DECLINED'
     previous = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(data)).run
@@ -387,6 +419,13 @@ def test_resume_blocked_constraint_planning_without_new_trip_values():
     assert previous.state.current_step == 'constraint_planner'
     assert 'constraint_planner' not in previous.outputs
 
+    # A checkpoint issued before collection was centralized may still lack party data.
+    saved_request = previous.outputs['request_parser'].model_dump()
+    saved_request['travelers']['adults'] = None
+    saved_request['meta']['field_decisions']['travelers.adults'] = 'UNASKED'
+    saved_request['meta']['field_sources'].pop('travelers.adults', None)
+    graph._save(previous, 'request_parser', TripRequest.model_validate(saved_request))
+    previous = GraphRun.model_validate_json(previous.model_dump_json())
     components.constraint_planner = planner
     result = chat(graph, 'lập lịch đi', planning_call(), previous=previous)
     assert not result.error
@@ -394,7 +433,7 @@ def test_resume_blocked_constraint_planning_without_new_trip_values():
     assert result.run.state.pending_fields == ['travelers.adults']
     assert result.run.state.request_id == previous.state.request_id
     assert result.request == previous.outputs['request_parser']
-    assert all(not day.preferences for day in result.run.outputs['constraint_planner'].days)
+    assert 'constraint_planner' not in result.run.outputs
 
 
 def test_grouped_party_and_budget_answer_uses_confirmed_composition():
@@ -406,10 +445,11 @@ def test_grouped_party_and_budget_answer_uses_confirmed_composition():
     data['budget'].update(amount=None, scope=None)
     previous = chat(graph, 'Lập lịch cho 3 người', planning_call(), seed=TripRequest.model_validate(data)).run
     question = previous.pending_questions[0]
-    assert question.fields == ['travelers.adults', 'travelers.children', 'budget.amount']
-    bindings = [dict(item_no=1, paths=['travelers.adults'], evidence='có 3 người lớn'),
-                dict(item_no=2, paths=['travelers.children'], evidence='0 trẻ em'),
-                dict(item_no=3, paths=['budget.amount'], evidence='chi phí tầm 7trieeuj')]
+    assert [item.fields for item in question.items] == [
+        ['travelers.adults', 'travelers.children'], ['budget.amount', 'budget.scope']]
+    bindings = [dict(item_no=1, paths=['travelers.adults', 'travelers.children'],
+                     evidence='có 3 người lớn, 0 trẻ em'),
+                dict(item_no=2, paths=['budget.amount'], evidence='chi phí tầm 7trieeuj')]
     result = chat(graph, 'có 3 người lớn, 0 trẻ em, chi phí tầm 7trieeuj', planning_call(
         change('travelers.adults', 3), change('travelers.children', 0),
         change('budget.amount', 7000000), bindings=bindings), previous=previous)
@@ -431,12 +471,14 @@ def test_budget_only_answer_reasks_unanswered_child_count_with_saved_constraints
                     seed=TripRequest.model_validate(data)).run
     question = previous.pending_questions[0]
     assert question.fields == ['travelers.children', 'budget.amount', 'budget.scope']
-    assert 'constraint_planner' in previous.outputs
+    # Exercise a resumed snapshot that already contains reusable time constraints.
+    earlier = execute(workflow(), confirmed_trip_request())
+    graph._save(previous, 'constraint_planner', earlier.outputs['constraint_planner'])
+    previous = GraphRun.model_validate_json(previous.model_dump_json())
 
     result = chat(graph, 'chi tầm 7tr, cho cả nhóm', planning_call(
         change('budget.amount', 7000000), change('budget.scope', 'group'), bindings=[
-            dict(item_no=2, paths=['budget.amount'], evidence='chi tầm 7tr'),
-            dict(item_no=3, paths=['budget.scope'], evidence='cho cả nhóm'),
+            dict(item_no=2, paths=['budget.amount', 'budget.scope'], evidence='chi tầm 7tr, cho cả nhóm'),
         ]), previous=previous)
 
     assert not result.error and result.tool_status == 'NEEDS_INPUT'
@@ -444,3 +486,256 @@ def test_budget_only_answer_reasks_unanswered_child_count_with_saved_constraints
     assert result.request.budget.amount == 7000000
     assert result.run.state.pending_fields == ['travelers.children']
     graph.budget_agent.evaluate.assert_not_awaited()
+
+
+def test_traveler_group_accepts_multiple_values_and_reasks_only_missing_fields():
+    graph = workflow()
+    data = confirmed_trip_request()
+    data['trip'].update(start_date=None, duration_days=None)
+    data['travelers'].update(adults=None, children=None)
+    first = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(data))
+    question = first.run.pending_questions[0]
+    assert [item.fields for item in question.items] == [['trip.start_date'], ['travelers.adults', 'travelers.children']]
+    restored = GraphRun.model_validate_json(first.run.model_dump_json())
+    partial = chat(graph, '2. 2 người lớn', planning_call(change('travelers.adults', 2),
+        bindings=[dict(item_no=2, paths=['travelers.adults'], evidence='2 người lớn')]), previous=restored)
+    assert not partial.error and partial.request.travelers.children is None
+    assert partial.run.pending_questions[0].fields == ['trip.start_date', 'travelers.children']
+    assert partial.run.pending_questions[0].items[1].fields == ['travelers.children']
+    both = chat(graph, '2. 2 người lớn và 0 trẻ em', planning_call(
+        change('travelers.adults', 2), change('travelers.children', 0),
+        bindings=[dict(item_no=2, paths=['travelers.adults', 'travelers.children'],
+                       evidence='2 người lớn và 0 trẻ em')]), previous=restored)
+    assert not both.error
+    assert both.run.pending_questions[0].fields == ['trip.start_date']
+    assert both.run.answers_history[-1].resolved_fields == ['travelers.adults', 'travelers.children']
+
+
+def test_budget_group_accepts_currency_in_same_binding_without_rewriting_output():
+    from ai.orchestration.clarification_answers import validate_bindings
+    from ai.orchestration.orchestrator_contracts import PlanTripArgs
+
+    question = attach_identity(prepare_question(QuestionSpec('trip_request', ('budget.amount', 'budget.scope'))),
+        question_id=uuid4(), episode_id=uuid4(), intent_snapshot='EXPLICIT', round=1)
+    assert len(question.items) == 1
+    assert question.items[0].fields == ['budget.amount', 'budget.scope']
+    args = PlanTripArgs(action='itinerary_planning', changes=[
+        change('budget.amount', 10000000), change('budget.currency', 'VND'), change('budget.scope', 'group')],
+        bindings=[dict(item_no=1, paths=['budget.amount', 'budget.currency', 'budget.scope'],
+                       evidence='10 triệu đồng cho cả nhóm')])
+    original = args.model_dump()
+    validate_bindings(question, args, '10 triệu đồng cho cả nhóm')
+    assert args.model_dump() == original
+    args.bindings[0].paths.append('travelers.adults')
+    with pytest.raises(ValueError, match='issued field'):
+        validate_bindings(question, args, '10 triệu đồng cho cả nhóm')
+
+
+@pytest.mark.parametrize('together', [True, False])
+def test_trip_answers_keep_extra_dates_and_interests_across_reload(together):
+    components = mock_components()
+    components.destination_agent = ExplicitDestinationAgent()
+    graph = workflow(components, execute_handoff=True)
+    data = confirmed_trip_request()
+    data['trip'].update(start_date=None, end_date=None, duration_days=3)
+    data['travelers'].update(adults=None, children=None)
+    data['preferences'].update(transport_modes=None, pace=None, interests=['thư giãn, giảm stress'])
+    data['budget'].update(amount=None, scope=None)
+    first = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(data))
+    dates = 'Tôi khởi hành ngày 15/01/2027, đi 3 ngày đến hết 17/01/2027.'
+    counts = 'Có 2 người lớn, không có trẻ em.'
+    transport = 'Di chuyển bằng ô tô.'
+    second = chat(graph, f'1. {dates} 2. {counts} 3. {transport}', planning_call(
+        change('trip.start_date', '2027-01-15'), change('trip.end_date', '2027-01-17'),
+        change('travelers.adults', 2), change('travelers.children', 0),
+        change('preferences.transport_modes', ['ô tô']), bindings=[
+            dict(item_no=1, paths=['trip.start_date', 'trip.end_date'], evidence=dates),
+            dict(item_no=2, paths=['travelers.adults', 'travelers.children'], evidence=counts),
+            dict(item_no=3, paths=['preferences.transport_modes'], evidence=transport)]), previous=first.run)
+    assert not second.error
+    restored = GraphRun.model_validate_json(second.run.model_dump_json())
+    assert restored.answers_history[-1].resolved_fields == [*FIELDS, 'preferences.transport_modes']
+    assert [item.fields for item in restored.pending_questions[0].items] == [
+        ['budget.amount', 'budget.scope'], ['preferences.pace']]
+    assert second.request.trip.end_date.isoformat() == '2027-01-17'
+    assert second.request.meta.field_sources['trip.end_date'] == 'user'
+
+    budget = 'Ngân sách chưa chốt, tính cho cả nhóm.'
+    changes = [change('budget.amount', None, 'DECLINED'), change('budget.scope', 'group')]
+    bindings = [dict(item_no=1, paths=['budget.amount', 'budget.scope'], evidence=budget)]
+    if not together:
+        partial = chat(graph, '1. ' + budget, planning_call(*changes, bindings=bindings), previous=restored)
+        assert partial.run.pending_questions[0].fields == ['preferences.pace']
+        restored = partial.run
+        changes, bindings = [], []
+    text = 'Tôi muốn đi thư thả, ưu tiên nghỉ ngơi, ngắm thiên nhiên và cà phê, không xếp quá dày.'
+    interests = ['thư giãn, giảm stress', 'nghỉ ngơi', 'ngắm thiên nhiên', 'cà phê']
+    reply = f'1. {budget} 2. {text}' if together else '1. ' + text
+    final = chat(graph, reply, planning_call(*changes,
+        change('preferences.pace', 'relaxed'),
+        change('preferences.interests', interests),
+        change('preferences.taxonomy_interests', [
+            dict(text=i, query=i, origin='explicit', service_tags=['cafe'] if i == 'cà phê' else [])
+            for i in interests]), bindings=[*bindings,
+            dict(item_no=2 if together else 1, paths=['preferences.pace', 'preferences.interests'], evidence=text)]),
+        previous=restored)
+    assert final.run.answers_history[-1].resolved_fields == (
+        ['budget.scope', 'preferences.pace'] if together else ['preferences.pace'])
+    assert final.request.preferences.interests == interests
+    assert final.request.preferences.pace == 'relaxed'
+    assert final.request.meta.field_decisions['budget.amount'] == 'DECLINED'
+    assert not final.request.missing_fields
+
+
+def test_model_pace_requires_a_scheduling_profile_before_saving():
+    graph = workflow()
+    seed = TripRequest.model_validate(confirmed_trip_request())
+    text = 'thư thả, lịch trình không quá dày'
+    invalid = planning_call(change('preferences.pace', text))
+    rejected = chat(graph, text, invalid, planning_call(change('preferences.pace', text), call_id='retry'), seed=seed)
+    assert rejected.error == 'INVALID_ANSWER'
+    assert rejected.request == seed and rejected.run is None
+
+    llm = MockLLMAdapter([invalid, planning_call(change('preferences.pace', 'relaxed'), call_id='retry'), finish()])
+    corrected = chat(graph, text, llm=llm, seed=seed)
+    assert 'preferences.pace must use a scheduling profile' in llm.requests[1].messages[-1]['output']['validation_error']
+    assert corrected.request.preferences.pace == 'relaxed'
+    assert corrected.run.outputs['constraint_planner'].days[0].pace.value == 'relaxed'
+
+
+def test_repairs_a_saved_pace_while_answering_a_different_question():
+    graph = workflow()
+    data = confirmed_trip_request()
+    data['trip'].update(start_date=None, end_date=None, duration_days=3)
+    data['preferences']['pace'] = 'thư thả, lịch trình không quá dày'
+    data['meta']['field_sources']['preferences.pace'] = 'user'
+    first = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(data))
+    question, = first.run.pending_questions
+    assert question.fields == ['trip.start_date']
+
+    text = '14/11/2026'
+    llm = MockLLMAdapter([planning_call(change('trip.start_date', '2026-11-14'),
+        change('preferences.pace', 'relaxed'),
+        bindings=[dict(item_no=1, paths=['trip.start_date'], evidence=text)]), finish()])
+    resumed = chat(graph, text, llm=llm, previous=first.run)
+    model_input = next(message['content'] for message in llm.requests[0].messages if message['role'] == 'user')
+    if isinstance(model_input, str):
+        model_input = json.loads(model_input)
+    assert model_input['saved_pace_requires_profile']['saved_value'] == data['preferences']['pace']
+    assert set(model_input['saved_pace_requires_profile']['allowed_values']) == {'relaxed', 'balanced', 'active'}
+    assert resumed.run.answers_history[-1].resolved_fields == ['trip.start_date']
+    assert not resumed.error and not resumed.run.pending_questions
+    assert resumed.request.preferences.pace == 'relaxed'
+    assert all(day.pace.value == 'relaxed' for day in resumed.run.outputs['constraint_planner'].days)
+
+
+@pytest.mark.parametrize('old_blocked_checkpoint', [False, True])
+def test_replaces_an_unsupported_saved_pace_with_a_validated_answer(old_blocked_checkpoint):
+    from ai.orchestration.workflow_state import StateMachine
+
+    graph = workflow()
+    data = confirmed_trip_request()
+    data['preferences']['pace'] = 'thư thả, lịch trình không quá dày'
+    first = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(data))
+    assert first.request.preferences.pace == data['preferences']['pace']
+    question, = first.run.pending_questions
+    assert question.fields == ['preferences.pace']
+    if old_blocked_checkpoint:
+        StateMachine(first.run).cannot_plan(['preferences.pace'])
+    previous = GraphRun.model_validate_json(first.run.model_dump_json())
+    text = 'thư thả'
+    args = change('preferences.pace', 'relaxed')
+    bound = planning_call(args, bindings=[dict(item_no=1, paths=['preferences.pace'], evidence=text)])
+    script = [bound, planning_call(args, call_id='retry'), finish()] if old_blocked_checkpoint else [bound, finish()]
+    llm = MockLLMAdapter(script)
+    resumed = chat(graph, text, llm=llm, previous=previous)
+    if old_blocked_checkpoint:
+        assert 'Keep any explicit trip edits in changes' in llm.requests[1].messages[-1]['output']['validation_error']
+    assert not resumed.error and not resumed.run.pending_questions
+    assert resumed.run.state.request_id == previous.state.request_id
+    assert resumed.request.preferences.pace == 'relaxed'
+    assert all(day.pace.value == 'relaxed' for day in resumed.run.outputs['constraint_planner'].days)
+
+
+@pytest.mark.parametrize('covered_days', [1, 3])
+def test_chat_collects_interests_and_only_asks_pace_for_uncovered_days(covered_days):
+    graph = workflow(execute_handoff=True)
+    data = confirmed_trip_request()
+    data['budget'].update(amount=None, scope=None)
+    data['preferences'].update(pace=None, interests=None)
+    data['daily_preferences'] = [dict(data['daily_preferences'][0], day=n, pace_override='relaxed')
+                                 for n in range(1, covered_days + 1)]
+    turn = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(data))
+    groups = [item.fields for item in turn.run.pending_questions[0].items]
+    expected = [['budget.amount', 'budget.scope']]
+    if covered_days < 3:
+        expected.append(['preferences.pace'])
+    assert groups == [*expected, ['preferences.interests']]
+
+
+@pytest.mark.parametrize('paths', [
+    ['trip.end_date'], ['trip.start_date', 'travelers.adults'],
+    ['trip.start_date', 'destination.city'], ['trip.start_date', 'preferences.pace'],
+])
+def test_extra_fields_require_an_answer_and_cannot_claim_other_items(paths):
+    from ai.orchestration.clarification_answers import InvalidAnswer, validate_bindings
+    from ai.orchestration.orchestrator_contracts import PlanTripArgs
+
+    question = attach_identity(prepare_question(QuestionSpec('trip_request', FIELDS)),
+        question_id=uuid4(), episode_id=uuid4(), intent_snapshot='EXPLICIT', round=1)
+    args = PlanTripArgs(action='itinerary_planning', changes=[
+        change('trip.start_date', '2027-01-15'), change('trip.end_date', '2027-01-17'),
+        change('travelers.adults', 2), change('destination.city', 'Đà Lạt')],
+        bindings=[dict(item_no=1, paths=paths, evidence='15/01 đến 17/01'),
+                  dict(item_no=2, paths=['travelers.adults'], evidence='2 người lớn')])
+    with pytest.raises(InvalidAnswer, match='issued field'):
+        validate_bindings(question, args, '1. 15/01 đến 17/01, 2. 2 người lớn')
+
+
+def test_collection_limit_counts_groups_and_preserves_custom_confirmation():
+    fields = (*FIELDS, 'budget.amount', 'budget.scope', 'preferences.pace')
+    question = prepare_question(QuestionSpec('trip_request', fields))
+    assert len(question.items) == 3
+    assert question.items[1].fields == ['travelers.adults', 'travelers.children']
+    assert question.items[2].fields == ['budget.amount', 'budget.scope']
+    assert 'preferences.pace' not in question.fields
+    custom = prepare_question(QuestionSpec('trip_request', ('budget.amount', 'budget.scope'),
+                                           wording='Bạn đồng ý ngân sách này không?'))
+    assert len(custom.items) == 1 and custom.items[0].text == 'Bạn đồng ý ngân sách này không?'
+
+
+@pytest.mark.parametrize('remaining', [1, 2, 3, 4])
+def test_chat_fills_each_batch_and_defers_only_the_fourth_group(remaining):
+    components = mock_components()
+    components.destination_agent = ExplicitDestinationAgent()
+    graph = workflow(components, execute_handoff=True)
+    data = confirmed_trip_request()
+    data['budget'].update(amount=None, scope=None)
+    if remaining >= 2:
+        data['preferences']['transport_modes'] = None
+    if remaining >= 3:
+        data['travelers'].update(adults=None, children=None)
+    if remaining == 4:
+        data['trip'].update(start_date=None, end_date=None, duration_days=3)
+    first = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(data))
+    assert not first.error
+    question = first.run.pending_questions[0]
+    assert len(question.items) == min(remaining, 3)
+    if remaining < 4:
+        assert question.items[-1].fields == ['budget.amount', 'budget.scope']
+        return
+    assert [item.fields for item in question.items] == [
+        ['trip.start_date'], ['travelers.adults', 'travelers.children'], ['preferences.transport_modes']]
+    restored = GraphRun.model_validate_json(first.run.model_dump_json())
+    next_turn = chat(graph, '1. 15/03/2027, 2. 2 người lớn và 0 trẻ em, 3. ô tô',
+        planning_call(change('trip.start_date', '2027-03-15'), change('travelers.adults', 2),
+            change('travelers.children', 0), change('preferences.transport_modes', ['ô tô']),
+            bindings=[dict(item_no=1, paths=['trip.start_date'], evidence='15/03/2027'),
+                      dict(item_no=2, paths=['travelers.adults', 'travelers.children'],
+                           evidence='2 người lớn và 0 trẻ em'),
+                      dict(item_no=3, paths=['preferences.transport_modes'], evidence='ô tô')]),
+        previous=restored)
+    assert not next_turn.error
+    followup = next_turn.run.pending_questions[0]
+    assert len(followup.items) == 1 and followup.items[0].fields == ['budget.amount', 'budget.scope']
+    assert next_turn.run.state.clarification_round == first.run.state.clarification_round + 1

@@ -9,13 +9,14 @@ from shared.contracts import (
     Clock, DestinationResult, MealWindow, Minutes, Model, TimeConstraints,
     TripRequest, clock_minutes,
 )
-from ai.planning.meal_requirements import meal_windows_for_day, planner_meal_requirements
+from ai.planning.meal_requirements import clipped_meal, meal_windows_for_day, planner_meal_requirements
+from ai.planning.scheduling_policy import PACE_PROFILES
 from ai.planning.requirement_intent import ROOM_CLARIFICATION, unresolved_requirements
 from ai.planning.time_boundaries import clip_time_constraints
 
 
 class PlannerDefaults(Model):
-    """Explicit caller policy. No undocumented pace/count/meal lookup table."""
+    """Explicit caller defaults; approved pace policy lives in scheduling_policy."""
     activity_start: Clock | None = None
     activity_end: Clock | None = None
     min_activities: Minutes | None = None
@@ -28,6 +29,35 @@ class PlannerDefaults(Model):
     meal_windows: list[MealWindow] = Field(default_factory=list)
     # Orchestrator sets this only after clarification is exhausted/accepted.
     allow_preference_defaults: bool = False
+
+    def permits_preference_default(self, source):
+        return self.allow_preference_defaults or source == "user"
+
+
+def missing_planner_preferences(request: TripRequest, defaults: PlannerDefaults) -> list[str]:
+    """Trip-wide preferences needed before building the daily constraints."""
+    trip = request.trip
+    duration = trip.duration_days
+    if trip.start_date and trip.end_date:
+        duration = (trip.end_date - trip.start_date).days + 1
+    daily_paces = sum(day.pace_override is not None for day in request.daily_preferences)
+    fields = []
+    for name in ("pace", "interests"):
+        path = f"preferences.{name}"
+        if name == "pace" and duration and daily_paces == duration:
+            continue
+        if name == "interests" and request.preferences.has_unmapped_required_interest:
+            fields.append(path)
+            continue
+        if name == 'pace' and request.preferences.pace is not None and request.preferences.pace not in PACE_PROFILES:
+            fields.append(path)
+            continue
+        if getattr(request.preferences, name) is not None:
+            continue
+        if getattr(defaults, name) is None or not defaults.permits_preference_default(
+                request.meta.field_sources.get(path)):
+            fields.append(path)
+    return fields
 
 
 class PlannerIssue(Model):
@@ -101,10 +131,11 @@ class DeterministicConstraintPlanner:
         interests_declined = (request.preferences.interests is None and defaults.interests is None
                               and request.meta.field_decisions.get("preferences.interests") == "DECLINED")
         required_interests = [
-            {"value": item.text, "is_hard": True, "taxonomy_ids": item.taxonomy_ids}
+            {"value": item.text, "is_hard": True, "taxonomy_ids": item.taxonomy_ids,
+             "service_tags": item.service_tags}
             for item in interest_details.values() if item.is_hard
         ]
-        if any(not item["taxonomy_ids"] for item in required_interests):
+        if request.preferences.has_unmapped_required_interest:
             issue("missing_required_field", ["preferences.interests"],
                   "Hãy làm rõ loại hoạt động bắt buộc trong chuyến đi.")
             raise ConstraintPlanningError(issues)
@@ -117,7 +148,7 @@ class DeterministicConstraintPlanner:
                     issue("missing_source", [path], f"Missing field_sources entry for {path}", day)
                 return {"value": value, "is_hard": source == "user"}
             # A user-declared unknown isn't asked again, but still needs an explicit usable default.
-            permitted = not preference or defaults.allow_preference_defaults or source == "user"
+            permitted = not preference or defaults.permits_preference_default(source)
             if default is None or not permitted:
                 code = "unknown_required_value" if source == "user" else "missing_required_field"
                 issue(code, [path], f"No authorized default for {path}", day)
@@ -156,6 +187,15 @@ class DeterministicConstraintPlanner:
                 # Pace describes a preference. The concrete windows, counts and rest
                 # constraints carry the enforceable scheduling terms.
                 pace["is_hard"] = False
+            profile = PACE_PROFILES.get(pace['value']) if pace else None
+            if pace and profile is None:
+                path = f'daily_preferences.{index}.pace_override' if daily and daily.pace_override else 'preferences.pace'
+                issue('missing_required_field', [path], 'Choose a scheduling pace: relaxed, balanced, or active', number)
+            if profile and all(counts.values()):
+                if daily is None or daily.target_activities is None:
+                    counts['target'] = {'value': min(counts['max']['value'], max(counts['min']['value'], profile[0])), 'is_hard': False}
+                if daily is None or daily.rest_minutes is None:
+                    rest = {'value': profile[3], 'is_hard': False}
             transport = resolve(request.preferences.transport_modes, "preferences.transport_modes",
                                 None, preference=True, day=number)
             interests = (None if interests_declined else
@@ -181,19 +221,30 @@ class DeterministicConstraintPlanner:
                         issue("conflicting_constraints", ["meal_windows", "activity_window"],
                               "Required configured meal does not fit hard activity window", number)
                     else:
-                        meals.append(meal.model_copy(update={"start": hard_left, "end": hard_right}))
+                        meals.append(clipped_meal(meal, hard_left, hard_right))
                 if fits:
-                    meals.append(meal.model_copy(update={"start": left, "end": right}))
+                    meals.append(clipped_meal(meal, left, right))
             if rest["is_hard"] and start["is_hard"] and end["is_hard"]:
                 if rest["value"] > clock_minutes(end["value"]) - clock_minutes(start["value"]):
                     issue("conflicting_constraints", ["rest_minutes", "activity_window"],
                           "Hard rest exceeds hard activity window", number)
+            timed_meals = [r for r in meal_requirements if r.is_hard and r.earliest_start is not None and r.applies_on(number)]
+            available_start = (start['value'] if start['is_hard'] else
+                               min(['08:00', *(r.earliest_start for r in timed_meals)]))
+            available_end = (end['value'] if end['is_hard'] else
+                             max(['22:00', *(r.latest_end or "23:59" for r in timed_meals)]))
             days.append({"day": number, "date": trip.start_date + timedelta(days=number - 1),
                          "activity_window": {"start": start, "end": end}, "target_activity_count": counts,
                          "pace": pace, "transport_mode": transport, "meal_windows": meals,
                          "rest_minutes": rest,
+                         "availability": {'start': available_start, 'end': available_end},
+                         "visit_target": (daily.target_activities if daily and daily.target_activities is not None
+                                          else profile[0] if profile else None),
+                         "preferred_visit_max": profile[1] if profile else None,
+                         "preferred_busy_minutes": profile[2] if profile else None,
                          "preferences": [
                              {"value": interest, "is_hard": False,
+                              "service_tags": interest_details[interest].service_tags if interest in interest_details else [],
                               "taxonomy_ids": (interest_details[interest].taxonomy_ids
                                                if interest in interest_details else interest_taxonomies(interest))}
                              for interest in (interests["value"] if interests is not None else [])

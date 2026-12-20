@@ -5,6 +5,7 @@ from ai.agents.budget.contracts import Group, Price, PriceStatus
 from ai.agents.destination.agent import constraint_areas
 from ai.agents.destination.catalog import area_key
 from ai.agents.recommendation.agent import banned_place_types, classifier_constraints, _hotel_amenity_requirements
+from ai.agents.recommendation.features import applies, supported
 from ai.orchestration.planning_handoff import PlanningHandoff, shared_purchase_exclusions
 from ai.planning.constraints import DINING_TYPES, MEALS, cost_in_scope, transport_mode_allowed
 from ai.planning.endpoint_references import resolve_endpoint_days
@@ -16,12 +17,13 @@ from ai.planning.requirement_intent import (
     ROOM_CLARIFICATION, normalize_requirement_intent, room_booking_clauses,
     unresolved_requirements, unresolved_room_booking,
 )
-from ai.planning.routing_matrix import Coordinates, HaversineRoutingMatrix, RoutingMatrixProvider, with_open_endpoints
+from ai.planning.routing_matrix import Coordinates, RoutingMatrixProvider, with_open_endpoints
+from ai.planning.road_routing import OSRMRoutingMatrix
 from shared.budget_scope import requests_transport_cost
 from shared.contracts import PlanningHotel, PlanningInput, PlanningPlace, PlanningRoomRate, PriceSnapshot, TravelMatrix
 from shared.errors import ApplicationError
 from shared.transport import selected_transport, transport_mode
-from shared.planning_endpoints import VIRTUAL_IDS, day_endpoints
+from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
 from shared.taxonomy import Taxonomy, planning_interest, place_taxonomies
 
 
@@ -82,6 +84,9 @@ def _check_hard_intent(handoff, request, candidates):
     region = handoff.destination.selected_region
     selected_area = area_key(region.city or "") if region else None
     for constraint in request.additional_constraints:
+        if (constraint.is_hard and constraint.type == "place_feature" and constraint.quantifier == "all"
+                and any(applies(constraint, p) and not supported(p, constraint) for p in candidates)):
+            raise ApplicationError("place_feature_unverified", "Refresh venue evidence before planning")
         if not constraint.is_hard or constraint.type not in {"require_region", "avoid_region"}:
             continue
         areas = constraint_areas(constraint.description)
@@ -114,7 +119,8 @@ def _check_hard_intent(handoff, request, candidates):
 def build_planning_input(handoff, *, weights, optimization, solver_config,
                          travel_time_matrix=None, travel_distance_matrix=None,
                          routing_provider: RoutingMatrixProvider | None = None,
-                         interest_types=None, evaluation_artifact_id=None):
+                         interest_types=None, evaluation_artifact_id=None,
+                         selected_place_ids: set[str] | None = None, travel_cost_per_km=None):
     """Project priced, compatible roles without fabricating schedule, cost or route evidence."""
     handoff = PlanningHandoff.model_validate(handoff.model_dump())
     request = normalize_requirement_intent(handoff.request)
@@ -135,6 +141,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             or handoff.price_limits != expected_prices or handoff.meal_requirements != expected_meals
             or any(item not in handoff.time_constraints.meal_requirements for item in planner_meal_requirements(request))
             or any(not any(pref.is_hard and pref.value == item.text and pref.taxonomy_ids == item.taxonomy_ids
+                           and pref.service_tags == item.service_tags
                            for pref in handoff.time_constraints.required_interests)
                    for item in request.preferences.taxonomy_interests if item.is_hard)):
         raise ApplicationError("requirements_need_refresh", "Refresh or clarify the saved price and meal requirements")
@@ -175,6 +182,8 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             raise ApplicationError("lodging_unmodelable", "The active stay requires a single hotel with dated room costs")
         for option in stay.options:
             key = option.place_id
+            if selected_place_ids is not None and key not in selected_place_ids:
+                continue
             if key in excluded or required_hotels and key not in required_hotels:
                 continue
             item = evaluated[key]
@@ -188,6 +197,9 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
                 place_id=key, name=place.name, latitude=place.location.latitude, longitude=place.location.longitude,
                 score=score, nightly_cost=option.model_nightly_cost, currency=budget.currency,
                 check_in=evidence.check_in, check_out=evidence.check_out,
+                check_in_until=evidence.check_in_until, check_out_from=evidence.check_out_from,
+                check_in_policy=evidence.check_in_policy, schedule_basis=evidence.schedule_basis,
+                check_in_source_url=evidence.check_in_source_url,
                 breakfast_included=evidence.breakfast_included is True, breakfast_start=evidence.breakfast_start,
                 breakfast_end=evidence.breakfast_end, breakfast_duration_minutes=evidence.breakfast_duration_minutes,
                 room_rate=PlanningRoomRate(
@@ -205,6 +217,8 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     activities = []
     required_activities = must - required_hotels
     for key, item in evaluated.items():
+        if selected_place_ids is not None and key not in selected_place_ids:
+            continue
         if key in avoid or item.group not in {Group.FOOD, Group.SIGHTSEEING}:
             continue
         if key in excluded or item.price_min is None or item.price_max is None:
@@ -244,12 +258,34 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             longitude=place.location.longitude, cluster_id=place.cluster_id, opening_hours=place.opening_hours,
             hours_known=place.hours_known, always_open=place.always_open,
             constraints=place.constraints, data_quality=place.data_quality,
+            suitable_time_slots=place.recommendation.suitable_time_slots,
         ))
     if not required_activities <= {place.place_id for place in activities}:
         raise ApplicationError("required_place_unmodelable", "A required place lacks a compatible solver price or score")
+    required_groups = []
+    active_ids = {p.place_id for p in activities}
+    for rule in request.additional_constraints:
+        if rule.type == "place_feature" and rule.min_count:
+            ids = sorted(p.place_id for p in candidates if p.place_id in active_ids
+                         and applies(rule, p) and supported(p, rule))
+            if len(ids) < rule.min_count:
+                raise ApplicationError("place_feature_unverified", "Not enough priced venues with verified features")
+            required_groups.append(dict(constraint_id=rule.constraint_id, place_ids=ids, min_count=rule.min_count))
 
     times = resolve_endpoint_days(handoff.request, handoff.time_constraints,
                                   [item.candidate for item in evaluated.values()])
+    if nights:
+        # A booking alone only anchors the nights actually spent at the hotel.
+        # Explicit pickup/drop-off points always take precedence.
+        days = []
+        for day in times.days:
+            defaults = {}
+            if day.day == 1 and day.start_location_id is None:
+                defaults['start_location_id'] = VIRTUAL_START
+            if day.day == nights + 1 and day.end_location_id is None:
+                defaults['end_location_id'] = VIRTUAL_END
+            days.append(day.model_copy(update=defaults))
+        times = times.model_copy(update={'days': days})
     endpoint_ids = {key for day in times.days for key in day_endpoints(day, nights) if key is not None}
     requested_modes = handoff.request.preferences.transport_modes
     selected = selected_transport(requested_modes)
@@ -257,7 +293,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         raise ApplicationError("unsupported_transport_mode" if requested_modes else "missing_transport_mode",
                                "Select one supported local transport mode")
     if travel_time_matrix is None:
-        provider = HaversineRoutingMatrix(mode=selected) if routing_provider is None else routing_provider
+        provider = OSRMRoutingMatrix(mode=selected) if routing_provider is None else routing_provider
         matrices = provider.build(_routing_locations(handoff, endpoint_ids - VIRTUAL_IDS))
         travel_time_matrix, travel_distance_matrix = matrices.time, matrices.distance
 
@@ -274,7 +310,10 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     if (transport_mode(travel_time_matrix.mode) != selected or transport_mode(travel_distance_matrix.mode) != selected
             or any(not transport_mode_allowed(day, travel_time_matrix.mode) for day in times.days)):
         raise ApplicationError("unsupported_transport_mode", "Routing data does not cover the requested transport mode")
-    ids = endpoint_ids | {item.place_id for item in [*activities, *hotels]}
+    modeled = {item.place_id for item in [*activities, *hotels]}
+    if selected_place_ids is not None and modeled != selected_place_ids:
+        raise ApplicationError("invalid_place_selection", "Selected places must have eligible prices and scores")
+    ids = endpoint_ids | modeled
     if not (ids <= set(travel_time_matrix.locations) and ids <= set(travel_distance_matrix.locations)):
         raise ApplicationError("missing_matrix_locations", "Matrices must cover activities, hotels and day endpoints")
     overrides = interest_types or {}
@@ -298,11 +337,13 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     for pref in times.required_interests:
         map_interest(pref, "Trip")
     return PlanningInput(
+        required_place_groups=required_groups,
         trip_id=handoff.trip_id, budget=budget, time_constraints=times,
         candidate_places=activities, must_visit_place_ids=sorted(required_activities),
         avoid_place_ids=sorted(avoid), travel_time_matrix=travel_time_matrix,
         travel_distance_matrix=travel_distance_matrix, weights=weights, optimization=optimization,
         solver_config=solver_config, hotel_candidates=hotels, hotel_nights=nights,
+        travel_cost_per_km=travel_cost_per_km,
         hotel_service_minutes=next(iter(service_lengths), 15),
         interest_types=mapped_interests, price_snapshots=snapshots,
         price_limits=handoff.price_limits, meal_requirements=handoff.meal_requirements,

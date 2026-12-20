@@ -408,13 +408,7 @@ def test_catalog_queries_deduplicate_and_report_remaining_shortage(
 @pytest.mark.parametrize("viewport", [None, ((10, 107), (12, 109))])
 def test_agent_b_searches_places_without_geocoding(monkeypatch, viewport):
     from ai.agents.recommendation import agent as recommendation
-
-    async def structured(llm, prompt, data, schema, validate):
-        if schema is recommendation.QueryPlan:
-            return validate(_plan())
-        return {}
-
-    monkeypatch.setattr(recommendation, "structured", structured)
+    monkeypatch.setattr(recommendation, "build_groups", lambda *a, **kw: validate_plan(_plan(), "Đà Lạt", 3))
 
     class Counter:
         count = 0

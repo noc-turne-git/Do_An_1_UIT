@@ -26,10 +26,19 @@ export interface MapDay {
 /** Indexed by day ID, then departure visit index. Undefined is pending, null is unavailable. */
 export type MapRoutes = ReadonlyMap<string, readonly (LineString | null | undefined)[]>
 
+export interface MapRouting {
+  source_url: string
+  profile: string
+  mode: string
+  network_mode?: string
+  exclude?: readonly string[]
+}
+
 export interface TripMapProps {
   places?: readonly MapPlace[]
   days?: readonly MapDay[]
   routes?: MapRoutes
+  routeMode?: string
   destination?: string
   destinationControl?: import("react").ReactNode
   initialView?: MapView
@@ -51,4 +60,5 @@ export interface TripMapData {
   places: readonly MapPlace[]
   days?: readonly MapDay[]
   initialView?: MapView
+  routing?: MapRouting
 }

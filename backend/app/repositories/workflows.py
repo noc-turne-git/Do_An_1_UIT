@@ -3,10 +3,18 @@
 user_id must come from verified authentication. Caller owns the transaction.
 """
 from uuid import UUID, uuid4
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer
 from shared.errors import ApplicationError
 from app.db.models import TripRecord, WorkflowRequestRecord
+
+
+def try_chat_turn_lock(executor, conversation_id):
+    # The two-integer advisory lock namespace is separate from the existing
+    # bigint input-id and Google usage locks.
+    high = int.from_bytes(conversation_id.bytes[:4], 'big', signed=True)
+    low = int.from_bytes(conversation_id.bytes[4:8], 'big', signed=True)
+    return executor.scalar(select(func.pg_try_advisory_xact_lock(high, low)))
 
 
 class OwnedRepository:

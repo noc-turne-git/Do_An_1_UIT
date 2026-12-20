@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from app.api.auth import get_current_user_id
 from app.core.config import Settings
@@ -66,7 +67,8 @@ def test_foreign_or_missing_trip_cannot_send_or_read():
     session.add.assert_not_called()
 
 
-def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_turn():
+@pytest.mark.parametrize('legacy_summary', [False, True])
+def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_turn(legacy_summary):
     from sqlalchemy.dialects import postgresql
     from support import confirmed_trip_request
 
@@ -86,26 +88,61 @@ def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_tur
     session.scalars.return_value = [new_reply, old_reply, user_message]
     old_itinerary_id, new_itinerary_id = str(uuid4()), str(uuid4())
     itinerary_display = 'Lịch trình chuyến đi\nNgày 1 · 21/12/2026'
+    old_summary = MessageRecord(message_id=uuid4(), conversation_id=conversation_id, role='assistant',
+                                content=itinerary_display, created_at=datetime.now(timezone.utc))
+    if legacy_summary:
+        session.scalars.return_value.insert(1, old_summary)
     session.execute.return_value = [
         SimpleNamespace(assistant_id=str(old_reply.message_id), trip_snapshot=previous,
                         previous_trip_snapshot=previous, message_itinerary_id=None,
-                        itinerary_turn=1, legacy_itinerary_id=old_itinerary_id, itinerary_display=None),
+                        itinerary_turn=1, legacy_itinerary_id=old_itinerary_id, itinerary_display=None,
+                        legacy_summary_id=str(old_summary.message_id) if legacy_summary else None,
+                        legacy_summary_content=old_summary.content if legacy_summary else None),
         SimpleNamespace(assistant_id=str(new_reply.message_id), trip_snapshot=current,
                         previous_trip_snapshot=previous, message_itinerary_id=new_itinerary_id,
-                        itinerary_turn=1, legacy_itinerary_id=new_itinerary_id, itinerary_display=itinerary_display),
+                        itinerary_turn=1, legacy_itinerary_id=new_itinerary_id, itinerary_display=itinerary_display,
+                        legacy_summary_id=None, legacy_summary_content=None),
     ]
     with TestClient(app) as client:
-        response = client.get(f'/api/v1/chat/conversations/{conversation_id}/messages?limit=3')
+        response = client.get(f'/api/v1/chat/conversations/{conversation_id}/messages?limit=4')
     assert response.status_code == 200, response.text
     session.execute.call_args.args[0].compile(dialect=postgresql.dialect())
-    user_view, old_view, new_view = response.json()
+    user_view, old_view, *summaries, new_view = response.json()
     assert user_view['trip_snapshot'] is None
     assert old_view['trip_snapshot'] == old_view['previous_trip_snapshot'] == previous
     assert new_view['trip_snapshot'] == current
     assert new_view['previous_trip_snapshot'] is None
-    assert old_view['itinerary_id'] == old_itinerary_id and old_view['itinerary_display'] is None
+    assert old_view['itinerary_id'] == (None if legacy_summary else old_itinerary_id)
+    assert old_view['itinerary_display'] is None
+    assert [summary['content'] for summary in summaries] == ([itinerary_display] if legacy_summary else [])
     assert new_view['itinerary_id'] == new_itinerary_id and new_view['itinerary_display'] == itinerary_display
     assert new_view['content'] == new_reply.content
+
+
+def test_accepted_itinerary_is_attached_to_one_assistant_message_and_the_receipt():
+    from app.db.models import ConversationTurnRecord
+    from support import confirmed_trip_request
+    from test_graph_workflow import execute, workflow
+
+    app, session, _ = setup_client()
+    run = execute(workflow(), confirmed_trip_request())
+    run.planning_outcome = 'completed'
+    assert run.final_result is not None and run.explanation == run.outputs['explainer']
+    reply = 'Mình đã lập lịch cho chuyến đi.'
+    turn = TurnResult(run.outputs['request_parser'], run=run, reply=reply, tool_status='COMPLETED')
+
+    with patch('app.api.chat.run_turn', return_value=turn), TestClient(app) as client:
+        response = client.post('/api/v1/chat/messages', json={'content': 'Lập lịch chuyến đi'})
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    messages = [call.args[0] for call in session.add.call_args_list if isinstance(call.args[0], MessageRecord)]
+    receipt, = [call.args[0] for call in session.add.call_args_list if isinstance(call.args[0], ConversationTurnRecord)]
+    assert [message.content for message in messages if message.role == 'assistant'] == [reply]
+    assert body['trip_summary'] is None
+    assert body['assistant']['itinerary_id'] == str(run.state.artifacts.itinerary_id)
+    assert body['assistant']['itinerary_display'] == run.explanation
+    assert receipt.response_payload['assistant'] == body['assistant']
 
 
 def test_rejects_invalid_messages_and_missing_auth():
@@ -208,3 +245,74 @@ def test_guest_tool_question_restores_context_and_replays_exact_receipt():
                                               **(refs | dict(question_id=str(uuid4())))))
         assert conflict.status_code == 409
         assert len(llm.requests) == 1 and not composer.requests
+
+
+def test_authenticated_offer_reload_and_button_use_no_workflow_or_extra_llm():
+    from unittest.mock import AsyncMock
+    from ai.agents.destination.agent import CatalogDestinationAgent
+    from ai.interface import run_turn
+    from ai.orchestration.mock_workflow import mock_components
+    from orchestrator_support import MockLLMAdapter
+    from test_graph_workflow import workflow
+
+    app, session, _ = setup_client()
+    components = mock_components()
+    catalog = AsyncMock()
+    catalog.list_areas.return_value = ['da_lat']
+    components.destination_agent = CatalogDestinationAgent(app.state.settings, catalog)
+    app.dependency_overrides[get_graph_orchestrator] = lambda: workflow(components)
+    llm = MockLLMAdapter([dict(kind='tools', tool_calls=[dict(id='offer', name='recommend_destination',
+        arguments=dict(changes=[], destination_action='none',
+                       ranked_areas=[dict(area_id='da_lat', reason='Mát mẻ')]))])])
+
+    async def scripted(*args, **kwargs):
+        return await run_turn(*args, llm=llm, composer_llm=MockLLMAdapter([]), **kwargs)
+
+    with patch('app.api.chat.run_turn', side_effect=scripted), TestClient(app) as client:
+        path = '/api/v1/chat/messages'
+        first = client.post(path, json={'content': 'Đi đâu để nghỉ ngơi?'}).json()
+        row = next(call.args[0] for call in session.add.call_args_list if isinstance(call.args[0], ConversationRecord))
+        row.trip_details = {}
+        session.scalar.return_value = row
+        url = '/api/v1/chat/conversations/' + first['conversation_id']
+        refs = client.get(url).json()['turn_context']
+        checkpoint = client.get(url + '/checkpoint').json()
+        assert checkpoint['questions'] == first['questions']
+        assert checkpoint['trip_request'] == first['trip_request']
+        assert first['workflow_id'] is None and row.trip_id is None
+        payload = dict(content='Đà Lạt', conversation_id=first['conversation_id'],
+                       destination_option_id='da_lat', **refs)
+        assert client.post(path, json=payload | {'destination_option_id': 'hue'}).status_code == 409
+        result = client.post(path, json=payload).json()
+        assert result['tool_status'] == 'DESTINATION_RESOLVED'
+        assert client.get(url + '/checkpoint').json()['questions'] == []
+        assert row.request_id is None and row.trip_id is None
+        assert row.trip_request['destination']['city'] == 'Đà Lạt'
+        assert len(llm.requests) == 1
+
+
+def test_context_includes_interaction_revision_even_when_zero():
+    from types import SimpleNamespace
+    from app.api.chat import conversation_view
+    app, session, user = setup_client()
+    snapshot = dict(state=dict(request_id=str(uuid4())), interaction={'input_revision': 0})
+    repo = MagicMock()
+    repo.request.return_value = SimpleNamespace(graph_snapshot=snapshot)
+    row = ConversationRecord(conversation_id=uuid4(), user_id=user, request_id=uuid4(),
+                             trip_details={}, revision=3)
+    refs = conversation_view(repo, row).turn_context
+    assert refs.expected_input_revision == 0
+    snapshot['interaction']['input_revision'] = 5
+    assert conversation_view(repo, row).turn_context.expected_input_revision == 5
+
+
+def test_delete_during_supplemental_search_returns_conflict():
+    from types import SimpleNamespace
+    app, session, user = setup_client()
+    session.bind = SimpleNamespace(dialect=SimpleNamespace(name='postgresql'))
+    row = ConversationRecord(conversation_id=uuid4(), user_id=user)
+    session.scalar.side_effect = [row, False]
+    with TestClient(app) as client:
+        response = client.delete(f'/api/v1/chat/conversations/{row.conversation_id}')
+    assert response.status_code == 409
+    session.delete.assert_not_called()

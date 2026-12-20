@@ -2,7 +2,7 @@
 from pydantic import Field, StrictInt
 
 from ai.agents.tools import ToolDefinition, ToolRegistry, ToolSpec
-from ai.orchestration.orchestrator_contracts import PlanTripArgs, PlanTripResult
+from ai.orchestration.orchestrator_contracts import PlanTripArgs, PlanTripResult, RecommendDestinationArgs
 from shared.contracts import Model, NonEmpty
 
 
@@ -20,12 +20,17 @@ class PlaceCost(Model):
     party_size: StrictInt = Field(ge=1)
 
 
-def business_tools(plan_trip, *, timeout):
+def business_tools(plan_trip, *, timeout, recommend_destination=None):
     tools = ToolRegistry()
     tools.register(ToolDefinition(name='plan_trip',
         description='Lập, sửa, tiếp tục chuyến đi, tư vấn chọn điểm đến hoặc đọc kết quả đã lưu.',
         input_schema=PlanTripArgs, output_schema=PlanTripResult, handler=plan_trip,
         timeout=timeout, propagate_exceptions=True))
+    if recommend_destination is not None:
+        tools.register(ToolDefinition(name='recommend_destination',
+            description='Gợi ý tối đa ba điểm đến từ available_destinations trước khi lập lịch.',
+            input_schema=RecommendDestinationArgs, output_schema=PlanTripResult,
+            handler=recommend_destination, timeout=timeout, propagate_exceptions=True))
     tools.register(ToolSpec(name='search_places', input_schema=SearchPlaces,
         description='Tra cứu địa điểm độc lập theo từ khóa và khu vực.'))
     tools.register(ToolSpec(name='get_place_details', input_schema=PlaceDetails,
@@ -45,8 +50,9 @@ class ChatToolPolicy:
         call = calls[0]
         if call.id in executed:
             return None  # The harness checks argument equality and replays the result.
-        if call.name == 'plan_trip' and call.arguments.get('action') != 'read_result':
-            if any(c.name == 'plan_trip' and c.arguments.get('action') != 'read_result'
+        writers = {'plan_trip', 'recommend_destination'}
+        if call.name in writers and call.arguments.get('action') != 'read_result':
+            if any(c.name in writers and c.arguments.get('action') != 'read_result'
                    and not self.validation_rejected(result) for c, result in executed.values()):
                 return 'DUPLICATE_PLANNING_UPDATE'
         return None

@@ -13,6 +13,7 @@ from ai.agents.budget.contracts import (
 from ai.agents.budget.demand import normalize_input
 from ai.agents.budget.prices import requires_shared_purchase
 from ai.agents.budget.coverage import availability
+from ai.agents.recommendation.features import applies, supported
 from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION, room_occupancies
 from ai.orchestration.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
 from ai.orchestration.interaction_contracts import RouteReason
@@ -250,6 +251,17 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
     if evaluation.recommendation_report:
         warnings.extend(f"recommendation_group_exhausted:{group}" for group in evaluation.recommendation_report.exhausted_groups)
     blockers, conflicts = [], []
+    for rule in request.additional_constraints:
+        if rule.is_hard and rule.type == "place_feature" and rule.scope:
+            relevant = [p for p in places if p.place_id not in avoid and applies(rule, p)]
+            if rule.min_count:
+                eligible = {p.place_id for p in relevant if supported(p, rule)
+                            and evaluated[p.place_id].price_min is not None
+                            and evaluated[p.place_id].price_max is not None}
+                if len(eligible) < rule.min_count:
+                    blockers.append(f"place_feature_unverified:{rule.constraint_id}")
+            elif any(not supported(p, rule) for p in relevant):
+                blockers.append(f"place_feature_unverified:{rule.constraint_id}")
     price_limits = bind_price_limits(request, places, required)
     meal_requirements = bind_meal_requirements(upstream.time_constraints, places, required)
     if issue := unresolved_requirements(request):

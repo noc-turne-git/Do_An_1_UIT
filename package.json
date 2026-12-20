@@ -4,6 +4,8 @@
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "dev:all": "node tools/dev-all.mjs",
+    "dev:all:remote": "node tools/dev-all.mjs --embedding remote",
+    "dev:services:stop": "docker compose -f compose.ollama.yaml -f compose.agent-b-qwen.yaml --profile embedding --profile agent-b-qwen stop",
     "dev:alll": "node tools/dev-all.mjs",
     "build": "npm --prefix frontend run build",
     "test": "npm --prefix frontend test",

@@ -44,8 +44,9 @@ def test_total_only_leaves_age_split_for_itinerary_collection():
     components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
     suggested = chat(graph, 'Suggest destinations for 2 people',
         planning_call(action='destination_recommendation'), seed=empty_request()).run
-    first = chat(graph, 'A đi', planning_call(action='destination_selection',
-        selected_option_id=suggested.pending_questions[0].options[0].option_id), previous=suggested)
+    option = next(o for o in suggested.pending_questions[0].options if o.option_id == 'dalat')
+    first = chat(graph, option.city, planning_call(action='destination_selection',
+        selected_option_id=option.option_id), previous=suggested)
     assert first.tool_status == 'DESTINATION_RESOLVED'
     assert first.request.travelers.adults is None
     assert first.request.travelers.children is None
@@ -89,7 +90,7 @@ def test_choice_resumes_snapshot_without_starting_itinerary():
     first = chat(graph, 'Suggest destinations', planning_call(action='destination_recommendation'),
                  seed=partial_destination()).run
     restored = GraphRun.model_validate_json(first.model_dump_json())
-    option = restored.pending_questions[0].options[0]
+    option = min(restored.pending_questions[0].options, key=lambda item: item.rank)
     choice = chat(graph, 'A đi', planning_call(action='destination_selection',
         selected_option_id=option.option_id), previous=restored)
     chosen = choice.run
@@ -106,7 +107,7 @@ def test_choice_resumes_snapshot_without_starting_itinerary():
 
 
 @pytest.mark.parametrize('prior_intent', [True, False])
-def test_itinerary_intent_follows_the_latest_requested_action(prior_intent):
+def test_explicit_itinerary_intent_survives_destination_choice(prior_intent):
     graph, _, components = setup_turn()
     components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
     first = chat(graph, 'Lên lịch đi biển 3 ngày' if prior_intent else 'Gợi ý đi biển 3 ngày',
@@ -119,14 +120,10 @@ def test_itinerary_intent_follows_the_latest_requested_action(prior_intent):
             action='destination_recommendation', destination_action='refine'), previous=first)
         assert not refined.error
         first = refined.run
-    option = first.pending_questions[0].options[0]
+    option = min(first.pending_questions[0].options, key=lambda item: item.rank)
     selection = chat(graph, 'A đi' if prior_intent else 'A đi, lên lịch giúp mình',
         planning_call(action='destination_selection' if prior_intent else 'itinerary_planning',
                       selected_option_id=option.option_id), previous=first)
-    if prior_intent:
-        assert selection.tool_status == 'DESTINATION_RESOLVED'
-        assert not selection.run.itinerary_requested
-        return
     assert selection.tool_status == 'NEEDS_INPUT' and selection.run.itinerary_requested
     assert selection.request.trip.duration_days == 3
     assert selection.run.pending_questions[0].kind == 'trip_request'

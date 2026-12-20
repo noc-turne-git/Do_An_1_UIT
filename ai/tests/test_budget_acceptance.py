@@ -131,7 +131,7 @@ def test_model_cannot_change_lodging_nights_after_price_resolution(snapshot, nig
                                         ("unknown", "PRICE_UNAVAILABLE"), ("expensive", "ABOVE_REFERENCE")])
 def test_required_meal_distinguishes_absence_hours_price_and_reference(snapshot, mode, code):
     meal = place("meal", "restaurant")
-    data = input_for(*([] if mode == "none" else [meal]), includes=("food",))
+    data = input_for(*([] if mode == "none" else [meal]), includes=("food",), nights=0)
     day = data.time_constraints.days[0]
     day.meal_windows = [MealWindow(type="lunch", start="11:30", end="13:00", duration_minutes=40, required=True)]
     if mode == "closed":

@@ -1,26 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { tripService } from '../services/tripService'
 import { useAuthStore } from '../../auth/store/useAuthStore'
-import { listSavedTrips } from '../../itinerary/services/itineraryService'
 import type { Trip } from '../types'
 
-export const tripKeys = { all: ['trips'] as const, detail: (id: string) => ['trips', id] as const }
+export const tripKeys = {
+  all: ['trips'] as const,
+  detail: (id: string) => ['trips', id] as const,
+  saved: (userId?: string) => ['trips', 'saved', userId, 'itinerary-only'] as const,
+}
 export function useTrips() {
   const userId = useAuthStore((state) => state.user?.id)
   const ready = useAuthStore((state) => state.ready)
   return useQuery({
-    queryKey: ['trips', 'saved', userId],
+    queryKey: tripKeys.saved(userId),
     queryFn: async ({ signal }): Promise<Trip[]> => {
       if (!userId) return []
-      const trips = await listSavedTrips(userId, signal)
-      return trips.map((trip) => {
-        const title = trip.title ?? 'Trip'
-        const dates = [trip.start_date, trip.end_date].filter(Boolean).join(' – ')
-        return {
-          id: trip.trip_id, name: title, destination: title, duration: dates, when: dates,
-          budget: '', cover: '', travelers: [], chats: [],
-        }
-      })
+      return tripService.list(userId, signal)
     },
     enabled: ready,
     retry: false,
@@ -41,7 +36,7 @@ export function useDeleteTrip() {
   return useMutation({
     mutationFn: tripService.remove,
     onSuccess: (_, id) => {
-      client.setQueryData(['trips', 'saved', userId],
+      client.setQueryData(tripKeys.saved(userId),
         (items: Awaited<ReturnType<typeof tripService.list>> | undefined) => items?.filter(item => item.id !== id))
       for (const key of ['trips', 'saved-trip', 'trip-workspace', 'trip-map']) {
         client.removeQueries({ queryKey: [key, id] })

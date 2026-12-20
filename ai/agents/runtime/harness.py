@@ -33,7 +33,7 @@ class AgentHarness:
         'agent': definition.name, 'execution_mode': 'mock' if isinstance(self.llm, MockLLMAdapter) else 'real',
         'adapter': type(self.llm).__name__, 'model': getattr(self.llm, 'model', None)})
     async def run(self, definition: AgentDefinition, context: AgentContext, *, skills=(),
-                  tool_policy=None, initial_tool_call: ToolCall | None = None):
+                  tool_policy=None, initial_tool_call: ToolCall | None = None, validate_output=None):
         events = []
         usage = {}
         started = monotonic()
@@ -224,6 +224,9 @@ class AgentHarness:
                     if response.kind == 'final':
                         try:
                             output = output_adapter.validate_python(response.output)
+                            if validate_output is not None:
+                                # Contextual schema checks share the same feedback budget.
+                                validate_output(output)
                         except (ValidationError, TypeError, ValueError) as exc:
                             log_execution(run_id=context.request_id, trip_id=(execution_identity.get() or {}).get('trip_id'),
                                 step='agent_runtime.llm', event_type='llm.output_validation', phase='failed',

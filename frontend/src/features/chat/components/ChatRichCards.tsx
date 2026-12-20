@@ -1,4 +1,5 @@
 import { ArrowUpRight, Bike, BusFront, CalendarDays, CarFront, ChartNoAxesColumn, Compass, Footprints, MapPin, Motorbike, Route, UsersRound, Wallet, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { ChatDestinationOption, ChatTripRequest } from '../services/chatApi'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 import { tripFacts } from '../services/tripFacts'
@@ -31,6 +32,44 @@ function money(amount: number, currency: string) {
   return `${amount.toLocaleString('vi-VN')} ${currency === 'VND' ? '₫' : currency}`
 }
 
+type OverviewDetail = { label: string; icon: LucideIcon; value: ReactNode }
+
+export function ChatTripOverviewCard({ destination, timing, details, interests }: {
+  destination?: string | null; timing?: string; details: OverviewDetail[]; interests: string[]
+}) {
+  if (!destination && !timing && !details.length && !interests.length) return null
+  return (
+    <section aria-label="Chuyến đi hiện tại" className="chat-trip-overview min-w-0 overflow-hidden rounded-2xl border border-[#dce7dc] bg-white text-[#203a2b] shadow-[0_5px_20px_#24452b0a]">
+      <header className="relative flex items-center justify-between gap-4 overflow-hidden bg-gradient-to-br from-[#183c31] to-[#40715a] px-4 py-4 text-white sm:px-5">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-[#d8e8dd]"><MapPin size={14} aria-hidden="true" /> Chuyến đi hiện tại</p>
+          {destination && <h2 className="mt-1 break-words text-[23px] leading-tight font-semibold tracking-tight">{destination}</h2>}
+          {timing && <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-[#eaf3ed]">
+            <CalendarDays size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{timing}
+          </p>}
+        </div>
+        <Compass size={56} strokeWidth={0.9} className="shrink-0 text-white/35" aria-hidden="true" />
+      </header>
+      {(details.length > 0 || interests.length > 0) && <div className="space-y-3 p-3 sm:p-4">
+        {details.length > 0 && (
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2">
+            {details.map(({ label, icon: Icon, value }, index) => <div key={index} className="min-w-0 rounded-xl border border-[#e8eee7] p-3">
+              <dt className="flex gap-2 text-xs text-[#52705a]"><Icon size={15} aria-hidden="true" /> {label}</dt>
+              <dd className="mt-1 break-words text-sm font-semibold">{value}</dd>
+            </div>)}
+          </dl>
+        )}
+        {interests.length > 0 && <div>
+          <p className="mb-1.5 text-xs font-medium text-[#52705a]">Sở thích</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {interests.map((interest, index) => <li key={index} className="max-w-full rounded-full border border-[#dce8dc] bg-[#f5f8f4] px-2.5 py-1 text-xs font-medium break-words">{interest}</li>)}
+          </ul>
+        </div>}
+      </div>}
+    </section>
+  )
+}
+
 export function ChatTripOverview({ request }: { request: ChatTripRequest }) {
   const facts = tripFacts(request)
   const { start, end, duration, count, adults, children, budget, budgetScope, interests, pace, transport } = facts
@@ -39,67 +78,31 @@ export function ChatTripOverview({ request }: { request: ChatTripRequest }) {
   const days = duration !== null ? `${duration} ngày` : ''
   const party = count !== null ? `${count} khách` : [adults !== null ? `${adults} người lớn` : '',
     children !== null ? `${children} trẻ em` : ''].filter(Boolean).join(' · ')
-  const hasDetails = Boolean(budget?.amount != null || party || transport.length || pace)
-  const hasBody = hasDetails || interests.length > 0
-  if (!facts.destination && !days && !dates && !hasBody) return null
+  const details: OverviewDetail[] = []
+  if (budget?.amount != null) details.push({ label: 'Ngân sách', icon: Wallet, value: <>
+    <span className="tabular-nums">{money(budget.amount, budget.currency)}</span>
+    {budgetScope && scopeNames[budgetScope] && <span className="mt-1 block text-xs font-normal text-[#52705a]">{scopeNames[budgetScope]}</span>}
+  </> })
+  if (party) details.push({ label: 'Số khách', icon: UsersRound, value: party })
+  if (transport.length) details.push({ label: 'Di chuyển', icon: Route, value: (
+    <span className="flex flex-wrap gap-x-2 gap-y-1">
+      {transport.map((mode, index) => {
+        const Icon = transportIcons[mode.trim().toLocaleLowerCase('vi-VN')] ?? Route
+        return <span key={index} className="inline-flex min-w-0 items-center gap-1.5">
+          <Icon size={16} className="shrink-0 text-[#52705a]" aria-hidden="true" />
+          <span className="break-words">{transportNames[mode] ?? mode}{index < transport.length - 1 ? ',' : ''}</span>
+        </span>
+      })}
+    </span>
+  ) })
+  if (pace) details.push({ label: 'Nhịp độ', icon: Compass, value: paceNames[pace] ?? pace })
 
-  return (
-    <section aria-label="Chuyến đi hiện tại" className="min-w-0 overflow-hidden rounded-2xl border border-[#dce7dc] bg-white text-[#203a2b] shadow-[0_5px_20px_#24452b0a]">
-      <header className="relative flex items-center justify-between gap-4 overflow-hidden bg-gradient-to-br from-[#183c31] to-[#40715a] px-4 py-4 text-white sm:px-5">
-        <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[#d8e8dd]"><MapPin size={14} aria-hidden="true" /> Chuyến đi hiện tại</p>
-          {facts.destination && <h2 className="mt-1 break-words text-[23px] leading-tight font-semibold tracking-tight">{facts.destination}</h2>}
-          {(days || dates) && <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-[#eaf3ed]">
-            <CalendarDays size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{[days, dates].filter(Boolean).join(' · ')}
-          </p>}
-        </div>
-        <Compass size={56} strokeWidth={0.9} className="shrink-0 text-white/35" aria-hidden="true" />
-      </header>
-      {hasBody && <div className="space-y-3 p-3 sm:p-4">
-        {hasDetails && (
-          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2">
-            {budget?.amount != null && <div className="min-w-0 rounded-xl border border-[#e8eee7] p-3">
-              <dt className="flex gap-2 text-xs text-[#52705a]"><Wallet size={15} aria-hidden="true" /> Ngân sách</dt>
-              <dd className="mt-1 break-words text-sm font-semibold tabular-nums">
-                {money(budget.amount, budget.currency)}
-                {budgetScope && scopeNames[budgetScope] && <span className="mt-1 block text-xs font-normal text-[#52705a]">{scopeNames[budgetScope]}</span>}
-              </dd>
-            </div>}
-            {party && <div className="min-w-0 rounded-xl border border-[#e8eee7] p-3">
-              <dt className="flex gap-2 text-xs text-[#52705a]"><UsersRound size={15} aria-hidden="true" /> Số khách</dt>
-              <dd className="mt-1 text-sm font-semibold">{party}</dd>
-            </div>}
-            {transport.length > 0 && <div className="min-w-0 rounded-xl border border-[#e8eee7] p-3">
-              <dt className="flex gap-2 text-xs text-[#52705a]"><Route size={15} aria-hidden="true" /> Di chuyển</dt>
-              <dd className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm font-semibold">
-                {transport.map((mode, index) => {
-                  const Icon = transportIcons[mode.trim().toLocaleLowerCase('vi-VN')] ?? Route
-                  return <span key={index} className="inline-flex min-w-0 items-center gap-1.5">
-                    <Icon size={16} className="shrink-0 text-[#52705a]" aria-hidden="true" />
-                    <span className="break-words">{transportNames[mode] ?? mode}{index < transport.length - 1 ? ',' : ''}</span>
-                  </span>
-                })}
-              </dd>
-            </div>}
-            {pace && <div className="min-w-0 rounded-xl border border-[#e8eee7] p-3">
-              <dt className="flex gap-2 text-xs text-[#52705a]"><Compass size={15} aria-hidden="true" /> Nhịp độ</dt>
-              <dd className="mt-1 text-sm font-semibold">{paceNames[pace] ?? pace}</dd>
-            </div>}
-          </dl>
-        )}
-        {interests.length > 0 && <div>
-          <p className="mb-1.5 text-xs font-medium text-[#52705a]">Sở thích</p>
-          <ul className="flex flex-wrap gap-1.5">
-            {interests.map((interest, index) => <li key={index} className="max-w-full rounded-full border border-[#dce8dc] bg-[#f5f8f4] px-2.5 py-1 text-xs font-medium break-words">{interestNames[interest] ?? interest}</li>)}
-          </ul>
-        </div>}
-      </div>}
-    </section>
-  )
+  return <ChatTripOverviewCard destination={facts.destination} timing={[days, dates].filter(Boolean).join(' · ')}
+    details={details} interests={interests.map((interest) => interestNames[interest] ?? interest)} />
 }
 
 export function ChatDestinationChoices({ options, disabled, onSelect }: {
-  options: ChatDestinationOption[]; disabled: boolean; onSelect: (answer: string) => void
+  options: ChatDestinationOption[]; disabled: boolean; onSelect: (option: ChatDestinationOption) => void
 }) {
   if (!options.length) return null
   const ordered = [...options].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
@@ -110,7 +113,7 @@ export function ChatDestinationChoices({ options, disabled, onSelect }: {
         const location = [option.province, option.country].filter((part) => part && part !== option.city).join(' · ')
         return (
           <button key={option.option_id} type="button" disabled={disabled} aria-label={`Chọn ${option.city} (${label})`}
-            onClick={() => onSelect(`Tôi chọn ${label}. ${option.city}`)}
+            onClick={() => onSelect(option)}
             className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#dce7dc] bg-white text-left transition-colors hover:border-[#588065] hover:bg-[#f5f8f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#32613b] disabled:opacity-60">
             <span className="flex w-full items-center justify-between gap-2 bg-[#eff5ed] px-3.5 py-3 text-[#315e43]">
               <MapPin size={24} strokeWidth={1.5} aria-hidden="true" />

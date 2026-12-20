@@ -32,6 +32,49 @@
       "title": "DataQuality",
       "type": "object"
     },
+    "FeatureCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "constraint_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Constraint Id",
+          "type": "string"
+        },
+        "place_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Place Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "supported",
+            "violated",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "constraint_id",
+        "place_id",
+        "status",
+        "evidence_ids"
+      ],
+      "title": "FeatureCheck",
+      "type": "object"
+    },
     "HotelStayEvidence": {
       "additionalProperties": false,
       "properties": {
@@ -100,6 +143,32 @@
         "service_minutes_source": {
           "title": "Service Minutes Source",
           "type": "string"
+        },
+        "check_in_until": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Until"
+        },
+        "check_out_from": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check Out From"
         }
       },
       "required": [
@@ -261,6 +330,13 @@
     "PlaceRecommendation": {
       "additionalProperties": false,
       "properties": {
+        "feature_checks": {
+          "items": {
+            "$ref": "#/$defs/FeatureCheck"
+          },
+          "title": "Feature Checks",
+          "type": "array"
+        },
         "score": {
           "$ref": "#/$defs/PlaceScore"
         },

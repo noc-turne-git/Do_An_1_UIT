@@ -11,7 +11,7 @@ from ai.agents.destination.catalog import AREA_CITIES, PROVINCES, area_key
 from ai.planning.place_references import place_key
 from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
-from shared.taxonomy import CANONICAL_IDS
+from shared.taxonomy import CANONICAL_IDS, SERVICE_TYPES, ServiceTag
 
 from .hotel_catalog import HOTEL_CANDIDATES, hotel_stay_evidence, planning_hotel
 
@@ -27,10 +27,15 @@ ACTIVITY_FILTER = """primary_taxonomy IS DISTINCT FROM 'hotel'
 AREA_FILTER = f"area_id = :area_id AND {VALID_LOCATION} AND {ACTIVITY_FILTER}"
 HOTEL_AREA_FILTER = f"""area_id = :area_id AND {VALID_LOCATION}
     AND category = 'hotel' AND primary_taxonomy = 'hotel' AND business_status = 'OPERATIONAL'"""
+# The curated feed also publishes cafes as restaurant|food with this explicit
+# venue label at the start of the description. Names and similarity are not evidence.
+CAFE_LABEL = "quán cà phê "
 CANDIDATE_FILTER = f"""
-    SELECT {PLACE_COLUMNS}
+    SELECT {PLACE_COLUMNS}, description, accessibility_notes, reservation_required
     FROM public.places WHERE {AREA_FILTER}
-      AND taxonomy_tags @> ARRAY[CAST(:taxonomy AS text)]
+      AND (taxonomy_tags @> ARRAY[CAST(:taxonomy AS text)]
+           OR types && CAST(:service_types AS text[])
+           OR (:taxonomy = 'cafe' AND lower(ltrim(description)) LIKE '{CAFE_LABEL}%'))
       AND business_status IS DISTINCT FROM 'CLOSED_PERMANENTLY'
       AND (rating IS NULL OR rating >= :min_rating)
       AND NOT (place_id = ANY(CAST(:excluded AS text[])))
@@ -100,12 +105,24 @@ SUPPLEMENTAL_CANDIDATES = text(f"""
       CASE WHEN :prefer_price THEN {_PRICE_HINT} ELSE false END DESC,
       {CANDIDATE_TIES}
 """)
+def _compatible_models(model):
+    # Same 1024-dimensional encoder reached through the old 9Router route or
+    # through OpenRouter directly. Do not strip arbitrary provider prefixes.
+    encoder = "nvidia/nemotron-3.5-embed-1b:free"
+    aliases = [encoder, f"openrouter/{encoder}"]
+    return aliases if model in aliases else [model]
+
+
+def _with_distance(schema):
+    distance = f"embedding OPERATOR({schema}.<=>) CAST(:query_embedding AS {schema}.vector)"
+    return CANDIDATE_FILTER.replace("SELECT ", f"SELECT {distance} AS query_distance, ", 1)
+
+
 SEMANTIC_CANDIDATES = {
     schema: text(f"""
-        {CANDIDATE_FILTER}
-        AND (embedding IS NULL OR embedding_model = :embedding_model)
-        ORDER BY embedding OPERATOR({schema}.<=>) CAST(:query_embedding AS {schema}.vector)
-                 ASC NULLS LAST, {CANDIDATE_TIES}
+        {_with_distance(schema)}
+        AND (embedding IS NULL OR embedding_model = ANY(CAST(:embedding_models AS text[])))
+        ORDER BY query_distance ASC NULLS LAST, {CANDIDATE_TIES}
     """)
     for schema in ("public", "extensions")
 }
@@ -133,9 +150,9 @@ class PlaceCatalog:
         if embedding is not None:
             if vector_schema not in SEMANTIC_CANDIDATES:
                 raise ApplicationError("places_db_unavailable", "Unsupported pgvector schema")
-            distance = f"""CASE WHEN embedding_model = :embedding_model
+            distance = f"""CASE WHEN embedding_model = ANY(CAST(:embedding_models AS text[]))
                 THEN embedding OPERATOR({vector_schema}.<=>) CAST(:query_embedding AS {vector_schema}.vector) END"""
-            params.update(query_embedding=str(embedding), embedding_model=embedding_model)
+            params.update(query_embedding=str(embedding), embedding_models=_compatible_models(embedding_model))
         rows = await self._query(text(f"""
             SELECT {PLACE_COLUMNS}, price, description, accessibility_notes, reservation_required,
                    {distance} AS hotel_distance,
@@ -166,22 +183,24 @@ class PlaceCatalog:
         rows = await self._query(text(f"""
             SELECT EXISTS (SELECT 1 FROM public.places WHERE {area_filter}) AS has_places,
                    EXISTS (SELECT 1 FROM public.places WHERE {area_filter}
-                           AND embedding IS NOT NULL AND embedding_model = :model)
+                           AND embedding IS NOT NULL AND embedding_model = ANY(CAST(:models AS text[])))
                    AND NOT EXISTS (SELECT 1 FROM public.places WHERE {area_filter}
-                           AND embedding IS NOT NULL AND embedding_model IS DISTINCT FROM :model)
+                           AND embedding IS NOT NULL AND (embedding_model IS NULL OR
+                               embedding_model <> ALL(CAST(:models AS text[]))))
                    AS has_embeddings,
                    (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
                     WHERE e.extname = 'vector') AS vector_schema
-        """), area_id=self._area_id(city), model=model)
+        """), area_id=self._area_id(city), models=_compatible_models(model))
         return rows[0]["has_places"], rows[0]["vector_schema"] if rows[0]["has_embeddings"] else None
 
     async def fetch_references(self, city, timezone, references, *, include_hotels=False):
         if not references:
             return []
         scope = f"(({AREA_FILTER}) OR ({HOTEL_AREA_FILTER}))" if include_hotels else AREA_FILTER
-        hotel_fields = ", price, description, accessibility_notes, reservation_required" if include_hotels else ""
+        hotel_fields = ", price" if include_hotels else ""
         rows = await self._query(text(f"""
-            SELECT {PLACE_COLUMNS}, {_PRICE_HINT} AS price_record_present {hotel_fields} FROM public.places WHERE {scope}
+            SELECT {PLACE_COLUMNS}, description, accessibility_notes, reservation_required,
+                   {_PRICE_HINT} AS price_record_present {hotel_fields} FROM public.places WHERE {scope}
               AND (place_id = ANY(CAST(:ids AS text[])) OR google_place_id = ANY(CAST(:ids AS text[])) OR
                    btrim(regexp_replace(regexp_replace(
                        lower(translate(normalize(name, NFKD), 'Đđ', 'Dd')),
@@ -194,25 +213,27 @@ class PlaceCatalog:
     async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, *, limit,
                                            excluded, banned_types, min_rating, embedding=None,
                                            embedding_model=None, vector_schema=None):
-        if taxonomy not in CANONICAL_IDS or taxonomy == "hotel":
+        if (taxonomy not in CANONICAL_IDS and taxonomy not in SERVICE_TYPES) or taxonomy == "hotel":
             raise ApplicationError("invalid_catalog_taxonomy", f"Invalid activity taxonomy: {taxonomy}")
         params = dict(area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
+                      service_types=list(SERVICE_TYPES.get(taxonomy, ())),
                       excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating)
         statement = FALLBACK_CANDIDATES
         if embedding is not None:
             statement = SEMANTIC_CANDIDATES.get(vector_schema)
             if statement is None:
                 raise ApplicationError("places_db_unavailable", "Unsupported pgvector schema")
-            params.update(query_embedding=str(embedding), embedding_model=embedding_model)
+            params.update(query_embedding=str(embedding), embedding_models=_compatible_models(embedding_model))
         return self._places(await self._query(statement, **params), timezone)
 
     async def fetch_supplemental_candidates(self, city, timezone, taxonomy, *, limit,
                                             excluded, banned_types, min_rating, prefer_price,
                                             reference_vnd, comparison_unit):
-        if taxonomy not in CANONICAL_IDS or taxonomy == "hotel":
+        if (taxonomy not in CANONICAL_IDS and taxonomy not in SERVICE_TYPES) or taxonomy == "hotel":
             raise ApplicationError("invalid_catalog_taxonomy", f"Invalid activity taxonomy: {taxonomy}")
         rows = await self._query(
             SUPPLEMENTAL_CANDIDATES, area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
+            service_types=list(SERVICE_TYPES.get(taxonomy, ())),
             excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating,
             prefer_price=prefer_price, reference_vnd=reference_vnd, comparison_unit=comparison_unit,
         )
@@ -251,10 +272,15 @@ class PlaceCatalog:
             price_record_present = row.get("price_record_present", False)
             if primary == "hotel" and "agent_c_budget" not in (row.get("price") or {}):
                 price_record_present = read_hotel_rate(row.get("price")) is not None
+            distance = row.get("hotel_distance") if primary == "hotel" else row.get("query_distance")
+            types = tuple(row["types"] or ())
+            if (primary != "hotel" and (row.get("description") or "").lstrip().lower().startswith(CAFE_LABEL)
+                    and ServiceTag.cafe not in types):
+                types = (*types, ServiceTag.cafe.value)
             places.append(GooglePlace(
                 place_id=row["place_id"], google_place_id=row["google_place_id"], name=row["name"],
                 location=Location(latitude=row["latitude"], longitude=row["longitude"], address=row["address"]),
-                types=tuple(row["types"] or ()), primary_type=primary, taxonomy_tags=tags or (primary,),
+                types=types, primary_type=primary, taxonomy_tags=tags or (primary,),
                 business_status=row["business_status"],
                 rating=float(row["rating"]) if row["rating"] is not None else None,
                 user_rating_count=row["user_rating_count"],
@@ -263,8 +289,7 @@ class PlaceCatalog:
                 price_record_present=price_record_present,
                 hotel_stay=hotel_stay_evidence(row.get("price")) if primary == "hotel" else None,
                 description=row.get("description"),
-                semantic_relevance=(max(0., min(1., 1. - row["hotel_distance"]))
-                                    if row.get("hotel_distance") is not None else None),
+                semantic_relevance=max(0., min(1., 1. - distance)) if distance is not None else None,
                 accessibility_notes=tuple(row.get("accessibility_notes") or ()),
                 reservation_required=row.get("reservation_required"),
             ))

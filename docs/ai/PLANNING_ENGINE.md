@@ -44,9 +44,10 @@ Phase 2. Có thể khai `--nights 0` khi chủ động không yêu cầu phần 
 
 Phase 1 chưa có khách sạn; Phase 2 chọn đúng một ứng viên và tối ưu lại toàn
 bộ lịch trình. Draft hợp lệ chỉ là hint mềm. Một khách sạn, liên tiếp N đêm từ
-cuối ngày 1, checkout ngày N+1; 1≤N<days. Nhận/trả phòng 15 phút mỗi lần;
+ngày 1, checkout ngày N+1; 1≤N<days. Nhận/trả phòng 15 phút mỗi lần;
 nhận sau giờ cho phép, trả trước hạn; ngày đến chưa được ăn sáng miễn phí.
-Chi phí N đêm chỉ tính một lần. Các đầu mút chưa xác định vẫn là virtual.
+Chi phí N đêm chỉ tính một lần. Nhận phòng không bắt buộc đứng cuối ngày;
+có thể tiếp tục hoạt động, ăn uống rồi quay về. Các đầu mút chưa xác định vẫn là virtual.
 
 Điểm vào `ai.interface.plan_handoff` chạy CP-SAT một lần. Khi có N đêm đã xác
 nhận, điểm đầu và cuối mặc định từ ngày nhận phòng đến hết ngày trả phòng
@@ -66,14 +67,15 @@ số động. API nhận bản sao cấu hình, không sửa defaults dùng chun
 ## Utility và chuẩn hóa
 
 ```text
-U = 1.0*S - 0.3*T - 0.2*C - 0.5*P
-S = min(1, tổng điểm đã chọn / (100 * tổng max_activity_count))
+U = 1.0*S - 0.3*T - 0.2*C - 0.5*(P + P_pace + P_time + P_fit) - 0.01*W_idle
+S = 0.75*S_visit + 0.2*S_meal + 0.05*S_hotel
 T = min(1, tổng phút di chuyển / tổng độ dài khung giờ ngày)
 C = midpoint(tổng chi phí min, max trong phạm vi được chọn) / D_cost
 P = tổng 5 nhóm tỷ lệ qua các ngày / (5 * số ngày)
 ```
 
-Score gồm visit tham quan/cafe, nhà hàng mỗi lần dùng, khách sạn một lần.
+Mẫu số score tách riêng theo số visit ứng viên, số meal slots và một khách sạn;
+không dùng bữa ăn/khách sạn để làm bão hòa điểm visit.
 Thời gian di chuyển gồm các chặng khách sạn thực sự được mô hình hóa; không
 tuyên bố tối ưu mét. Mẫu số S/T cố định từ input của phase, không tính từ tập
 solver chọn. Vẫn dùng cấu trúc ActivityCount sẵn có để kiểm giới hạn cứng.
@@ -88,21 +90,24 @@ nhà hàng + max giá khách sạn × số đêm + max giá cạnh × cận số
 budget.includes trừ excludes. Mẫu số bằng 0 đóng góp 0. Không tạo giá mới hoặc
 tính lại mẫu số theo lời giải. score_budget chỉ hiển thị, không vào objective.
 
-Năm nhóm P giữ cách chuẩn hóa và trung bình hiện có:
+Các nhóm P cơ bản giữ trung bình 5×days; các ưu tiên pace/thời điểm/độ phù hợp
+và thời gian chờ không dùng cho nghỉ được tính riêng theo
+[chính sách lập lịch](PLANNING_SCHEDULING_POLICY.md):
 
 | Nhóm | Công thức mỗi ngày |
 |---|---|
 | Số điểm tham quan/cafe | Không có target: 0. Có target: min(1, abs(visit_count−target)/(max_count−min_count)) |
 | Biên giờ mềm | min(1, phần vượt hai biên mềm/độ dài khung ngày) |
-| Nghỉ mềm | min(1, phút thiếu/phút nghỉ mềm yêu cầu); nghỉ cứng không phạt thêm |
+| Nghỉ mềm | min(1, phút thiếu được phân bổ/phút nghỉ mềm yêu cầu); không tự coi mọi thời gian chờ là nghỉ |
 | Overrun | max(0,cost_max−amount)/(B−amount), lặp cùng tỷ lệ qua các ngày |
 | Sở thích mềm | số sở thích chưa phục vụ/số sở thích mềm |
 
 Mẫu số 0 hoặc nhóm không áp dụng đóng góp 0, không đổi mẫu số trung bình 5×days.
 `target_activities_per_day` độc lập với must_visit; chỉ đếm tham quan/cafe.
 Bữa ăn, nhận/trả phòng và di chuyển vẫn chiếm thời gian, không vào số điểm mong
-muốn. Các hệ số hữu tỷ được nhân LCM thành số nguyên chính xác; tổng start chỉ
-phá hòa giữa các Utility bằng nhau. Không có solver/heuristic thứ hai.
+muốn. Pace dùng các target/max/busy mềm theo từng ngày và không ép đủ target.
+Các hệ số hữu tỷ được nhân LCM thành số nguyên chính xác; không còn phá hòa
+bằng tổng start hoặc thưởng kết thúc muộn. Không có solver/heuristic thứ hai.
 
 ## Log được sinh tự động
 
@@ -153,9 +158,15 @@ Chỉ chạy kiểm tra liên quan khi sửa phần này:
 ```
 
 
-## Tham số định tuyến ước tính
+## Provider định tuyến
 
-Chỉnh cấu hình tại `ai/planning/routing_matrix.py:ROUTING_PROFILES` hoặc truyền `profile` vào `HaversineRoutingMatrix`. Bộ mặc định dùng các giả định sau.
+Ứng dụng dùng OSRM theo [Architecture](../architecture/Architecture.md), không
+có fallback Haversine. Ma trận có hướng và provenance được giữ qua Solver,
+Validator và bản đồ. Lỗi NoRoute/NoSegment dừng lập lịch và giữ dữ liệu đã lưu.
+
+Chỉ fixture offline hoặc caller kiểm thử tường minh mới truyền
+`HaversineRoutingMatrix`. Bảng dưới mô tả provider kiểm thử lịch sử này, không
+phải cấu hình mặc định của ứng dụng:
 
 | Phương tiện | km/h | Hệ số khoảng cách | Phút phụ trợ mỗi chặng |
 | --- | ---: | ---: | ---: |
@@ -165,4 +176,8 @@ Chỉnh cấu hình tại `ai/planning/routing_matrix.py:ROUTING_PROFILES` hoặ
 | car | 25 | 1,4 | 0 |
 | public_transport | 15 | 1,5 | 15 |
 
-Haversine nhân hệ số để tính khoảng cách. Thời gian dùng khoảng cách chưa làm tròn chia vận tốc, đổi sang phút, cộng phụ trợ và làm tròn lên. Chặng dài 0 có thời gian 0. Engine và Validator áp dụng giới hạn đi bộ mặc định 15 km/ngày trên các chặng đã biết, tương ứng khoảng 3 giờ 45 phút đi bộ ở tốc độ tham chiếu và dành phần còn lại của ngày cho hoạt động và nghỉ. Cấu hình có thể sửa hoặc bỏ giới hạn này. Các mode khác chịu ràng buộc thời gian hiện có. Kết quả không xác minh khả năng đi lại theo mạng lưới thực tế. Ngân sách mới tiếp tục loại phí di chuyển theo TR-06.
+Provider offline nhân Haversine với hệ số và chia vận tốc giả định. Giới hạn
+quãng đường của provenance (nếu có) tiếp tục được cả Engine và Validator kiểm.
+Các phép so sánh chất lượng lập lịch mới đóng băng ma trận OSRM thực và không
+gọi lại provider giữa hai phiên bản. Ngân sách mới tiếp tục loại phí di chuyển
+theo TR-06.

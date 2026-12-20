@@ -36,8 +36,12 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert head.revision == '20261219_merge_workspace_planner'
-    assert set(head.down_revision) == {'20261217_chat_notifications', '20261218_chat_title'}
+    assert head.revision == '20261219_trip_library'
+    title = scripts.get_revision(head.down_revision)
+    assert title.revision == '20261219_conversation_title'
+    joined = scripts.get_revision(title.down_revision)
+    assert joined.revision == '20261219_merge_workspace_planner'
+    assert set(joined.down_revision) == {'20261217_chat_notifications', '20261218_chat_title'}
     workspace = scripts.get_revision('20261216_workspace')
     merge = scripts.get_revision(workspace.down_revision)
     assert merge.revision == '20261211_clarification_places'
@@ -224,7 +228,14 @@ def test_persistence_round_kind_and_round_are_preserved(database):
 
 
 @pytest.mark.postgres
-def test_conversation_to_trip_with_real_persistence(database):
+def test_conversation_to_trip_with_real_persistence(database, monkeypatch):
+    from ai.orchestration.turns import TurnResult
+    from support import confirmed_trip_request
+
+    async def chat_only(*args, **kwargs):
+        return TurnResult(None, 'Travel ideas')
+
+    monkeypatch.setattr('app.api.chat.run_turn', chat_only)
     from fastapi.testclient import TestClient
     from app.api.auth import get_current_user_id
     from app.db.session import get_session
@@ -251,7 +262,6 @@ def test_conversation_to_trip_with_real_persistence(database):
         payload = confirmed_trip_request()
         payload['travelers']['adults'] = None
         assert client.post(url, json={'trip_request': payload}).status_code == 400
-        from support import confirmed_trip_request
         payload = confirmed_trip_request()
         response = client.post(url, json={'trip_request': payload})
         assert response.status_code == 200, response.text
@@ -711,7 +721,7 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
     seed['travelers'].update(adults=None, children=None)
     llm = MockLLMAdapter([planning_call(), planning_call(
         change('travelers.children', 0), change('trip.start_date', '2026-11-14'),
-        bindings=[dict(item_no=3, paths=['travelers.children'], evidence='0'),
+        bindings=[dict(item_no=2, paths=['travelers.children'], evidence='0'),
                   dict(item_no=1, paths=['trip.start_date'], evidence='14/11/2026')])])
     composer = MockLLMAdapter([])
 
@@ -726,12 +736,13 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
     with TestClient(app) as client:
         first = client.post(path, json={'content': 'Lập lịch'}).json()
         question = first['questions'][0]
-        assert len(question['items']) == 3
+        assert len(question['items']) == 2
+        assert question['items'][1]['fields'] == ['travelers.adults', 'travelers.children']
         url = '/api/v1/chat/conversations/' + first['conversation_id']
         refs = client.get(url).json()['turn_context']
         assert refs['question_id'] == question['question_id']
         answer = dict(input_id=str(uuid4()), conversation_id=first['conversation_id'],
-                      content='3. 0, 1. 14/11/2026', **refs)
+                      content='2. 0 trẻ em, 1. 14/11/2026', **refs)
         second = client.post(path, json=answer)
         assert second.status_code == 201, second.text
         assert client.post(path, json=answer).json() == second.json()

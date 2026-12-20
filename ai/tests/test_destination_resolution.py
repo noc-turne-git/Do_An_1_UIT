@@ -139,6 +139,11 @@ def test_intent_status_matrix(intent, status):
     if status == 'no_valid_candidate':
         assert run.state.status == 'awaiting_relaxation'
         assert not run.pending_questions
+    elif status == 'selected' and intent != 'EXPLICIT':
+        assert run.state.status == 'failed'
+        assert run.errors[-1].code == 'llm_output_invalid'
+        assert 'destination_agent' not in run.outputs and not run.pending_questions
+        assert not run.destination_conversation.candidates
     elif status == 'selected' and intent == 'EXPLICIT':
         assert run.state.status == 'completed', run.errors
         assert run.state.destination_round == run.state.clarification_round == 0

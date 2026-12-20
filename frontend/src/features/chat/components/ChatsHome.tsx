@@ -174,6 +174,8 @@ export function ChatsHome() {
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] })
       void queryClient.invalidateQueries({ queryKey: ['trips', 'saved', authUserId] })
       void queryClient.invalidateQueries({ queryKey: ['saved-trip', result.trip_id] })
+      void queryClient.invalidateQueries({ queryKey: ['trip-workspace', result.trip_id] })
+      void queryClient.invalidateQueries({ queryKey: ['trip-map', result.trip_id] })
     },
     onError: (error, variables) => {
       if ('status' in error && error.status === 409) {
@@ -191,9 +193,9 @@ export function ChatsHome() {
     }
   }
 
-  const sendTurn = async (content: string, planningAnswer?: PlanningAnswer) => {
+  const sendTurn = async (content: string, planningAnswer?: PlanningAnswer, destinationOptionId?: string) => {
     if (!content || sending || saveItinerary.isPending || history.isFetching || checkpoint.isFetching) return
-    const signature = JSON.stringify([authUserId, conversationId, content, planningAnswer])
+    const signature = JSON.stringify([authUserId, conversationId, content, planningAnswer, destinationOptionId])
     const retryContext = retryTurn?.signature === signature ? retryTurn.context : null
     const active = checkpoint.data
     const context = retryContext ?? {
@@ -205,6 +207,7 @@ export function ChatsHome() {
       expected_transitions: active?.transitions ?? undefined,
       expected_input_revision: active?.input_revision ?? undefined,
       planning_answer: planningAnswer,
+      destination_option_id: destinationOptionId,
     }
     setPendingMessage({
       message_id: `pending-${crypto.randomUUID()}`,
@@ -223,9 +226,12 @@ export function ChatsHome() {
       queryClient.setQueryData<ChatMessage[]>(
         ['chat', 'messages', authUserId, message.conversation_id],
         (current = []) => {
-          const assistant = message.trip_request
-            ? { ...message.assistant, trip_snapshot: message.trip_request }
-            : message.assistant
+          const assistant = {
+            ...message.assistant,
+            ...(message.trip_request ? { trip_snapshot: message.trip_request } : {}),
+            ...(message.trip_summary && message.trip_summary.content === message.assistant.itinerary_display
+              ? { itinerary_id: null, itinerary_display: null } : {}),
+          }
           const messages = new Map(current.map((item) => [item.message_id, item]))
           for (const item of [message, assistant, ...(message.trip_summary ? [message.trip_summary] : [])]) {
             messages.set(item.message_id, { ...messages.get(item.message_id), ...item })
@@ -252,7 +258,7 @@ export function ChatsHome() {
       const status = error instanceof Error && 'status' in error ? error.status : undefined
       const canRetry = typeof status !== 'number' || status >= 500 || (status === 409 && retryContext !== null)
       setRetryTurn(canRetry ? { context, signature } : null)
-      if (!planningAnswer) setPrompt((draft) => draft || content)
+      if (!planningAnswer && !destinationOptionId) setPrompt((draft) => draft || content)
       setChatError(error instanceof DOMException && error.name === 'TimeoutError'
         ? 'Lượt lập lịch mất nhiều thời gian. Bạn có thể thử lại để lấy kết quả của lượt này.'
         : error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
@@ -332,7 +338,7 @@ export function ChatsHome() {
                       ? checkpoint.data?.itinerary_display : undefined
                   )
                   const tripUpdate = tripUpdates.get(message.message_id)
-                  const labels = tripUpdate ? tripOverviewLabels(tripUpdate) : undefined
+                  const labels = message.trip_snapshot ? tripOverviewLabels(message.trip_snapshot) : undefined
                   return (
                     <Fragment key={message.message_id}>
                       {tripUpdate && Boolean(labels?.size) && (
@@ -372,7 +378,7 @@ export function ChatsHome() {
                 {!sending && openQuestion?.kind === 'destination_choice' && openQuestion.question_id && (
                   <ChatDestinationChoices options={openQuestion.options}
                     disabled={history.isFetching || checkpoint.isFetching || saveItinerary.isPending}
-                    onSelect={(answer) => void sendTurn(answer)} />
+                    onSelect={(option) => void sendTurn(option.city, undefined, option.option_id)} />
                 )}
                 {!sending && completedItineraryId && checkpoint.data?.itinerary && (
                   <ChatBudgetChart itinerary={checkpoint.data.itinerary} />

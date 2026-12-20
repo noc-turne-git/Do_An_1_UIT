@@ -100,9 +100,9 @@ class ValidatePlaceRowTests(unittest.TestCase):
 
 @pytest.mark.postgres
 def test_import_idempotently_protects_published_price_and_legacy_rollback():
-    url = os.getenv("TEST_DATABASE_URL")
+    url = os.getenv("IMPORT_TEST_DATABASE_URL")
     if not url:
-        pytest.skip("Set TEST_DATABASE_URL to a dedicated local PostgreSQL test database")
+        pytest.skip("Set IMPORT_TEST_DATABASE_URL to a dedicated local PostgreSQL test database")
     target = conninfo_to_dict(url.replace("postgresql+psycopg://", "postgresql://", 1))
     assert target.get("host") in {"localhost", "127.0.0.1", "::1"}
     assert "test" in target.get("dbname", "").lower()

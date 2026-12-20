@@ -50,7 +50,7 @@ def test_happy_path_order_and_real_constraints():
     assert entered == list(STEPS)
     assert {s.status for s in result.checkpoints} >= {"parsing", "planning", "validating", "completed"}
     times = result.artifacts[result.state.artifacts.time_constraints_id]
-    assert times == fixture("time_constraints")
+    assert times == fixture("time_constraints_policy")
     planning = result.artifacts[result.state.artifacts.planning_input_id]
     assert planning["budget"] == TripRequest.model_validate(data).budget.model_dump(mode="json")
     assert planning["time_constraints"]["days"][1]["activity_window"]["end"] == {"value": "12:00", "is_hard": True}

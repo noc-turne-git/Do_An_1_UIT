@@ -96,7 +96,11 @@ def test_unknown_missing_or_invalid_score_is_not_ranked():
 
 
 @pytest.fixture
-def graph_data():
+def graph_data(monkeypatch):
+    # Solver/interaction fixtures stay offline; road-provider behavior has its own HTTP tests.
+    from ai.planning.routing_matrix import HaversineRoutingMatrix
+
+    monkeypatch.setattr('ai.planning.handoff_adapter.OSRMRoutingMatrix', HaversineRoutingMatrix)
     components = mock_components()
     components.budget_module.estimate = AsyncMock(side_effect=AssertionError('mock budget called'))
     components.planning_engine.plan = AsyncMock(side_effect=AssertionError('engine called'))
@@ -123,6 +127,23 @@ def graph_data():
 def build(graph_data, **kwargs):
     components, budget_agent = graph_data
     return LangGraphOrchestrator(components, budget_agent=budget_agent, defaults=fixture('planner_defaults'), **kwargs)
+
+
+def test_missing_lodging_inventory_does_not_reask_default_nights(graph_data):
+    from ai.agents.budget.contracts import BudgetDiagnostic, Group
+    from ai.orchestration.budget_interactions import budget_questions
+    graph = build(graph_data)
+    run = execute(graph)
+    data = graph._budget_input(run, run.outputs)
+    evaluation = run.outputs['budget_module'].model_copy(deep=True)
+    evaluation.diagnostics = [BudgetDiagnostic(
+        code='MISSING_CANDIDATES', severity='BLOCKER', required=True,
+        group=Group.ACCOMMODATION, role='night', facts_to_confirm=['lodging_inventory'])]
+    original = evaluation.model_dump()
+    drafts = budget_questions(run.state.request_id, 0, evaluation, data)
+    assert data.confirmed_nights == 2
+    assert all('accommodation_nights' not in draft.question.fields for draft in drafts)
+    assert evaluation.model_dump() == original
 
 
 def execute(graph, request=None, **kwargs):
@@ -294,6 +315,30 @@ def test_missing_required_price_keeps_candidate_and_blocks_handoff_readiness(gra
     assert all(r.final_rank is None for score in handoff.scores for r in score.ratings)
 
 
+def test_road_routing_failure_preserves_agent_artifacts_and_does_not_publish_a_plan(graph_data):
+    calls = []
+
+    def unavailable(mode):
+        calls.append(mode)
+        raise ApplicationError('road_routing_failed', 'Road service unavailable', retryable=True)
+
+    graph = build(graph_data, routing_provider_factory=unavailable)
+    run = execute(graph)
+    artifacts = dict(run.artifacts)
+    # The readiness gate is exercised elsewhere; isolate the routing failure here.
+    run.outputs['planning_input_builder'] = run.outputs['planning_input_builder'].model_copy(
+        update={'readiness': 'READY', 'blockers': [], 'conflicts': [], 'engine_blockers': []})
+    outputs = dict(run.outputs)
+    result = asyncio.run(graph._chat_handoff({'run': run, 'handoff_deadline': None}))
+    run = result['run']
+    assert calls == ['motorbike']
+    assert run.state.status == 'awaiting_relaxation'
+    assert run.explanation == 'Road service unavailable'
+    assert run.solver_input is run.final_result is None
+    assert run.artifacts == artifacts and run.outputs == outputs
+    assert not run.attempts
+
+
 def test_adapter_transfers_different_final_scores_per_meal(graph_data):
     from ai.planning.configuration import default_optimization, default_solver_config, default_weights
     from ai.planning.handoff_adapter import build_planning_input
@@ -457,7 +502,8 @@ def test_chat_blocked_handoff_is_not_composed_as_a_schedule(graph_data):
     graph_data[0].planning_engine.plan.assert_not_awaited()
 
 
-def test_chat_missing_group_budget_is_a_question_not_a_route_request(graph_data):
+@pytest.mark.parametrize('declined', [False, True])
+def test_chat_missing_group_budget_is_a_question_not_a_route_request(graph_data, declined):
     from orchestrator_support import chat, planning_call, MockLLMAdapter
     _, agent = graph_data
     evaluate = agent.evaluate.side_effect
@@ -472,13 +518,29 @@ def test_chat_missing_group_budget_is_a_question_not_a_route_request(graph_data)
     for field in ('amount', 'scope'):
         request['budget'][field] = None
         request['meta']['field_sources'].pop('budget.' + field, None)
+        request['meta'].setdefault('field_decisions', {})['budget.' + field] = (
+            'DECLINED' if declined else 'UNASKED')
     composer = MockLLMAdapter([])
     turn = chat(build(graph_data), 'Lập lịch', planning_call(), composer=composer,
                 seed=TripRequest.model_validate(request))
-    assert turn.tool_status == 'NEEDS_INPUT', turn.run.errors
-    assert turn.run.pending_questions[0].fields == ['budget.amount', 'budget.scope']
-    assert turn.reply.endswith(turn.run.pending_questions[0].question)
-    assert not turn.handoff_id and not composer.requests
+    assert not turn.run.errors
+    assert not composer.requests
+    if declined:
+        assert turn.request.budget.amount == 6_000_000
+        assert turn.request.budget.scope == 'whole_trip'
+        assert turn.request.meta.field_sources['budget.amount'] == 'default'
+        assert 'mặc định' in turn.reply
+        assert turn.tool_status == 'BLOCKED'
+        assert not turn.run.pending_questions
+        assert 'per_person_budget_unavailable' in turn.run.outputs['planning_input_builder'].blockers
+        assert turn.request.meta.field_decisions['budget.amount'] == 'DECLINED'
+        assert turn.handoff_id
+    else:
+        assert turn.request.budget.amount is None and turn.request.budget.scope is None
+        assert turn.tool_status == 'NEEDS_INPUT', turn.run.errors
+        assert turn.run.pending_questions[0].fields == ['budget.amount', 'budget.scope']
+        assert turn.reply.endswith(turn.run.pending_questions[0].question)
+        assert not turn.handoff_id
 
 
 @pytest.fixture

@@ -9,33 +9,31 @@ import {
 } from 'lucide-react'
 
 import type { Trip } from '../types'
+import { useAuthStore } from '../../auth/store/useAuthStore'
+import { useDeleteTrip, useUpdateTrip } from '../hooks/useTrips'
+import { tripService } from '../services/tripService'
 
 export function TripCard({ trip }: { trip: Trip }) {
+  const userId = useAuthStore(state => state.user?.id)
+  const canManage = !!userId && trip.ownerId === userId
+  const remove = useDeleteTrip()
+  const update = useUpdateTrip()
   const [menu, setMenu] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleShare = async () => {
     setMenu(false)
 
-    const url = `${window.location.origin}/trips/${trip.id}`
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: trip.name,
-          text: `Check out my trip to ${trip.destination}`,
-          url,
-        })
-      } catch {
-        // User cancelled the share dialog.
-      }
-    } else {
-      try {
+    try {
+      const url = await tripService.viewLink(trip.id)
+      if (navigator.share) {
+        await navigator.share({ title: trip.name, text: `Check out my trip to ${trip.destination}`, url })
+      } else {
         await navigator.clipboard.writeText(url)
-        alert('Trip link copied!')
-      } catch {
-        alert('Could not copy the trip link.')
+        alert('View-only link copied. It expires in 7 days.')
       }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) alert('Could not share this trip.')
     }
   }
 
@@ -51,15 +49,21 @@ export function TripCard({ trip }: { trip: Trip }) {
 
     if (!file) return
 
-    // Temporary preview.
-    // Replace this with your upload/update API later.
-    const previewUrl = URL.createObjectURL(file)
-
-    console.log('Selected trip photo:', file)
-    console.log('Preview URL:', previewUrl)
-
-    // Reset input so selecting the same file again still triggers onChange.
     event.target.value = ''
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 256 * 1024) {
+      alert('Choose a PNG, JPEG or WebP photo up to 256 KB.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onerror = () => alert('Could not read this photo.')
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        update.mutate({ id: trip.id, changes: { cover: reader.result } }, {
+          onError: () => alert('Could not save the cover photo.'),
+        })
+      }
+    }
+    reader.readAsDataURL(file)
   }
 
   const handleDelete = () => {
@@ -71,8 +75,7 @@ export function TripCard({ trip }: { trip: Trip }) {
 
     if (!confirmed) return
 
-    // Connect your delete-trip mutation here.
-    console.log('Delete trip:', trip.id)
+    remove.mutate(trip.id, { onError: () => alert('Could not delete this trip.') })
   }
 
   return (
@@ -99,6 +102,7 @@ export function TripCard({ trip }: { trip: Trip }) {
         type="button"
         onClick={() => setMenu((value) => !value)}
         aria-label="Trip options"
+        disabled={!canManage || remove.isPending || update.isPending}
         aria-expanded={menu}
         className={`
           absolute right-3 top-3 z-20

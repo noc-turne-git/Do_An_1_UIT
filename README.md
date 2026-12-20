@@ -39,6 +39,18 @@ Khởi động cả frontend và backend:
 npm run dev:all
 ```
 
+Mặc định lệnh này khởi động Docker Ollama CPU với `qwen3-embedding:0.6b`, PostgreSQL
+local chứa vector Qwen, kiểm tra catalog và warmup model rồi mở backend 8001, frontend 5173.
+Lần đầu có thể cần tải image/model và tạo vector; các lần sau dùng lại volume đã có.
+Catalog nguồn phải được cấu hình trước khi tạo clone lần đầu; xem
+[hướng dẫn Qwen local](docs/ai/AGENT_B_QWEN_LOCAL.md).
+
+Cấu hình database và embedding remote cũ được giữ cùng nhau trong
+`backend/.env.embedding-remote.local`. Để chuyển sang bản phụ, dừng dev hiện tại rồi chạy
+`npm run dev:all:remote`. Hai profile dùng database tương ứng với encoder, không tự
+động chuyển model khi lỗi. `npm run dev:services:stop` dừng các container local và giữ volume.
+LLM chat vẫn dùng provider đã cấu hình; nếu dùng 9Router thì cần bật 9Router riêng.
+
 Hoặc mở hai terminal tại thư mục gốc:
 
 ```powershell

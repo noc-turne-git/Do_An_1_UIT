@@ -39,6 +39,8 @@ afterEach(() => {
 
 it.each(['main', 'trip', 'new trip'] as const)('allows a new draft while %s chat is sending', async (view) => {
   vi.mocked(chatApi.history).mockResolvedValue([])
+  vi.mocked(chatApi.list).mockResolvedValue([])
+  vi.mocked(chatApi.checkpoint).mockResolvedValue(reply)
   vi.mocked(chatApi.conversation).mockResolvedValue({ ...conversation, trip_details: {} })
   vi.mocked(workspaceRequest).mockImplementation(async (_path, init) =>
     init?.method === 'POST' ? conversation : [conversation],
@@ -76,11 +78,11 @@ it.each(['main', 'trip', 'new trip'] as const)('allows a new draft while %s chat
 })
 
 it('restores grouped question references, retries one receipt, and advances after success', async () => {
-  const refs = { expected_revision: 4, expected_transitions: 7, workflow_id: 'w', episode_id: 'e', question_id: 'q' }
+  const refs = { expected_revision: 4, expected_input_revision: 0, expected_transitions: 7, workflow_id: 'w', episode_id: 'e', question_id: 'q' }
   vi.mocked(chatApi.conversation).mockResolvedValue({ ...conversation, trip_details: {}, turn_context: refs })
   const sent = vi.mocked(chatApi.send)
     .mockRejectedValueOnce(new Error('timeout'))
-    .mockResolvedValue({ ...reply, revision: 5, transitions: 8, workflow_id: 'w', episode_id: 'e' })
+    .mockResolvedValue({ ...reply, revision: 5, input_revision: 2, transitions: 8, workflow_id: 'w', episode_id: 'e' })
   const client = new QueryClient()
   const { result } = renderHook(() => useChatTurn('user', 'chat'), {
     wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
@@ -92,7 +94,7 @@ it('restores grouped question references, retries one receipt, and advances afte
   expect(original).toEqual({ ...refs, input_id: expect.any(String) })
   expect(sent.mock.calls[1][2]).toEqual(original)
   await result.current.send('3. 0', 'chat')
-  expect(sent.mock.calls[2][2]).toMatchObject({ expected_revision: 5, expected_transitions: 8 })
+  expect(sent.mock.calls[2][2]).toMatchObject({ expected_revision: 5, expected_input_revision: 2, expected_transitions: 8 })
   expect(sent.mock.calls[2][2]?.question_id).toBeUndefined()
   expect(sent.mock.calls[2][2]?.input_id).not.toBe(original?.input_id)
 })

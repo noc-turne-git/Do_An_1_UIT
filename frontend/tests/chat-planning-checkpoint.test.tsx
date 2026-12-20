@@ -99,7 +99,7 @@ it('keeps trip cards at their original turns and restores them from message hist
   const update = screen.getByRole('article', { name: 'Cập nhật thông tin chuyến đi' })
   expect(within(update).getByRole('region', { name: 'Chuyến đi hiện tại' })).toBe(overview)
   expect(update.nextElementSibling).toBe(reply)
-  expect(reply.querySelectorAll('.chat-markdown-fact')).toHaveLength(0)
+  expect(within(reply).queryByRole('region', { name: 'Chuyến đi hiện tại' })).toBeNull()
   expect(overview.compareDocumentPosition(within(reply).getByRole('listitem')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const followUp: ChatTurn = {
     ...next, message_id: 'follow-up', content: 'Hãy lập lịch đi',
@@ -120,6 +120,7 @@ it('keeps trip cards at their original turns and restores them from message hist
   await act(async () => { completeTurn(followUp) })
   const ordinaryReply = screen.getAllByRole('article', { name: 'Phản hồi từ Travelio' })[1]
   const originalCard = screen.getByRole('region', { name: 'Chuyến đi hiện tại' })
+  expect(within(ordinaryReply).queryByRole('region', { name: 'Chuyến đi hiện tại' })).toBeNull()
   expect(originalCard.compareDocumentPosition(ordinaryReply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
   const changed: ChatTurn = {
@@ -144,6 +145,7 @@ it('keeps trip cards at their original turns and restores them from message hist
   const confirmation = screen.getByText('Mình đã nhận thông tin chuyến đi.')
   const previewCard = within(confirmation.closest('article')!).getByRole('region', { name: 'Chuyến đi hiện tại' })
   expect(previewCard.textContent).toContain('8.000.000 ₫')
+  expect(within(previewCard).getByText('Ngân sách')).toBeTruthy()
   expect(previewCard.compareDocumentPosition(screen.getByText('Đang tìm địa điểm…'))
     & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   await act(async () => { completeTurn(changed) })
@@ -179,6 +181,7 @@ it('keeps trip cards at their original turns and restores them from message hist
   </QueryClientProvider>)
   const restoredCard = await screen.findByRole('region', { name: 'Chuyến đi hiện tại' })
   expect(restoredCard.textContent).toContain('8.000.000 ₫')
+  expect(within(restoredCard).getByText('Ngân sách')).toBeTruthy()
   reloaded.clear()
 })
 
@@ -200,7 +203,7 @@ it('sends a destination card selection in the current question and removes resol
   client.setQueryData(['chat', 'checkpoint', 'test-user', 'conversation'], checkpoint)
   vi.mocked(chatApi.send).mockResolvedValue({
     ...checkpoint, revision: 4, questions: [], role: 'user', message_id: 'answer', conversation_id: 'conversation',
-    content: 'Tôi chọn A. Đà Lạt', created_at: '', input_id: 'input',
+    content: 'Đà Lạt', created_at: '', input_id: 'input',
     assistant: { role: 'assistant', message_id: 'next', conversation_id: 'conversation', content: 'Đã ghi nhận.', created_at: '' },
     trip_summary: null, parser_status: 'clarifying', missing_fields: [], error_code: null, workflow_status: 'clarifying',
     clarification_round: 0, destination_round: 1, remaining_destination_rounds: 2, selection_policy: null,
@@ -210,8 +213,9 @@ it('sends a destination card selection in the current question and removes resol
   </QueryClientProvider>)
   expect(screen.getByText('Thiên nhiên và cà phê')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Chọn Đà Lạt (A)' }))
-  expect(chatApi.send).toHaveBeenCalledWith('Tôi chọn A. Đà Lạt', 'conversation', expect.objectContaining({
-    question_id: 'choice', episode_id: 'episode', workflow_id: 'workflow', expected_revision: 3,
+  expect(chatApi.send).toHaveBeenCalledWith('Đà Lạt', 'conversation', expect.objectContaining({
+    destination_option_id: 'mountains', question_id: 'choice', episode_id: 'episode',
+    workflow_id: 'workflow', expected_revision: 3,
   }), expect.any(Function))
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Chọn điểm đến' })).toBeNull())
   client.clear()
@@ -257,6 +261,8 @@ it('opens the saved trip workspace in chat and refreshes it only after saving a 
     itinerary: first.itinerary,
   }
   client.setQueryData(['chat', 'messages', 'test-user', 'conversation'], [])
+  const sidebarTripsKey = ['trips', 'saved', 'test-user', 'itinerary-only']
+  client.setQueryData(sidebarTripsKey, [])
   client.setQueryData(key, completed)
   vi.mocked(chatApi.saveTrip).mockResolvedValueOnce({ ...completed, saved_itinerary_id: 'plan-1' })
   vi.mocked(getSavedTrip).mockResolvedValueOnce({ title: 'Da Lat', saved: first, conversationId: 'conversation' })
@@ -267,6 +273,7 @@ it('opens the saved trip workspace in chat and refreshes it only after saving a 
   expect(screen.queryByRole('tab', { name: 'Itinerary' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Save as trip' }))
   expect(await screen.findByRole('heading', { name: 'First saved place' })).toBeTruthy()
+  expect(client.getQueryState(sidebarTripsKey)?.isInvalidated).toBe(true)
   expect(screen.queryByText('Jump back in')).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Ideas' }))
   expect(await screen.findByRole('heading', { name: 'Yersin Park' })).toBeTruthy()
@@ -431,9 +438,9 @@ it('renders assistant Markdown while keeping user messages as plain text', () =>
   )
   const reply = screen.getByRole('article', { name: 'Phản hồi từ Travelio' })
   expect(within(reply).getByRole('heading', { name: 'Thông tin chuyến đi' })).toBeTruthy()
-  expect(within(reply).getByText('Điểm đến:').tagName).toBe('STRONG')
-  expect(within(reply).getByText('Ngân sách:').tagName).toBe('STRONG')
-  expect(reply.querySelectorAll('.chat-markdown-fact')).toHaveLength(2)
+  const overview = within(reply).getByRole('region', { name: 'Chuyến đi hiện tại' })
+  expect(within(overview).getByRole('heading', { name: 'Đà Lạt' })).toBeTruthy()
+  expect(within(overview).getByText('Ngân sách').tagName).toBe('DT')
   expect(within(reply).getAllByRole('listitem')).toHaveLength(2)
   expect(within(reply).getByRole('cell', { name: '3 ngày' })).toBeTruthy()
   expect(reply.querySelector('br')).toBeTruthy()

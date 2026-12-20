@@ -1,5 +1,7 @@
 # Kiểm toán và nghiệm thu Travelio · 18/12/2026
 
+> Tài liệu lịch sử: số liệu và trạng thái áp dụng cho đợt ghi nhận, không xác nhận thiết kế hoặc môi trường hiện tại. Xem [mục lục tài liệu](../README.md).
+
 **Quyết định nghiệp vụ TR-06.** Ngân sách lập lịch chỉ tính lưu trú, ăn uống, tham quan và hoạt động. Route vẫn được tính theo phương tiện, khoảng cách và thời gian. Kết quả bên dưới ghi lại baseline của đợt audit. Đợt nghiệm thu TR-06 dùng PostgreSQL loopback riêng và dữ liệu fixture. Production không được ghi hay migrate.
 
 ## Phát hiện

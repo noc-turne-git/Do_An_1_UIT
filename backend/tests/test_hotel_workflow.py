@@ -44,6 +44,11 @@ from test_interaction_contracts import batch_payload  # noqa: F401
 from test_planning_handoff import candidate
 
 
+@pytest.fixture(autouse=True)
+def offline_routing(monkeypatch):
+    monkeypatch.setattr('ai.planning.handoff_adapter.OSRMRoutingMatrix', HaversineRoutingMatrix)
+
+
 def room_record(row):
     return CatalogPrice.model_validate({field: row[field] for field in (
         "place_id", "name", "area_id", "category", "types", "taxonomy_tags", "primary_taxonomy", "price",
@@ -236,8 +241,20 @@ def test_two_partial_offers_do_not_cover_one_stay(dataset, snapshot):
     assert handoff.lodging.options == []
 
 
+def test_unspecified_stay_matches_explicit_two_nights_without_reasking(dataset, snapshot):
+    inferred, agent = hotel_fixture(dataset, snapshot, nights=None)
+    explicit, reference = hotel_fixture(dataset, snapshot, nights=2)
+    output = asyncio.run(agent.evaluate(inferred))
+    expected = asyncio.run(reference.evaluate(explicit))
+    assert len(inferred.time_constraints.days) == 3
+    assert output.trip_budget.accommodation_nights == 2
+    assert output.places[0].booking_total_vnd == expected.places[0].booking_total_vnd == 600_000
+    assert output.required_cost.known_min_vnd == expected.required_cost.known_min_vnd == 1_200_000
+    assert not budget_questions(uuid4(), 0, output, inferred)
+    assert inferred.request.trip.lodging_nights is None and inferred.accommodation_nights is None
+
+
 @pytest.mark.parametrize("rooms,nights,field", [
-    (None, None, "accommodation_nights"),
     ((2,), 2, "trip.room_requirement"),
     ((3,), 2, None),
 ])
@@ -357,9 +374,10 @@ def test_hotel_handoff_roundtrip_and_real_engine(dataset, snapshot, exclude):
     services = [activity for day in result.itinerary.days for activity in day.activities]
     assert [activity.kind for activity in services] == ["check_in", "check_out"]
     assert services[0].estimated_total_cost.max == 1_200_000
-    assert {(day.start_location_id, day.end_location_id) for day in result.itinerary.days} == {
-        (place.place_id, place.place_id)
-    }
+    # The booking anchors each overnight leg. Arrival and onward travel are open.
+    assert [(day.start_location_id, day.end_location_id) for day in result.itinerary.days] == [
+        (VIRTUAL_START, place.place_id), (place.place_id, place.place_id), (place.place_id, VIRTUAL_END),
+    ]
     assert validation.validation.recomputed.cost_in_scope.max == (0 if exclude else 1_200_000)
 
     missing = planning.model_dump()
@@ -433,8 +451,8 @@ def test_partial_stay_uses_hotel_through_checkout_then_leaves_open_boundaries(da
     assert VIRTUAL_IDS <= set(planning.travel_time_matrix.locations)
     result = CPSATPlanningEngine().solve(planning)
     check_in, checkout, after = result.itinerary.days
-    assert (check_in.start_location_id, check_in.end_location_id) == (hotel_id, hotel_id)
-    assert (checkout.start_location_id, checkout.end_location_id) == (hotel_id, hotel_id)
+    assert (check_in.start_location_id, check_in.end_location_id) == (VIRTUAL_START, hotel_id)
+    assert (checkout.start_location_id, checkout.end_location_id) == (hotel_id, VIRTUAL_END)
     assert [activity.kind for activity in checkout.activities] == ["check_out"]
     assert (after.start_location_id, after.end_location_id) == (VIRTUAL_START, VIRTUAL_END)
     assert after.return_time is after.return_travel_minutes is None
@@ -477,7 +495,7 @@ def test_explicit_departure_leg_can_change_the_selected_hotel(dataset, snapshot,
     assert len(solves) == 1
     assert itinerary.selected_hotel_id == ids[preferred]
     assert [(day.start_location_id, day.end_location_id) for day in itinerary.days] == [
-        (ids[preferred], ids[preferred]), (ids[preferred], ids[preferred]), (ids[preferred], "terminal"),
+        (VIRTUAL_START, ids[preferred]), (ids[preferred], ids[preferred]), (ids[preferred], "terminal"),
     ]
     assert itinerary.days[-1].return_travel_minutes == itinerary.summary.total_travel_minutes == 7
 

@@ -34,6 +34,7 @@ export function useChatTurn(userId: string, conversationId?: string) {
       episode_id: message.episode_id ?? undefined,
       question_id: message.questions.find(q => q.status === 'open')?.question_id ?? undefined,
       expected_revision: message.revision,
+      expected_input_revision: message.input_revision ?? undefined,
       expected_transitions: message.transitions ?? undefined,
     })
   }

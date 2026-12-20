@@ -40,13 +40,6 @@ class TripItineraryView(BaseModel):
     details: TripWorkspaceDetails | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
-class SavedTripListItem(BaseModel):
-    trip_id: UUID
-    title: str | None
-    start_date: str | None
-    end_date: str | None
-
-
 class RequestView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     request_id: UUID
@@ -78,17 +71,19 @@ def create_trip(body: TripCreate, user: UUID = Depends(get_current_user_id), ses
     return TripRepository(session, user).create(**fields)
 
 
-def list_saved_trips(session: Session, user: UUID, *, limit: int, offset: int):
-    rows = session.execute(select(TripRecord.trip_id, TripRecord.title, ArtifactRecord.payload)
+def list_saved_trips(session: Session, user: UUID, *, limit: int, offset: int, archived: bool = False):
+    rows = session.execute(select(TripRecord, ArtifactRecord.payload)
         .join(WorkflowRequestRecord, WorkflowRequestRecord.trip_id == TripRecord.trip_id)
         .join(ArtifactRecord, (ArtifactRecord.request_id == WorkflowRequestRecord.request_id)
               & (ArtifactRecord.artifact_id == TripRecord.saved_itinerary_id))
-        .where(TripRecord.user_id == user, ArtifactRecord.artifact_type == 'itinerary')
+        .where(TripRecord.user_id == user, ArtifactRecord.artifact_type == 'itinerary',
+               TripRecord.archived_at.is_not(None) if archived else TripRecord.archived_at.is_(None))
         .order_by(TripRecord.created_at.desc(), TripRecord.trip_id).offset(offset).limit(limit))
-    return [SavedTripListItem(trip_id=trip_id, title=title,
-                             start_date=payload['days'][0]['date'] if payload['days'] else None,
-                             end_date=payload['days'][-1]['date'] if payload['days'] else None)
-            for trip_id, title, payload in rows]
+    return [TripView.model_validate({
+        **TripView.model_validate(trip).model_dump(),
+        'start_date': payload['days'][0]['date'] if payload['days'] else None,
+        'end_date': payload['days'][-1]['date'] if payload['days'] else None,
+    }) for trip, payload in rows]
 
 
 @router.get('/trips/{trip_id}', response_model=TripView)
@@ -260,6 +255,8 @@ def solve_request(request_id: UUID, body: RouteData, user: UUID = Depends(get_cu
     trip = WorkspaceRepository(session, user).accessible(row.trip_id, edit=True, owner_only=True)
     graph.persistence.request(request_id, lock=True)
     run = graph.persistence.load_graph(request_id)
+    if run.interaction is not None:
+        raise HTTPException(409, 'Resume this workflow through its chat conversation')
     data = planning_input(run, body)
     solved = asyncio.run(PlanTripService(graph).solve(run, data, datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date()))
     if solved.state.status == 'completed' and 'activities' not in trip.workspace:

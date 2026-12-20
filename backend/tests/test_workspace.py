@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,26 @@ from app.main import create_app
 from app.models.workspace import Idea
 from app.repositories.workspace import workspace_view
 from test_database import seed
+
+
+def test_saved_trip_list_keeps_card_metadata_and_dates_from_the_saved_itinerary():
+    user = uuid4()
+    now = datetime.now(timezone.utc)
+    trip = SimpleNamespace(trip_id=uuid4(), user_id=user, title='Saved trip', destination='Đà Lạt',
+                           start_date=None, end_date=None, budget=3_000_000, currency='VND',
+                           travelers=[], cover_url='https://example.org/cover.jpg', archived_at=None,
+                           created_at=now, updated_at=now, workspace_revision=1)
+    session = Mock()
+    session.execute.return_value = [(trip, {'days': [{'date': '2027-01-03'}, {'date': '2027-01-04'}]})]
+    app = create_app(Settings(_env_file=None))
+    app.dependency_overrides.update({get_session: lambda: session, get_current_user_id: lambda: user})
+    with TestClient(app) as client:
+        response = client.get('/api/v1/trips?saved_only=true')
+    assert response.status_code == 200, response.text
+    item, = response.json()
+    assert item['user_id'] == str(user) and item['cover_url'] == trip.cover_url
+    assert item['destination'] == trip.destination and item['budget'] == trip.budget
+    assert (item['start_date'], item['end_date']) == ('2027-01-03', '2027-01-04')
 
 
 def test_idea_photo_preserves_web_urls_and_validates_inline_uploads():
@@ -65,7 +86,7 @@ def test_generated_activity_uses_catalog_name_photo_and_price(monkeypatch):
     session.execute.return_value = [PlaceRecord(
         place_id='p', name='Museum', category='Culture', photos=[{'url': 'https://example.org/m.jpg'}],
         price=dict(min=60000, max=60000, currency='VND', price_status='ESTIMATED'))]
-    trip = SimpleNamespace(trip_id=uuid4(), user_id=uuid4(), workspace_revision=0, workspace={})
+    trip = SimpleNamespace(trip_id=uuid4(), user_id=uuid4(), workspace_revision=0, workspace={}, saved_itinerary_id=None)
     activity, = workspace_view(session, trip).activities
     assert activity.name == 'Museum' and activity.category == 'Culture'
     assert str(activity.image) == 'https://example.org/m.jpg'
@@ -163,6 +184,7 @@ def test_workspace_edit_share_join_revoke(accounts):
     assert client.post(join, json=invite).status_code == 200
     assert client.post(join, json=invite).status_code == 404
     assert len(client.get('/api/v1/trips?scope=shared').json()) == 1
+    assert path.split('/')[-1] in {t['trip_id'] for t in client.get('/api/v1/trips?scope=library').json()}
     assert client.patch(edit, json={'expected_revision': 1, 'ideas': []}).json()['revision'] == 2
     assert len(client.get(path + '/members').json()) == 2
     assert client.delete(path).status_code == 404
@@ -242,6 +264,8 @@ def test_multiple_chats_and_cleanup(accounts):
     ids = [client.post(url, json=body).json()['conversation_id'] for _ in range(2)]
     assert len(client.get(url, params={'trip_id': trip_id}).json()) == 2
     first = url + '/' + ids[0]
+    assert client.patch(first, json={'title': 'a' * 250}).json()['title'] == 'a' * 250
+    assert client.patch(first, json={'title': 'a' * 251}).status_code == 422
     assert client.patch(first, json={'title': 'Đồ ăn'}).json()['title'] == 'Đồ ăn'
     login(other)
     assert client.post(url, json=body).status_code == 404
@@ -344,3 +368,21 @@ def test_cover_and_idea_without_coordinates(accounts, database):
     data = client.get(path + '/map').json()
     assert pid not in data['places']
     assert data['place_details'][pid] == {'rating': 4.2, 'minutes': 55}
+
+
+def test_workspace_uses_the_pinned_itinerary_even_after_replanning(monkeypatch):
+    from app.repositories import workspace
+
+    pinned = uuid4()
+    trip = SimpleNamespace(trip_id=uuid4(), user_id=uuid4(), workspace_revision=2,
+                           workspace={}, saved_itinerary_id=pinned)
+    artifact = SimpleNamespace(artifact_id=pinned, payload={})
+    accepted = Mock(return_value=(artifact, {}))
+    monkeypatch.setattr(workspace.ArtifactRepository, 'accepted_itinerary_for_trip', accepted)
+    monkeypatch.setattr(workspace.ArtifactRepository, 'latest_itinerary_for_trip', Mock(side_effect=AssertionError))
+    monkeypatch.setattr(workspace.Itinerary, 'model_validate', lambda payload: SimpleNamespace(days=[]))
+    assert workspace_view(Mock(), trip).activities == []
+    accepted.assert_called_once_with(trip.trip_id, artifact_id=pinned)
+    trip.workspace = {'activities': []}
+    workspace_view(Mock(), trip)
+    assert accepted.call_count == 1

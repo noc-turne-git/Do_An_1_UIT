@@ -152,6 +152,9 @@ class BudgetAgent:
                 prices[key] = Price(published_price=published, warnings=["transport_cost_not_evaluated"])
                 continue
             selection = (selections.get(key) or PriceSelection()).model_copy(update={"trip": trip})
+            if role == "meal" and context.party_size and "actual_attendees" not in selection.calculation_inputs:
+                selection = selection.model_copy(update={
+                    "calculation_inputs": {**selection.calculation_inputs, "actual_attendees": context.party_size}})
             if published and published.normalization_version == HOTEL_RATE_VERSION:
                 rooms = ()
                 if data.confirmed_nights and not room_allocation_unclear:
@@ -272,7 +275,7 @@ class BudgetAgent:
         definition = AgentDefinition(
             name=f"budget_{task}", description=task.replace("_", " "), system_prompt=prompt, output_schema=schema,
             limits=ExecutionLimits(max_steps=1, max_tool_calls=0, max_retries=0,
-                                   timeout=timeout + 2, llm_timeout=timeout),
+                                   timeout=self.settings.execution_timeout(timeout + 2), llm_timeout=self.settings.execution_timeout(timeout)),
         )
         try:
             harness = create_agent_harness(definition, self.settings, llm=self.llm)

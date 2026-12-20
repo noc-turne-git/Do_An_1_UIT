@@ -131,6 +131,43 @@
       "title": "CostRange",
       "type": "object"
     },
+    "DayTimeBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "rest",
+            "free_time"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "start_time": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Start Time",
+          "type": "string"
+        },
+        "end_time": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Time"
+        }
+      },
+      "required": [
+        "kind",
+        "start_time"
+      ],
+      "title": "DayTimeBlock",
+      "type": "object"
+    },
     "Diagnostics": {
       "additionalProperties": false,
       "properties": {
@@ -354,6 +391,26 @@
           "default": null,
           "description": "Travel to the end location; null when the final leg touches an open boundary.",
           "title": "Return Travel Minutes"
+        },
+        "departure_time": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Departure Time"
+        },
+        "time_blocks": {
+          "items": {
+            "$ref": "#/$defs/DayTimeBlock"
+          },
+          "title": "Time Blocks",
+          "type": "array"
         }
       },
       "required": [
@@ -547,6 +604,70 @@
       "title": "RelaxationProposal",
       "type": "object"
     },
+    "RoadRoutingProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "ESTIMATED",
+          "default": "ESTIMATED",
+          "title": "Status",
+          "type": "string"
+        },
+        "method": {
+          "const": "OSRM",
+          "default": "OSRM",
+          "title": "Method",
+          "type": "string"
+        },
+        "source_url": {
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "profile": {
+          "default": "driving",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "title": "Profile",
+          "type": "string"
+        },
+        "network_mode": {
+          "default": "car",
+          "enum": [
+            "car",
+            "motorbike",
+            "walking",
+            "bicycle"
+          ],
+          "title": "Network Mode",
+          "type": "string"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclude",
+          "type": "array"
+        },
+        "daily_distance_limit_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Daily Distance Limit M"
+        }
+      },
+      "required": [
+        "source_url"
+      ],
+      "title": "RoadRoutingProvenance",
+      "type": "object"
+    },
     "RoutingEstimate": {
       "additionalProperties": false,
       "properties": {
@@ -561,7 +682,22 @@
           "type": "integer"
         },
         "provenance": {
-          "$ref": "#/$defs/EstimatedRoutingProvenance"
+          "discriminator": {
+            "mapping": {
+              "HAVERSINE": "#/$defs/EstimatedRoutingProvenance",
+              "OSRM": "#/$defs/RoadRoutingProvenance"
+            },
+            "propertyName": "method"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/EstimatedRoutingProvenance"
+            },
+            {
+              "$ref": "#/$defs/RoadRoutingProvenance"
+            }
+          ],
+          "title": "Provenance"
         }
       },
       "required": [

@@ -31,15 +31,16 @@ export function TripList() {
     navigate('/chats', { state: { draftPrompt: buildTripPrompt(input) } })
   }
 
+  const now = new Date()
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
   const filteredTrips = data.filter((trip) => {
     const matchesSearch = trip.name
       ?.toLowerCase()
       .includes(search.toLowerCase())
 
-    // Status filtering can be connected to your actual trip date field later.
-    // Currently, all trips are shown for "all".
-    const matchesStatus =
-      statusFilter === 'all' ? true : true
+    const lastDay = trip.endDate ?? trip.startDate
+    const matchesStatus = statusFilter === 'all' || (lastDay &&
+      (statusFilter === 'past' ? lastDay < today : lastDay >= today))
 
     return matchesSearch && matchesStatus
   })

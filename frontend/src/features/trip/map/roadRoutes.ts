@@ -1,10 +1,25 @@
 import type { LineString, Position } from 'geojson'
 import { dayLegs, hasCoordinates, indexMapPlaces } from '../../map/model'
-import type { MapDay, MapPlace } from '../../map/types'
+import type { MapDay, MapPlace, MapRouting } from '../../map/types'
+import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 
 export const osrmBaseUrl = (import.meta.env.VITE_OSRM_BASE_URL || 'https://router.project-osrm.org').replace(/\/+$/, '')
 const MAX_STOPS = 25
 const SNAP_RADIUS_METERS = 500
+
+export function itineraryRouting(estimate?: SavedItinerary['itinerary']['routing_estimate']): MapRouting | undefined {
+  const provenance = estimate?.provenance
+  if (estimate && provenance?.method === 'OSRM' && provenance.source_url && provenance.profile) {
+    return { mode: estimate.mode, source_url: provenance.source_url, profile: provenance.profile,
+      network_mode: provenance.network_mode, exclude: provenance.exclude }
+  }
+  const mode = estimate?.mode
+  if (mode === 'walking' || mode === 'bicycle') {
+    return { mode, profile: 'driving', source_url: mode === 'walking'
+      ? 'https://routing.openstreetmap.de/routed-foot' : 'https://routing.openstreetmap.de/routed-bike' }
+  }
+  if (mode === 'motorbike') return { mode, network_mode: 'car', profile: 'driving', source_url: osrmBaseUrl }
+}
 
 type Batch = { dayId: string; first: number; stops: string[] }
 
@@ -63,10 +78,13 @@ function legGeometry(leg: RouteLeg): LineString | null {
   return coordinates.length >= 2 ? { type: 'LineString', coordinates } : null
 }
 
-export async function fetchRoadRoutes(stops: string[], signal: AbortSignal): Promise<(LineString | null)[]> {
+export async function fetchRoadRoutes(stops: string[], signal: AbortSignal, routing?: MapRouting): Promise<(LineString | null)[]> {
   await waitForSlot(signal)
   const radiuses = stops.map(() => SNAP_RADIUS_METERS).join(';')
-  const response = await fetch(`${osrmBaseUrl}/route/v1/driving/${stops.join(';')}?steps=true&overview=false&geometries=geojson&radiuses=${radiuses}`, {
+  const baseUrl = (routing?.source_url ?? osrmBaseUrl).replace(/\/+$/, '')
+  const profile = encodeURIComponent(routing?.profile ?? 'driving')
+  const exclude = routing?.exclude?.length ? `&exclude=${encodeURIComponent(routing.exclude.join(','))}` : ''
+  const response = await fetch(`${baseUrl}/route/v1/${profile}/${stops.join(';')}?steps=true&overview=false&geometries=geojson&radiuses=${radiuses}&continue_straight=false${exclude}`, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]), credentials: 'omit', referrerPolicy: 'origin',
   })
   if (!response.ok && response.status !== 400) throw new Error(`OSRM HTTP ${response.status}`)
@@ -75,8 +93,8 @@ export async function fetchRoadRoutes(stops: string[], signal: AbortSignal): Pro
     // Isolate an unreachable stop without discarding the rest of the day.
     if (stops.length === 2) return [null]
     const split = Math.floor(stops.length / 2)
-    const left = await fetchRoadRoutes(stops.slice(0, split + 1), signal)
-    const right = await fetchRoadRoutes(stops.slice(split), signal)
+    const left = await fetchRoadRoutes(stops.slice(0, split + 1), signal, routing)
+    const right = await fetchRoadRoutes(stops.slice(split), signal, routing)
     return [...left, ...right]
   }
   const legs: RouteLeg[] = body.routes?.[0]?.legs

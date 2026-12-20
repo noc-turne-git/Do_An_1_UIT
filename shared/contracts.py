@@ -19,7 +19,7 @@ from shared.budget_scope import budget_category, canonical_budget_scope
 from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
 from shared.transport import selected_transport
-from shared.taxonomy import PLANNING_TAXONOMIES, Taxonomy
+from shared.taxonomy import PLANNING_TAXONOMIES, ServiceTag, Taxonomy
 
 Money = Annotated[StrictInt, Field(ge=0, le=9223372036854775807)]
 Minutes = Annotated[StrictInt, Field(ge=0, le=2147483647)]
@@ -65,6 +65,9 @@ QuestionKind = Literal["trip_request", "destination_info", "destination_choice",
 DestinationAction = Literal['none', 'delegate', 'suggest_again', 'refine']
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
 NonEmpty = Annotated[str, Field(min_length=1, pattern=r"\S")]
+SCHEDULING_PACES = ('relaxed', 'balanced', 'active')
+SCHEDULING_PACE_ALIASES = {'thư thả': 'relaxed', 'cân bằng': 'balanced', 'khám phá nhiều': 'active'}
+SUPPORTED_SCHEDULING_PACES = (*SCHEDULING_PACES, *SCHEDULING_PACE_ALIASES)
 TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'travelers.adults',
                                 'preferences.transport_modes'})
 TRIP_COLLECTION_FIELDS = (
@@ -271,24 +274,37 @@ class PlanningBudget(Budget):
 class TaxonomyInterest(Model):
     text: NonEmpty
     taxonomy_ids: list[Taxonomy] = Field(default_factory=list)
+    service_tags: list[ServiceTag] = Field(default_factory=list, exclude_if=lambda v: not v)
+    query: Annotated[NonEmpty, Field(max_length=400)] | None = Field(default=None, exclude_if=lambda v: v is None)
+    origin: Literal["explicit", "inferred"] | None = Field(default=None, exclude_if=lambda v: v is None)
     is_hard: StrictBool = False
+
+    @model_validator(mode="after")
+    def valid_intent(self):
+        if self.is_hard and self.origin == "inferred":
+            raise ValueError("An inferred interest cannot be mandatory")
+        if self.is_hard and self.taxonomy_ids and self.service_tags:
+            raise ValueError("Use separate mandatory interests for taxonomy and service requirements")
+        return self
 
 
 class Preferences(Model):
     interests: list[str] | None
-    pace: str | None
+    pace: str | None = Field(description="Scheduling pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported. Preserve original stored values; unsupported values require clarification.")
     transport_modes: list[str] | None
     taxonomy_interests: list[TaxonomyInterest] = Field(default_factory=list, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def active_taxonomy_interests(self):
         active = set(self.interests or ())
+        if len({item.text for item in self.taxonomy_interests}) != len(self.taxonomy_interests):
+            raise ValueError("Supply one taxonomy_interests entry per distinct interest")
         self.taxonomy_interests = [interest for interest in self.taxonomy_interests if interest.text in active]
         return self
 
     @property
     def has_unmapped_required_interest(self):
-        return any(interest.is_hard and not interest.taxonomy_ids for interest in self.taxonomy_interests)
+        return any(i.is_hard and not (i.taxonomy_ids or i.service_tags) for i in self.taxonomy_interests)
 
 class DailyPreference(Model):
     day: Annotated[StrictInt, Field(ge=1)]
@@ -301,13 +317,49 @@ class DailyPreference(Model):
     target_activities: Minutes | None
     max_activities: Minutes | None
     rest_minutes: Minutes | None
-    pace_override: str | None
+    pace_override: str | None = Field(description="Optional daily pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported.")
+
+
+CONSTRAINT_SCOPES = {
+    "avoid_region": ("destination",), "require_region": ("destination",),
+    "avoid_place_type": ("place",), "lodging_requirement": ("lodging",),
+    "place_feature": ("activity", "meal", "lodging", "service", "place"),
+}
 
 
 class AdditionalConstraint(Model):
     description: str
     type: str
     is_hard: StrictBool
+    scope: Literal["destination", "activity", "meal", "lodging", "service", "place"] | None = Field(
+        default=None, exclude_if=lambda v: v is None)
+    taxonomy_ids: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda v: not v)
+    service_tags: list[ServiceTag] = Field(default_factory=list, exclude_if=lambda v: not v)
+    quantifier: Literal["all", "at_least"] = Field(default="all", exclude_if=lambda v: v == "all")
+    min_count: PositiveInt | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def valid_scope(self):
+        if self.scope is None:
+            if (self.type == "place_feature" or self.taxonomy_ids or self.service_tags
+                    or self.quantifier != "all" or self.min_count is not None):
+                raise ValueError("Structured constraints require scope")
+            return self  # Existing checkpoints predate scoped conditions.
+        if self.scope not in CONSTRAINT_SCOPES.get(self.type, ()) or not self.description.strip():
+            raise ValueError("Unsupported type/scope pair. Use typed fields for prices, meals and time")
+        if bool(self.service_tags) != (self.scope == "service"):
+            raise ValueError("Only service scope requires service_tags")
+        if bool(self.taxonomy_ids) != (self.type == "avoid_place_type"):
+            raise ValueError("Only avoid_place_type requires taxonomy_ids")
+        if (self.quantifier == "at_least") != (self.min_count is not None):
+            raise ValueError("min_count is required only for at_least")
+        if self.min_count and (self.type != "place_feature" or self.scope in {"place", "lodging"} or not self.is_hard):
+            raise ValueError("at_least requires a mandatory activity, meal or service feature")
+        return self
+
+    @property
+    def constraint_id(self):
+        return sha256(self.model_dump_json().encode()).hexdigest()
 
 
 class RequirementProvenance(Model):
@@ -345,11 +397,19 @@ class MealRequirement(Model):
     minimum_count: Annotated[StrictInt, Field(ge=1)] = 1
     is_hard: StrictBool
     provenance: RequirementProvenance
+    earliest_start: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    latest_end: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def ordered_days(self):
         if self.last_day is not None and (self.first_day is None or self.last_day < self.first_day):
             raise ValueError("Meal day range requires an ordered first and last day")
+        if self.latest_end is not None and self.earliest_start is None:
+            raise ValueError("Meal end requires a start")
+        if self.earliest_start is not None and self.latest_end is not None and self.earliest_start >= self.latest_end:
+            raise ValueError("Meal time window must be ordered")
+        if self.earliest_start is not None and self.role == 'any':
+            raise ValueError('A meal clock window requires a specific meal role')
         return self
 
     def applies_on(self, day: int) -> bool:
@@ -470,7 +530,13 @@ class TripRequest(Contract):
         """Collection eligibility; executable planning data is checked separately."""
         if path in {'trip.start_date', 'trip.end_date'} and self.calendar_deferred:
             return False
+        if (path == "travelers.children" and self.travelers.children == 0
+                and self.meta.field_sources.get(path) == 'default'):
+            return False
         if path == "preferences.interests" and self.preferences.has_unmapped_required_interest:
+            return True
+        if (path == 'preferences.pace' and self.preferences.pace is not None
+                and self.preferences.pace not in SUPPORTED_SCHEDULING_PACES):
             return True
         if path == "preferences.transport_modes" and self.preferences.transport_modes is not None:
             return (selected_transport(self.preferences.transport_modes) is None
@@ -526,6 +592,13 @@ class TripRequest(Contract):
 
     @model_validator(mode="after")
     def daily_days(self):
+        # Approved omission default, never replace an explicit answer or refusal.
+        if (self.travelers.adults is not None and self.travelers.children is None
+                and not self.travelers.children_ages
+                and self.meta.field_decisions.get('travelers.children', 'UNASKED') == 'UNASKED'
+                and self.meta.field_sources.get('travelers.children') not in {'user', 'inferred'}):
+            self.travelers.children = 0
+            self.meta.field_sources['travelers.children'] = 'default'
         days = [p.day for p in self.daily_preferences]
         if len(days) != len(set(days)):
             raise ValueError("daily_preferences days must be unique")
@@ -548,10 +621,15 @@ class TripRequest(Contract):
                 decision = 'UNASKED'
             self.meta.field_decisions[path] = decision
         # Derived data, never trust a stale parser-provided list.
-        self.missing_fields = [path for path in TRIP_COLLECTION_FIELDS
-                               if (self.meta.field_decisions[path] == "UNASKED"
-                                   or path == "preferences.interests" and self.preferences.has_unmapped_required_interest)
-                               and not (path in {'trip.start_date', 'trip.end_date'} and self.calendar_deferred)]
+        self.missing_fields = [
+            path for path in TRIP_COLLECTION_FIELDS
+            if ((self.meta.field_decisions[path] == "UNASKED"
+                 and not (path == "travelers.children" and self.travelers.children == 0
+                          and self.meta.field_sources.get(path) == "default"))
+                or (path == "preferences.interests" and self.preferences.has_unmapped_required_interest)
+                or (path == "preferences.pace" and self.should_ask(path)))
+            and not (path in {"trip.start_date", "trip.end_date"} and self.calendar_deferred)
+        ]
         if self.should_ask('destination.selection_mode'):
             self.missing_fields.insert(0, 'destination.selection_mode')
         if self.meta.parser_status != 'error':
@@ -712,22 +790,40 @@ class ActivityCount(Model):
         return self
 
 
+class ClockWindow(Model):
+    start: Clock
+    end: Clock
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.start > self.end:
+            raise ValueError("Clock window must be ordered within the local day")
+        return self
+
+
 class MealWindow(Model):
     type: MealRole
     start: Clock
     end: Clock
     duration_minutes: Minutes
     required: StrictBool
+    preferred_start: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    preferred_end: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def ordered(self):
         if self.start > self.end or self.duration_minutes > clock_minutes(self.end) - clock_minutes(self.start):
             raise ValueError("meal duration must fit ordered meal window")
+        if (self.preferred_start is None) != (self.preferred_end is None):
+            raise ValueError("Preferred meal window requires both boundaries")
+        if self.preferred_start is not None and not self.start <= self.preferred_start <= self.preferred_end <= self.end:
+            raise ValueError("Preferred meal times must fit the meal window")
         return self
 
 
 class InterestConstraint(Constraint[str]):
     taxonomy_ids: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda value: not value)
+    service_tags: list[ServiceTag] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class TimeDay(Model):
@@ -742,6 +838,11 @@ class TimeDay(Model):
     preferences: list[InterestConstraint]
     start_location_id: str | None = Field(default=None, description="Explicit start; null delegates to the planning endpoint policy.")
     end_location_id: str | None = Field(default=None, description="Explicit end; null delegates to the planning endpoint policy.")
+    availability: ClockWindow | None = Field(default=None, exclude_if=lambda v: v is None,
+        description="Hard operational bounds, distinct from the preferred activity_window.")
+    visit_target: Minutes | None = Field(default=None, exclude_if=lambda v: v is None)
+    preferred_visit_max: Minutes | None = Field(default=None, exclude_if=lambda v: v is None)
+    preferred_busy_minutes: Minutes | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class TimeConstraints(Contract):
@@ -857,7 +958,15 @@ class PlaceScore(Model):
     place_score: float
 
 
+class FeatureCheck(Model):
+    constraint_id: NonEmpty
+    place_id: NonEmpty
+    status: Literal["supported", "violated", "unknown"]
+    evidence_ids: list[NonEmpty]
+
+
 class PlaceRecommendation(Model):
+    feature_checks: list[FeatureCheck] = Field(default_factory=list, exclude_if=lambda v: not v)
     score: PlaceScore
     indoor_outdoor: Literal["indoor", "outdoor", "mixed", "unknown"]
     suitable_time_slots: list[Literal["morning", "afternoon", "evening"]]
@@ -879,6 +988,8 @@ class HotelStayEvidence(Model):
     breakfast_duration_minutes: Annotated[StrictInt, Field(gt=0)]
     service_minutes: Annotated[StrictInt, Field(gt=0)]
     service_minutes_source: str
+    check_in_until: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    check_out_from: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class PlaceCandidate(Contract):
@@ -1055,6 +1166,7 @@ class PlanningPlace(Model):
     primary_taxonomy: Taxonomy | None = Field(default=None, exclude_if=lambda value: value is None)
     taxonomy_tags: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda value: not value)
     activity_role: Literal["meal", "visit"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    suitable_time_slots: list[Literal["morning", "afternoon", "evening"]] = Field(default_factory=list, exclude_if=lambda v: not v)
     score_places: Annotated[StrictInt, Field(ge=0, le=100)]
     visit_duration_typical: Minutes
     estimated_total_cost: CurrencyCostRange
@@ -1092,12 +1204,25 @@ class EstimatedRoutingProvenance(Model):
     daily_distance_limit_m: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+class RoadRoutingProvenance(Model):
+    status: Literal["ESTIMATED"] = "ESTIMATED"
+    method: Literal["OSRM"] = "OSRM"
+    source_url: str = Field(min_length=1)
+    profile: str = Field(default="driving", pattern=r"^[a-zA-Z0-9_-]+$")
+    network_mode: Literal["car", "motorbike", "walking", "bicycle"] = "car"
+    exclude: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    daily_distance_limit_m: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+RoutingProvenance = Annotated[EstimatedRoutingProvenance | RoadRoutingProvenance, Field(discriminator="method")]
+
+
 class TravelMatrix(Model):
     locations: list[str] = Field(description="Canonical locations and optional reserved open boundaries. Open boundary rows and columns use model zeros.")
     mode: str
     unit: Literal["minutes", "m"]
     values: list[list[Minutes]]
-    provenance: EstimatedRoutingProvenance | None = None
+    provenance: RoutingProvenance | None = None
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
@@ -1169,6 +1294,11 @@ class PlanningHotel(Model):
     breakfast_end: Clock
     breakfast_duration_minutes: Annotated[StrictInt, Field(gt=0)]
     room_rate: PlanningRoomRate | None = None
+    check_in_until: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    check_out_from: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    check_in_policy: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    schedule_basis: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    check_in_source_url: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
@@ -1179,6 +1309,10 @@ class PlanningHotel(Model):
 
     @model_validator(mode="after")
     def breakfast_fits(self):
+        if self.check_in_until is not None and self.check_in_until < self.check_in:
+            raise ValueError("Hotel check-in window must be ordered")
+        if self.check_out_from is not None and self.check_out_from > self.check_out:
+            raise ValueError("Hotel checkout window must be ordered")
         if self.room_rate is not None and self.nightly_cost != self.room_rate.group_per_night.max:
             raise ValueError("Hotel charge must match the room-rate estimate")
         if clock_minutes(self.breakfast_end) - clock_minutes(self.breakfast_start) < self.breakfast_duration_minutes:
@@ -1186,7 +1320,14 @@ class PlanningHotel(Model):
         return self
 
 
+class RequiredPlaceGroup(Model):
+    constraint_id: NonEmpty
+    place_ids: list[NonEmpty]
+    min_count: PositiveInt
+
+
 class PlanningInput(Contract):
+    required_place_groups: list[RequiredPlaceGroup] = Field(default_factory=list, exclude_if=lambda v: not v)
     trip_id: UUID
     budget: PlanningBudget
     candidate_places: list[PlanningPlace]
@@ -1242,6 +1383,10 @@ class PlanningInput(Contract):
         if times.provenance != distances.provenance:
             raise ValueError("matrix provenance must agree")
         ids = [place.place_id for place in self.candidate_places]
+        for group in self.required_place_groups:
+            if (not set(group.place_ids) <= set(ids) or len(set(group.place_ids)) != len(group.place_ids)
+                    or len(group.place_ids) < group.min_count):
+                raise ValueError("Required group lacks distinct eligible places")
         if len(set(ids)) != len(ids) or set(ids) & VIRTUAL_IDS or not set(ids) <= set(times.locations):
             raise ValueError("candidate IDs must be unique and present in matrices")
         if not set(self.must_visit_place_ids) <= set(ids):
@@ -1295,6 +1440,20 @@ class Activity(Model):
         return self
 
 
+class DayTimeBlock(Model):
+    kind: Literal["rest", "free_time"]
+    start_time: Clock
+    end_time: Clock | None = None
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.end_time is None and self.kind != "free_time":
+            raise ValueError("Rest requires a bounded interval")
+        if self.end_time is not None and self.start_time >= self.end_time:
+            raise ValueError("Time blocks require positive duration")
+        return self
+
+
 class ItineraryDay(Model):
     day: int
     date: date
@@ -1305,6 +1464,8 @@ class ItineraryDay(Model):
     end_location_id: str | None = None
     return_time: Clock | None = Field(default=None, description="Modeled arrival at the end location when the final leg is known to the model.")
     return_travel_minutes: Minutes | None = Field(default=None, description="Travel to the end location; null when the final leg touches an open boundary.")
+    departure_time: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    time_blocks: list[DayTimeBlock] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
     @model_validator(mode="after")
@@ -1344,7 +1505,7 @@ class Diagnostics(Model):
 class RoutingEstimate(Model):
     mode: str
     total_distance_m: Money
-    provenance: EstimatedRoutingProvenance
+    provenance: RoutingProvenance
 
 
 class Itinerary(Contract):

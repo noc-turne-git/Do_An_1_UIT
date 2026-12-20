@@ -15,6 +15,12 @@ export type SourcePrice = {
 
 type CostRange = { min: number; max: number }
 
+export type ScheduleTimeBlock = {
+  kind: 'rest' | 'free_time'
+  start_time: string
+  end_time: string | null
+}
+
 export type TripWorkspaceDetails = {
   destination: string | null
   travelers: number | null
@@ -34,6 +40,10 @@ export type SavedItinerary = {
       date: string
       day_total_cost?: CostRange | null
       price_status?: ItineraryPrice['price_status']
+      start_location_id?: string | null
+      end_location_id?: string | null
+      departure_time?: string | null
+      time_blocks?: ScheduleTimeBlock[]
       activities: (ItineraryPrice & {
         place_id: string
         arrival_time: string
@@ -50,7 +60,11 @@ export type SavedItinerary = {
       total_travel_minutes?: number
     }
     price_snapshots?: Record<string, SourcePrice>
-    routing_estimate?: { mode: string; total_distance_m: number }
+    routing_estimate?: {
+      mode: string
+      total_distance_m: number
+      provenance?: { method: string; source_url?: string; profile?: string; network_mode?: string; exclude?: string[] }
+    }
     budget_cost_categories?: ('food' | 'accommodation' | 'attraction_tickets' | 'local_transport')[] | null
   }
   place_names: Record<string, string>
@@ -66,16 +80,12 @@ async function tripRequestInit(userId: string, signal: AbortSignal) {
   return { signal, headers: { Authorization: `Bearer ${data.session.access_token}` } }
 }
 
-export async function listSavedTrips(userId: string, signal: AbortSignal) {
-  const init = await tripRequestInit(userId, signal)
-  return apiRequest<{ trip_id: string; title: string | null; start_date: string | null; end_date: string | null }[]>(
-    '/api/v1/trips?saved_only=true', init)
-}
-
 export async function getSavedTrip(tripId: string, userId: string, signal: AbortSignal) {
   const path = `/api/v1/trips/${tripId}`
   const init = await tripRequestInit(userId, signal)
   const trip = await apiRequest<StoredTrip & { user_id: string; conversation_id?: string | null }>(path, init)
+  // Members edit the shared workspace. The owner's planning history is private.
+  if (trip.user_id && trip.user_id !== userId) return { ...trip, saved: null, conversationId: null }
   const saved = await apiRequest<SavedItinerary>(`${path}/itinerary?include_details=true`, init).catch((error: unknown) => {
     if (error && typeof error === 'object' && 'status' in error && error.status === 404) return null
     throw error

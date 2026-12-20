@@ -21,7 +21,7 @@ class ToolSpec(Contract):
 class ToolDefinition(ToolSpec):
     output_schema: Any
     handler: Callable
-    timeout: float = Field(default=5, gt=0, allow_inf_nan=False)
+    timeout: float | None = Field(default=5, gt=0, allow_inf_nan=False)
     side_effects: bool = True
     propagate_exceptions: bool = False
 
@@ -71,7 +71,8 @@ class ToolExecutor:
         except (TypeError, ValueError):
             return fail('INVALID_TOOL_ARGUMENTS')
         try:
-            async with asyncio.timeout(min(timeout, tool.timeout)):
+            deadlines = [value for value in (timeout, tool.timeout) if value is not None]
+            async with asyncio.timeout(min(deadlines) if deadlines else None):
                 if inspect.iscoroutinefunction(tool.handler):
                     raw = await tool.handler(validated)
                 else:

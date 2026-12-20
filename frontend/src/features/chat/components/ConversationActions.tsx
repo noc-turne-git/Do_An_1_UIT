@@ -89,7 +89,7 @@ export function ConversationActions({ conversationId, title, showTitle = false, 
           }} className="space-y-4">
           <h2 className="text-lg font-semibold">{dialog === 'rename' ? 'Rename chat' : 'Delete chat?'}</h2>
           {dialog === 'rename' ? (
-            <input aria-label="Chat name" autoFocus required maxLength={120} value={name}
+            <input aria-label="Chat name" autoFocus required maxLength={250} value={name}
               onChange={(event) => setName(event.target.value)} disabled={pending}
               className="w-full rounded-xl border border-neutral-300 px-3 py-2 outline-none focus:border-neutral-900" />
           ) : (

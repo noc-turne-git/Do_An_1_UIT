@@ -1,4 +1,4 @@
-"""Place recommendation with structured LLM planning and classification."""
+"""Deterministic recommendation with optional verification of scoped venue evidence."""
 from collections import Counter, deque
 from dataclasses import replace
 import json
@@ -18,17 +18,16 @@ from ai.orchestration.interaction_contracts import (
 from ai.planning.place_references import match_place_references, place_key, required_place_references, resolve_places
 from shared.contracts import PlaceCandidate, RecommendationReport
 from shared.errors import ApplicationError
-from shared.taxonomy import (TERMS, Taxonomy as CatalogTaxonomy, interest_taxonomies,
-                             matches_interest, place_taxonomies)
+from shared.taxonomy import Taxonomy as CatalogTaxonomy, interest_taxonomies, matches_interest, place_taxonomies, place_services
 from .availability import availability
-from .contracts import CatalogQueryPlan, Classification, Classifications, Match, QueryGroup, QueryPlan, Taxonomy
+from .contracts import Match, Taxonomy
+from .features import applies, supported, verify_features
+from .search_plan import build_groups
 from .embeddings import embed_texts, embedding_client
 from .google_places import GoogleHTTP, GooglePlacesProvider
 from .limiter import GoogleLimiter, TripAllowance
-from .prompts import CATALOG_PLAN_PROMPT, CLASSIFY_PROMPT, PLAN_PROMPT
 from .scoring import export_score, pool_cap, score
-from .selection import ORDER, allocate_demand, daily_demand, demand, group_caps, priority_order, select
-from .validation import validate_classifications, validate_plan
+from .selection import ORDER, allocate_demand, demand, priority_order, select
 
 logger = logging.getLogger(__name__)
 DETERMINISTIC_CONSTRAINTS = {"avoid_place_type", "avoid_region", "require_region"}
@@ -39,7 +38,9 @@ def classifier_constraints(request):
 
     return {item.description for item in request.additional_constraints
             if item.is_hard and item.type not in DETERMINISTIC_CONSTRAINTS | {"lodging_requirement"}
-            and not is_price_limit(item)}
+            and not is_price_limit(item) and not (item.type == "place_feature" and item.scope)}
+
+
 def _hotel_amenity_requirements(request):
     from ai.planning.requirement_intent import (
         legacy_room_nights, normalize_requirement_intent, unresolved_room_booking,
@@ -68,8 +69,10 @@ def check_reference_conflict(destination):
 
 def banned_place_types(request):
     banned_types = {place_key(c.description).replace(" ", "_") for c in request.additional_constraints
-                    if c.is_hard and c.type == "avoid_place_type"}
+                    if c.is_hard and c.type == "avoid_place_type" and not c.taxonomy_ids}
     banned_types.update(tag.value for value in tuple(banned_types) for tag in interest_taxonomies(value))
+    banned_types.update(tag.value for c in request.additional_constraints
+                        if c.is_hard and c.type == "avoid_place_type" for tag in c.taxonomy_ids)
     return banned_types
 
 
@@ -162,35 +165,30 @@ def resolve_for_recommendation(refs, places, issues):
 
 
 async def structured(llm, prompt, data, schema, validate):
-    error = ""
+    error = None
     for attempt in range(2):
         messages = [
             {"role": "system", "content": prompt},
             {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
         ]
         if error:
-            messages.append({"role": "user", "content": "Correct the previous output. " + error})
+            messages.append({"role": "user", "content": json.dumps(error, ensure_ascii=False)})
         try:
             response = await llm.respond(LLMRequest(messages=messages, tools=[],
                                                    output_schema=schema.model_json_schema()))
+        except ProviderError as exc:
+            if exc.code == "INVALID_LLM_RESPONSE":
+                error = {"code": exc.code, "action": "Return the requested JSON schema"}
+                continue
+            raise ApplicationError("place_llm_provider_unavailable", "Venue verification failed") from exc
+        except (TimeoutError, TransientLLMError) as exc:
+            raise ApplicationError("place_llm_provider_unavailable", "Venue verification failed") from exc
+        try:
             return validate(response.output)
         except ValueError as exc:
-            error = str(exc)[:1200]
-        except ProviderError as exc:
-            if exc.code not in {"INVALID_LLM_RESPONSE", "LLM_REFUSAL", "LLM_INCOMPLETE_RESPONSE", "MAX_OUTPUT_BYTES"}:
-                raise ApplicationError(exc.code, "Recommendation LLM request failed") from exc
-            error = exc.code
-        except (TimeoutError, TransientLLMError) as exc:
-            if attempt == 0:
-                continue
-            if isinstance(exc, TimeoutError):
-                detail = "LLM request timed out"
-            elif exc.status_code is not None:
-                detail = f"LLM provider returned HTTP {exc.status_code}"
-            else:
-                detail = "Could not connect to the LLM provider"
-            raise ApplicationError("place_llm_provider_unavailable", detail, retryable=True) from None
-    raise ApplicationError("place_llm_output_invalid", error)
+            error = {"code": "place_llm_output_invalid", "detail": str(exc)[:1200],
+                     "previous_output": response.output, "action": "Correct the invalid output once"}
+    raise ApplicationError("place_llm_output_invalid", error.get("detail", error["code"]))
 
 
 def merge_round(pool, results, mandatory, query_groups, keep, round_index=0):
@@ -280,32 +278,37 @@ class GoogleRecommendationAgent:
         check_reference_conflict(request.destination)
         if self.catalog is None and self.limiter.counter is None:
             raise ApplicationError("google_usage_not_configured", "Recommendation B requires the shared Google Maps usage counter")
-        key = settings.openai_api_key or settings.llm_api_key
         if self.catalog is None and (not settings.google_maps_api_key or not settings.google_maps_api_key.get_secret_value().strip()):
             raise ApplicationError("google_maps_not_configured", "GOOGLE_MAPS_API_KEY is required")
-        if settings.llm_provider != "openai" or not key or not key.get_secret_value().strip():
-            raise ApplicationError("place_llm_not_configured", "Set LLM_PROVIDER=openai and OPENAI_API_KEY or LLM_API_KEY")
-        model = settings.openai_model or settings.llm_model
-        if not model or model == "mock-model":
-            raise ApplicationError("place_llm_not_configured", "Set OPENAI_MODEL or LLM_MODEL")
         region = destination.selected_region
         if destination.selection_status != "selected" or not region or not request.trip.timezone:
             raise ApplicationError("place_destination_incomplete", "A selected destination and local timezone are required")
         if area_key(region.city) in excluded_areas(request):
             raise ApplicationError("place_destination_excluded", "Điểm đến đã chọn nằm trong danh sách loại trừ.")
-        llm = OpenAILLMAdapter(model=model, api_key=key.get_secret_value(), base_url=settings.openai_base_url,
-                               timeout=settings.llm_timeout_seconds,
-                               include_encrypted_reasoning=settings.openai_include_encrypted_reasoning)
         options = {"issues": []} if typed else {}
-        try:
-            if self.catalog is not None:
-                return await self._find(llm, None, request, region, time_constraints.days, max_candidates,
-                                        set(exclude_place_ids), **options)
-            async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds, trust_env=True) as client:
-                return await self._find(llm, client, request, region, time_constraints.days, max_candidates,
-                                        set(exclude_place_ids), **options)
-        finally:
-            await llm.aclose()
+        args = request, region, time_constraints.days, max_candidates, set(exclude_place_ids)
+        if self.catalog is not None:
+            return await self._find(None, None, *args, **options)
+        async with httpx.AsyncClient(timeout=settings.execution_timeout(settings.llm_timeout_seconds), trust_env=True) as client:
+            return await self._find(None, client, *args, **options)
+
+    async def _verify(self, request, ranked, sources, warnings, llm=None):
+        async def ask(prompt, data, schema, validate):
+            if llm is not None:
+                return await structured(llm, prompt, data, schema, validate)
+            settings = self.settings
+            key = settings.openai_api_key or settings.llm_api_key
+            model = settings.openai_model or settings.llm_model
+            if settings.llm_provider != "openai" or not key or not model or model == "mock-model":
+                raise ApplicationError("place_llm_not_configured", "Venue evidence needs a configured LLM")
+            adapter = OpenAILLMAdapter(model=model, api_key=key.get_secret_value(), base_url=settings.openai_base_url,
+                timeout=settings.execution_timeout(settings.llm_timeout_seconds),
+                include_encrypted_reasoning=settings.openai_include_encrypted_reasoning)
+            try:
+                return await structured(adapter, prompt, data, schema, validate)
+            finally:
+                await adapter.aclose()
+        return await verify_features(request, ranked, sources, ask, warnings)
 
     async def _find(self, llm, client, request, region, days, limit, excluded, *, issues=None):
         from ai.planning.meal_requirements import named_meal_available
@@ -313,68 +316,15 @@ class GoogleRecommendationAgent:
         check_reference_conflict(request.destination)
         settings = self.settings
         dining, others = demand(days, settings.place_pool_alpha, settings.place_pool_single_day_alpha)
-        caps = None
-        vocabulary = CatalogTaxonomy if self.catalog is not None else Taxonomy
-        taxonomies = [tag.value for tag in vocabulary if tag.value != "hotel"]
-        group_limit = min(len(taxonomies), dining // 2 + max(1, others // 2))
-        group_options = {"maximum_groups": group_limit}
-        if self.catalog is not None:
-            caps = group_caps(dining, others, settings.min_avg_per_group)
-            group_options = {"max_groups_dining": caps[0], "max_groups_other": caps[1],
-                             "query_language": settings.place_embedding_query_language}
-        profile = {"city": region.city, "preferred_areas": request.destination.preferred_areas,
-                   "preferences": request.preferences.model_dump(mode="json"), "must_do": request.must_do,
-                   "travelers": request.travelers.model_dump(mode="json"),
-                   "budget": request.budget.model_dump(mode="json"),
-                   "constraints": [c.model_dump(mode="json") for c in request.additional_constraints]}
-        prompt = CATALOG_PLAN_PROMPT if self.catalog is not None else PLAN_PROMPT
-        requested_tags = list(dict.fromkeys(
-            tag for item in request.preferences.taxonomy_interests
-            for tag in item.taxonomy_ids if tag != CatalogTaxonomy.hotel
-        ))
-        requested_tags = list(dict.fromkeys([*requested_tags, *(
-            tag for interest in request.preferences.interests or ()
-            for tag in interest_taxonomies(interest) if tag != CatalogTaxonomy.hotel
-        )]))
-        hard_groups = [item.taxonomy_ids for item in request.preferences.taxonomy_interests if item.is_hard]
+        plan = build_groups(request, dining, others, settings.min_avg_per_group,
+                            google_city=region.city if self.catalog is None else None)
+        interests = request.preferences.taxonomy_interests
+        interest_groups = [[*i.taxonomy_ids, *i.service_tags] for i in interests]
+        requested_tags = list(dict.fromkeys(t for tags in interest_groups for t in tags))
+        hard_groups = [tags for i, tags in zip(interests, interest_groups) if i.is_hard]
         hard_groups.extend([limit.taxonomy] for limit in request.price_limits
                            if limit.is_hard and limit.quantifier == "at_least" and limit.taxonomy)
         hard_groups.extend([meal.taxonomy] for meal in request.meal_requirements if meal.is_hard and meal.taxonomy)
-        hard_groups = list(dict.fromkeys(tuple(group) for group in hard_groups))
-        interest_groups = list(hard_groups)
-        interest_groups.extend(interest_taxonomies(interest) for interest in request.preferences.interests or ()
-                               if not any(item.text == interest for item in request.preferences.taxonomy_interests))
-        interest_groups.extend(item.taxonomy_ids for item in request.preferences.taxonomy_interests if not item.is_hard)
-
-        def validate_query_plan(raw):
-            if caps is not None:
-                proposed = QueryPlan.model_validate(raw)
-                if any(group.taxonomy.value not in taxonomies for group in proposed.groups):
-                    raise ValueError("Catalog query groups must use a canonical activity taxonomy")
-                for alternatives in interest_groups:
-                    tags = [tag for tag in alternatives if tag.value in taxonomies]
-                    if not tags:
-                        continue
-                    match = next((group for group in proposed.groups if group.taxonomy.value in tags), None)
-                    if match:
-                        if alternatives in hard_groups:
-                            match.origin = "explicit"
-                            match.evidence_priorities = [1.]
-                        continue
-                    tag = tags[0]
-                    proposed.groups.append(QueryGroup(
-                        taxonomy=tag.value, priority=1., origin="explicit",
-                        evidence_priorities=[1.], queries=[TERMS[tag][0]],
-                    ))
-                raw = proposed.model_dump()
-            return validate_plan(raw, region.city, group_limit, catalog_caps=caps)
-
-        plan = await structured(llm, prompt, profile | group_options | {
-            "taxonomy": taxonomies,
-            "traveler_request": request.meta.raw_prompt,
-            "days": [daily_demand(d) | {"window": d.activity_window.model_dump()} for d in days],
-            "dining_quota": dining, "sightseeing_quota": others,
-        }, CatalogQueryPlan if self.catalog is not None else QueryPlan, validate_query_plan)
         quotas = allocate_demand(plan, dining, others)
         groups = sorted((g for g in plan if quotas[g.taxonomy]), key=priority_order)
         warnings = []
@@ -391,37 +341,20 @@ class GoogleRecommendationAgent:
             area = ", ".join(dict.fromkeys(part for part in (region.city, region.province, region.country) if part))
             matches = await self._collect(provider, settings.places_destination_viewport, request,
                                           region.city, area, days, groups, quotas, excluded, warnings, **options)
-        classified = {}
         values = [match for match in matches.values() if match.taxonomy != Taxonomy.hotel]
         hard_constraints = classifier_constraints(request)
-        for start in range(0, len(values), 15):
-            batch = values[start:start + 15]
-            entries = [{"place_id": m.place.place_id, "name": m.place.name, "types": m.place.types,
-                        "taxonomy": m.taxonomy.value, "taxonomy_tags": list(m.place.taxonomy_tags),
-                        "address": m.place.location.address,
-                        "opening_hours": m.place.opening_hours.model_dump(mode="json") if m.place.hours_known else None,
-                        "price_level": m.place.price_level} for m in batch]
-            ids = {row["place_id"] for row in entries}
-            try:
-                classified.update(await structured(llm, CLASSIFY_PROMPT, profile | {
-                    "places": entries, "hard_constraints": sorted(hard_constraints)},
-                    Classifications, lambda raw: validate_classifications(raw, ids, hard_constraints)))
-            except ApplicationError as exc:
-                if exc.code != "place_llm_output_invalid":
-                    raise
-                warnings.append("place_classification_fallback")
+        if hard_constraints:
+            warnings.append("hard_requirement_unsupported")
         eligible = []
         for match in values:
-            item = classified.get(match.place.place_id)
-            if hard_constraints and (item is None or item.unverified_constraints or item.violated_constraints):
+            if hard_constraints:
                 if match.must_visit:
                     warnings.append(f"blocked_must_visit: {match.must_visit} (hard_constraint)")
                     reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT,
                                     match.must_visit, [match.place.place_id])
                 continue
             place = match.place
-            duration = place.visit_duration.typical_minutes if place.visit_duration else (
-                item.estimated_duration_minutes if item else 60)
+            duration = place.visit_duration.typical_minutes if place.visit_duration else 60
             if (availability(place, days, duration) == 0 or
                     not named_meal_available(request.meal_requirements, days, place, match.must_visit, duration)):
                 if match.must_visit:
@@ -432,20 +365,39 @@ class GoogleRecommendationAgent:
             eligible.append(match)
         cap = pool_cap((m.place.user_rating_count for m in eligible), cap_floor=settings.place_score_v_cap_floor,
                        percentile=settings.place_score_percentile)
-        scored = [self._export(m, classified.get(m.place.place_id), cap, days, requested_tags=requested_tags)
-                  for m in eligible]
-        chosen, quotas = select(scored, groups, quotas, limit, required_interests=hard_groups)
+        scored = [self._export(m, None, cap, days, requested_tags=requested_tags) for m in eligible]
         hotels = [match for match in matches.values() if match.taxonomy == Taxonomy.hotel]
-        if hotels:
-            if hard_constraints:
-                for match in hotels:
-                    if match.must_visit:
-                        reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT,
-                                        match.must_visit, [match.place.place_id])
-            else:
-                chosen.extend(self._hotel_exports(hotels, request)[:limit])
-                quotas[Taxonomy.hotel] = sum(p.category == "hotel" and p.source.type != "user_requested"
-                                             for p in chosen)
+        ranked = [*scored, *self._hotel_exports(hotels, request)]
+        verified = await self._verify(request, ranked, {key: m.place for key, m in matches.items()}, warnings, llm)
+        kept = {p.place_id for p in verified}
+        for match in matches.values():
+            if match.must_visit and match.place.place_id not in kept and not any(
+                    issue.reference == match.must_visit for issue in issues or ()):
+                reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT, match.must_visit, [match.place.place_id])
+        hotel_pool = [p for p in verified if p.category == "hotel"]
+        activities = [p for p in verified if p.category != "hotel"]
+        reserved = {p.place_id for p in verified if p.source.type == "user_requested"}
+        for rule in request.additional_constraints:
+            if rule.type == "place_feature" and rule.min_count:
+                candidates = sorted((p for p in activities if applies(rule, p) and supported(p, rule)),
+                                    key=lambda p: (p.place_id not in reserved, -p.recommendation.score.place_score))
+                reserved.update(p.place_id for p in candidates[:rule.min_count])
+                if len(candidates) < rule.min_count:
+                    warnings.append(f"feature_shortage:{rule.constraint_id}")
+        for group in hard_groups:
+            candidates = [p for p in verified if matches_interest((*p.taxonomy_tags, *place_services(p)), group)]
+            if candidates and not any(p.place_id in reserved for p in candidates):
+                reserved.add(max(candidates, key=lambda p: p.recommendation.score.place_score).place_id)
+        if hotel_pool and not any(p.place_id in reserved for p in hotel_pool):
+            reserved.add(hotel_pool[0].place_id)
+        if len(reserved) > limit:
+            raise ApplicationError("place_candidate_limit", "Mandatory places exceed the candidate limit")
+        hotel_min = sum(p.place_id in reserved for p in hotel_pool)
+        chosen, quotas = select(activities, groups, quotas, limit - hotel_min, reserved_ids=reserved)
+        if hotel_pool:
+            hotel_pool.sort(key=lambda p: p.place_id not in reserved)
+            chosen.extend(hotel_pool[:limit - len(chosen)])
+            quotas[Taxonomy.hotel] = sum(p.category == "hotel" and p.source.type != "user_requested" for p in chosen)
         result = self._result(chosen, quotas, allowance, warnings)
         result.issues = issues or []
         return result
@@ -506,7 +458,7 @@ class GoogleRecommendationAgent:
             primary = group.taxonomy.value
             alternatives = dict.fromkeys(
                 tag.value for tags in interest_groups if primary in tags for tag in tags
-                if tag != CatalogTaxonomy.hotel and tag.value not in query_taxonomies
+                if isinstance(tag, CatalogTaxonomy) and tag != CatalogTaxonomy.hotel and tag.value not in query_taxonomies
             )
             for tag in (primary, *alternatives):
                 candidates = await self.catalog.fetch_candidates_by_taxonomy(
@@ -532,13 +484,16 @@ class GoogleRecommendationAgent:
         if not query or not self._needs_hotel(request, days):
             return []
         params = {}
-        if semantic and trip.lodging_preferences:
+        preferences = [trip.lodging_preferences] if trip.lodging_preferences else []
+        preferences.extend(rule.description for rule in request.additional_constraints
+                           if rule.type == "place_feature" and rule.scope in {"lodging", "place"})
+        if semantic and preferences:
             model = self.settings.place_embedding_model
             _, schema = await self.catalog.embedding_status(city, model, hotels=True)
             if schema:
                 try:
                     async with embedding_client(self.settings) as client:
-                        vector, = await embed_texts(client, self.settings, [trip.lodging_preferences])
+                        vector, = await embed_texts(client, self.settings, [" · ".join(preferences)])
                     params.update(embedding=vector, embedding_model=model, vector_schema=schema)
                 except ApplicationError as exc:
                     if exc.code != "place_embedding_unavailable" or not exc.retryable:
@@ -548,7 +503,8 @@ class GoogleRecommendationAgent:
 
     @staticmethod
     def _needs_hotel(request, days):
-        return len(days) > 1 and request.trip.lodging_required is not False and request.trip.lodging_nights != 0
+        from ai.agents.budget.contracts import confirmed_lodging_nights
+        return (confirmed_lodging_nights(request.trip, None, trip_days=len(days)) or 0) > 0
 
     def _hotel_exports(self, matches, request):
         settings = self.settings
@@ -692,18 +648,17 @@ class GoogleRecommendationAgent:
         place = match.place
         tags = place_taxonomies(place.primary_type, place.taxonomy_tags or (*place.types, match.taxonomy.value))
         primary = place_taxonomies(place.primary_type, ())
-        matched = [tag.value for tag in requested_tags if matches_interest(tags, (tag,))]
-        item = classification or Classification(
-            place_id=place.place_id, estimated_duration_minutes=60, indoor_outdoor="unknown",
-            suitable_time_slots=[], group_suitability=[], relevance_score=.8 if matched else .5, confidence=0.)
-        duration = place.visit_duration.typical_minutes if place.visit_duration else item.estimated_duration_minutes
+        matched = [tag.value for tag in requested_tags if tag in (*tags, *place_services(place))]
+        duration = place.visit_duration.typical_minutes if place.visit_duration else 60
+        relevance = place.semantic_relevance
+        if relevance is None:
+            relevance = .8 if matched else .5
         available = availability(place, days, duration)
-        value = score(place.rating, place.user_rating_count, cap, item.relevance_score, available,
+        value = score(place.rating, place.user_rating_count, cap, relevance, available,
                       bool(match.must_visit), self.settings)
         warnings = ["must_visit_unavailable"] if match.must_visit and available == 0 else []
-        warnings.extend(f"must_visit_constraint_violation: {reason}" for reason in item.violated_constraints)
-        if classification is None:
-            warnings.append("place_classification_fallback")
+        if not place.visit_duration:
+            warnings.append("visit_duration_estimated")
         return PlaceCandidate(
             place_id=place.place_id, google_place_id=place.google_place_id if self.catalog is not None else place.place_id,
             name=place.name,
@@ -713,9 +668,9 @@ class GoogleRecommendationAgent:
             photos=[], location=place.location, opening_hours=place.opening_hours,
             hours_known=place.hours_known, always_open=place.always_open,
             visit_duration=place.visit_duration or {"min_minutes": duration, "typical_minutes": duration, "max_minutes": duration,
-                            "source": "estimated", "confidence": item.confidence},
+                            "source": "estimated", "confidence": 0.},
             suitability={"score_places": export_score(value.place_score),
-                         "matched_interests": matched if requested_tags else [match.taxonomy.value],
+                         "matched_interests": matched,
                          "reason": "Recommendation place score"},
             constraints={"reservation_required": place.reservation_required,
                          "accessibility_notes": list(place.accessibility_notes)}, cluster_id=None,
@@ -724,9 +679,8 @@ class GoogleRecommendationAgent:
                           "last_verified_at": None},
             source={"type": "user_requested" if match.must_visit else "agent_suggested",
                     "original_name": match.must_visit},
-            recommendation={"score": value, "indoor_outdoor": item.indoor_outdoor,
-                            "suitable_time_slots": item.suitable_time_slots,
-                            "group_suitability": item.group_suitability, "confidence": item.confidence,
+            recommendation={"score": value, "indoor_outdoor": "unknown",
+                            "suitable_time_slots": [], "group_suitability": [], "confidence": 0.,
                             "price_level": place.price_level, "warnings": warnings})
 
     @staticmethod

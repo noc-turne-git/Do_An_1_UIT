@@ -531,11 +531,21 @@ def resolve_published_price(published, place_id, role, unit, selection, children
             return unresolved("published_tariff_invalid")
         lo, hi = booking_min / party_size, booking_max / party_size
     if source_unit == Unit.GROUP_VISIT:
-        attendees = selection.calculation_inputs.get("actual_attendees")
-        if not approved or type(attendees) is not int or not party_size or attendees != party_size:
+        attendees = selection.calculation_inputs.get("actual_attendees", party_size if role == "meal" else None)
+        if (not (approved or (role == "meal" and assumption)) or type(attendees) is not int
+                or not party_size or not 0 < attendees <= party_size
+                or (role != "meal" and attendees != party_size)):
             return unresolved("published_group_size_required")
         booking_min, booking_max = lo, hi
-        lo, hi = lo / attendees, hi / attendees
+        lo, hi = lo / party_size, hi / party_size
+    if role == "meal" and party_size:
+        diners = selection.calculation_inputs.get("actual_attendees", party_size)
+        if type(diners) is not int or not 0 < diners <= party_size:
+            return unresolved("published_diner_count_required")
+        if source_unit == Unit.MEAL:
+            lo, hi = lo * diners / party_size, hi * diners / party_size
+        if "actual_attendees" not in selection.calculation_inputs:
+            result.warnings.append("meal_attendees_default_trip_party")
     if assumption:
         result.warnings.append(assumption)
     if convertible:

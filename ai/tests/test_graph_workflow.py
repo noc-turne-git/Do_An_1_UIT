@@ -61,7 +61,7 @@ def test_happy_path_and_actual_langgraph_nodes():
     assert path(r) == list(STEPS)
     assert set(STEPS) <= set(w.graph.get_graph().nodes)
     assert r.transitions == 9 and r.retries == r.repair_rounds == 0
-    assert r.outputs["constraint_planner"].model_dump(mode="json") == fixture("time_constraints")
+    assert r.outputs["constraint_planner"].model_dump(mode="json") == fixture("time_constraints_policy")
     assert r.final_result == r.outputs["planning_engine"]
     assert r.state.artifacts.itinerary_id in r.artifacts
     assert r.attempts[0].result == "accepted"
