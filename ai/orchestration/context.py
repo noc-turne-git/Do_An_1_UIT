@@ -6,6 +6,7 @@ from uuid import UUID
 
 from ai.orchestration.destination_timezone import VIETNAM_TIMEZONE, timezone_or_none
 from ai.orchestration.graph_workflow import GraphRun
+from ai.orchestration.place_contracts import DetailFields, PlaceReference
 from ai.orchestration.request_updates import empty_request
 from ai.orchestration.turns import DestinationConsultation, StaleTurn, check_reference
 from shared.contracts import (AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, SCHEDULING_PACES,
@@ -79,6 +80,8 @@ class TurnContext:
     answer: AnswerHistory | None = None
     expected_transitions: int | None = None
     trip_details: dict = field(default_factory=dict)
+    place_refs: tuple[PlaceReference, ...] = ()
+    place_choice_fields: DetailFields | None = None
     question: PendingQuestion | None = field(init=False)
     request: TripRequest = field(init=False)
 
@@ -155,4 +158,11 @@ class TurnContext:
                 'saved_value': base.preferences.pace,
                 'allowed_values': SCHEDULING_PACES,
             }
+        if self.place_refs:
+            projection['place_refs'] = [
+                ref.model_dump(mode='json', exclude_none=True, exclude={'external_id'})
+                for ref in self.place_refs
+            ]
+        if self.place_choice_fields:
+            projection['place_choice_fields'] = self.place_choice_fields
         return {k: v for k, v in projection.items() if v is not None and v != {}}

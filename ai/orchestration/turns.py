@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from pydantic import Field
+from ai.orchestration.place_contracts import PlaceTurnState
 from shared.contracts import (TripRequest, Destination, DestinationConversation, DestinationResult,
                               Model, PendingQuestion)
 from shared.errors import ApplicationError
@@ -32,6 +33,7 @@ class TurnResult:
     handoff_id: str | None = None
     diagnostic_run_id: str | None = None
     consultation: DestinationConsultation | None = None
+    place_lookup: PlaceTurnState | None = None
 
 
 def check_reference(previous, *, consultation=None, workflow_id=None, episode_id=None, question_id=None,

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import UUID4, BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from app.api.auth import ChatPrincipal, get_chat_principal
@@ -16,7 +16,7 @@ from app.db.session import get_session
 from app.models.workspace import Input, Label
 from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence
 from app.repositories.workflows import try_chat_turn_lock
-from shared.contracts import TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
+from shared.contracts import CostRange, PriceStatus, TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
 from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
 from ai.orchestration.graph_workflow import PlanningOutcome
 from ai.logging import log_execution, update_diagnostic_identity
@@ -26,7 +26,12 @@ from ai.orchestration.interaction_contracts import InteractionAnswer, Interactio
 from ai.orchestration.planning_handoff import PlanningHandoff
 from ai.orchestration.progress import PlanningStage, planning_progress
 from app.core.logging import log_chat_turn
-from app.services.chat_context import load_consultation, resume_context
+from app.services.chat_context import (
+    fill_itinerary_identities, itinerary_place_references, load_consultation, load_place_receipt,
+    resume_context, store_place_receipt,
+)
+from app.services.catalog_place_reader import get_catalog_place_reader
+from app.services.place_identity_resolver import PlaceIdentityResolver
 from ai.orchestration.destination_timezone import timezone_or_none
 
 logger = logging.getLogger(__name__)
@@ -65,14 +70,29 @@ class MessageView(BaseModel):
     created_at: datetime
 
 
+class ItineraryBudgetDay(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    day: int
+    day_total_cost: CostRange | None = None
+    price_status: PriceStatus | None = None
+
+
+class ItineraryBudgetView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    currency: str
+    days: list[ItineraryBudgetDay]
+    budget_cost_categories: list[str] | None = None
+
+
 class ChatAssistantView(MessageView):
     itinerary_id: UUID | None = None
     itinerary_display: str | None = None
+    itinerary_budget: ItineraryBudgetView | None = None
+    previous_trip_snapshot: TripRequest | None = None
 
 
 class HistoryMessageView(ChatAssistantView):
     trip_snapshot: TripRequest | None = None
-    previous_trip_snapshot: TripRequest | None = None
 
 
 class ChatTurnView(MessageView):
@@ -162,6 +182,7 @@ def _planning_answer(body, run, question):
 @router.post('/messages', response_model=ChatTurnView, status_code=201)
 async def send_message(body: SendMessage, request: Request, principal: ChatPrincipal = Depends(get_chat_principal),
                  session: Session = Depends(get_session), graph=Depends(get_graph_orchestrator),
+                 place_reader=Depends(get_catalog_place_reader),
                  x_chat_progress_id: UUID4 | None = Header(default=None)):
     from zoneinfo import ZoneInfo
     # Bind an existing conversation before its first database lookup so the
@@ -254,6 +275,9 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     previous = previous_run.outputs.get('request_parser') if previous_run else None
     if previous is None:
         previous = TripRequest.model_validate(conversation.trip_request) if conversation.trip_request else empty_request()
+    # On resume the graph can already include changes from this same turn.
+    before_turn = previous.model_copy(deep=True) if not resuming else None
+    previous_itinerary_id = previous_run.state.artifacts.itinerary_id if previous_run else None
     if resuming and (previous_run is None or previous_run.interaction is None):
         raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
     if resuming and (batch := previous_run.interaction.pending_search) is not None:
@@ -284,6 +308,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         MessageRecord.conversation_id == conversation.conversation_id)
         .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).limit(12)))
     history = [dict(role=row.role, content=row.content) for row in reversed(rows)]
+    place_receipt = load_place_receipt(session, conversation, rows) if not resuming else None
     log_execution(event_type='database.read', phase='completed', step='chat.history',
                   input={'operation': 'recent_messages', 'conversation_id': conversation.conversation_id,
                          'limit': 12}, result={'operation': 'recent_messages', 'count': len(rows),
@@ -333,6 +358,12 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     answer=accepted_answer if not resuming else None,
                     expected_transitions=body.expected_transitions if not resuming else None)
             else:
+                place_refs = itinerary_place_references(previous_run)
+                if place_reader is not None and place_refs:
+                    place_refs = await fill_itinerary_identities(place_reader, place_refs)
+                if place_receipt:
+                    recent_places = place_receipt.recent_places or ([place_receipt.recent] if place_receipt.recent else [])
+                    place_refs = (*place_receipt.choices, *recent_places, *place_refs)
                 turn = await run_turn(request.app.state.settings, graph=graph, previous=previous_run,
                     consultation=consultation, destination_option_id=body.destination_option_id,
                     trip_id=conversation.trip_id, request_id=conversation.request_id,
@@ -340,7 +371,10 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     correlation_id=request.state.request_id, conversation_id=str(conversation.conversation_id),
                     current_date=datetime.now(timezone_info).date(),
                     workflow_id=body.workflow_id, episode_id=body.episode_id, question_id=body.question_id,
-                    answer=accepted_answer or body.answer, expected_transitions=body.expected_transitions)
+                    answer=accepted_answer or body.answer, expected_transitions=body.expected_transitions,
+                    place_refs=place_refs, place_choice_fields=place_receipt.fields if place_receipt else None,
+                    place_reader=place_reader,
+                    place_resolver=PlaceIdentityResolver(place_reader) if place_reader is not None else None)
     finally:
         if progress_id:
             active_progress.pop(progress_id, None)
@@ -362,7 +396,9 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         trip_id=str(turn.run.state.trip_id) if turn.run else (str(conversation.trip_id) if conversation.trip_id else None),
         request_id=request.state.request_id)
     parsed, reply, error = turn.request or previous, turn.reply, turn.error
-    if turn.run is None and (turn.consultation or consultation):
+    if turn.place_lookup is not None:
+        consultation = turn.consultation or consultation
+    elif turn.run is None and (turn.consultation or consultation):
         consultation = turn.consultation or consultation
         conversation.trip_request = parsed.model_dump(mode='json')
         conversation.guest_graph_snapshot = {'destination_consultation': consultation.model_dump(mode='json')}
@@ -382,12 +418,13 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     episode = run.state.destination_episode if run else None
     offer = consultation.question if consultation else None
     assistant_view = ChatAssistantView.model_validate(assistant)
-    if run is not None and run.planning_outcome == "completed" and run.final_result is not None:
+    assistant_view.previous_trip_snapshot = before_turn
+    if turn.planning and run is not None and run.planning_outcome == "completed" and run.final_result is not None:
         itinerary_id = run.state.artifacts.itinerary_id
-        previous_id = previous_run.state.artifacts.itinerary_id if previous_run else None
-        if itinerary_id is not None and itinerary_id != previous_id:
+        if itinerary_id is not None and itinerary_id != previous_itinerary_id:
             assistant_view.itinerary_id = itinerary_id
             assistant_view.itinerary_display = _itinerary_display(run)
+            assistant_view.itinerary_budget = ItineraryBudgetView.model_validate(run.final_result)
     response = ChatTurnView(**MessageView.model_validate(message).model_dump(),
         assistant=assistant_view, parser_status=parsed.meta.parser_status or 'clarifying',
         trip_request=parsed,
@@ -402,7 +439,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         remaining_destination_rounds=max(0, episode.max_destination_rounds - episode.destination_round) if episode else 0,
         selection_policy=SelectionPolicy.model_validate(episode.model_dump(include=set(SelectionPolicy.model_fields))) if episode else None,
         **_planning_projection(run), **_saved_trip_projection(session, conversation))
-    receipt.response_payload = response.model_dump(mode='json')
+    receipt.response_payload = store_place_receipt(response.model_dump(mode='json'), conversation,
+                                                   assistant.message_id, turn.place_lookup, place_receipt)
     session.flush()
     log_execution(event_type='chat.turn', phase='response_staged', step='chat.send_message', result={
         'parser_status': response.parser_status, 'workflow_status': response.workflow_status,
@@ -437,16 +475,28 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
         .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).offset(offset).limit(limit)))
     assistant_ids = [str(row.message_id) for row in rows if row.role == 'assistant']
     snapshots = {}
+    legacy_summaries = {}
     if assistant_ids:
         payload = ConversationTurnRecord.response_payload
         snapshot = payload['trip_request']
         itinerary_id = payload['itinerary_id'].astext
+        assistant = payload['assistant']
+        message_itinerary_id = assistant['itinerary_id'].astext
+        has_message_itinerary = assistant.has_key('itinerary_id')
+        legacy_summary_id = payload['trip_summary']['message_id'].astext
         order = (MessageRecord.created_at, MessageRecord.message_id)
         turns = select(
-            payload['assistant']['message_id'].astext.label('assistant_id'),
-            payload['assistant']['itinerary_display'].astext.label('itinerary_display'),
-            payload['assistant']['itinerary_id'].astext.label('message_itinerary_id'),
-            payload['trip_summary']['message_id'].astext.label('legacy_summary_id'),
+            assistant['message_id'].astext.label('assistant_id'),
+            assistant['itinerary_display'].astext.label('itinerary_display'),
+            message_itinerary_id.label('message_itinerary_id'),
+            has_message_itinerary.label('has_message_itinerary'),
+            case((assistant['itinerary_budget'].astext.is_not(None), assistant['itinerary_budget']),
+                 (or_(message_itinerary_id.is_not(None), legacy_summary_id.is_not(None),
+                      ~has_message_itinerary & itinerary_id.is_not(None)), payload['itinerary']))
+                .label('itinerary_budget_source'),
+            payload['assistant']['previous_trip_snapshot'].astext.label('turn_baseline'),
+            payload['tool_status'].astext.label('tool_status'),
+            legacy_summary_id.label('legacy_summary_id'),
             payload['trip_summary']['content'].astext.label('legacy_summary_content'),
             itinerary_id.label('legacy_itinerary_id'),
             func.row_number().over(partition_by=itinerary_id, order_by=order).label('itinerary_turn'),
@@ -457,25 +507,43 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
             ConversationTurnRecord.conversation_id == conversation_id, snapshot.astext.is_not(None),
         ).subquery()
         # Filter after LAG so a page can compare its first snapshot to an earlier turn.
-        snapshots = {
-            row.assistant_id: row for row in session.execute(select(turns).where(turns.c.assistant_id.in_(assistant_ids)))
-        }
+        for turn in session.execute(select(turns).where(or_(turns.c.assistant_id.in_(assistant_ids),
+                                                             turns.c.legacy_summary_id.in_(assistant_ids)))):
+            snapshots[turn.assistant_id] = turn
+            if turn.legacy_summary_id and (turn.itinerary_display is None
+                                          or turn.itinerary_display == turn.legacy_summary_content):
+                legacy_summaries[turn.legacy_summary_id] = turn
     messages = []
     first_snapshot = True
     for row in reversed(rows):
         turn = snapshots.get(str(row.message_id))
         message = HistoryMessageView.model_validate(row)
+        summary_turn = legacy_summaries.get(str(row.message_id))
+        if summary_turn is not None:
+            summary_itinerary_id = summary_turn.message_itinerary_id or summary_turn.legacy_itinerary_id
+            if summary_itinerary_id is not None:
+                message.itinerary_id = UUID(summary_itinerary_id)
+            if summary_turn.itinerary_budget_source is not None:
+                message.itinerary_budget = ItineraryBudgetView.model_validate(summary_turn.itinerary_budget_source)
         if turn is not None:
             message.trip_snapshot = TripRequest.model_validate(turn.trip_snapshot)
             itinerary_id = turn.message_itinerary_id
             legacy_summary_has_itinerary = turn.legacy_summary_id and (
                 turn.itinerary_display is None or turn.itinerary_display == turn.legacy_summary_content)
-            if itinerary_id is None and turn.itinerary_turn == 1 and not legacy_summary_has_itinerary:
+            if (not turn.has_message_itinerary and turn.itinerary_turn == 1
+                    and turn.tool_status not in {'FOUND', 'NOT_FOUND', 'NEEDS_CHOICE'}):
                 itinerary_id = turn.legacy_itinerary_id
             if itinerary_id is not None and not legacy_summary_has_itinerary:
                 message.itinerary_id = UUID(itinerary_id)
                 message.itinerary_display = turn.itinerary_display
-            if first_snapshot and turn.previous_trip_snapshot is not None:
+                if turn.itinerary_budget_source is not None:
+                    message.itinerary_budget = ItineraryBudgetView.model_validate(turn.itinerary_budget_source)
+            if turn.turn_baseline is not None:
+                message.previous_trip_snapshot = TripRequest.model_validate_json(turn.turn_baseline)
+            elif turn.tool_status in {'FOUND', 'NOT_FOUND', 'NEEDS_CHOICE'}:
+                # These legacy receipt statuses only come from a read-only place lookup.
+                message.previous_trip_snapshot = message.trip_snapshot
+            elif first_snapshot and turn.previous_trip_snapshot is not None:
                 message.previous_trip_snapshot = TripRequest.model_validate(turn.previous_trip_snapshot)
             first_snapshot = False
         messages.append(message)

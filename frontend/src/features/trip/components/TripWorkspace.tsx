@@ -85,8 +85,8 @@ export function TripWorkspace({ trip, savedTrip }: {
         {tabs.map((item) => <button key={item} role="tab" aria-selected={tab === item} onClick={() => setTab(item)}
           className={`shrink-0 border-b-2 py-3.5 text-sm tracking-wide transition-colors ${tab === item ? 'border-slate-900 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-500 hover:text-slate-900'}`}>{item}</button>)}
       </nav>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
-        <div className="mb-6 flex items-center gap-4 rounded-2xl border border-neutral-200 p-4">
+      <div className={`min-h-0 flex-1 overflow-y-auto ${tab === 'Map' ? 'flex flex-col p-3 sm:p-4' : 'px-5 py-6 sm:px-8'}`}>
+        {tab !== 'Map' && <div className="mb-6 flex shrink-0 items-center gap-4 rounded-2xl border border-neutral-200 p-4">
           {trip.cover ? <img src={trip.cover} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
             : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><MapPin size={27} /></div>}
           <div className="min-w-0">
@@ -94,17 +94,17 @@ export function TripWorkspace({ trip, savedTrip }: {
             {trip.destination !== trip.name && <p className="mt-1 text-sm text-neutral-500">{trip.destination}</p>}
             <p className="mt-1 text-xs text-neutral-500">{summary}</p>
           </div>
-        </div>
+        </div>}
         {noteOpen && <form onSubmit={(event) => {
           event.preventDefault()
           if (note.trim()) setNotes((items) => [...items, note.trim()])
           setNote('')
           setNoteOpen(false)
-        }} className="mb-4 flex gap-2">
+        }} className="mb-4 flex shrink-0 gap-2">
           <input autoFocus value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a trip note" className="min-w-0 flex-1 rounded-xl border border-slate-200 p-3 text-sm" />
           <Button variant="primary" type="submit">Save note</Button>
         </form>}
-        {notes.map((item, index) => <p key={index} className="mb-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm text-slate-700">{item}</p>)}
+        {notes.map((item, index) => <p key={index} className="mb-3 shrink-0 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm text-slate-700">{item}</p>)}
         {tab === 'Ideas' ? <SavedIdeasBoard conversationId={savedTrip?.conversationId ?? undefined} onPlanWithIdea={savedTrip?.onPlanWithIdea} />
           : savedTrip ? (saved ? <>
             {tab === 'Itinerary' && <ItineraryBoard {...saved} />}

@@ -21,6 +21,7 @@ class ToolResult(Contract):
     tool_name: str
     output: Any = None
     error: AgentError | None = None
+    argument_issues: list[dict] | None = Field(default=None, exclude_if=lambda value: value is None)
     duration: float = 0
 
 class ExecutionLimits(Contract):

@@ -1,12 +1,112 @@
 """Build the server side of a chat turn after ownership and receipt checks."""
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from ai.interface import GraphRun, empty_request
 from ai.logging import log_execution
+from ai.orchestration.place_contracts import PlaceReceipt, PlaceReference
 from ai.orchestration.turns import DestinationConsultation, check_reference
-from app.db.models import MessageRecord
+from app.db.models import ConversationTurnRecord, MessageRecord
 from app.services.conversations import ConversationWorkflowPersistence
 from shared.contracts import TripRequest
+from shared.errors import ApplicationError
+from shared.planning_endpoints import VIRTUAL_IDS
+
+
+PLACE_RECEIPT_KEY = '_place_lookup'
+ITINERARY_REFERENCE_LIMIT = 36
+
+
+def load_place_receipt(session, conversation, history_rows):
+    user = next((row for row in history_rows if row.role == 'user'), None)
+    assistant = next((row for row in history_rows if row.role == 'assistant'), None)
+    if user is None or assistant is None:
+        return None
+    turn = ConversationTurnRecord
+    payload = session.scalar(select(turn.response_payload[PLACE_RECEIPT_KEY]).where(
+        turn.conversation_id == conversation.conversation_id, turn.message_id == user.message_id,
+        turn.response_payload.is_not(None)).limit(1))
+    try:
+        receipt = PlaceReceipt.model_validate(payload)
+    except ValidationError:
+        return None
+    if (receipt.conversation_id == str(conversation.conversation_id)
+            and receipt.revision == conversation.revision
+            and receipt.assistant_message_id == str(assistant.message_id)):
+        return receipt
+    return None
+
+
+def itinerary_place_references(run):
+    if run is None or run.state.status != 'completed':
+        return ()
+    itinerary = run.final_result
+    validation = run.outputs.get('validator')
+    artifacts = run.state.artifacts
+    if not (artifacts.itinerary_id and artifacts.validation_result_id and itinerary
+            and itinerary == run.outputs.get('planning_engine') and validation and validation.is_valid
+            and validation.suggested_action == 'accept' and itinerary.status == 'feasible'
+            and itinerary.trip_id == validation.trip_id == run.state.trip_id):
+        return ()
+    slots = []
+    for day in itinerary.days:
+        if day.start_location_id:
+            slots.append((day, None, 'start', day.start_location_id, None))
+        slots.extend((day, index, None, item.place_id, item.kind) for index, item in enumerate(day.activities, 1))
+        if day.end_location_id:
+            slots.append((day, None, 'end', day.end_location_id, None))
+        if len(slots) >= ITINERARY_REFERENCE_LIMIT:
+            break
+    slots = slots[:ITINERARY_REFERENCE_LIMIT]
+    candidates = {item.place_id: dict(name=item.name, address=item.location.address,
+                                     external_id=item.google_place_id)
+                  for item in run.outputs.get('place_agent', [])}
+    refs = []
+    for day, position, endpoint, place_id, activity_kind in slots:
+        identity = candidates.get(place_id, {
+            'name': 'Mốc đầu ngày' if place_id in VIRTUAL_IDS and endpoint == 'start'
+            else 'Mốc cuối ngày' if place_id in VIRTUAL_IDS else place_id,
+        })
+        # Legacy checkpoints can carry IDs outside today's tool input limits.
+        try:
+            refs.append(PlaceReference(place_id=place_id, source='itinerary', day=day.day, itinerary_date=day.date,
+                position=position, endpoint=endpoint, activity_kind=activity_kind, **identity,
+                reference_id=f'itinerary:{artifacts.itinerary_id}:{day.day}:{endpoint or position}'))
+        except ValidationError:
+            continue
+    return tuple(refs)
+
+
+async def fill_itinerary_identities(reader, references):
+    """Batch only old itinerary slots whose snapshot has no catalog label."""
+    unresolved = {ref.place_id for ref in references if ref.name == ref.place_id and ref.place_id not in VIRTUAL_IDS}
+    if not unresolved:
+        return references
+    try:
+        rows = await reader.read_identities(sorted(unresolved))
+    except (ApplicationError, TimeoutError) as exc:
+        log_execution(step='chat.place_references', event_type='catalog.identity', phase='failed',
+                      error=getattr(exc, 'code', 'TOOL_TIMEOUT'))
+        return references
+    identities = {row['place_id']: dict(row) for row in rows}
+    return tuple(
+        ref.model_copy(update=identities[ref.place_id])
+        if ref.place_id in unresolved and ref.place_id in identities else ref
+        for ref in references
+    )
+
+
+def store_place_receipt(payload, conversation, assistant_id, lookup, previous):
+    recent = (lookup.recent if lookup else None) or (previous.recent if previous else None)
+    recent_places = (lookup.recent_places if lookup and lookup.recent else
+                     previous.recent_places if previous else [])
+    choices = lookup.choices if lookup else []
+    if recent is not None or choices:
+        metadata = PlaceReceipt(conversation_id=str(conversation.conversation_id), revision=conversation.revision,
+                                assistant_message_id=str(assistant_id), recent=recent, recent_places=recent_places,
+                                choices=choices, fields=lookup.fields if choices else None)
+        payload[PLACE_RECEIPT_KEY] = metadata.model_dump(mode='json')
+    return payload
 
 
 def load_consultation(conversation):

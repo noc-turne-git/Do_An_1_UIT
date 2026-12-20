@@ -2,15 +2,17 @@
 import asyncio
 
 from pydantic import ValidationError
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ai.agents.budget.hotel_prices import read_hotel_rate
 from ai.agents.recommendation.contracts import GooglePlace
 from ai.agents.destination.catalog import AREA_CITIES, PROVINCES, area_key
 from ai.planning.place_references import place_key
+from app.db.models import PlaceRecord
 from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
+from shared.planning_endpoints import VIRTUAL_IDS
 from shared.taxonomy import CANONICAL_IDS, SERVICE_TYPES, ServiceTag
 
 from .hotel_catalog import HOTEL_CANDIDATES, hotel_stay_evidence, planning_hotel
@@ -48,6 +50,89 @@ CANDIDATE_TIES = """
     LIMIT :candidate_limit
 """
 FALLBACK_CANDIDATES = text(f"{CANDIDATE_FILTER} ORDER BY {CANDIDATE_TIES}")
+NORMALIZED_NAME = """btrim(regexp_replace(regexp_replace(
+    lower(translate(normalize(name, NFKD), 'Đđ', 'Dd')),
+    :combining_marks, '', 'g'), '[[:space:]]+', ' ', 'g'))"""
+COMBINING_MARKS = "[\u0300-\u036f]"
+PUBLIC_PLACES = """FROM public.places WHERE source IS DISTINCT FROM 'mock'
+    AND place_id <> ALL(CAST(:virtual_ids AS text[]))"""
+PUBLIC_IDENTITIES = f"""SELECT place_id, name, area_id, address, google_place_id AS external_id
+    {PUBLIC_PLACES}"""
+
+
+def get_public_place(session, place_id):
+    row = session.get(PlaceRecord, place_id)
+    return row if row is not None and row.source != "mock" else None
+
+
+def get_public_places(session, place_ids):
+    return session.scalars(select(PlaceRecord).where(
+        PlaceRecord.place_id.in_(place_ids), PlaceRecord.source.is_distinct_from("mock"),
+        PlaceRecord.place_id.not_in(VIRTUAL_IDS),
+    )).all()
+
+
+def lookup_place_identity_batch(session, keys, *, limit):
+    names, areas = zip(*keys)
+    rows = session.execute(text(f"""
+        SELECT requested.ordinal, matched.*,
+            CASE WHEN matched.place_id IS NULL THEN requested.area IS NULL OR EXISTS (
+                SELECT 1 {PUBLIC_PLACES} AND area_id = requested.area
+            ) ELSE true END AS area_exists,
+            CASE WHEN matched.place_id IS NULL THEN EXISTS (
+                SELECT 1 {PUBLIC_PLACES} AND (requested.area IS NULL OR area_id = requested.area)
+                    AND strpos({NORMALIZED_NAME}, requested.normalized_name) > 0
+            ) ELSE false END AS partial
+        FROM unnest(CAST(:names AS text[]), CAST(:areas AS text[])) WITH ORDINALITY
+            AS requested(normalized_name, area, ordinal)
+        LEFT JOIN LATERAL (
+            {PUBLIC_IDENTITIES} AND (requested.area IS NULL OR area_id = requested.area)
+                AND {NORMALIZED_NAME} = requested.normalized_name
+            ORDER BY place_id LIMIT :limit
+        ) AS matched ON true
+        ORDER BY requested.ordinal, matched.place_id
+    """), {"names": [place_key(name) for name in names], "areas": list(areas), "limit": limit,
+           "virtual_ids": sorted(VIRTUAL_IDS), "combining_marks": COMBINING_MARKS}).mappings().all()
+    results = {}
+    for row in rows:
+        key = keys[row["ordinal"] - 1]
+        identities, _, _ = results.setdefault(key, ([], row["area_exists"], row["partial"]))
+        if row["place_id"] is not None:
+            identities.append({key: row[key] for key in ("place_id", "name", "area_id", "address", "external_id")})
+    return results
+
+
+def lookup_place_identities(session, name, *, area_id, limit):
+    return session.execute(text(f"""
+        {PUBLIC_IDENTITIES} AND {NORMALIZED_NAME} = :name
+        AND (CAST(:area_id AS text) IS NULL OR area_id = :area_id)
+        ORDER BY place_id LIMIT :limit
+    """), {"name": place_key(name), "combining_marks": COMBINING_MARKS,
+           "area_id": area_id, "limit": limit, "virtual_ids": sorted(VIRTUAL_IDS)}).mappings().all()
+
+
+def has_partial_place_name(session, name, *, area_id):
+    # strpos treats every input character literally, including SQL wildcards.
+    return bool(session.execute(text(f"""
+        {PUBLIC_IDENTITIES} AND strpos({NORMALIZED_NAME}, :name) > 0
+        AND (CAST(:area_id AS text) IS NULL OR area_id = :area_id)
+        LIMIT 1
+    """), {"name": place_key(name), "combining_marks": COMBINING_MARKS,
+           "area_id": area_id, "virtual_ids": sorted(VIRTUAL_IDS)}).first())
+
+
+def has_public_place_area(session, area_id):
+    return bool(session.execute(text(f"""
+        {PUBLIC_IDENTITIES} AND area_id = :area_id LIMIT 1
+    """), {"area_id": area_id, "virtual_ids": sorted(VIRTUAL_IDS)}).first())
+
+
+def fetch_place_identities(session, place_ids):
+    if not place_ids:
+        return []
+    return session.execute(text(f"""
+        {PUBLIC_IDENTITIES} AND place_id = ANY(CAST(:ids AS text[]))
+    """), {"ids": list(place_ids), "virtual_ids": sorted(VIRTUAL_IDS)}).mappings().all()
 
 
 def discover_places(session, *, city=None, latitude=None, longitude=None, limit=8):
@@ -202,12 +287,9 @@ class PlaceCatalog:
             SELECT {PLACE_COLUMNS}, description, accessibility_notes, reservation_required,
                    {_PRICE_HINT} AS price_record_present {hotel_fields} FROM public.places WHERE {scope}
               AND (place_id = ANY(CAST(:ids AS text[])) OR google_place_id = ANY(CAST(:ids AS text[])) OR
-                   btrim(regexp_replace(regexp_replace(
-                       lower(translate(normalize(name, NFKD), 'Đđ', 'Dd')),
-                       :combining_marks, '', 'g'), '[[:space:]]+', ' ', 'g'))
-                   = ANY(CAST(:names AS text[])))
+                   {NORMALIZED_NAME} = ANY(CAST(:names AS text[])))
         """), area_id=self._area_id(city), ids=list(references),
-            names=[place_key(ref) for ref in references], combining_marks="[\u0300-\u036f]")
+            names=[place_key(ref) for ref in references], combining_marks=COMBINING_MARKS)
         return self._places(rows, timezone)
 
     async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, *, limit,

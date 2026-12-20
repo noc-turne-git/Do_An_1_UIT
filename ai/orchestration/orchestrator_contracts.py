@@ -71,3 +71,7 @@ class FinishDecision(Model):
 
 class ComposerOutput(Model):
     text: NonEmpty = Field(max_length=6000)
+
+
+class PlaceAnswerOutput(Model):
+    text: NonEmpty = Field(max_length=600)

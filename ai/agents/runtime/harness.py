@@ -126,7 +126,9 @@ class AgentHarness:
                 for step in range(1, definition.limits.max_steps + definition.limits.max_validation_retries + 1):
                     if step - validation_retries > definition.limits.max_steps:
                         break
-                    request = LLMRequest(messages=deepcopy(messages), tools=available,
+                    tools_for_step = getattr(tool_policy, 'tools_for_step', None)
+                    request = LLMRequest(messages=deepcopy(messages),
+                                         tools=tools_for_step(available) if tools_for_step else available,
                                          parallel_tool_calls=getattr(tool_policy, 'parallel_tool_calls', None),
                                          output_schema=output_adapter.json_schema(),
                                          max_output_tokens=definition.limits.max_output_tokens,
@@ -279,7 +281,8 @@ class AgentHarness:
                                     step='agent_runtime.tool', event_type='agent.tool', phase='returned',
                                     result={'agent': definition.name, 'agent_step': step,
                                             'tool_name': call.name, 'call_id': call.id, 'arguments': call.arguments,
-                                            'output': result.output, 'duration_ms': round(result.duration * 1000, 3)},
+                                            'output': result.output, 'duration_ms': round(result.duration * 1000, 3),
+                                            **({'argument_issues': result.argument_issues} if result.argument_issues else {})},
                                     error=result.error.code if result.error else None)
                             executed[call.id] = (call.model_copy(deep=True), result)
                             event('tool_result', tool_name=call.name, duration=result.duration,
@@ -291,6 +294,9 @@ class AgentHarness:
                                              or (rejected and rejected(result)))
                         if validation_failed and retry_validation(
                                 result.error.code if result.error else 'INVALID_TOOL_ARGUMENTS'):
+                            on_retry = getattr(tool_policy, 'on_validation_retry', None)
+                            if on_retry:
+                                on_retry(result)
                             messages.append(dict(role='tool', **result.model_dump(mode='json')))
                             continue
                         if tool_policy is not None and tool_policy.stop_after(result):

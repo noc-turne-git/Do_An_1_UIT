@@ -58,7 +58,6 @@ function tripHeaderValues(request?: ChatTripRequest | null) {
 }
 
 const planningStatus: Record<string, string> = {
-  completed: 'Lịch trình hiện tại đã được kiểm tra.',
   blocked: 'Chưa có lịch trình cho yêu cầu hiện tại.',
   infeasible: 'Chưa có lịch trình phù hợp với các ràng buộc hiện tại.',
   timeout: 'Đã hết thời gian tìm lịch trình.',
@@ -141,6 +140,8 @@ export function ChatsHome() {
   const completedItineraryId = checkpoint.data?.planning_outcome === 'completed' && checkpoint.data.itinerary
     ? checkpoint.data.itinerary_id : null
   const savedItineraryId = checkpoint.data?.saved_itinerary_id
+  const itineraryActionMessageId = (history.data ?? []).find((message) =>
+    message.role === 'assistant' && message.itinerary_id && message.itinerary_id === (completedItineraryId ?? savedItineraryId))?.message_id
   const savedTripId = savedItineraryId && checkpoint.data?.trip_id
     ? checkpoint.data.trip_id
     : linkedConversation?.saved_itinerary_id ? linkedConversation.trip_id ?? undefined : undefined
@@ -229,11 +230,17 @@ export function ChatsHome() {
           const assistant = {
             ...message.assistant,
             ...(message.trip_request ? { trip_snapshot: message.trip_request } : {}),
-            ...(message.trip_summary && message.trip_summary.content === message.assistant.itinerary_display
-              ? { itinerary_id: null, itinerary_display: null } : {}),
+          }
+          const summary = message.trip_summary ? { ...message.trip_summary } : null
+          if (summary && (assistant.itinerary_display == null || summary.content === assistant.itinerary_display)) {
+            summary.itinerary_id = assistant.itinerary_id ?? message.itinerary_id
+            summary.itinerary_budget = assistant.itinerary_budget
+            assistant.itinerary_id = null
+            assistant.itinerary_display = null
+            assistant.itinerary_budget = null
           }
           const messages = new Map(current.map((item) => [item.message_id, item]))
-          for (const item of [message, assistant, ...(message.trip_summary ? [message.trip_summary] : [])]) {
+          for (const item of [message, assistant, ...(summary ? [summary] : [])]) {
             messages.set(item.message_id, { ...messages.get(item.message_id), ...item })
           }
           return [...messages.values()]
@@ -289,6 +296,28 @@ export function ChatsHome() {
     navigate('/chats', { state: { draftPrompt: buildTripPrompt(input) } })
   }
 
+  const itineraryActions = !sending && conversationId && checkpoint.data && (completedItineraryId || savedItineraryId) && (
+    <section className="flex flex-wrap items-center gap-3 pl-11">
+      {completedItineraryId && savedItineraryId !== completedItineraryId && (
+        <button type="button" disabled={saveItinerary.isPending || checkpoint.isFetching || authUserId === 'anonymous'}
+          onClick={() => saveItinerary.mutate({
+            id: conversationId, itineraryId: completedItineraryId, revision: checkpoint.data!.revision,
+          })}
+          className="inline-flex items-center gap-2 rounded-full bg-neutral-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          <CalendarPlus size={16} aria-hidden="true" />
+          {saveItinerary.isPending ? 'Saving…' : savedItineraryId ? 'Save updated itinerary' : 'Save as trip'}
+        </button>
+      )}
+      {authUserId === 'anonymous' && <p className="text-sm text-neutral-500">Sign in to save your trip.</p>}
+      {savedItineraryId && checkpoint.data.trip_id && (
+        <Link to={`/trips/${checkpoint.data.trip_id}`} className="text-sm font-medium text-emerald-700 underline">
+          {savedItineraryId === completedItineraryId ? 'Saved · View trip' : 'View saved trip'}
+        </Link>
+      )}
+      {saveItinerary.isError && <p role="alert" className="text-sm text-red-600">{saveItinerary.error.message}</p>}
+    </section>
+  )
+
   return (
     <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-white">
       {/* Header */}
@@ -333,12 +362,15 @@ export function ChatsHome() {
               <div className="mx-auto flex w-full max-w-[800px] flex-col gap-7">
                 {[...(history.data ?? []), ...(pendingMessage ? [pendingMessage] : [])].map((message) => {
                   const isUser = message.role === 'user'
-                  const itineraryDisplay = message.itinerary_display ?? (
-                    message.itinerary_id && message.itinerary_id === completedItineraryId
-                      ? checkpoint.data?.itinerary_display : undefined
-                  )
+                  const isCurrentItinerary = Boolean(message.itinerary_id && message.itinerary_id === completedItineraryId)
+                  const itineraryDisplay = message.itinerary_id
+                    ? message.itinerary_display ?? (isCurrentItinerary ? checkpoint.data?.itinerary_display : undefined)
+                    : undefined
+                  const itineraryBudget = message.itinerary_id
+                    ? message.itinerary_budget ?? (isCurrentItinerary ? checkpoint.data?.itinerary : undefined)
+                    : undefined
                   const tripUpdate = tripUpdates.get(message.message_id)
-                  const labels = message.trip_snapshot ? tripOverviewLabels(message.trip_snapshot) : undefined
+                  const labels = tripUpdate ? tripOverviewLabels(tripUpdate) : undefined
                   return (
                     <Fragment key={message.message_id}>
                       {tripUpdate && Boolean(labels?.size) && (
@@ -368,10 +400,16 @@ export function ChatsHome() {
                                 .replace(previousRoomQuestion, roomQuestionText)
                                 .replace(previousGardenQuestion, gardenQuestionText)}
                               itineraryDisplay={itineraryDisplay}
+                              allowItineraryFromContent={Boolean(message.itinerary_id) || !message.trip_snapshot}
                               tripOverviewLabels={labels} />
                           )}
                         </div>
                       </article>
+                      {!isUser && itineraryBudget && <ChatBudgetChart itinerary={itineraryBudget} />}
+                      {!isUser && isCurrentItinerary && (
+                        <p role="status" className="pl-11 text-sm text-[#555]">Lịch trình hiện tại đã được kiểm tra.</p>
+                      )}
+                      {message.message_id === itineraryActionMessageId && itineraryActions}
                     </Fragment>
                   )
                 })}
@@ -379,9 +417,6 @@ export function ChatsHome() {
                   <ChatDestinationChoices options={openQuestion.options}
                     disabled={history.isFetching || checkpoint.isFetching || saveItinerary.isPending}
                     onSelect={(option) => void sendTurn(option.city, undefined, option.option_id)} />
-                )}
-                {!sending && completedItineraryId && checkpoint.data?.itinerary && (
-                  <ChatBudgetChart itinerary={checkpoint.data.itinerary} />
                 )}
                 {interaction && (
                   <section aria-label="Trả lời câu hỏi lập kế hoạch" className="flex flex-col gap-2 pl-11">
@@ -424,27 +459,7 @@ export function ChatsHome() {
                     {planningMessage}
                   </p>
                 )}
-                {!sending && conversationId && checkpoint.data && (completedItineraryId || savedItineraryId) && (
-                  <section className="flex flex-wrap items-center gap-3 pl-11">
-                    {completedItineraryId && savedItineraryId !== completedItineraryId && (
-                      <button type="button" disabled={saveItinerary.isPending || checkpoint.isFetching || authUserId === 'anonymous'}
-                        onClick={() => saveItinerary.mutate({
-                          id: conversationId, itineraryId: completedItineraryId, revision: checkpoint.data!.revision,
-                        })}
-                        className="inline-flex items-center gap-2 rounded-full bg-neutral-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                        <CalendarPlus size={16} aria-hidden="true" />
-                        {saveItinerary.isPending ? 'Saving…' : savedItineraryId ? 'Save updated itinerary' : 'Save as trip'}
-                      </button>
-                    )}
-                    {authUserId === 'anonymous' && <p className="text-sm text-neutral-500">Sign in to save your trip.</p>}
-                    {savedItineraryId && checkpoint.data.trip_id && (
-                      <Link to={`/trips/${checkpoint.data.trip_id}`} className="text-sm font-medium text-emerald-700 underline">
-                        {savedItineraryId === completedItineraryId ? 'Saved · View trip' : 'View saved trip'}
-                      </Link>
-                    )}
-                    {saveItinerary.isError && <p role="alert" className="text-sm text-red-600">{saveItinerary.error.message}</p>}
-                  </section>
-                )}
+                {!itineraryActionMessageId && itineraryActions}
                 {showTripPreview && (
                   <article aria-label="Cập nhật thông tin chuyến đi" className="flex min-w-0 items-start gap-3">
                     <span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#e8e8e8] bg-white text-[#171717]">

@@ -4,6 +4,9 @@ from ai.agents.contracts import AgentStatus
 from ai.orchestration.clarification_questions import LABELS, render_question
 from ai.orchestration.composer import compose
 from ai.orchestration.destination_response import render_confirmation
+from ai.orchestration.place_contracts import PlaceBatchResult
+from ai.orchestration.place_response import place_turn
+from ai.orchestration.place_tools import TOOL_NAME
 from ai.orchestration.turns import TurnResult
 from ai.logging import log_execution, trace_span
 
@@ -102,10 +105,23 @@ def _timing_acknowledgement(request):
     return 'Mình đã ghi nhận là bạn chưa chốt ngày đi.'
 
 
-async def route_response(settings, context, agent, tool, *, composer_llm=None):
+async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None):
+    terminal = agent.terminal_tool_result
+    if (terminal and terminal.tool_name == TOOL_NAME) or (terminal is None and place_rejection is not None):
+        turn, details = place_turn(context, terminal or place_rejection, failure=agent.error.code if agent.error else None)
+        answer_requested = (any(item.result.status == 'FOUND' for item in details.items)
+                            if isinstance(details, PlaceBatchResult)
+                            else details is not None and details.answer_focus is not None)
+        _route('catalog_place_details', turn.error or turn.tool_status, composer_skipped=not answer_requested)
+        if answer_requested:
+            answer = await compose(settings, context, purpose='place_answer', place_details=details, llm=composer_llm)
+            if answer is None:
+                turn.error = 'COMPOSER_FAILED'
+                answer = 'Mình đã lấy được thông tin địa điểm ở trên, nhưng chưa thể trả lời câu hỏi cụ thể. Bạn thử lại nhé.'
+            turn.reply += '\n\n---\n\n' + answer
+        return turn
     turn = tool.turn or TurnResult(context.request, run=context.previous, planning=False)
     result = tool.result
-    terminal = agent.terminal_tool_result
     if turn.error in {'PAST_DATE', 'INVALID_DATE'}:
         _route('notice', turn.error)
         turn.tool_status = turn.error

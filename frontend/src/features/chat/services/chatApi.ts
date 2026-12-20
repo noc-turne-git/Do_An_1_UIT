@@ -7,6 +7,11 @@ const CHAT_PROGRESS_INTERVAL_MS = 1_000
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 let anonymousSessionPromise: Promise<string> | null = null
 
+type Itinerary = SavedItinerary['itinerary']
+export type ChatItineraryBudget = Pick<Itinerary, 'currency' | 'budget_cost_categories'> & {
+  days: Pick<Itinerary['days'][number], 'day' | 'day_total_cost' | 'price_status'>[]
+}
+
 export type ChatMessage = {
   message_id: string
   conversation_id: string
@@ -17,6 +22,7 @@ export type ChatMessage = {
   previous_trip_snapshot?: ChatTripRequest | null
   itinerary_id?: string | null
   itinerary_display?: string | null
+  itinerary_budget?: ChatItineraryBudget | null
 }
 
 export type PlanningAction =

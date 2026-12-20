@@ -16,8 +16,8 @@ flowchart TD
     Consult --> Result
     Registry -->|plan_trip| Plan[PlanTripService]
     Plan -->|Chọn điểm đến trước khi lập lịch| Consult
-    Registry -->|Tool chỉ khai báo| Stub[NOT_IMPLEMENTED]
-    Stub --> Router[Response Router]
+    Registry -->|get_place_details| PlaceRead[Tra danh tính và đọc catalog]
+    PlaceRead --> Router[Response Router]
     Structured[HTTP /run] --> Plan
     Plan --> Graph[Graph nhận TripRequest]
     Graph --> A[Destination Agent]
@@ -46,6 +46,8 @@ flowchart TD
     Router -->|NEEDS_INPUT| Builder[Question Builder hiển thị nhóm đã lưu]
     Router -->|Trò chuyện| Direct[Phản hồi trực tiếp từ Orchestrator]
     Router -->|Kết quả hoặc tư vấn thông tin| Composer[LLM Composer]
+    Router -->|Chi tiết hoặc hỏi thêm về địa điểm| PlaceReply[Hiển thị dữ kiện catalog]
+    PlaceReply -->|Có câu hỏi cụ thể| Composer
     Router -->|Lỗi hoặc chờ dữ liệu hệ thống| Notice[Thông báo bằng code]
     Builder -->|Lượt trả lời tiếp theo| Chat
 ```
@@ -57,11 +59,18 @@ hoặc kết thúc. Sau `DESTINATION_RESOLVED`, router hỏi người dùng mu�
 Các trạng thái cần chờ, lỗi và câu hỏi dừng ngay tại runtime. Đọc lại và
 gửi lại cùng lời gọi không làm tăng counter. Xem [contract chat](../api/CHAT.md).
 
+Registry chỉ công bố tool có handler. Với `get_place_details`, Router dựng thẻ chi tiết từ
+kết quả terminal của catalog. Khi Orchestrator cung cấp câu hỏi cụ thể, Composer dùng dữ
+kiện đã kiểm tra để viết câu trả lời bên dưới thẻ. Nếu tham số hoặc tham chiếu bị từ chối, Model có
+thể sửa lời gọi đọc một lần. Nhóm lựa chọn địa điểm nằm trong receipt, còn câu hỏi lập
+lịch thuộc workflow và episode.
+
 | Thành phần | Đầu ra và trách nhiệm |
 | --- | --- |
 | Context Manager | Kiểm tra quyền, phiên bản và liên kết câu trả lời trước lượt model. Chiếu lịch sử, form, yêu cầu, ngày và câu hỏi đang mở. |
 | LLM Orchestrator | Chọn tool và tham số hoặc trả FinishDecision. Với câu trả lời khớp chính xác câu hỏi đang mở, có thể tiếp tục `plan_trip` ngay từ bước đầu. AgentHarness giữ lịch sử tool, giới hạn và kiểm soát gọi lặp. |
 | recommend_destination | Trước khi có workflow, Orchestrator xếp hạng tối đa ba ID từ catalog. `destination_consultation.consult` kiểm tra lựa chọn, ràng buộc và tạo câu hỏi. Agent A vẫn xếp hạng khi cần tư vấn phức tạp hoặc được ủy quyền. |
+| get_place_details | Đọc một địa điểm theo PK đã xác thực, theo tên hoặc theo tham chiếu hội thoại. Resolver thuộc backend. Router hiển thị kết quả terminal bằng dữ kiện catalog. |
 | plan_trip | Kiểm tra các thay đổi có cấu trúc, gộp với TripRequest cũ, tiếp tục graph hoặc đọc kết quả. |
 | Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. Trò chuyện dùng nguyên văn FinishDecision.reply sau khi kiểm tra schema. Composer nhận dữ kiện đã kiểm tra khi tổng hợp kết quả hoặc diễn đạt thông tin. |
 | Destination Agent A | Resolve địa danh, đề xuất candidate hoặc trả điểm đến đã chọn theo intent/authority. Một candidate không tự cấp quyền chọn thay user. |
@@ -204,6 +213,8 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 | `ai/orchestration/llm_orchestrator.py`, `business_tools.py`, `orchestrator_contracts.py` | `orchestrate`, `business_tools`, `ChatToolPolicy` và schema tool. |
 | `ai/orchestration/plan_trip.py`, `request_updates.py` | `PlanTripTool.execute`, `PlanTripService.update/run/solve`, `apply_changes`, `project_result`. |
 | `ai/orchestration/response_router.py`, `clarification_questions.py`, `composer.py` | `route_response`, `prepare_question`, `render_question` và `compose`. |
+| `ai/orchestration/place_tools.py`, `place_contracts.py`, `place_response.py` | Xác thực selector theo context, nhận kết quả đọc typed và hiển thị dữ kiện cùng trường thiếu, nguồn, trạng thái xác minh. |
+| `backend/app/services/catalog_place_reader.py`, `place_identity_resolver.py`, `chat_context.py` | Reader mở phiên đọc riêng và dùng đường đọc PK chung với API catalog. Resolver tra đúng danh tính trong catalog. Chat giữ tham chiếu và nhóm lựa chọn trong JSON receipt của hội thoại. |
 | `ai/orchestration/graph_workflow.py` | `GraphRun`, lập lịch qua `_route`, invalidation, kiểm tra/lưu output tại `_node` và `_save`, xử lý kết quả tại `_outcome`, vòng đời lượt và resume tại `run_turn/_execute`. |
 | `ai/orchestration/workflow_state.py` | `WorkflowRun`, `StateMachine.update/fail/issue_question/clarify`: validate transition, tạo checkpoint, quản lý trạng thái câu hỏi và giới hạn lượt hỏi. |
 | `ai/agents/recommendation/search_plan.py`, `agent.py`, `backend/app/repositories/place_catalog.py` | `build_groups` dùng ý định đã lưu và nhu cầu từng ngày. `GoogleRecommendationAgent.find_initial` truy xuất, kiểm tra và chọn điểm. `PlaceCatalog` đọc PostgreSQL và khoảng cách vector. Factory HTTP và `ai/interface.py:build_orchestrator` gắn các thành phần. |

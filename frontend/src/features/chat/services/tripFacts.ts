@@ -32,8 +32,6 @@ export function tripOverviewKey(request?: ChatTripRequest | null) {
     budget: budget && [budget.amount, budget.currency, budgetScope],
     interests: [...facts.interests].sort(),
     transport: [...facts.transport].sort(),
-    confirmedDates: ['trip.start_date', 'trip.end_date', 'trip.duration_days']
-      .filter((field) => request.meta.field_sources[field] === 'user'),
   })
 }
 
@@ -42,9 +40,10 @@ export function tripOverviewUpdates(messages: ChatMessage[]) {
   let previous: string | null = null
   for (const message of messages) {
     if (!message.trip_snapshot) continue
-    if (message.previous_trip_snapshot) previous = tripOverviewKey(message.previous_trip_snapshot)
+    const baseline: string | null = message.previous_trip_snapshot
+      ? tripOverviewKey(message.previous_trip_snapshot) : previous
     const current = tripOverviewKey(message.trip_snapshot)
-    if (current !== previous) updates.set(message.message_id, message.trip_snapshot)
+    if (current !== baseline) updates.set(message.message_id, message.trip_snapshot)
     previous = current
   }
   return updates

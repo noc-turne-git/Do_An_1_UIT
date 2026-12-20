@@ -98,7 +98,7 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
 
 
 async def run_turn(settings, *, graph=None, history=(), conversation_id=None,
-                   correlation_id=None, **kwargs):
+                   correlation_id=None, place_reader=None, place_resolver=None, **kwargs):
     """Text turns enter the same bounded orchestrator for HTTP and Python."""
     from ai.orchestration.llm_orchestrator import orchestrate
     graph = graph or build_orchestrator(settings)
@@ -118,7 +118,8 @@ async def run_turn(settings, *, graph=None, history=(), conversation_id=None,
                               'has_previous_run': kwargs.get('previous') is not None})
         try:
             result = await orchestrate(settings, graph, history=list(history),
-                conversation_id=conversation_id, correlation_id=correlation_id, **kwargs)
+                conversation_id=conversation_id, correlation_id=correlation_id,
+                place_reader=place_reader, place_resolver=place_resolver, **kwargs)
             # Transport code commits after this scope has exited; carry the
             # generated diagnostic ID without changing the public response.
             result.diagnostic_run_id = str(trace_run_id)

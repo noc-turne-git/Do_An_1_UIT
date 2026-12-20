@@ -1,9 +1,10 @@
 .chat-markdown {
   min-width: 0;
-  color: #30352f;
-  font-size: 15px;
+  color: #29332c;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 1rem;
   font-weight: 400;
-  line-height: 1.7;
+  line-height: 1.65;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -127,4 +128,92 @@
 
 .chat-markdown-table tbody tr {
   border-top: 1px solid #e3e8e1;
+}
+
+.chat-place-details {
+  max-width: 40rem;
+  overflow: hidden;
+  border: 1px solid #dfe9dc;
+  border-radius: 1rem;
+  background: #fff;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.chat-place-header {
+  padding: 1rem clamp(0.75rem, 3vw, 1.25rem);
+  border-bottom: 1px solid #dfe9dc;
+  background: #eff6ec;
+}
+
+.chat-place-header .chat-place-label {
+  color: #44624a;
+  font-size: 0.8125rem;
+}
+
+.chat-markdown h2.chat-place-name {
+  margin-top: 0.15rem;
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+
+.chat-place-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.875rem;
+  margin: 0;
+  padding: 0.5rem clamp(0.75rem, 3vw, 1.25rem);
+}
+
+.chat-place-details > .chat-place-row + .chat-place-row {
+  border-top: 1px solid #edf1eb;
+}
+
+.chat-place-label {
+  color: #364d39;
+  font-weight: 600;
+}
+
+.chat-place-details > .chat-place-row .chat-place-label {
+  flex: 1 1 10rem;
+}
+
+.chat-place-details > .chat-place-row .chat-place-value {
+  flex: 2 1 14rem;
+}
+
+.chat-place-schedule {
+  margin: 0.5rem clamp(0.75rem, 3vw, 1.25rem) 0.75rem;
+  overflow: hidden;
+  border: 1px solid #dfe9dc;
+  border-radius: 0.75rem;
+}
+
+.chat-markdown .chat-place-schedule-title {
+  padding: 0.45rem 0.75rem;
+  background: #f3f7f1;
+  font-size: 0.9375rem;
+}
+
+.chat-place-schedule .chat-place-row {
+  justify-content: space-between;
+  border-top: 1px solid #edf1eb;
+  padding: 0.35rem 0.75rem;
+}
+
+.chat-place-schedule .chat-place-value {
+  color: #254d31;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-place-note {
+  padding: 0.5rem clamp(0.75rem, 3vw, 1.25rem);
+  background: #f6f8f5;
+  color: #4b5b4e;
+  font-size: 0.875rem;
+}
+
+.chat-place-note + .chat-place-note {
+  padding-top: 0;
 }

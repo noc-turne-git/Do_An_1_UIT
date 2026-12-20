@@ -75,12 +75,11 @@ export function SavedMap({ itinerary, place_names: names, details }: SavedItiner
   }
 
   return (
-    <section className="space-y-5">
-      <h2 className="text-2xl font-semibold tracking-tight">Map</h2>
-      {mapUrl && <div ref={mapContainer}><iframe key={focusVersion} title={`Map of ${selected ? names[selected] ?? selected : 'trip'}`} loading="lazy"
-        className="h-[430px] w-full rounded-2xl border border-neutral-200" src={`https://www.openstreetmap.org/export/embed.html?${mapUrl}`} /></div>}
-      {!mapUrl && <p className="rounded-xl border border-neutral-200 p-4 text-sm text-neutral-500">Map coordinates are unavailable for these stops.</p>}
-      <div className="grid gap-2 sm:grid-cols-2">
+    <section className="flex min-h-[360px] flex-1 flex-col gap-3" aria-label="Trip map">
+      {mapUrl && <div ref={mapContainer} className="min-h-[240px] flex-[3]"><iframe key={focusVersion} title={`Map of ${selected ? names[selected] ?? selected : 'trip'}`} loading="lazy"
+        className="h-full w-full rounded-2xl border border-neutral-200" src={`https://www.openstreetmap.org/export/embed.html?${mapUrl}`} /></div>}
+      {!mapUrl && <p className="shrink-0 rounded-xl border border-neutral-200 p-4 text-sm text-neutral-500">Map coordinates are unavailable for these stops.</p>}
+      <div role="region" aria-label="Trip places" tabIndex={0} className="grid min-h-[100px] flex-1 content-start gap-2 overflow-y-auto overscroll-contain sm:grid-cols-2">
         {places.map((id) => (
           <div key={id} className={`flex min-w-0 items-center gap-2 rounded-xl border p-3 text-sm ${selected === id ? 'border-emerald-500 bg-emerald-50' : 'border-neutral-200'}`}>
             <button type="button" onClick={() => setSelectedId(id)} disabled={!coordinates[id]} className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:opacity-60">

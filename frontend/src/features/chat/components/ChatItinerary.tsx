@@ -68,16 +68,20 @@ function readItinerary(content: string) {
   return { introduction, overview, days, footer }
 }
 
-export function ChatItinerary({ content, itineraryDisplay, tripOverviewLabels }: {
-  content: string; itineraryDisplay?: string | null; tripOverviewLabels?: ReadonlySet<string>
+export function ChatItinerary({ content, itineraryDisplay, allowItineraryFromContent, tripOverviewLabels }: {
+  content: string; itineraryDisplay?: string | null; allowItineraryFromContent?: boolean
+  tripOverviewLabels?: ReadonlySet<string>
 }) {
-  const itinerary = (itineraryDisplay ? readItinerary(itineraryDisplay) : null) ?? readItinerary(content)
+  const contentItinerary = allowItineraryFromContent ? readItinerary(content) : null
+  const itinerary = contentItinerary ?? (itineraryDisplay ? readItinerary(itineraryDisplay) : null)
   if (!itinerary) return <ChatMarkdown content={content} tripOverviewLabels={tripOverviewLabels} />
+  const introduction = contentItinerary || content.trim() === itineraryDisplay?.trim()
+    ? itinerary.introduction : content
 
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-      {itinerary.introduction && (
-        <ChatMarkdown content={itinerary.introduction} tripOverviewLabels={tripOverviewLabels} />
+      {introduction && (
+        <ChatMarkdown content={introduction} tripOverviewLabels={tripOverviewLabels} />
       )}
       <section aria-label={heading} className="space-y-3">
         <header className="rounded-2xl border border-[#d9e7d6] bg-[#eff6ec] px-4 py-3 text-[#23412a]">

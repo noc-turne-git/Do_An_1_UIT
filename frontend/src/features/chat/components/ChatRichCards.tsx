@@ -1,7 +1,6 @@
 import { ArrowUpRight, Bike, BusFront, CalendarDays, CarFront, ChartNoAxesColumn, Compass, Footprints, MapPin, Motorbike, Route, UsersRound, Wallet, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { ChatDestinationOption, ChatTripRequest } from '../services/chatApi'
-import type { SavedItinerary } from '../../itinerary/services/itineraryService'
+import type { ChatDestinationOption, ChatItineraryBudget, ChatTripRequest } from '../services/chatApi'
 import { tripFacts } from '../services/tripFacts'
 
 const transportNames: Record<string, string> = {
@@ -132,7 +131,7 @@ export function ChatDestinationChoices({ options, disabled, onSelect }: {
   )
 }
 
-export function ChatBudgetChart({ itinerary }: { itinerary: SavedItinerary['itinerary'] }) {
+export function ChatBudgetChart({ itinerary }: { itinerary: ChatItineraryBudget }) {
   const days = itinerary.days.map((day) => ({ ...day, cost: day.price_status === 'UNKNOWN' ? null : day.day_total_cost }))
   if (!days.some((day) => day.cost != null)) return null
   const maxCost = Math.max(1, ...days.map((day) => day.cost?.max ?? 0))

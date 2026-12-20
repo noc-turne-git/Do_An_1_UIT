@@ -4,20 +4,26 @@ from ai.agents.destination.agent import CatalogDestinationAgent
 from ai.agents.destination.catalog import AREA_CITIES
 from ai.agents.llm import ToolCall
 from ai.agents.runtime.factory import create_agent_harness
+from ai.agents.tools import ToolDefinition
 from ai.logging import log_execution, trace_span
 from ai.orchestration.business_tools import business_tools, ChatToolPolicy
 from ai.orchestration.clarification_answers import exact_trip_answer
 from ai.orchestration.context import TurnContext
 from ai.orchestration.orchestrator_contracts import FinishDecision, PlanTripArgs
 from ai.orchestration.plan_trip import PlanTripService, PlanTripTool
+from ai.orchestration.place_tools import PlaceDetailsTool
 from ai.orchestration.response_router import route_response
-from ai.prompts.orchestrator import DESTINATION_PROMPT, PROMPT
+from ai.prompts.orchestrator import DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT
 
 
-async def orchestrate(settings, graph, *, llm=None, composer_llm=None, **kwargs):
+async def orchestrate(settings, graph, *, llm=None, composer_llm=None, place_reader=None, place_resolver=None, **kwargs):
     with trace_span('context_manager'):
         context = TurnContext(**kwargs)
-        args = None if context.saved_pace_requires_profile else exact_trip_answer(context)
+        # A bare menu number can also be a valid traveler count. Let the model
+        # see both open questions for that exact overlap.
+        place_choice_numbers = {str(ref.position) for ref in context.place_refs if ref.source == 'choice'}
+        ambiguous_number = context.content.strip() in place_choice_numbers
+        args = None if context.saved_pace_requires_profile or ambiguous_number else exact_trip_answer(context)
         if context.destination_option_id is not None:
             args = PlanTripArgs(action='destination_selection', changes=[],
                                 selected_option_id=context.destination_option_id)
@@ -37,11 +43,15 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, **kwargs)
             result={'context': model_input, 'reason_code': 'validated_turn_references',
                     'decision_source': 'question_binding' if continuation else 'llm'})
     tool = PlanTripTool(PlanTripService(graph), context, available=available)
+    place_tool = PlaceDetailsTool(context, place_reader, place_resolver) if place_reader and place_resolver else None
     registry = business_tools(tool.execute, timeout=settings.execution_timeout(settings.plan_trip_timeout_seconds),
-                              recommend_destination=tool.recommend if available is not None else None)
+                              recommend_destination=tool.recommend if available is not None else None,
+                              get_place_details=place_tool.execute if place_tool is not None else None)
+    policy = ChatToolPolicy()
     definition = AgentDefinition(name='llm_orchestrator', description='Select and coordinate travel tools',
-        system_prompt=PROMPT + (DESTINATION_PROMPT if available is not None else ''), output_schema=FinishDecision,
-        allowed_tools={entry.name for entry in registry.list()},
+        system_prompt=PROMPT + (DESTINATION_PROMPT if available is not None else '')
+        + (PLACE_DETAILS_PROMPT if place_tool is not None else ''), output_schema=FinishDecision,
+        allowed_tools={entry.name for entry in registry.list() if isinstance(entry, ToolDefinition)},
         limits=ExecutionLimits(max_steps=4, max_tool_calls=3, max_retries=1, max_validation_retries=1,
             timeout=settings.execution_timeout(settings.orchestrator_timeout_seconds), tool_timeout=settings.execution_timeout(settings.plan_trip_timeout_seconds),
             llm_timeout=settings.execution_timeout(settings.llm_timeout_seconds)))
@@ -50,12 +60,13 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, **kwargs)
         with trace_span('llm_orchestrator'):
             agent = await harness.run(definition, AgentContext(request_id=context.correlation_id,
                 conversation_id=context.conversation_id, input_data=model_input),
-                tool_policy=ChatToolPolicy(), initial_tool_call=continuation)
+                tool_policy=policy, initial_tool_call=continuation)
     finally:
         if llm is None and hasattr(harness.llm, 'aclose'):
             await harness.llm.aclose()
     with trace_span('response_router'):
-        turn = await route_response(settings, context, agent, tool, composer_llm=composer_llm)
+        turn = await route_response(settings, context, agent, tool, composer_llm=composer_llm,
+                                    place_rejection=policy.place_rejection)
     log_execution(step='response_router', event_type='chat.response', phase='completed',
         input={'decision': agent.output, 'result': tool.result}, result={
             'tool_status': turn.tool_status, 'reply': turn.reply}, error=turn.error)

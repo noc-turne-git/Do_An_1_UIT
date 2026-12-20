@@ -52,9 +52,9 @@ class ToolExecutor:
 
     async def execute(self, name, arguments, *, allowed_tools, call_id, timeout=5):
         start = monotonic()
-        def fail(code, message='Tool execution failed'):
+        def fail(code, message='Tool execution failed', *, issues=None):
             return ToolResult(call_id=call_id, tool_name=name,
-                error=AgentError(code=code, message=message), duration=monotonic()-start)
+                error=AgentError(code=code, message=message), argument_issues=issues, duration=monotonic()-start)
         if name not in allowed_tools:
             return fail('TOOL_NOT_ALLOWED')
         tool = self.registry.lookup(name)
@@ -67,7 +67,7 @@ class ToolExecutor:
         except ValidationError as exc:
             issues = exc.errors(include_url=False, include_context=False, include_input=False)
             detail = ' | '.join(f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}" for issue in issues)
-            return fail('INVALID_TOOL_ARGUMENTS', detail)
+            return fail('INVALID_TOOL_ARGUMENTS', detail, issues=issues)
         except (TypeError, ValueError):
             return fail('INVALID_TOOL_ARGUMENTS')
         try:

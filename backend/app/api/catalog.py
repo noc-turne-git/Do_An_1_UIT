@@ -13,6 +13,7 @@ from app.api.auth import get_current_user_id
 from app.db.models import PlaceRecord, ProfileRecord, SavedPlaceRecord
 from app.db.session import get_session
 from app.models.workspace import Input, Label
+from app.repositories.place_catalog import get_public_place
 
 router = APIRouter(prefix='/api/v1', tags=['Catalog and profile'])
 User = Annotated[UUID, Depends(get_current_user_id)]
@@ -76,8 +77,8 @@ def explore(session: DB, q: Label | None = None, category: Label | None = None, 
 
 @router.get('/places/{place_id}', response_model=PlaceView)
 def get_place(place_id: str, session: DB):
-    row = session.get(PlaceRecord, place_id)
-    if row is None or row.source == 'mock':
+    row = get_public_place(session, place_id)
+    if row is None:
         raise HTTPException(404, 'Place not found')
     return row
 
