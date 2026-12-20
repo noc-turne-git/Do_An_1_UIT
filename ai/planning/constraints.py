@@ -7,11 +7,11 @@ from shared.budget_scope import PLANNING_COST_CATEGORIES, budget_category, categ
 from shared.contracts import clock_minutes
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START
 from shared.taxonomy import LEGACY_DINING as DINING_TYPES
+from ai.planning.meal_requirements import MEAL_POLICY
 CAFE_TYPES = frozenset({"cafe", "scenic_cafe"})
-MEALS = {"breakfast": ("06:30", "09:00", 30), "lunch": ("11:00", "13:30", 45),
-         "dinner": ("17:30", "20:30", 45)}
-MISSED_MEAL_WEIGHT = 4
-REPEATED_RESTAURANT_WEIGHT = 2
+MEALS = {role: (meal.start, meal.end, meal.duration_minutes) for role, meal in MEAL_POLICY.items()}
+MISSED_MEAL_WEIGHT = 1
+REPEATED_RESTAURANT_WEIGHT = .2
 
 
 def is_restaurant(place):

@@ -41,6 +41,11 @@ class AISettings(BaseSettings):
     orchestrator_timeout_seconds: float = Field(default=75, gt=0)
     plan_trip_timeout_seconds: float = Field(default=60, gt=0)
     composer_timeout_seconds: float = Field(default=10, gt=0)
+    osrm_base_url: str = "https://router.project-osrm.org"
+    osrm_walking_base_url: str = "https://routing.openstreetmap.de/routed-foot"
+    osrm_bicycle_base_url: str = "https://routing.openstreetmap.de/routed-bike"
+    osrm_motorbike_base_url: str | None = None
+    osrm_timeout_seconds: float = Field(default=12, gt=0, le=40)
 
     place_recommendation_enabled: bool = False
     google_maps_api_key: SecretStr | None = None
@@ -63,9 +68,9 @@ class AISettings(BaseSettings):
     place_pool_single_day_alpha: float = Field(default=1., gt=0, le=1)
     place_min_rating: float = Field(default=3., ge=0, le=5)
     min_avg_per_group: int = Field(default=4, ge=1)
-    place_embedding_model: str = Field(default="openrouter/nvidia/nemotron-3.5-embed-1b:free", min_length=1)
-    place_embedding_base_url: str | None = "http://localhost:20128/v1"
-    place_embedding_api_key: SecretStr | None = None
+    place_embedding_model: str = Field(default="qwen3-embedding:0.6b", min_length=1)
+    place_embedding_base_url: str | None = "http://127.0.0.1:11434/v1"
+    place_embedding_api_key: SecretStr | None = "ollama"
     place_embedding_dimensions: Literal[1024] = 1024
     place_embedding_query_language: Literal["vi", "en"] = "vi"
     places_destination_viewport: tuple[tuple[float, float], tuple[float, float]] | None = None
@@ -104,6 +109,15 @@ class AISettings(BaseSettings):
 
     def execution_timeout(self, seconds: float) -> float | None:
         return None if self.disable_execution_timeouts else seconds
+
+    def build_routing_provider(self, mode: str):
+        from ai.planning.road_routing import OSRMRoutingMatrix
+
+        return OSRMRoutingMatrix(
+            mode=mode, base_url=self.osrm_base_url, walking_base_url=self.osrm_walking_base_url,
+            bicycle_base_url=self.osrm_bicycle_base_url, motorbike_base_url=self.osrm_motorbike_base_url,
+            timeout_seconds=self.osrm_timeout_seconds,
+        )
 
     def build_clarification_policy(self) -> ClarificationPolicy:
         # Revalidate and detach configuration, including nested values.

@@ -53,11 +53,24 @@ def project_result(turn):
                 and run.final_result.status == 'feasible'):
             result.status = 'COMPLETED'
             result.accepted_itinerary_id = str(state.artifacts.itinerary_id)
-            result.facts['summary'] = run.final_result.summary.model_dump_json()
+            itinerary = run.final_result
+            result.facts['summary'] = itinerary.summary.model_dump_json(
+                exclude={'summary_message', 'objective_value'})
+            result.facts['validation'] = 'accepted'
+            result.facts['hotel_nights'] = str(itinerary.hotel_nights)
+            result.facts['currency'] = itinerary.currency
+            if itinerary.budget_cost_categories is not None:
+                result.facts['budget_categories'] = ', '.join(itinerary.budget_cost_categories)
             names = {place.place_id: place.name for place in outputs.get('place_agent', [])}
-            for day in run.final_result.days[:7]:
-                result.facts[str(day.date)] = ', '.join(
-                    f'{a.start_time} {names.get(a.place_id, a.place_id)}' for a in day.activities[:10])[:600]
+            for day in itinerary.days[:7]:
+                parts = []
+                if day.departure_time:
+                    parts.append(f'Khởi hành {day.departure_time}')
+                parts.extend(f'{a.start_time}–{a.departure_time} {a.meal_type or a.kind} {names.get(a.place_id, a.place_id)}'
+                             for a in day.activities)
+                if day.return_time:
+                    parts.append(f'Về điểm cuối {day.return_time}')
+                result.facts[str(day.date)] = ', '.join(parts)
             result.warnings = [w.message[:300] for w in validation.warnings[:10]]
         else:
             result.status, result.error_code = 'FAILED', 'UNVERIFIED_RESULT'

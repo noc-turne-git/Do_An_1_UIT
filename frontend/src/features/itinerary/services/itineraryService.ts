@@ -15,6 +15,12 @@ export type SourcePrice = {
 
 type CostRange = { min: number; max: number }
 
+export type ScheduleTimeBlock = {
+  kind: 'rest' | 'free_time'
+  start_time: string
+  end_time: string | null
+}
+
 export type TripWorkspaceDetails = {
   destination: string | null
   travelers: number | null
@@ -32,6 +38,10 @@ export type SavedItinerary = {
     days: {
       day: number
       date: string
+      start_location_id?: string | null
+      end_location_id?: string | null
+      departure_time?: string | null
+      time_blocks?: ScheduleTimeBlock[]
       activities: (ItineraryPrice & {
         place_id: string
         arrival_time: string
@@ -48,7 +58,11 @@ export type SavedItinerary = {
       total_travel_minutes?: number
     }
     price_snapshots?: Record<string, SourcePrice>
-    routing_estimate?: { mode: string; total_distance_m: number }
+    routing_estimate?: {
+      mode: string
+      total_distance_m: number
+      provenance?: { method: string; source_url?: string; profile?: string; network_mode?: string; exclude?: string[] }
+    }
     budget_cost_categories?: ('food' | 'accommodation' | 'attraction_tickets' | 'local_transport')[] | null
   }
   place_names: Record<string, string>

@@ -1,0 +1,23 @@
+services:
+  qwen-catalog:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    profiles: [agent-b-qwen]
+    env_file: ./docker/agent-b-qwen/.env.local
+    ports:
+      - "127.0.0.1:55437:5432"
+    volumes:
+      - qwen-catalog:/var/lib/postgresql/data
+    cpus: 0.5
+    mem_limit: 512m
+    memswap_limit: 512m
+    shm_size: 64m
+    command: [postgres, -c, shared_buffers=64MB, -c, max_connections=20, -c, work_mem=4MB]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: "no"
+
+volumes:
+  qwen-catalog:

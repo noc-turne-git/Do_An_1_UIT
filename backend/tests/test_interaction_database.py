@@ -14,6 +14,7 @@ from ai.orchestration.interaction_contracts import (
 )
 from ai.orchestration.search_quota import SearchLimits
 from ai.orchestration.mock_workflow import fixture
+from ai.planning.routing_matrix import HaversineRoutingMatrix
 from ai.orchestration.interaction_contracts import SearchPurpose
 from app.db.models import PlaceRecord, SupplementalOperationRecord
 from app.core.config import Settings
@@ -621,6 +622,7 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
     app.dependency_overrides[get_session] = workflow_db.session
     app.dependency_overrides[get_graph_orchestrator] = lambda: LangGraphOrchestrator(
         components, budget_agent=agent, defaults=defaults, execute_handoff=True,
+        routing_provider_factory=lambda mode: HaversineRoutingMatrix(mode=mode),
     )
     with TestClient(app) as client:
         route = "/api/v1/chat/messages"
@@ -936,6 +938,7 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
     app.dependency_overrides[get_graph_orchestrator] = lambda: LangGraphOrchestrator(
         components, budget_agent=budget, interactions_enabled=True, interactions_account_only=True,
         require_destination_timezone=True, defaults=fixture("planner_defaults"), execute_handoff=True,
+        routing_provider_factory=lambda mode: HaversineRoutingMatrix(mode=mode),
     )
 
     with TestClient(app, raise_server_exceptions=False) as client:

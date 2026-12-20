@@ -1,0 +1,218 @@
+"""Business-policy regression with frozen OSRM roads and synthetic venue fixtures."""
+from pathlib import Path
+
+import pytest
+
+from ai.planning.engine import CPSATPlanningEngine
+from ai.planning.validator import ItineraryValidator
+from shared.contracts import InterestConstraint, PlanningInput, PlaceMealRequirement
+
+
+@pytest.fixture
+def trip():
+    p = PlanningInput.model_validate_json((Path(__file__).parent/'fixtures/planning_quality.json').read_text(encoding='utf-8'))
+    p.solver_config.time_limit_seconds = 3  # Unit-test budget; frozen before/after benchmarks retain 30 seconds.
+    return p
+
+
+def solve(p):
+    result = CPSATPlanningEngine().solve(p)
+    assert result.native_status in {'OPTIMAL', 'FEASIBLE'}, result.statistics
+    report = ItineraryValidator().check(result.itinerary, p, metrics=result.metrics)
+    assert report.validation.is_valid, report.as_dict()
+    return result
+
+
+def test_soft_preferences_cannot_create_midnight_checkout_or_predawn_visits(trip):
+    result = solve(trip)
+    for day in result.itinerary.days:
+        assert day.departure_time >= '08:00'
+        assert all('08:00' <= a.start_time <= a.departure_time <= '22:00' for a in day.activities)
+    checkout = next(a for d in result.itinerary.days for a in d.activities if a.kind == 'check_out')
+    assert '09:00' <= checkout.start_time <= '11:30'
+
+
+def test_can_visit_a_night_market_after_checkin_before_desk_closure(trip):
+    trip.hotel_candidates[0].check_in_until = '16:00'
+    trip.must_visit_place_ids = ['market']
+    trip.time_constraints.days[1].activity_window.end.value = '17:00'
+    trip.time_constraints.days[1].activity_window.end.is_hard = True
+    trip.time_constraints.days[1].meal_windows = [m for m in trip.time_constraints.days[1].meal_windows if m.type != 'dinner']
+    result = solve(trip)
+    day = result.itinerary.days[0]
+    checkin = next(a for a in day.activities if a.kind == 'check_in')
+    market = next(a for a in day.activities if a.place_id == 'market')
+    assert checkin.departure_time <= '16:00' < market.start_time
+    assert day.return_time >= market.departure_time
+    assert day.activities[-1].kind != 'check_in'
+
+
+def test_outside_breakfast_or_visit_can_precede_checkout(trip):
+    trip.hotel_candidates[0].check_out_from = '09:30'
+    trip.must_visit_place_ids = ['cafe']
+    cafe = next(p for p in trip.candidate_places if p.place_id == 'cafe')
+    for w in cafe.opening_hours.weekly_schedule:
+        w.open, w.close = '07:00', '08:30'
+    trip.time_constraints.days[0].activity_window.start.value = '14:00'
+    trip.time_constraints.days[0].activity_window.start.is_hard = True
+    trip.time_constraints.days[1].activity_window.start.value = '07:00'
+    trip.time_constraints.days[1].activity_window.start.is_hard = True
+    result = solve(trip)
+    day = result.itinerary.days[1]
+    cafe_visit = next(a for a in day.activities if a.place_id == 'cafe')
+    checkout = next(a for a in day.activities if a.kind == 'check_out')
+    assert cafe_visit.departure_time < checkout.start_time
+
+
+def test_explicit_early_departure_remains_possible(trip):
+    day = trip.time_constraints.days[1]
+    day.activity_window.start.value, day.activity_window.end.value = '05:00', '06:00'
+    day.activity_window.start.is_hard = day.activity_window.end.is_hard = True
+    day.meal_windows = []
+    result = solve(trip)
+    last = result.itinerary.days[1]
+    checkout = next(a for a in last.activities if a.kind == 'check_out')
+    assert '05:00' <= checkout.start_time < checkout.departure_time <= last.return_time <= '06:00'
+
+
+def test_rest_is_allocated_and_cannot_overlap_travel_or_visits(trip):
+    for d in trip.time_constraints.days:
+        d.rest_minutes.value, d.rest_minutes.is_hard = 60, True
+    result = solve(trip)
+    assert result.metrics['rest_minutes'] == 120
+    broken = result.itinerary.model_copy(deep=True)
+    day = broken.days[0]
+    rest = next(b for b in day.time_blocks if b.kind == 'rest')
+    activity = day.activities[0]
+    rest.start_time, rest.end_time = activity.start_time, activity.departure_time
+    report = ItineraryValidator().check(broken, trip)
+    assert not report.validation.is_valid
+    assert any(f.rule == 'overlap' for f in report.validation.violations)
+
+
+def test_ending_early_is_valid_and_free_time_has_no_fake_venue_or_end_hour(trip):
+    trip.candidate_places = [p for p in trip.candidate_places if p.place_id in {'park', 'food'}]
+    result = solve(trip)
+    assert all(d.return_time < '22:00' for d in result.itinerary.days)
+    assert any(b.kind == 'free_time' and b.end_time is None for d in result.itinerary.days for b in d.time_blocks)
+    assert all(a.place_id in {'park', 'food', 'hotel'} for d in result.itinerary.days for a in d.activities)
+
+
+def test_three_paces_affect_number_of_optional_visits_without_changing_pool_or_roads(trip):
+    trip.hotel_nights = 0
+    trip.hotel_candidates = []
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = 'hotel'
+    results = []
+    for pace in ['relaxed', 'balanced', 'active']:
+        candidate = trip.model_copy(deep=True)
+        candidate.time_constraints.days[0].pace.value = pace
+        result = solve(candidate)
+        results.append(sum(a.kind == 'visit' for a in result.itinerary.days[0].activities))
+    assert results[0] < results[1] <= results[2], results
+
+
+@pytest.mark.parametrize('violation', ['checkout_at_night', 'late_return', 'dinner_outside_window', 'fake_rest'])
+def test_validator_independently_rejects_temporal_corruption(trip, violation):
+    itinerary = solve(trip).itinerary.model_copy(deep=True)
+    if violation == 'checkout_at_night':
+        checkout = next(a for d in itinerary.days for a in d.activities if a.kind == 'check_out')
+        checkout.arrival_time = checkout.start_time = '01:39'
+        checkout.departure_time = '01:54'
+    elif violation == 'late_return':
+        itinerary.days[0].return_time = '23:00'
+    elif violation == 'dinner_outside_window':
+        meal = next(a for d in itinerary.days for a in d.activities if a.meal_type == 'dinner')
+        meal.arrival_time = meal.start_time = '17:00'
+        meal.departure_time = '17:45'
+    else:
+        rest = next(b for d in itinerary.days for b in d.time_blocks if b.kind == 'rest')
+        rest.start_time, rest.end_time = '01:00', '02:00'
+    assert not ItineraryValidator().check(itinerary, trip).validation.is_valid
+
+
+def test_hotel_actual_service_restrictions_override_default_preferences(trip):
+    trip.hotel_candidates[0].check_out_from = '10:00'
+    trip.hotel_candidates[0].check_in_until = '15:00'
+    result = solve(trip)
+    assert next(a for d in result.itinerary.days for a in d.activities if a.kind == 'check_in').departure_time <= '15:00'
+    assert next(a for d in result.itinerary.days for a in d.activities if a.kind == 'check_out').start_time >= '10:00'
+
+
+def test_unrelated_night_market_is_not_added_to_fill_a_nature_trip(trip):
+    for day in trip.time_constraints.days:
+        day.preferences = [InterestConstraint(value='Nature',taxonomy_ids=['nature_scenery'],is_hard=False)]
+    result = solve(trip)
+    assert all(a.place_id != 'market' for d in result.itinerary.days for a in d.activities)
+
+
+def test_structured_evening_suitability_influences_a_required_cafe_visit(trip):
+    trip.must_visit_place_ids = ['cafe']
+    next(p for p in trip.candidate_places if p.place_id == 'cafe').suitable_time_slots = ['evening']
+    result = solve(trip)
+    cafe = next(a for d in result.itinerary.days for a in d.activities if a.kind == 'visit' and a.place_id == 'cafe')
+    assert cafe.start_time >= '18:00'
+
+
+def test_slot_metrics_remain_exact_when_soft_weight_is_zero(trip):
+    trip.weights.delta = 0
+    trip.must_visit_place_ids = ['cafe']
+    next(p for p in trip.candidate_places if p.place_id == 'cafe').suitable_time_slots = ['morning','afternoon','evening','evening']
+    # The solver's optional slot indicators must describe actual times even when
+    # the objective is indifferent, so independent metrics validation still passes.
+    solve(trip)
+
+
+def test_direct_engine_input_enforces_explicit_meal_times_even_with_wider_day_windows(trip):
+    requirement = PlaceMealRequirement(role='dinner', first_day=1, minimum_count=1, is_hard=True,
+        earliest_start='19:00', latest_end='20:00', provenance={'source':'user','evidence':'Dinner 19:00–20:00'})
+    trip.meal_requirements = [requirement]
+    result = solve(trip)
+    dinner = next(a for a in result.itinerary.days[0].activities if a.meal_type == 'dinner')
+    assert '19:00' <= dinner.start_time < dinner.departure_time <= '20:00'
+    broken = result.itinerary.model_copy(deep=True)
+    dinner = next(a for a in broken.days[0].activities if a.meal_type == 'dinner')
+    dinner.arrival_time = dinner.start_time = '18:00'
+    dinner.departure_time = '18:45'
+    report = ItineraryValidator().check(broken, trip)
+    assert any(f.rule == 'meal_window' and 'explicit required' in f.message for f in report.validation.violations)
+
+
+def test_breaks_precede_the_transfer_and_require_an_eligible_origin(trip):
+    for day in trip.time_constraints.days:
+        day.rest_minutes.is_hard = True
+    result = solve(trip)
+    for day in result.itinerary.days:
+        for block in day.time_blocks:
+            if block.kind == 'rest':
+                origin = next(a for a in day.activities if a.departure_time == block.start_time)
+                assert origin.kind in {'visit', 'hotel_breakfast', 'check_in'}
+        for activity in day.activities:
+            assert activity.arrival_time == activity.start_time
+    broken = result.itinerary.model_copy(deep=True)
+    day = broken.days[0]
+    first_meal = next(a for a in day.activities if a.kind == 'meal')
+    rest = next(b for b in day.time_blocks if b.kind == 'rest')
+    rest.start_time = first_meal.departure_time
+    findings = ItineraryValidator().check(broken, trip).validation.violations
+    assert any('Rest must follow' in issue.message for issue in findings)
+
+
+def test_impossible_preferred_breakfast_does_not_penalize_transfer(trip):
+    from types import SimpleNamespace
+    from ai.planning.scheduling_policy import preferred_node_window
+    day = trip.time_constraints.days[0]
+    meal = next(m for m in day.meal_windows if m.type == 'breakfast')
+    meal.start = meal.preferred_start = meal.preferred_end = '09:00'
+    service = SimpleNamespace(kind='meal', meal='breakfast', duration=45)
+    assert preferred_node_window(service, day, {}) is None
+
+
+def test_evening_preference_requires_evidence_and_interest(trip):
+    from ai.planning.scheduling_policy import evening_opportunity
+    market = next(p for p in trip.candidate_places if p.place_id == 'market')
+    window = [(1020, 1320)]
+    assert evening_opportunity(market, window, [('shopping_market',)])
+    assert not evening_opportunity(market, window, [('beach',)])
+    assert not evening_opportunity(market, [(480, 1320)], [('shopping_market',)])

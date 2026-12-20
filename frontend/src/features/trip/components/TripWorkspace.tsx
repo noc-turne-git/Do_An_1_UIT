@@ -15,7 +15,9 @@ import { SavedIdeasBoard } from '../../idea/components/SavedIdeasBoard'
 import { CalendarBoard, ItineraryBoard, LocalItineraryBoard, PreferencesBoard } from '../../itinerary'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 import { TripMap } from '../../map'
-import { SavedCalendar, SavedMap, SavedPreferences } from './SavedTripTabs'
+import { SavedCalendar, SavedPreferences } from './SavedTripTabs'
+
+const SavedMap = lazy(() => import('./TripMapPanel').then((module) => ({ default: module.SavedItineraryMap })))
 
 type Tab = 'Ideas' | 'Itinerary' | 'Trip preferences' | 'Calendar' | 'Map'
 const tabs: Tab[] = ['Itinerary', 'Ideas', 'Trip preferences', 'Calendar', 'Map']
@@ -108,7 +110,7 @@ export function TripWorkspace({ trip, savedTrip }: {
             {tab === 'Itinerary' && <ItineraryBoard {...saved} />}
             {tab === 'Trip preferences' && <SavedPreferences {...saved} />}
             {tab === 'Calendar' && <SavedCalendar {...saved} />}
-            {tab === 'Map' && <SavedMap {...saved} />}
+            {tab === 'Map' && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><SavedMap {...saved} destination={trip.destination} /></Suspense>}
           </> : <p className="text-sm text-neutral-500">No saved itinerary yet.</p>)
             : <>
               {tab === 'Itinerary' && <LocalItineraryBoard duration={trip.duration} showSampleData={trip.id === 'dalat'} />}
@@ -178,7 +180,7 @@ export function EditableTripWorkspace({ trip, generated, duration, canManage = t
       {(tab === 'Itinerary' || tab === 'Calendar') && <TripSchedule key={trip.id} tripId={trip.id} title={trip.name} destination={trip.destination} when={trip.when} tab={tab} initialWorkspace={workspace} generated={generated}/>}
       {tab === 'Ideas' && <IdeaBoard workspace={workspace} duration={duration} saving={update.isPending} save={update.mutate}/>}
       {tab === 'Trip preferences' && <PreferencesBoard items={workspace.preferences ?? []} saving={update.isPending} save={update.mutate}/>}
-      {tab === 'Map' && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><SavedTripMap destination={trip.destination} workspace={workspace} userId={userId}/></Suspense>}
+      {tab === 'Map' && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><SavedTripMap destination={trip.destination} workspace={workspace} userId={userId} saved={generated}/></Suspense>}
     </div>
   </section>
 }

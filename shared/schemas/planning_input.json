@@ -38,6 +38,27 @@
       "title": "ActivityWindow",
       "type": "object"
     },
+    "ClockWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "ClockWindow",
+      "type": "object"
+    },
     "Constraint_Annotated_int__Strict_strict_True___FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_0___Le_le_2147483647_____": {
       "additionalProperties": false,
       "properties": {
@@ -371,6 +392,32 @@
         },
         "provenance": {
           "$ref": "#/$defs/RequirementProvenance"
+        },
+        "earliest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start"
+        },
+        "latest_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest End"
         }
       },
       "required": [
@@ -412,6 +459,32 @@
         "required": {
           "title": "Required",
           "type": "boolean"
+        },
+        "preferred_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Start"
+        },
+        "preferred_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred End"
         }
       },
       "required": [
@@ -615,6 +688,32 @@
         },
         "provenance": {
           "$ref": "#/$defs/RequirementProvenance"
+        },
+        "earliest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start"
+        },
+        "latest_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest End"
         },
         "place_id": {
           "anyOf": [
@@ -915,6 +1014,68 @@
             }
           ],
           "default": null
+        },
+        "check_in_until": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Until"
+        },
+        "check_out_from": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check Out From"
+        },
+        "check_in_policy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Policy"
+        },
+        "schedule_basis": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schedule Basis"
+        },
+        "check_in_source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Source Url"
         }
       },
       "required": [
@@ -982,6 +1143,18 @@
           ],
           "default": null,
           "title": "Activity Role"
+        },
+        "suitable_time_slots": {
+          "items": {
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ],
+            "type": "string"
+          },
+          "title": "Suitable Time Slots",
+          "type": "array"
         },
         "score_places": {
           "maximum": 100,
@@ -1425,6 +1598,70 @@
       "title": "RequirementProvenance",
       "type": "object"
     },
+    "RoadRoutingProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "ESTIMATED",
+          "default": "ESTIMATED",
+          "title": "Status",
+          "type": "string"
+        },
+        "method": {
+          "const": "OSRM",
+          "default": "OSRM",
+          "title": "Method",
+          "type": "string"
+        },
+        "source_url": {
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "profile": {
+          "default": "driving",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "title": "Profile",
+          "type": "string"
+        },
+        "network_mode": {
+          "default": "car",
+          "enum": [
+            "car",
+            "motorbike",
+            "walking",
+            "bicycle"
+          ],
+          "title": "Network Mode",
+          "type": "string"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclude",
+          "type": "array"
+        },
+        "daily_distance_limit_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Daily Distance Limit M"
+        }
+      },
+      "required": [
+        "source_url"
+      ],
+      "title": "RoadRoutingProvenance",
+      "type": "object"
+    },
     "ServiceTag": {
       "description": "Only expose services with a retrieval path and a planning predicate.",
       "enum": [
@@ -1650,6 +1887,60 @@
           "default": null,
           "description": "Explicit end; null delegates to the planning endpoint policy.",
           "title": "End Location Id"
+        },
+        "availability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClockWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hard operational bounds, distinct from the preferred activity_window."
+        },
+        "visit_target": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visit Target"
+        },
+        "preferred_visit_max": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Visit Max"
+        },
+        "preferred_busy_minutes": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Busy Minutes"
         }
       },
       "required": [
@@ -1704,13 +1995,28 @@
         "provenance": {
           "anyOf": [
             {
-              "$ref": "#/$defs/EstimatedRoutingProvenance"
+              "discriminator": {
+                "mapping": {
+                  "HAVERSINE": "#/$defs/EstimatedRoutingProvenance",
+                  "OSRM": "#/$defs/RoadRoutingProvenance"
+                },
+                "propertyName": "method"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/EstimatedRoutingProvenance"
+                },
+                {
+                  "$ref": "#/$defs/RoadRoutingProvenance"
+                }
+              ]
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Provenance"
         }
       },
       "required": [

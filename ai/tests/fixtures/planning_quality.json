@@ -1,0 +1,680 @@
+{
+  "schema_version": "1.0",
+  "trip_id": "10000000-0000-4000-8000-000000000001",
+  "budget": {
+    "amount": 1500000,
+    "currency": "VND",
+    "scope": "whole_trip",
+    "includes": [
+      "attraction_tickets",
+      "food",
+      "accommodation"
+    ],
+    "excludes": [],
+    "flexibility": "strict",
+    "max_overrun_percent": 0.0,
+    "preferences": null
+  },
+  "candidate_places": [
+    {
+      "place_id": "park",
+      "types": [
+        "park",
+        "tourist_attraction"
+      ],
+      "activity_role": "visit",
+      "score_places": 92,
+      "visit_duration_typical": 90,
+      "estimated_total_cost": {
+        "min": 40000,
+        "max": 60000,
+        "currency": "VND"
+      },
+      "price_status": "ESTIMATED",
+      "price_confidence_score": 0.7,
+      "latitude": 11.942,
+      "longitude": 108.442,
+      "cluster_id": null,
+      "opening_hours": {
+        "timezone": "Asia/Ho_Chi_Minh",
+        "weekly_schedule": [
+          {
+            "weekday": 1,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 2,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 3,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 4,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 5,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 6,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 7,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          }
+        ],
+        "special_hours": []
+      }
+    },
+    {
+      "place_id": "walk",
+      "types": [
+        "park",
+        "tourist_attraction"
+      ],
+      "activity_role": "visit",
+      "score_places": 84,
+      "visit_duration_typical": 60,
+      "estimated_total_cost": {
+        "min": 40000,
+        "max": 60000,
+        "currency": "VND"
+      },
+      "price_status": "ESTIMATED",
+      "price_confidence_score": 0.7,
+      "latitude": 11.94,
+      "longitude": 108.448,
+      "cluster_id": null,
+      "opening_hours": {
+        "timezone": "Asia/Ho_Chi_Minh",
+        "weekly_schedule": [
+          {
+            "weekday": 1,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 2,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 3,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 4,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 5,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 6,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 7,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          }
+        ],
+        "special_hours": []
+      }
+    },
+    {
+      "place_id": "cafe",
+      "types": [
+        "cafe"
+      ],
+      "activity_role": "visit",
+      "score_places": 87,
+      "visit_duration_typical": 45,
+      "estimated_total_cost": {
+        "min": 40000,
+        "max": 60000,
+        "currency": "VND"
+      },
+      "price_status": "ESTIMATED",
+      "price_confidence_score": 0.7,
+      "latitude": 11.943,
+      "longitude": 108.443,
+      "cluster_id": null,
+      "opening_hours": {
+        "timezone": "Asia/Ho_Chi_Minh",
+        "weekly_schedule": [
+          {
+            "weekday": 1,
+            "open": "08:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 2,
+            "open": "08:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 3,
+            "open": "08:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 4,
+            "open": "08:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 5,
+            "open": "08:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 6,
+            "open": "08:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 7,
+            "open": "08:00",
+            "close": "22:00",
+            "is_closed": false
+          }
+        ],
+        "special_hours": []
+      }
+    },
+    {
+      "place_id": "market",
+      "types": [
+        "shopping_market"
+      ],
+      "activity_role": "visit",
+      "score_places": 90,
+      "visit_duration_typical": 60,
+      "estimated_total_cost": {
+        "min": 40000,
+        "max": 60000,
+        "currency": "VND"
+      },
+      "price_status": "ESTIMATED",
+      "price_confidence_score": 0.7,
+      "latitude": 11.941,
+      "longitude": 108.444,
+      "cluster_id": null,
+      "opening_hours": {
+        "timezone": "Asia/Ho_Chi_Minh",
+        "weekly_schedule": [
+          {
+            "weekday": 1,
+            "open": "18:30",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 2,
+            "open": "18:30",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 3,
+            "open": "18:30",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 4,
+            "open": "18:30",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 5,
+            "open": "18:30",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 6,
+            "open": "18:30",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 7,
+            "open": "18:30",
+            "close": "22:00",
+            "is_closed": false
+          }
+        ],
+        "special_hours": []
+      }
+    },
+    {
+      "place_id": "food",
+      "types": [
+        "restaurant"
+      ],
+      "activity_role": "meal",
+      "score_places": 86,
+      "visit_duration_typical": 45,
+      "estimated_total_cost": {
+        "min": 40000,
+        "max": 60000,
+        "currency": "VND"
+      },
+      "price_status": "ESTIMATED",
+      "price_confidence_score": 0.7,
+      "latitude": 11.942,
+      "longitude": 108.445,
+      "cluster_id": null,
+      "opening_hours": {
+        "timezone": "Asia/Ho_Chi_Minh",
+        "weekly_schedule": [
+          {
+            "weekday": 1,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 2,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 3,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 4,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 5,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 6,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          },
+          {
+            "weekday": 7,
+            "open": "07:00",
+            "close": "22:00",
+            "is_closed": false
+          }
+        ],
+        "special_hours": []
+      }
+    }
+  ],
+  "must_visit_place_ids": [],
+  "avoid_place_ids": [],
+  "time_constraints": {
+    "schema_version": "1.0",
+    "days": [
+      {
+        "day": 1,
+        "date": "2026-12-20",
+        "activity_window": {
+          "start": {
+            "value": "08:00",
+            "is_hard": false
+          },
+          "end": {
+            "value": "20:00",
+            "is_hard": false
+          }
+        },
+        "target_activity_count": {
+          "min": {
+            "value": 0,
+            "is_hard": false
+          },
+          "target": {
+            "value": 2,
+            "is_hard": false
+          },
+          "max": {
+            "value": 4,
+            "is_hard": false
+          }
+        },
+        "pace": {
+          "value": "balanced",
+          "is_hard": false
+        },
+        "transport_mode": {
+          "value": [
+            "car"
+          ],
+          "is_hard": true
+        },
+        "meal_windows": [
+          {
+            "type": "breakfast",
+            "start": "08:00",
+            "end": "10:00",
+            "duration_minutes": 40,
+            "required": false
+          },
+          {
+            "type": "lunch",
+            "start": "11:30",
+            "end": "14:00",
+            "duration_minutes": 40,
+            "required": false
+          },
+          {
+            "type": "dinner",
+            "start": "18:00",
+            "end": "21:00",
+            "duration_minutes": 40,
+            "required": false
+          }
+        ],
+        "rest_minutes": {
+          "value": 60,
+          "is_hard": false
+        },
+        "preferences": [],
+        "start_location_id": null,
+        "end_location_id": null
+      },
+      {
+        "day": 2,
+        "date": "2026-12-21",
+        "activity_window": {
+          "start": {
+            "value": "08:00",
+            "is_hard": false
+          },
+          "end": {
+            "value": "20:00",
+            "is_hard": false
+          }
+        },
+        "target_activity_count": {
+          "min": {
+            "value": 0,
+            "is_hard": false
+          },
+          "target": {
+            "value": 2,
+            "is_hard": false
+          },
+          "max": {
+            "value": 4,
+            "is_hard": false
+          }
+        },
+        "pace": {
+          "value": "balanced",
+          "is_hard": false
+        },
+        "transport_mode": {
+          "value": [
+            "car"
+          ],
+          "is_hard": true
+        },
+        "meal_windows": [
+          {
+            "type": "breakfast",
+            "start": "08:00",
+            "end": "10:00",
+            "duration_minutes": 40,
+            "required": false
+          },
+          {
+            "type": "lunch",
+            "start": "11:30",
+            "end": "14:00",
+            "duration_minutes": 40,
+            "required": false
+          },
+          {
+            "type": "dinner",
+            "start": "18:00",
+            "end": "21:00",
+            "duration_minutes": 40,
+            "required": false
+          }
+        ],
+        "rest_minutes": {
+          "value": 60,
+          "is_hard": false
+        },
+        "preferences": [],
+        "start_location_id": null,
+        "end_location_id": null
+      }
+    ]
+  },
+  "travel_time_matrix": {
+    "locations": [
+      "cafe",
+      "food",
+      "hotel",
+      "market",
+      "park",
+      "walk"
+    ],
+    "mode": "car",
+    "unit": "minutes",
+    "values": [
+      [
+        0,
+        1,
+        1,
+        1,
+        1,
+        3
+      ],
+      [
+        1,
+        0,
+        1,
+        1,
+        1,
+        4
+      ],
+      [
+        1,
+        1,
+        0,
+        1,
+        1,
+        3
+      ],
+      [
+        1,
+        1,
+        1,
+        0,
+        1,
+        3
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        0,
+        3
+      ],
+      [
+        3,
+        3,
+        3,
+        3,
+        3,
+        0
+      ]
+    ],
+    "provenance": {
+      "status": "ESTIMATED",
+      "method": "OSRM",
+      "source_url": "https://router.project-osrm.org",
+      "profile": "driving",
+      "network_mode": "car"
+    }
+  },
+  "travel_distance_matrix": {
+    "locations": [
+      "cafe",
+      "food",
+      "hotel",
+      "market",
+      "park",
+      "walk"
+    ],
+    "mode": "car",
+    "unit": "m",
+    "values": [
+      [
+        0,
+        716,
+        365,
+        537,
+        361,
+        2158
+      ],
+      [
+        705,
+        0,
+        351,
+        179,
+        355,
+        2396
+      ],
+      [
+        355,
+        351,
+        0,
+        172,
+        5,
+        2046
+      ],
+      [
+        526,
+        179,
+        172,
+        0,
+        176,
+        2217
+      ],
+      [
+        350,
+        355,
+        5,
+        176,
+        0,
+        2042
+      ],
+      [
+        2024,
+        2255,
+        1905,
+        2076,
+        1900,
+        0
+      ]
+    ],
+    "provenance": {
+      "status": "ESTIMATED",
+      "method": "OSRM",
+      "source_url": "https://router.project-osrm.org",
+      "profile": "driving",
+      "network_mode": "car"
+    }
+  },
+  "weights": {
+    "alpha": 1.0,
+    "beta": 0.3,
+    "gamma": 0.2,
+    "delta": 0.5,
+    "normalized": true
+  },
+  "optimization": {
+    "objective": "maximize_total_utility",
+    "allow_optional_places_to_be_skipped": true,
+    "cost_basis_hard_limit": "max",
+    "cost_basis_objective": "midpoint",
+    "prefer_meals": true
+  },
+  "solver_config": {
+    "time_limit_seconds": 30,
+    "random_seed": 42,
+    "max_retries": 0,
+    "num_workers": 4
+  },
+  "hotel_candidates": [
+    {
+      "place_id": "hotel",
+      "name": "Regression hotel",
+      "latitude": 11.941,
+      "longitude": 108.442,
+      "score": 80,
+      "nightly_cost": 300000,
+      "currency": "VND",
+      "check_in": "14:00",
+      "check_out": "12:00",
+      "breakfast_included": false,
+      "breakfast_start": "07:00",
+      "breakfast_end": "10:00",
+      "breakfast_duration_minutes": 30
+    }
+  ],
+  "hotel_nights": 1,
+  "travel_cost_per_km": null,
+  "hotel_service_minutes": 15,
+  "interest_types": {},
+  "target_activities_per_day": null
+}

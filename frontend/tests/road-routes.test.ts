@@ -59,3 +59,21 @@ it('never sends cancelled requests', async () => {
   await expect(request).rejects.toMatchObject({ name: 'AbortError' })
   expect(fetchMock).not.toHaveBeenCalled()
 })
+
+it('uses the itinerary routing server and exclusions for every leg, including split retries', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(Date.now() + 5000)
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ code: 'NoRoute' }, { status: 400 }))
+    .mockResolvedValueOnce(ok(firstLeg)).mockResolvedValueOnce(ok(firstLeg))
+  vi.stubGlobal('fetch', fetchMock)
+  const result = fetchRoadRoutes(stops, new AbortController().signal,
+    { source_url: 'https://roads.example/', profile: 'motorcycle', mode: 'motorbike', exclude: ['motorway'] })
+  await vi.runAllTimersAsync()
+  await result
+  for (const [url] of fetchMock.mock.calls) {
+    expect(url).toContain('https://roads.example/route/v1/motorcycle/')
+    expect(url).toContain('continue_straight=false')
+    expect(url).toContain('exclude=motorway')
+  }
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+})

@@ -1,4 +1,5 @@
 import { BedDouble, CalendarDays, Flag, MapPin } from 'lucide-react'
+import { ChatMessageContent } from './ChatMessageContent'
 
 type Activity = { start: string; end: string; label: string; place: string; cost?: string }
 type Day = {
@@ -69,12 +70,12 @@ function readItinerary(content: string) {
 
 export function ChatItinerary({ content }: { content: string }) {
   const itinerary = readItinerary(content)
-  if (!itinerary) return <p className="m-0 whitespace-pre-wrap text-left text-[15px] leading-7 [overflow-wrap:anywhere]">{content}</p>
+  if (!itinerary) return <ChatMessageContent content={content} />
 
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
       {itinerary.introduction && (
-        <p className="m-0 whitespace-pre-wrap text-[15px] leading-7">{itinerary.introduction}</p>
+        <ChatMessageContent content={itinerary.introduction} />
       )}
       <section aria-label={heading} className="space-y-3">
         <header className="rounded-2xl border border-[#d9e7d6] bg-[#eff6ec] px-4 py-3 text-[#23412a]">

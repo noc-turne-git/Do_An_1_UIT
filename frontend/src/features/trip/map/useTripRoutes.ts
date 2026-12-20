@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import type { LineString } from 'geojson'
-import type { MapDay, MapPlace, MapRoutes } from '../../map/types'
+import type { MapDay, MapPlace, MapRoutes, MapRouting } from '../../map/types'
 import { fetchRoadRoutes, osrmBaseUrl, routeBatches } from './roadRoutes'
 
-export function useTripRoutes(places: readonly MapPlace[], days?: readonly MapDay[]): MapRoutes {
+export function useTripRoutes(places: readonly MapPlace[], days?: readonly MapDay[], routing?: MapRouting): MapRoutes {
   const requests = useMemo(() => {
     const groups = new Map<string, ReturnType<typeof routeBatches>>()
     for (const batch of routeBatches(places, days ?? [])) {
@@ -18,8 +18,8 @@ export function useTripRoutes(places: readonly MapPlace[], days?: readonly MapDa
 
   const results = useQueries({
     queries: requests.map(([{ stops }]) => ({
-      queryKey: ['trip-road-route', osrmBaseUrl, 'driving', stops],
-      queryFn: ({ signal }: { signal: AbortSignal }) => fetchRoadRoutes(stops, signal),
+      queryKey: ['trip-road-route', routing?.source_url ?? osrmBaseUrl, routing?.profile ?? 'driving', routing?.exclude ?? [], stops],
+      queryFn: ({ signal }: { signal: AbortSignal }) => routing ? fetchRoadRoutes(stops, signal, routing) : fetchRoadRoutes(stops, signal),
       staleTime: 30 * 60 * 1000,
       gcTime: 30 * 60 * 1000,
       retry: false,

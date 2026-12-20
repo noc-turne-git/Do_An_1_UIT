@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { CalendarDays, Clock3, MapPin } from 'lucide-react'
+import { CalendarDays, Clock3 } from 'lucide-react'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 
 export function SavedCalendar({ itinerary, place_names: names }: SavedItinerary) {
@@ -31,7 +30,6 @@ export function SavedCalendar({ itinerary, place_names: names }: SavedItinerary)
     </section>
   )
 }
-
 export function SavedPreferences({ details }: SavedItinerary) {
   const preferences = [
     { title: 'Interests', values: details?.interests ?? [] },
@@ -51,38 +49,6 @@ export function SavedPreferences({ details }: SavedItinerary) {
           </div>
         </section>
       ))}
-    </section>
-  )
-}
-
-export function SavedMap({ itinerary, place_names: names, details }: SavedItinerary) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const coordinates = details?.place_coordinates ?? {}
-  const places = Array.from(new Set(itinerary.days.flatMap((day) => day.activities.map((activity) => activity.place_id))))
-  const selected = places.find((id) => id === selectedId && coordinates[id]) ?? places.find((id) => coordinates[id])
-  const point = selected ? coordinates[selected] : undefined
-  const mapUrl = point ? new URLSearchParams({
-    bbox: [Math.max(-180, point[1] - 0.018), Math.max(-90, point[0] - 0.018),
-      Math.min(180, point[1] + 0.018), Math.min(90, point[0] + 0.018)].join(','),
-    layer: 'mapnik', marker: point.join(','),
-  }) : null
-  return (
-    <section className="space-y-5">
-      <h2 className="text-2xl font-semibold tracking-tight">Map</h2>
-      {mapUrl && <iframe title={`Map of ${selected ? names[selected] ?? selected : 'trip'}`} loading="lazy"
-        className="h-[430px] w-full rounded-2xl border border-neutral-200" src={`https://www.openstreetmap.org/export/embed.html?${mapUrl}`} />}
-      {!mapUrl && <p className="rounded-xl border border-neutral-200 p-4 text-sm text-neutral-500">Map coordinates are unavailable for these stops.</p>}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {places.map((id) => (
-          <div key={id} className={`flex min-w-0 items-center gap-2 rounded-xl border p-3 text-sm ${selected === id ? 'border-emerald-500 bg-emerald-50' : 'border-neutral-200'}`}>
-            <button type="button" onClick={() => setSelectedId(id)} disabled={!coordinates[id]} className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:opacity-60">
-              <MapPin size={17} className="shrink-0 text-emerald-700" /><span className="truncate">{names[id] ?? id}</span>
-            </button>
-            <a target="_blank" rel="noreferrer" className="shrink-0 text-xs font-medium underline"
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates[id]?.join(',') ?? names[id] ?? id)}`}>Open map</a>
-          </div>
-        ))}
-      </div>
     </section>
   )
 }

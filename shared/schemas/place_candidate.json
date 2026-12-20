@@ -143,6 +143,32 @@
         "service_minutes_source": {
           "title": "Service Minutes Source",
           "type": "string"
+        },
+        "check_in_until": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Until"
+        },
+        "check_out_from": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check Out From"
         }
       },
       "required": [

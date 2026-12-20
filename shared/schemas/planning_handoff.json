@@ -759,6 +759,27 @@
       "title": "CandidateRegion",
       "type": "object"
     },
+    "ClockWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "ClockWindow",
+      "type": "object"
+    },
     "ConfirmedPass": {
       "additionalProperties": false,
       "description": "Confirmed per-person fare for one purchase, covering these places.",
@@ -1089,6 +1110,7 @@
               "type": "null"
             }
           ],
+          "description": "Optional daily pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported.",
           "title": "Pace Override"
         }
       },
@@ -2136,6 +2158,32 @@
         "service_minutes_source": {
           "title": "Service Minutes Source",
           "type": "string"
+        },
+        "check_in_until": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In Until"
+        },
+        "check_out_from": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check Out From"
         }
       },
       "required": [
@@ -2513,6 +2561,32 @@
         },
         "provenance": {
           "$ref": "#/$defs/RequirementProvenance"
+        },
+        "earliest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start"
+        },
+        "latest_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest End"
         }
       },
       "required": [
@@ -2554,6 +2628,32 @@
         "required": {
           "title": "Required",
           "type": "boolean"
+        },
+        "preferred_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Start"
+        },
+        "preferred_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred End"
         }
       },
       "required": [
@@ -2972,6 +3072,32 @@
         "provenance": {
           "$ref": "#/$defs/RequirementProvenance"
         },
+        "earliest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start"
+        },
+        "latest_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest End"
+        },
         "place_id": {
           "anyOf": [
             {
@@ -3387,6 +3513,7 @@
               "type": "null"
             }
           ],
+          "description": "Scheduling pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported. Preserve original stored values; unsupported values require clarification.",
           "title": "Pace"
         },
         "transport_modes": {
@@ -5148,6 +5275,60 @@
           "default": null,
           "description": "Explicit end; null delegates to the planning endpoint policy.",
           "title": "End Location Id"
+        },
+        "availability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClockWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hard operational bounds, distinct from the preferred activity_window."
+        },
+        "visit_target": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visit Target"
+        },
+        "preferred_visit_max": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Visit Max"
+        },
+        "preferred_busy_minutes": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Busy Minutes"
         }
       },
       "required": [

@@ -286,7 +286,7 @@ class TaxonomyInterest(Model):
 
 class Preferences(Model):
     interests: list[str] | None
-    pace: str | None
+    pace: str | None = Field(description="Scheduling pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported. Preserve original stored values; unsupported values require clarification.")
     transport_modes: list[str] | None
     taxonomy_interests: list[TaxonomyInterest] = Field(default_factory=list, exclude_if=lambda value: not value)
 
@@ -313,7 +313,7 @@ class DailyPreference(Model):
     target_activities: Minutes | None
     max_activities: Minutes | None
     rest_minutes: Minutes | None
-    pace_override: str | None
+    pace_override: str | None = Field(description="Optional daily pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported.")
 
 
 CONSTRAINT_SCOPES = {
@@ -393,11 +393,19 @@ class MealRequirement(Model):
     minimum_count: Annotated[StrictInt, Field(ge=1)] = 1
     is_hard: StrictBool
     provenance: RequirementProvenance
+    earliest_start: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    latest_end: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def ordered_days(self):
         if self.last_day is not None and (self.first_day is None or self.last_day < self.first_day):
             raise ValueError("Meal day range requires an ordered first and last day")
+        if (self.earliest_start is None) != (self.latest_end is None):
+            raise ValueError("Meal time window requires both earliest_start and latest_end")
+        if self.earliest_start is not None and self.earliest_start >= self.latest_end:
+            raise ValueError("Meal time window must be ordered")
+        if self.earliest_start is not None and self.role == 'any':
+            raise ValueError('A meal clock window requires a specific meal role')
         return self
 
     def applies_on(self, day: int) -> bool:
@@ -742,17 +750,34 @@ class ActivityCount(Model):
         return self
 
 
+class ClockWindow(Model):
+    start: Clock
+    end: Clock
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.start > self.end:
+            raise ValueError("Clock window must be ordered within the local day")
+        return self
+
+
 class MealWindow(Model):
     type: MealRole
     start: Clock
     end: Clock
     duration_minutes: Minutes
     required: StrictBool
+    preferred_start: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    preferred_end: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def ordered(self):
         if self.start > self.end or self.duration_minutes > clock_minutes(self.end) - clock_minutes(self.start):
             raise ValueError("meal duration must fit ordered meal window")
+        if (self.preferred_start is None) != (self.preferred_end is None):
+            raise ValueError("Preferred meal window requires both boundaries")
+        if self.preferred_start is not None and not self.start <= self.preferred_start <= self.preferred_end <= self.end:
+            raise ValueError("Preferred meal times must fit the meal window")
         return self
 
 
@@ -773,6 +798,11 @@ class TimeDay(Model):
     preferences: list[InterestConstraint]
     start_location_id: str | None = Field(default=None, description="Explicit start; null delegates to the planning endpoint policy.")
     end_location_id: str | None = Field(default=None, description="Explicit end; null delegates to the planning endpoint policy.")
+    availability: ClockWindow | None = Field(default=None, exclude_if=lambda v: v is None,
+        description="Hard operational bounds, distinct from the preferred activity_window.")
+    visit_target: Minutes | None = Field(default=None, exclude_if=lambda v: v is None)
+    preferred_visit_max: Minutes | None = Field(default=None, exclude_if=lambda v: v is None)
+    preferred_busy_minutes: Minutes | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class TimeConstraints(Contract):
@@ -918,6 +948,8 @@ class HotelStayEvidence(Model):
     breakfast_duration_minutes: Annotated[StrictInt, Field(gt=0)]
     service_minutes: Annotated[StrictInt, Field(gt=0)]
     service_minutes_source: str
+    check_in_until: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    check_out_from: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class PlaceCandidate(Contract):
@@ -1094,6 +1126,7 @@ class PlanningPlace(Model):
     primary_taxonomy: Taxonomy | None = Field(default=None, exclude_if=lambda value: value is None)
     taxonomy_tags: list[Taxonomy] = Field(default_factory=list, exclude_if=lambda value: not value)
     activity_role: Literal["meal", "visit"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    suitable_time_slots: list[Literal["morning", "afternoon", "evening"]] = Field(default_factory=list, exclude_if=lambda v: not v)
     score_places: Annotated[StrictInt, Field(ge=0, le=100)]
     visit_duration_typical: Minutes
     estimated_total_cost: CurrencyCostRange
@@ -1131,12 +1164,25 @@ class EstimatedRoutingProvenance(Model):
     daily_distance_limit_m: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+class RoadRoutingProvenance(Model):
+    status: Literal["ESTIMATED"] = "ESTIMATED"
+    method: Literal["OSRM"] = "OSRM"
+    source_url: str = Field(min_length=1)
+    profile: str = Field(default="driving", pattern=r"^[a-zA-Z0-9_-]+$")
+    network_mode: Literal["car", "motorbike", "walking", "bicycle"] = "car"
+    exclude: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    daily_distance_limit_m: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+RoutingProvenance = Annotated[EstimatedRoutingProvenance | RoadRoutingProvenance, Field(discriminator="method")]
+
+
 class TravelMatrix(Model):
     locations: list[str] = Field(description="Canonical locations and optional reserved open boundaries. Open boundary rows and columns use model zeros.")
     mode: str
     unit: Literal["minutes", "m"]
     values: list[list[Minutes]]
-    provenance: EstimatedRoutingProvenance | None = None
+    provenance: RoutingProvenance | None = None
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
@@ -1208,6 +1254,11 @@ class PlanningHotel(Model):
     breakfast_end: Clock
     breakfast_duration_minutes: Annotated[StrictInt, Field(gt=0)]
     room_rate: PlanningRoomRate | None = None
+    check_in_until: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    check_out_from: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    check_in_policy: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    schedule_basis: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    check_in_source_url: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
@@ -1218,6 +1269,10 @@ class PlanningHotel(Model):
 
     @model_validator(mode="after")
     def breakfast_fits(self):
+        if self.check_in_until is not None and self.check_in_until < self.check_in:
+            raise ValueError("Hotel check-in window must be ordered")
+        if self.check_out_from is not None and self.check_out_from > self.check_out:
+            raise ValueError("Hotel checkout window must be ordered")
         if self.room_rate is not None and self.nightly_cost != self.room_rate.group_per_night.max:
             raise ValueError("Hotel charge must match the room-rate estimate")
         if clock_minutes(self.breakfast_end) - clock_minutes(self.breakfast_start) < self.breakfast_duration_minutes:
@@ -1345,6 +1400,20 @@ class Activity(Model):
         return self
 
 
+class DayTimeBlock(Model):
+    kind: Literal["rest", "free_time"]
+    start_time: Clock
+    end_time: Clock | None = None
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.end_time is None and self.kind != "free_time":
+            raise ValueError("Rest requires a bounded interval")
+        if self.end_time is not None and self.start_time >= self.end_time:
+            raise ValueError("Time blocks require positive duration")
+        return self
+
+
 class ItineraryDay(Model):
     day: int
     date: date
@@ -1355,6 +1424,8 @@ class ItineraryDay(Model):
     end_location_id: str | None = None
     return_time: Clock | None = Field(default=None, description="Modeled arrival at the end location when the final leg is known to the model.")
     return_travel_minutes: Minutes | None = Field(default=None, description="Travel to the end location; null when the final leg touches an open boundary.")
+    departure_time: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
+    time_blocks: list[DayTimeBlock] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
     @model_validator(mode="after")
@@ -1394,7 +1465,7 @@ class Diagnostics(Model):
 class RoutingEstimate(Model):
     mode: str
     total_distance_m: Money
-    provenance: EstimatedRoutingProvenance
+    provenance: RoutingProvenance
 
 
 class Itinerary(Contract):

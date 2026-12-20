@@ -215,12 +215,13 @@ def test_hard_budget_uses_max_and_objective_uses_midpoint(dataset):
     assert result.metrics["utility"] == -.7
 
 
-def test_chat_budget_prefers_near_target_without_exceeding_cap(dataset):
+def test_chat_budget_uses_cost_efficiency_without_inventing_a_spending_target(dataset):
     p = problem(dataset, "A", optional_places="C", budget=100000)
     p.weights, p.optimization = chat_optimization(p.budget)
     result = solve(p)
     assert result.metrics["total_cost"] == dict(min=60000, max=80000)
-    assert result.metrics["objective_components"]["C_total"] == pytest.approx(.2)
+    assert result.metrics["objective_components"]["C_total"] == pytest.approx(.7)
+    assert p.optimization.target_budget_percent is None
     assert result.metrics["total_cost"]["max"] <= p.budget.amount
     p.budget.preferences = {"spending_style": "economical"}
     p.weights, p.optimization = chat_optimization(p.budget)

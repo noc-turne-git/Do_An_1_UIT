@@ -17,12 +17,13 @@ from ai.planning.requirement_intent import (
     ROOM_CLARIFICATION, normalize_requirement_intent, room_booking_clauses,
     unresolved_requirements, unresolved_room_booking,
 )
-from ai.planning.routing_matrix import Coordinates, HaversineRoutingMatrix, RoutingMatrixProvider, with_open_endpoints
+from ai.planning.routing_matrix import Coordinates, RoutingMatrixProvider, with_open_endpoints
+from ai.planning.road_routing import OSRMRoutingMatrix
 from shared.budget_scope import requests_transport_cost
 from shared.contracts import PlanningHotel, PlanningInput, PlanningPlace, PlanningRoomRate, PriceSnapshot, TravelMatrix
 from shared.errors import ApplicationError
 from shared.transport import selected_transport, transport_mode
-from shared.planning_endpoints import VIRTUAL_IDS, day_endpoints
+from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
 from shared.taxonomy import Taxonomy, planning_interest, place_taxonomies
 
 
@@ -196,6 +197,9 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
                 place_id=key, name=place.name, latitude=place.location.latitude, longitude=place.location.longitude,
                 score=score, nightly_cost=option.model_nightly_cost, currency=budget.currency,
                 check_in=evidence.check_in, check_out=evidence.check_out,
+                check_in_until=evidence.check_in_until, check_out_from=evidence.check_out_from,
+                check_in_policy=evidence.check_in_policy, schedule_basis=evidence.schedule_basis,
+                check_in_source_url=evidence.check_in_source_url,
                 breakfast_included=evidence.breakfast_included is True, breakfast_start=evidence.breakfast_start,
                 breakfast_end=evidence.breakfast_end, breakfast_duration_minutes=evidence.breakfast_duration_minutes,
                 room_rate=PlanningRoomRate(
@@ -254,6 +258,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             longitude=place.location.longitude, cluster_id=place.cluster_id, opening_hours=place.opening_hours,
             hours_known=place.hours_known, always_open=place.always_open,
             constraints=place.constraints, data_quality=place.data_quality,
+            suitable_time_slots=place.recommendation.suitable_time_slots,
         ))
     if not required_activities <= {place.place_id for place in activities}:
         raise ApplicationError("required_place_unmodelable", "A required place lacks a compatible solver price or score")
@@ -269,6 +274,18 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
 
     times = resolve_endpoint_days(handoff.request, handoff.time_constraints,
                                   [item.candidate for item in evaluated.values()])
+    if nights:
+        # A booking alone only anchors the nights actually spent at the hotel.
+        # Explicit pickup/drop-off points always take precedence.
+        days = []
+        for day in times.days:
+            defaults = {}
+            if day.day == 1 and day.start_location_id is None:
+                defaults['start_location_id'] = VIRTUAL_START
+            if day.day == nights + 1 and day.end_location_id is None:
+                defaults['end_location_id'] = VIRTUAL_END
+            days.append(day.model_copy(update=defaults))
+        times = times.model_copy(update={'days': days})
     endpoint_ids = {key for day in times.days for key in day_endpoints(day, nights) if key is not None}
     requested_modes = handoff.request.preferences.transport_modes
     selected = selected_transport(requested_modes)
@@ -276,7 +293,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         raise ApplicationError("unsupported_transport_mode" if requested_modes else "missing_transport_mode",
                                "Select one supported local transport mode")
     if travel_time_matrix is None:
-        provider = HaversineRoutingMatrix(mode=selected) if routing_provider is None else routing_provider
+        provider = OSRMRoutingMatrix(mode=selected) if routing_provider is None else routing_provider
         matrices = provider.build(_routing_locations(handoff, endpoint_ids - VIRTUAL_IDS))
         travel_time_matrix, travel_distance_matrix = matrices.time, matrices.distance
 

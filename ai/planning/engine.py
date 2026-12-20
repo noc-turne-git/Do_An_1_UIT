@@ -48,6 +48,7 @@ class CPSATPlanningEngine:
     def solve(self, planning_input, *, artifacts=None, progress=None, hint=None):
         started = time.monotonic()
         built = build_model(planning_input)
+        build_seconds = time.monotonic()-started
         if hint is not None and hint.status == "feasible":
             for di, nodes in enumerate(built.nodes):
                 if di >= len(hint.days):
@@ -69,6 +70,7 @@ class CPSATPlanningEngine:
             def save(name, data):
                 (folder/name).write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
             save("model_summary.json", summary)
+            save("input.json", planning_input.model_dump(mode='json'))
             save("objective.json", built.objective_info)
             (folder/"constraints.log").write_text("\n".join(built.constraint_details)+"\n", encoding="utf-8")
             built.model.export_to_file(str(folder/"model.pbtxt"))
@@ -113,6 +115,7 @@ class CPSATPlanningEngine:
         itinerary, metrics = extract_itinerary(built, solver, native_status)
         has_solution = native_status in {"OPTIMAL", "FEASIBLE"}
         stats = dict(status=native_status, wall_time_seconds=solver.wall_time, conflicts=solver.num_conflicts,
+            build_time_seconds=build_seconds, total_time_seconds=time.monotonic()-started,
             branches=solver.num_branches, callback_solutions=callback.count,
             objective_value=solver.objective_value if has_solution else None,
             best_objective_bound=solver.best_objective_bound if native_status != "MODEL_INVALID" else None,

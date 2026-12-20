@@ -1,5 +1,7 @@
 # Nghiệm thu Multi-Agent Travelio
 
+> Tài liệu lịch sử: số liệu và trạng thái áp dụng cho đợt ghi nhận, không xác nhận thiết kế hoặc môi trường hiện tại. Xem [mục lục tài liệu](../README.md).
+
 Chat đã chạy từ lượt người dùng qua `PlanningHandoff` đến lịch trình đã kiểm trong các ca offline và PostgreSQL cô lập. Kết quả PostgreSQL canonical và hướng dẫn tự kiểm thử chat nằm ở phần nghiệm thu offline cuối báo cáo. QA-03 chờ nghiệm thu live.
 
 ## Workflow đã triển khai
@@ -116,7 +118,7 @@ sequenceDiagram
 
 | Cổng | Evidence |
 | --- | --- |
-| Offline regression | Baseline có 757 passed, 19 failed, 40 skipped và 1 deselected. Lượt đầy đủ sau triển khai có 820 passed, 19 failed, 46 skipped và 1 deselected. Đối chiếu JUnit giữ cùng 19 ID và loại lỗi. [Manifest](multi_agent_baseline.json) · [JUnit sau triển khai](../../agent_results/multi_agent_final_regression.xml) |
+| Offline regression | Baseline có 757 passed, 19 failed, 40 skipped và 1 deselected. Lượt đầy đủ sau triển khai có 820 passed, 19 failed, 46 skipped và 1 deselected. Đối chiếu JUnit giữ cùng 19 ID và loại lỗi. [Manifest](../ai/multi_agent_baseline.json) · [JUnit sau triển khai](../../agent_results/multi_agent_final_regression.xml) |
 | Agent C | 16/16 probe. Ba fixture replay có 917 dòng, gồm Catalog 900, Đà Lạt 6 và Huế 11. Đối chiếu đầy đủ từng ID với commit `d9550da` cho 0 chênh lệch về điểm, rank, giá, unit, confidence, provenance và giá trị null. Catalog giữ 748 hồ sơ có giá và 369 địa điểm có cả hai điểm. [Probe](../../agent_results/multi_agent_after_probes.json) · [Replay](../../agent_results/p0_multi_agent_after.json) · [Chi tiết điểm và giá](../../agent_results/multi_agent_scores_after.json) |
 | Frontend | 46 test đạt cùng build production. Build báo kích thước JS vượt ngưỡng cảnh báo của Vite. |
 | PostgreSQL cô lập | 6 test đạt trên PostgreSQL 17. Chạy schema workflow canonical trước phần catalog cần vector, rồi thực thi hai migration mới. Kiểm question/rebind, CAS và duplicate claim, rollback/restart, lock outbound, hai phiên bản pool, action HTTP, idempotency và truy vấn catalog read-only. [JUnit](../../agent_results/multi_agent_postgres_targeted.xml) |
@@ -183,7 +185,7 @@ Suite PostgreSQL cô lập dùng `INTERACTION_TEST_DATABASE_URL`. Suite đầy �
 }
 ```
 
-Downstream lấy snapshot hiện hành qua `GET /api/v1/requests/{request_id}/planning-handoff`, kiểm version và lineage, rồi đọc `readiness`, `blockers`, `conflicts` và `engine_blockers`. Ghép `budget_evaluation.places` với `scores` bằng `place_id`, sau đó ghép rating trong đúng group và role. Các trường price unit, confidence, provenance và điều kiện áp dụng nằm trong BudgetEvaluation. Request và TimeConstraints giữ ràng buộc người dùng và cửa sổ theo giờ địa phương. `engine_blockers` ghi tiền đề còn thiếu cho adapter, chẳng hạn endpoint chỉ định chưa có dữ liệu hoặc loại chi phí dùng chung chưa biểu diễn được. [JSON Schema](../../shared/schemas/planning_handoff.json) · [API](../api/CHAT_API.md)
+Downstream lấy snapshot hiện hành qua `GET /api/v1/requests/{request_id}/planning-handoff`, kiểm version và lineage, rồi đọc `readiness`, `blockers`, `conflicts` và `engine_blockers`. Ghép `budget_evaluation.places` với `scores` bằng `place_id`, sau đó ghép rating trong đúng group và role. Các trường price unit, confidence, provenance và điều kiện áp dụng nằm trong BudgetEvaluation. Request và TimeConstraints giữ ràng buộc người dùng và cửa sổ theo giờ địa phương. `engine_blockers` ghi tiền đề còn thiếu cho adapter, chẳng hạn endpoint chỉ định chưa có dữ liệu hoặc loại chi phí dùng chung chưa biểu diễn được. [JSON Schema](../../shared/schemas/planning_handoff.json) · [API](../api/CHAT.md)
 
 ## Nghiệm thu endpoint ngày 17/12/2026
 
@@ -245,11 +247,11 @@ Kiểm thử chạy trong workspace và PostgreSQL cục bộ với provider fix
 | `ai/tests/test_{interaction_contracts,interaction_graph,interaction_policy,multi_agent_baseline,search_operations}.py` | Test policy, contract, fixture graph, baseline và tìm bổ sung. |
 | `backend/tests/test_{interaction_database,database,full_backend,persistence}.py`, `frontend/tests/chat-api.test.ts` | PostgreSQL, hành vi HTTP, ORM migration và serialization của frontend. |
 | `scripts/{verify_multi_agent_baseline,replay_multi_agent_scores}.py`, `docs/ai/multi_agent_baseline.json` | Khóa baseline, tái hiện số liệu và so theo ID. |
-| `docs/api/CHAT_API.md`, `docs/ai/MULTI_AGENT_IMPLEMENTATION_TASKS.md`, báo cáo này | Contract tích hợp và tiến độ nghiệm thu. |
+| `docs/api/CHAT.md`, báo cáo này | Contract tích hợp và kết quả nghiệm thu. |
 
 ## Nghiệm thu offline toàn hệ thống
 
-**25 task PASS, QA-03 chờ nghiệm thu live.** [Bảng 26 task và bằng chứng theo ID](MULTI_AGENT_IMPLEMENTATION_TASKS.md#tiến-độ-triển-khai). Các lượt kiểm dùng dữ liệu fixture, transport giả và PostgreSQL trên loopback. Dữ liệu Supabase và trạng thái feature flag của môi trường live giữ nguyên.
+**25 task PASS, QA-03 chờ nghiệm thu live tại thời điểm báo cáo.** Bằng chứng kiểm thử được tổng hợp trong bảng dưới đây. Các lượt kiểm dùng dữ liệu fixture, transport giả và PostgreSQL trên loopback. Dữ liệu Supabase và trạng thái feature flag của môi trường live giữ nguyên.
 
 | Cổng | Bằng chứng |
 | --- | --- |

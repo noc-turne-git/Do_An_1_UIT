@@ -44,6 +44,11 @@ from test_interaction_contracts import batch_payload  # noqa: F401
 from test_planning_handoff import candidate
 
 
+@pytest.fixture(autouse=True)
+def offline_routing(monkeypatch):
+    monkeypatch.setattr('ai.planning.handoff_adapter.OSRMRoutingMatrix', HaversineRoutingMatrix)
+
+
 def room_record(row):
     return CatalogPrice.model_validate({field: row[field] for field in (
         "place_id", "name", "area_id", "category", "types", "taxonomy_tags", "primary_taxonomy", "price",

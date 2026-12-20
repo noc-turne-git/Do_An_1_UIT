@@ -95,7 +95,11 @@ def test_unknown_missing_or_invalid_score_is_not_ranked():
 
 
 @pytest.fixture
-def graph_data():
+def graph_data(monkeypatch):
+    # Solver/interaction fixtures stay offline; road-provider behavior has its own HTTP tests.
+    from ai.planning.routing_matrix import HaversineRoutingMatrix
+
+    monkeypatch.setattr('ai.planning.handoff_adapter.OSRMRoutingMatrix', HaversineRoutingMatrix)
     components = mock_components()
     components.budget_module.estimate = AsyncMock(side_effect=AssertionError('mock budget called'))
     components.planning_engine.plan = AsyncMock(side_effect=AssertionError('engine called'))
@@ -308,6 +312,28 @@ def test_missing_required_price_keeps_candidate_and_blocks_handoff_readiness(gra
     assert 'must_visit_price_unknown:required' in handoff.blockers
     assert handoff.must_visit_place_ids == ['required']
     assert all(r.final_rank is None for score in handoff.scores for r in score.ratings)
+
+
+def test_road_routing_failure_preserves_agent_artifacts_and_does_not_publish_a_plan(graph_data):
+    calls = []
+
+    def unavailable(mode):
+        calls.append(mode)
+        raise ApplicationError('road_routing_failed', 'Road service unavailable', retryable=True)
+
+    graph = build(graph_data, routing_provider_factory=unavailable)
+    run = execute(graph)
+    artifacts = dict(run.artifacts)
+    outputs = dict(run.outputs)
+    # The readiness gate is exercised elsewhere; isolate the routing failure here.
+    handoff = run.outputs['planning_input_builder'].model_copy(update={'readiness': 'READY', 'blockers': [], 'conflicts': []})
+    asyncio.run(graph._finish_handoff(run, handoff))
+    assert calls == ['motorbike']
+    assert run.state.status == 'awaiting_relaxation'
+    assert run.explanation == 'Road service unavailable'
+    assert run.solver_input is run.final_result is None
+    assert run.artifacts == artifacts and run.outputs == outputs
+    assert not run.attempts
 
 
 def test_adapter_transfers_different_final_scores_per_meal(graph_data):

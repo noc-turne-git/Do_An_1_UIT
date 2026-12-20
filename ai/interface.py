@@ -18,13 +18,14 @@ def get_clarification_policy(settings) -> ClarificationPolicy:
 async def plan_handoff(handoff, *, weights, optimization, solver_config,
                        travel_time_matrix=None, travel_distance_matrix=None, routing_provider=None,
                        interest_types=None):
-    """Continue a handoff with supplied or locally estimated routes and validate the plan."""
+    """Continue a handoff with supplied or road-network routes and validate the plan."""
+    import asyncio
     from ai.planning.engine import CPSATPlanningEngine
     from ai.planning.handoff_adapter import build_planning_input
     from ai.planning.validator import ItineraryValidator
 
-    planning = build_planning_input(
-        handoff, travel_time_matrix=travel_time_matrix, travel_distance_matrix=travel_distance_matrix,
+    planning = await asyncio.to_thread(
+        build_planning_input, handoff, travel_time_matrix=travel_time_matrix, travel_distance_matrix=travel_distance_matrix,
         routing_provider=routing_provider, weights=weights, optimization=optimization, solver_config=solver_config,
         interest_types=interest_types,
     )
@@ -80,12 +81,14 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
         from ai.planning.meal_requirements import MEAL_POLICY
 
         defaults["activity_start"] = "08:00"
+        defaults["activity_end"] = "22:00"
         defaults["meal_windows"] = [meal.model_dump() for meal in MEAL_POLICY.values()]
     return LangGraphOrchestrator(components, defaults=defaults,
         clarification_policy=policy, persistence=persistence,
         require_destination_timezone=settings.place_recommendation_enabled, stop_after=stop_after,
         budget_agent=budget_agent, score_weights=settings.score_aggregation_weights,
         execute_handoff=execute_handoff,
+        routing_provider_factory=settings.build_routing_provider,
         interactions_enabled=settings.planning_interactions_enabled, interactions_account_only=True,
         search_limits=settings.planning_search_limits,
         place_score_ceiling=sum(settings.place_score_weights) + settings.place_score_must_visit_bonus,

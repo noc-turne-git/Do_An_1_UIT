@@ -57,6 +57,16 @@ def _valid_coordinate(value: object, limit: int) -> bool:
     return type(value) in (int, float) and -limit <= value <= limit
 
 
+def validate_routing_locations(locations: Mapping[str, Coordinates]) -> None:
+    for place_id, coordinates in locations.items():
+        if not isinstance(place_id, str) or not place_id.strip() or place_id in VIRTUAL_IDS:
+            raise ApplicationError("invalid_routing_place_id", "Routing requires a non-empty canonical place_id")
+        if not isinstance(coordinates, (tuple, list)) or len(coordinates) != 2 or not (
+            _valid_coordinate(coordinates[0], 90) and _valid_coordinate(coordinates[1], 180)
+        ):
+            raise ApplicationError("invalid_routing_coordinates", f"Invalid latitude or longitude for {place_id}")
+
+
 # Walking assumes at most 15 km of transfers (about 3 h 45 min at 4 km/h),
 # leaving time for visits and rest. This is a planning policy, not a network limit.
 ROUTING_PROFILES = {
@@ -84,13 +94,7 @@ class HaversineRoutingMatrix:
         self.provenance = EstimatedRoutingProvenance.model_validate(values)
 
     def build(self, locations: Mapping[str, Coordinates]) -> RoutingMatrices:
-        for place_id, coordinates in locations.items():
-            if not isinstance(place_id, str) or not place_id.strip() or place_id in VIRTUAL_IDS:
-                raise ApplicationError("invalid_routing_place_id", "Routing requires a non-empty canonical place_id")
-            if not isinstance(coordinates, (tuple, list)) or len(coordinates) != 2 or not (
-                _valid_coordinate(coordinates[0], 90) and _valid_coordinate(coordinates[1], 180)
-            ):
-                raise ApplicationError("invalid_routing_coordinates", f"Invalid latitude or longitude for {place_id}")
+        validate_routing_locations(locations)
         ids = sorted(locations)
         distances = [[0] * len(ids) for _ in ids]
         times = [[0] * len(ids) for _ in ids]

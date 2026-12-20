@@ -3,13 +3,23 @@ from ai.agents.recommendation.availability import longest_overlap
 from ai.planning.place_references import place_key
 from shared.contracts import MealRequirement, MealWindow, RequirementProvenance
 from shared.taxonomy import Taxonomy
+from shared.errors import ApplicationError
 
 
 MEAL_POLICY = {
-    "breakfast": MealWindow(type="breakfast", start="06:00", end="09:30", duration_minutes=25, required=False),
-    "lunch": MealWindow(type="lunch", start="11:00", end="13:45", duration_minutes=40, required=False),
-    "dinner": MealWindow(type="dinner", start="17:00", end="21:00", duration_minutes=40, required=False),
+    "breakfast": MealWindow(type="breakfast", start="07:00", end="10:00", preferred_start="08:00", preferred_end="09:00", duration_minutes=25, required=False),
+    "lunch": MealWindow(type="lunch", start="11:30", end="14:00", preferred_start="12:00", preferred_end="13:00", duration_minutes=40, required=False),
+    "dinner": MealWindow(type="dinner", start="18:00", end="21:00", preferred_start="18:30", preferred_end="20:00", duration_minutes=40, required=False),
 }
+
+
+def clipped_meal(meal, start, end):
+    changes = {'start': start, 'end': end}
+    if meal.preferred_start is not None:
+        left, right = max(start, meal.preferred_start), min(end, meal.preferred_end)
+        changes.update(preferred_start=left if left <= right else None,
+                       preferred_end=right if left <= right else None)
+    return meal.model_copy(update=changes)
 
 
 def planner_meal_requirements(request):
@@ -27,12 +37,25 @@ def planner_meal_requirements(request):
 
 def meal_windows_for_day(defaults, requirements, day, total_days):
     windows = {meal.type: meal for meal in defaults}
+    hard_times = {}
     for requirement in requirements:
         if not requirement.applies_on(day):
             continue
         roles = MEAL_POLICY if requirement.role == "any" else (requirement.role,)
         for role in roles:
             meal = windows.get(role, MEAL_POLICY[role])
+            if requirement.earliest_start is not None:
+                a, z = requirement.earliest_start, requirement.latest_end
+                if requirement.is_hard:
+                    if role in hard_times:
+                        a, z = max(a, hard_times[role][0]), min(z, hard_times[role][1])
+                    if a >= z:
+                        raise ApplicationError('meal_window_conflict', 'Mandatory meal time windows conflict')
+                    hard_times[role] = a, z
+                    meal = meal.model_copy(update={'start': a, 'end': z, 'preferred_start': None, 'preferred_end': None})
+                elif role not in hard_times:
+                    meal = meal.model_copy(update={'start': min(a, meal.start), 'end': max(z, meal.end),
+                                                   'preferred_start': a, 'preferred_end': z})
             single_day = requirement.first_day == day == (requirement.last_day or requirement.first_day)
             required = requirement.is_hard and role == requirement.role and (single_day or total_days == 1)
             windows[role] = meal.model_copy(update={"required": meal.required or required})

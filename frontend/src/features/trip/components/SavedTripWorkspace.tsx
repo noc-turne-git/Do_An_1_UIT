@@ -82,7 +82,7 @@ export function SavedTripWorkspace({ trip, tripId, userId, workspace }: Props) {
         {workspace.notes?.map((item) => <p className="mb-4 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm" key={item.id}>{item.text}</p>)}
         {(tab === 'Itinerary' || tab === 'Calendar') && <TripSchedule tripId={tripId} title={trip.title ?? 'Trip'} destination={trip.destination ?? undefined} when={when} initialWorkspace={workspace} generated={trip.saved} tab={tab} />}
         {(tab === 'Ideas' || tab === 'Trip preferences') && <TripCollections duration={duration} key={tab} tab={tab} workspace={workspace} saving={update.isPending} save={update.mutate}/>}
-        {tab === 'Map' && <Suspense fallback={<p>Loading map…</p>}><SavedTripMap userId={userId} destination={trip.destination ?? ''} workspace={workspace}/></Suspense>}
+        {tab === 'Map' && <Suspense fallback={<p>Loading map…</p>}><SavedTripMap userId={userId} destination={trip.destination ?? ''} workspace={workspace} saved={trip.saved}/></Suspense>}
       </div>
     </section>
   </div>

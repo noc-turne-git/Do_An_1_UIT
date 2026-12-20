@@ -30,6 +30,24 @@ Run frontend checks from the repository root:
 
 See [the documentation index](README.md) for setup and feature-specific checks.
 
+Kiểm tra định tuyến đường bộ với `python -B -m pytest -q ai/tests/test_road_routing.py ai/tests/test_routing_matrix.py`.
+Suite OSRM dùng HTTP double để kiểm tra ma trận có hướng, đổi đơn vị, chia khối, lỗi dịch vụ,
+chặng không có đường đi và việc giữ provenance qua CP-SAT/Validator. Các fixture solver/interaction
+offline truyền hoặc thay provider bằng Haversine một cách tường minh; ứng dụng không dùng provider này làm fallback.
+`frontend/tests/trip-map.test.tsx` kiểm tra tab Map của lịch đã lưu dùng bản đồ tương tác chung,
+giữ ngày trống/điểm thiếu tọa độ và không thay tuyến lỗi bằng đoạn thẳng.
+
+Chính sách giờ ngày, khách sạn, bữa ăn, hoạt động tối và pace được kiểm tra bằng
+`python -B -m pytest -q ai/tests/test_planning_quality.py ai/tests/test_planning_quality_contracts.py`.
+Fixture ứng viên trong suite này là dữ liệu kiểm thử; ma trận có hướng được đóng băng từ OSRM.
+`frontend/tests/planning-time-blocks.test.tsx` kiểm tra hiển thị nghỉ/thời gian tự do.
+
+Benchmark trước/sau dùng `python -B scripts/benchmark_planning_quality.py --root "logs/planning engine/quality_20261220" --phase after --repeats 5`.
+Chạy phase `before` trên phiên bản trước khi sửa; không ghi đè input hay kết quả đã lưu.
+Thư mục chứa hash nguồn, input/output từng lần, model, solver log, Validator, metrics,
+`comparison.json`, `comparison.csv` và `report.md`. Các ca đã chạy được giữ nguyên khi tiếp tục.
+Chi tiết ràng buộc và objective ở [chính sách lập lịch](ai/PLANNING_SCHEDULING_POLICY.md).
+
 ## Mock workflow
 
 Fixture adapters ở `ai/orchestration/mock_workflow.py`; state dùng chung ở

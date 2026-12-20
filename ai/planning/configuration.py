@@ -20,11 +20,7 @@ def default_optimization():
 
 
 def chat_optimization(budget):
-    economical = (budget.preferences or {}).get("spending_style") == "economical"
     optimization = default_optimization().model_copy(update={
-        "prefer_meals": True, "target_budget_percent": None if economical else 90,
+        "prefer_meals": True,
     })
-    weights = default_weights()
-    if budget.amount and not economical:
-        weights.gamma = 2.0
-    return weights, optimization
+    return default_weights(), optimization

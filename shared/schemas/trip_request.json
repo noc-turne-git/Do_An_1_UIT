@@ -289,6 +289,7 @@
               "type": "null"
             }
           ],
+          "description": "Optional daily pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported.",
           "title": "Pace Override"
         }
       },
@@ -540,6 +541,32 @@
         },
         "provenance": {
           "$ref": "#/$defs/RequirementProvenance"
+        },
+        "earliest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start"
+        },
+        "latest_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest End"
         }
       },
       "required": [
@@ -576,6 +603,7 @@
               "type": "null"
             }
           ],
+          "description": "Scheduling pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported. Preserve original stored values; unsupported values require clarification.",
           "title": "Pace"
         },
         "transport_modes": {

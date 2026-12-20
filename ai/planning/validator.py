@@ -9,10 +9,16 @@ from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpo
 from shared.taxonomy import Taxonomy, matches_interest, planning_interest, planning_place_tags
 from ai.planning.meal_requirements import meal_matches
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
+from ai.planning.scheduling_policy import (
+    EVENING_BONUS, EXCESS_GAP_WEIGHT, IDLE_WEIGHT, REPEAT_PENALTY, TIME_SCALE, TIME_SLOTS,
+    REST_ORIGINS, day_bounds, evening_opportunity, full_day, gap_allowance, preferred_node_window,
+    score_denominators, visit_category, visit_mismatch, visit_preferences,
+)
 from ai.planning.constraints import (activity_cost_status, budget_cost_categories, budget_limit, cost_group, cost_in_scope, legacy_transport_rate,
                                      is_restaurant, meal_score, money_status, opening_windows,
                                      transport_mode_allowed, unlimited_cost_reference, budget_target_twice,
                                      MEALS, MISSED_MEAL_WEIGHT, REPEATED_RESTAURANT_WEIGHT)
+from ai.planning.constraints import clock
 
 RULES = ["input_integrity", "price_integrity", "travel_time", "overlap", "opening_hours", "visit_duration",
          "day_start_window", "day_end_window", "meal_window", "activity_count", "rest_time", "must_visit",
@@ -53,6 +59,9 @@ class ItineraryValidator:
         locations = {pid: i for i, pid in enumerate(p.travel_time_matrix.locations)}
         limit = budget_limit(p.budget)
         total_low = total_high = total_travel = distance = waiting = total_score = 0
+        visit_score_total = meal_score_total = total_rest = 0
+        pace_penalty = time_penalty = fit_penalty = long_gaps = 0
+        visit_den, meal_score_den, hotel_den = score_denominators(p)
         score_hotel = 0
         recomputed = {}
 
@@ -143,7 +152,7 @@ class ItineraryValidator:
         visits = Counter()
         meals_by_place = Counter()
         hotel_events = Counter()
-        penalties, penalty_days = [], []
+        penalties, penalty_days, daily_metrics = [], [], []
         transport_rate = legacy_transport_rate(p)
         breakdown = {g: dict(min=0, max=0) for g in ("activities", "food", "accommodation")}
         if transport_rate is not None:
@@ -155,6 +164,7 @@ class ItineraryValidator:
                      actual=p.travel_time_matrix.mode, expected=source_day.transport_mode.value)
             left = clock_minutes(source_day.activity_window.start.value)
             right = clock_minutes(source_day.activity_window.end.value)
+            available_start, available_end = day_bounds(source_day)
             actual_start, actual_end = day_endpoints(source_day, p.hotel_nights, itinerary.selected_hotel_id)
             if (output_day.start_location_id, output_day.end_location_id) != (actual_start, actual_end):
                 fail("route", "Day endpoints differ from the endpoint policy", num,
@@ -162,14 +172,23 @@ class ItineraryValidator:
             if actual_start in VIRTUAL_IDS or actual_end in VIRTUAL_IDS:
                 warn("route", OPEN_ROUTE_WARNING, num)
             previous_id = actual_start
-            previous_end = left if source_day.activity_window.start.is_hard else 0
+            if actual_start not in VIRTUAL_IDS and output_day.departure_time is None:
+                fail('route', 'A located day start requires its actual departure time', num)
+            previous_end = clock_minutes(output_day.departure_time) if output_day.departure_time else available_start
+            if previous_end < available_start or previous_end > available_end:
+                fail('day_start_window', 'Day departure lies outside operational availability', num)
+            if actual_start in VIRTUAL_IDS and output_day.departure_time is not None:
+                fail('route', 'An open start cannot report a known departure time', num)
+            gaps, busy_intervals = [], []
+            categories = Counter()
+            rest_deadlines = {}
+            day_duration = day_travel = 0
             day_low = day_high = day_waiting = day_count = 0
             meal_counts = Counter()
             early = late = 0
             distance_before_day = distance
             estimated_free_day = False
             checkout_end, hotel_breakfast_end = None, None
-            first_nonhotel = None
             for index, activity in enumerate(output_day.activities):
                 pid, kind = activity.place_id, activity.kind or "visit"
                 start, end = clock_minutes(activity.start_time), clock_minutes(activity.departure_time)
@@ -195,6 +214,10 @@ class ItineraryValidator:
                              actual=activity.meal_type, expected=list(place.meal_scores))
                     else:
                         total_score += score
+                        if kind == 'visit':
+                            visit_score_total += score
+                        else:
+                            meal_score_total += score
                     windows = opening_windows(place.opening_hours, source_day.date, always_open=place.always_open)
                     if not any(left <= start <= end <= right for left, right in windows):
                         fail("opening_hours", "Activity does not fit a source opening interval", num, pid,
@@ -203,10 +226,15 @@ class ItineraryValidator:
                         fail("input_integrity", "Activity types differ from source", num, pid, actual=activity.types, expected=place.types)
                     if kind == "visit":
                         visits[pid] += 1
+                        interests = [tags for pref in source_day.preferences if (tags := planning_interest(pref, p.interest_types))]
+                        fit_penalty += visit_mismatch(place, interests)/visit_den
+                        if evening_opportunity(place, windows, interests) and start >= TIME_SLOTS['evening'][0]:
+                            fit_penalty -= EVENING_BONUS/visit_den
+                        if category := visit_category(place):
+                            categories[category] += 1
                     else:
                         meals_by_place[pid] += 1
                     day_count += 1
-                    first_nonhotel = start if first_nonhotel is None else min(first_nonhotel, start)
                     if place.price_confidence_score is not None and place.price_confidence_score < low_price_confidence:
                         warn("price_integrity", "Low price confidence", num, pid)
                 else:
@@ -217,14 +245,16 @@ class ItineraryValidator:
                         expected_duration = p.hotel_service_minutes
                         low = high = hotel.nightly_cost*p.hotel_nights
                         score_hotel += hotel.score
-                        if num != 1 or index != len(output_day.activities)-1 or start < clock_minutes(hotel.check_in):
-                            fail("hotel", "Check-in must end arrival-day route after allowed check-in time", num, pid,
-                                 actual=[num, index, activity.start_time], expected=f"Ngày 1, hoạt động cuối, bắt đầu >= {hotel.check_in}")
+                        if (num != 1 or start < clock_minutes(hotel.check_in)
+                                or hotel.check_in_until and end > clock_minutes(hotel.check_in_until)):
+                            fail("hotel", "Check-in violates its day or hotel service window", num, pid,
+                                 actual=[num, activity.start_time], expected=f"Ngày 1, bắt đầu >= {hotel.check_in}")
                         hotel_events["check_in"] += 1
                     elif kind == "check_out":
                         expected_duration = p.hotel_service_minutes
                         checkout_end = end
-                        if num != p.hotel_nights+1 or end > clock_minutes(hotel.check_out):
+                        if (num != p.hotel_nights+1 or end > clock_minutes(hotel.check_out)
+                                or hotel.check_out_from and start < clock_minutes(hotel.check_out_from)):
                             fail("hotel", "Invalid checkout day or deadline", num, pid, actual=[num, activity.departure_time], expected=f"Ngày {p.hotel_nights+1}, kết thúc <= {hotel.check_out}")
                         hotel_events["check_out"] += 1
                     elif kind == "hotel_breakfast":
@@ -242,6 +272,20 @@ class ItineraryValidator:
                         fail("input_integrity", "Unknown activity kind", num, pid, actual=kind, expected="visit, meal, hotel_breakfast, check_in, check_out")
                 if end-start != expected_duration:
                     fail("visit_duration", "Duration differs from source typical/service duration", num, pid, actual=end-start, expected=expected_duration)
+                day_duration += end-start
+                if kind in REST_ORIGINS:
+                    rest_deadlines[end] = (max((z for a, z in windows if a <= start <= end <= z), default=end)
+                                           if kind == 'visit' else available_end)
+                busy_intervals.append((start, end))
+                preferred = preferred_node_window(activity, source_day, hotels)
+                if preferred:
+                    time_penalty += (max(0, preferred[0]-start)+max(0, start-preferred[1]))/(TIME_SCALE*len(itinerary.days))
+                if kind == 'visit' and place.suitable_time_slots and not any(
+                        TIME_SLOTS[slot][0] <= start and end <= TIME_SLOTS[slot][1] for slot in place.suitable_time_slots):
+                    time_penalty += 1/len(itinerary.days)
+                if start < available_start or end > available_end:
+                    fail('day_start_window' if start < available_start else 'day_end_window',
+                         'Activity lies outside operational availability', num, pid)
                 if activity.estimated_total_cost is None or (activity.estimated_total_cost.min, activity.estimated_total_cost.max) != (low, high):
                     fail("price_integrity", "Activity cost differs from source min/max", num, pid,
                          actual=activity.estimated_total_cost.model_dump() if activity.estimated_total_cost else "Không có", expected=[low, high])
@@ -276,14 +320,17 @@ class ItineraryValidator:
                 meters = p.travel_distance_matrix.values[i][j]
                 open_start = previous_id in VIRTUAL_IDS
                 expected_leg = None if open_start else travel
-                expected_arrival = start if open_start else previous_end+travel
+                expected_arrival = start if open_start or index else previous_end+travel
                 if activity.travel_minutes_from_previous != expected_leg or arrival != expected_arrival:
                     fail("travel_time", "Recorded arrival or travel differs from the expected leg", num, pid,
                          actual=[activity.travel_minutes_from_previous, arrival], expected=[expected_leg, expected_arrival])
                 if start < previous_end+travel:
                     fail("overlap", "Insufficient transfer time or overlapping activity", num, pid, actual=start, expected=f">= {previous_end+travel} phút")
-                if index:
+                if not open_start:
                     day_waiting += max(0, start-previous_end-travel)
+                    gaps.append((previous_end, start-travel))
+                    busy_intervals.append((start-travel, start))
+                day_travel += travel
                 if start < left:
                     if source_day.activity_window.start.is_hard:
                         fail("day_start_window", "Activity starts before hard boundary", num, pid, actual=start, expected=f">= {left} phút")
@@ -311,6 +358,10 @@ class ItineraryValidator:
             travel = p.travel_time_matrix.values[i][j]
             meters = p.travel_distance_matrix.values[i][j]
             return_time = previous_end+travel
+            day_travel += travel
+            busy_intervals.append((previous_end, return_time))
+            if return_time > available_end:
+                fail('day_end_window', 'Return lies outside operational availability', num)
             open_return = previous_id in VIRTUAL_IDS or actual_end in VIRTUAL_IDS
             expected_leg = None if open_return else travel
             expected_time = None if open_return else return_time
@@ -336,8 +387,6 @@ class ItineraryValidator:
                 day_low += transport
                 day_high += transport
             if hotel and num == p.hotel_nights+1 and checkout_end is not None:
-                if first_nonhotel is not None and first_nonhotel < checkout_end:
-                    fail("hotel", "Departure-day outside activities precede checkout", num, actual=first_nonhotel, expected=f">= {checkout_end} phút")
                 if hotel_breakfast_end is not None and hotel_breakfast_end > checkout_end-p.hotel_service_minutes:
                     fail("hotel", "Included breakfast must precede checkout", num, actual=hotel_breakfast_end, expected=f"<= {checkout_end-p.hotel_service_minutes} phút")
             for meal in source_day.meal_windows:
@@ -349,8 +398,48 @@ class ItineraryValidator:
                     counts.max.is_hard and day_count > counts.max.value or
                     counts.target.is_hard and day_count != counts.target.value):
                 fail("activity_count", "Activity count violates hard limit", num, actual=day_count, expected=[counts.min.value, counts.max.value])
-            if source_day.rest_minutes.is_hard and day_waiting < source_day.rest_minutes.value:
-                fail("rest_time", "Insufficient waiting/rest between activities", num, actual=day_waiting, expected=f">= {source_day.rest_minutes.value} phút")
+            fit_penalty += REPEAT_PENALTY*sum(count-1 for count in categories.values())/visit_den
+            day_rest = bounded_blocks = 0
+            breaks = {}
+            previous_block_end = available_start
+            for block in output_day.time_blocks:
+                a = clock_minutes(block.start_time)
+                z = clock_minutes(block.end_time) if block.end_time is not None else None
+                if a < previous_block_end or a < available_start or a > available_end:
+                    fail('rest_time', 'Time blocks overlap or lie outside availability', num)
+                if z is None:
+                    if block.kind != 'free_time' or a != return_time or (open_return and output_day.activities):
+                        fail('rest_time', 'Unbounded free time must begin at a known route end or on a free day', num)
+                    previous_block_end = available_end
+                    continue
+                previous_block_end = z
+                if z <= a or z > available_end or not any(x <= a <= z <= y for x, y in gaps):
+                    fail('rest_time', 'Bounded rest/free time must fit an actual waiting gap', num)
+                if any(a < y and z > x for x, y in busy_intervals):
+                    fail('overlap', 'Rest/free time overlaps travel or an activity', num)
+                bounded_blocks += z-a
+                if block.kind == 'rest':
+                    if z > rest_deadlines.get(a, -1):
+                        fail('rest_time', 'Rest must follow a visit within opening hours or an active hotel service', num)
+                    breaks[a] = z-a
+                    if z-a < min(15, source_day.rest_minutes.value):
+                        fail('rest_time', 'Rest block is shorter than its scheduling minimum', num)
+                    day_rest += z-a
+            longest = 0
+            for begin, finish_gap in gaps:
+                idle = finish_gap-begin-breaks.get(begin, 0)
+                longest = max(longest, idle)
+                if idle > 90:
+                    warn('waiting', f'Long unscheduled interval ({idle} minutes)', num)
+            long_gaps += EXCESS_GAP_WEIGHT * max(0, longest-gap_allowance(source_day))
+            if bounded_blocks != day_waiting:
+                fail('waiting', 'Rest/free blocks do not account for actual waiting time', num,
+                     actual=bounded_blocks, expected=day_waiting)
+            if (source_day.rest_minutes.is_hard and output_day.activities and day_rest < source_day.rest_minutes.value
+                    or day_rest > source_day.rest_minutes.value):
+                fail('rest_time', 'Allocated rest differs from its scheduling constraint', num,
+                     actual=day_rest, expected=source_day.rest_minutes.value)
+            total_rest += day_rest
             soft_misses = []
             for pref in source_day.preferences:
                 try:
@@ -374,7 +463,23 @@ class ItineraryValidator:
             count_penalty = (norm(abs(visit_count-p.target_activities_per_day), counts.max.value-counts.min.value)
                              if p.target_activities_per_day is not None else 0)
             window_penalty = norm(early+max(0, late), right-left)
-            rest_penalty = norm(max(0, source_day.rest_minutes.value-day_waiting), 0 if source_day.rest_minutes.is_hard else source_day.rest_minutes.value)
+            rest_penalty = norm(max(0, source_day.rest_minutes.value*bool(output_day.activities)-day_rest),
+                                0 if source_day.rest_minutes.is_hard else source_day.rest_minutes.value)
+            target, preferred_max, busy_budget = visit_preferences(source_day, p.target_activities_per_day)
+            if (full_day(left, right) and visit_count >= 3 and not any(
+                    a.kind == 'visit' and clock_minutes(a.start_time) < 720 for a in output_day.activities)):
+                pace_penalty += 1/(8*len(itinerary.days))
+            if target is not None and p.target_activities_per_day is None:
+                pace_penalty += max(0, visit_count-target)/(max(1, target)*len(itinerary.days))
+            if preferred_max is not None:
+                pace_penalty += 2*max(0, visit_count-preferred_max)/(max(1, preferred_max)*len(itinerary.days))
+            if busy_budget:
+                pace_penalty += max(0, day_duration+day_travel-busy_budget)/(busy_budget*len(itinerary.days))
+            daily_metrics.append(dict(day=num, pace=source_day.pace.value, visit_target=target,
+                preferred_visit_max=preferred_max, preferred_busy_minutes=busy_budget, visits=visit_count,
+                busy_minutes=day_duration+day_travel, rest_minutes=day_rest, waiting_minutes=day_waiting,
+                availability=[clock(available_start),clock(available_end)], departure_time=output_day.departure_time,
+                route_end=clock(return_time)))
             preference_penalty = norm(sum(soft_misses), len(soft_misses))
             penalties.extend([count_penalty, window_penalty, rest_penalty, preference_penalty])
             penalty_days.append(dict(day=num, visit_count=visit_count, target=p.target_activities_per_day,
@@ -405,12 +510,17 @@ class ItineraryValidator:
             fail("hotel", "Exactly one check-in and one checkout are required", actual=dict(hotel_events), expected={"check_in":1,"check_out":1})
         scheduled = {a.place_id for day in itinerary.days for a in day.activities}
         for requirement in p.meal_requirements:
-            count = sum(
-                meal_matches(requirement, day.day, activity.meal_type, activity.place_id,
-                             place_tags.get(activity.place_id, (Taxonomy.hotel,) if activity.kind == "hotel_breakfast" else ()))
+            matching = [activity
                 for day in itinerary.days for activity in day.activities
                 if activity.kind in {"meal", "hotel_breakfast"}
-            )
+                and meal_matches(requirement, day.day, activity.meal_type, activity.place_id,
+                                 place_tags.get(activity.place_id, (Taxonomy.hotel,) if activity.kind == "hotel_breakfast" else ()))]
+            timed = [a for a in matching if requirement.earliest_start is None or
+                     requirement.earliest_start <= a.start_time <= a.departure_time <= requirement.latest_end]
+            if requirement.is_hard and len(timed) != len(matching):
+                fail('meal_window', 'Meal violates its explicit required clock window',
+                     pid=requirement.place_id, expected=[requirement.earliest_start, requirement.latest_end])
+            count = len(timed)
             met = count >= requirement.minimum_count
             requirement_results[requirement.requirement_id] = "satisfied" if met else "violated"
             if not met:
@@ -458,7 +568,6 @@ class ItineraryValidator:
         if route is not None and route.total_distance_m != distance:
             fail("distance", "Reported route distance differs from selected legs",
                  actual=route.total_distance_m, expected=distance)
-        score_den = 100*sum(d.target_activity_count.max.value for d in p.time_constraints.days)
         travel_den = sum(clock_minutes(d.activity_window.end.value)-clock_minutes(d.activity_window.start.value) for d in p.time_constraints.days)
         cost_den = p.budget.amount if p.budget.amount is not None else unlimited_cost_reference(p)
         overrun = norm(max(0, total_high-p.budget.amount), limit-p.budget.amount) if p.budget.amount is not None else 0
@@ -467,10 +576,13 @@ class ItineraryValidator:
         cost = total_low+total_high
         if target_twice is not None:
             cost = abs(cost-target_twice)
-        components = dict(S_places=norm(total_score+score_hotel, score_den),
-            T_travel=norm(total_travel, travel_den), C_total=cost/(2*cost_den) if cost_den else 0, P_soft=soft)
+        components = dict(S_places=.75*visit_score_total/visit_den + .2*meal_score_total/meal_score_den
+                          + (.05*score_hotel/hotel_den if hotel_den else 0),
+            T_travel=norm(total_travel, travel_den), C_total=cost/(2*cost_den) if cost_den else 0, P_soft=soft,
+            P_pace=pace_penalty, P_time=time_penalty, P_fit=fit_penalty, W_idle=(waiting-total_rest+long_gaps)/travel_den)
         w = p.weights
-        utility = w.alpha*components["S_places"]-w.beta*components["T_travel"]-w.gamma*components["C_total"]-w.delta*components["P_soft"]
+        utility = (w.alpha*components["S_places"]-w.beta*components["T_travel"]-w.gamma*components["C_total"]
+                   -w.delta*(components['P_soft']+pace_penalty+time_penalty+fit_penalty)-IDLE_WEIGHT*components['W_idle'])
         if p.optimization.prefer_meals:
             included = sum(a.kind in {"meal", "hotel_breakfast"} for day in itinerary.days for a in day.activities)
             opportunities = sum(len(day.meal_windows) for day in p.time_constraints.days)
@@ -484,10 +596,12 @@ class ItineraryValidator:
             hotel_score=score_hotel if hotel else None, travel_minutes=total_travel, distance_m=distance,
             waiting_minutes=waiting, objective_components=components, utility=utility, breakdown=breakdown,
             soft_penalties_by_day=penalty_days, budget_overrun_penalty=overrun)
+        recomputed['rest_minutes'] = total_rest
+        recomputed['days'] = daily_metrics
         if metrics:
             for name, rule in [("total_score_places", "score"), ("distance_m", "distance"), ("waiting_minutes", "waiting"),
                                ("total_cost", "summary_consistency"), ("travel_minutes", "travel_time"),
-                               ("hotel_score", "hotel"), ("breakdown", "price_integrity")]:
+                               ("hotel_score", "hotel"), ("breakdown", "price_integrity"), ('rest_minutes','rest_time'), ('days','summary_consistency')]:
                 if metrics.get(name) != recomputed[name]:
                     fail(rule, f"Reported {name} differs from independent recomputation", actual=metrics.get(name), expected=recomputed[name])
             reported_utility = metrics.get("utility")

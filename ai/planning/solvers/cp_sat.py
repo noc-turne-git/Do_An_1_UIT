@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from ortools.sat.python import cp_model
 
 from shared.contracts import PlanningInput, clock_minutes
-from shared.planning_endpoints import day_endpoints
+from shared.planning_endpoints import VIRTUAL_IDS, day_endpoints
 from ai.planning.constraints import (budget_limit, cost_group, cost_in_scope, legacy_transport_rate,
                                      is_restaurant, meal_score, opening_windows, transport_mode_allowed)
 from ai.planning.objectives import add_objective
@@ -12,6 +12,7 @@ from shared.taxonomy import Taxonomy, matches_interest, planning_interest, plann
 from ai.planning.meal_requirements import meal_matches
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
 from ai.planning.utils.travel_matrix import edge_cost
+from ai.planning.scheduling_policy import REST_ORIGINS, day_bounds
 
 
 @dataclass
@@ -29,6 +30,9 @@ class Node:
     budget_category: str | None = None
     present: object = None
     start: object = None
+    earliest_arrival: object = None
+    rest_deadline: object = None
+    rest: object = 0
 
 
 @dataclass
@@ -44,6 +48,11 @@ class BuiltModel:
     day_counts: list = field(default_factory=list)
     day_visit_counts: list = field(default_factory=list)
     day_waiting: list = field(default_factory=list)
+    day_rest: list = field(default_factory=list)
+    rest_allocations: list = field(default_factory=list)
+    start_times: list = field(default_factory=list)
+    day_busy: list = field(default_factory=list)
+    active_days: list = field(default_factory=list)
     preference_misses: list = field(default_factory=list)
     constraint_details: list = field(default_factory=list)
     objective_components: dict = field(default_factory=dict)
@@ -100,8 +109,10 @@ def build_model(planning_input):
     for di, day in enumerate(p.time_constraints.days):
         left, right = clock_minutes(day.activity_window.start.value), clock_minutes(day.activity_window.end.value)
         b.windows.append((left, right))
-        earliest = left if day.activity_window.start.is_hard else 0
-        latest = right if day.activity_window.end.is_hard else 1439
+        earliest, latest = day_bounds(day)
+        if earliest >= latest:
+            raise ValueError('Operational day window must be nonempty')
+        b.constraint_details.append(f'Operational availability day {day.day}: [{earliest},{latest}]; preferred=[{left},{right}]; pace={day.pace.value}')
         nodes = []
         for place in p.candidate_places:
             windows = opening_windows(place.opening_hours, day.date, always_open=place.always_open)
@@ -124,10 +135,12 @@ def build_model(planning_input):
             if day.day == 1:
                 total = hotel.nightly_cost*p.hotel_nights
                 nodes.append(Node(f"{hotel.place_id}:check_in", hotel.place_id, "check_in", p.hotel_service_minutes,
-                    total, total, hotel.score, ["lodging"], [(clock_minutes(hotel.check_in), latest)]))
+                    total, total, hotel.score, ["lodging"], [(clock_minutes(hotel.check_in),
+                        min(latest, clock_minutes(hotel.check_in_until)) if hotel.check_in_until else latest)]))
             if day.day == p.hotel_nights+1:
                 nodes.append(Node(f"{hotel.place_id}:check_out", hotel.place_id, "check_out", p.hotel_service_minutes,
-                    0, 0, 0, ["lodging"], [(earliest, clock_minutes(hotel.check_out))]))
+                    0, 0, 0, ["lodging"], [(max(earliest, clock_minutes(hotel.check_out_from))
+                        if hotel.check_out_from else earliest, clock_minutes(hotel.check_out))]))
             if 2 <= day.day <= p.hotel_nights+1 and hotel.breakfast_included:
                 for meal in day.meal_windows:
                     if meal.type == "breakfast":
@@ -139,10 +152,20 @@ def build_model(planning_input):
             prefix = "meal" if node.meal else "visit"
             node.present = m.new_bool_var(f"{prefix}[{node.key},{day.day}]")
             node.start = m.new_int_var(0, 1439, f"start[{node.key},{day.day}]")
+            node.earliest_arrival = m.new_int_var(0, 1439, f"arrival[{node.key},{day.day}]")
+            m.add(node.earliest_arrival == 0).only_enforce_if(node.present.Not())
             m.add(node.start == 0).only_enforce_if(node.present.Not())
+            m.add(node.start >= node.earliest_arrival)
+            if day.rest_minutes.value:
+                node.rest = m.new_int_var(0, min(day.rest_minutes.value, 1439), f"rest[{node.key},{day.day}]")
+                taking_rest = m.new_bool_var(f"taking_rest[{node.key},{day.day}]")
+                m.add(taking_rest <= node.present)
+                m.add(node.rest <= node.start-node.earliest_arrival)
+                m.add(node.rest <= min(day.rest_minutes.value, 1439)*taking_rest)
+                m.add(node.rest >= min(15, day.rest_minutes.value)*taking_rest)
             m.add(node.start >= earliest).only_enforce_if(node.present)
             m.add(node.start+node.duration <= latest).only_enforce_if(node.present)
-            allowed = []
+            allowed, closes = [], []
             for wi, (a, z) in enumerate(node.windows):
                 a, z = max(a, earliest), min(z, latest)
                 if z-a < node.duration:
@@ -151,6 +174,8 @@ def build_model(planning_input):
                 m.add(node.start >= a).only_enforce_if(flag)
                 m.add(node.start+node.duration <= z).only_enforce_if(flag)
                 allowed.append(flag)
+                closes.append(z * flag)
+            node.rest_deadline = sum(closes) if node.kind == 'visit' else latest
             m.add(sum(allowed) == node.present)
             b.constraint_details.append(f"Opening/day windows {node.key} day {day.day}: {node.windows}; duration={node.duration}; day=[{earliest},{latest}]")
             if node.kind in {"visit", "meal"} and node.place_id in selections:
@@ -199,7 +224,10 @@ def build_model(planning_input):
 
         # Nodes 0 and 1 are mathematical start/end; only END -> START closes the circuit.
         numbered = {i+2: node for i, node in enumerate(nodes)}
-        arcs, circuit, data, gaps = {}, [(1, 0, m.new_constant(1))], {}, []
+        arcs, circuit, data = {}, [(1, 0, m.new_constant(1))], {}
+        rest_allocations = {i: node.rest for i, node in numbered.items()}
+        day_departure = m.new_int_var(earliest, latest, f"departure_time[{day.day}]")
+        b.start_times.append(day_departure)
         end_time = m.new_int_var(earliest, latest, f"return_time[{day.day}]")
         b.end_times.append(end_time)
         start_id, end_id = day_endpoints(day, p.hotel_nights)
@@ -215,13 +243,7 @@ def build_model(planning_input):
                     continue
                 source, target = numbered.get(i), numbered.get(j)
                 reason = None
-                if source and source.kind == "check_in" and j != 1:
-                    reason = "check-in must be last"
-                elif j == 1 and day.day == 1 and b.hotel_vars and (not source or source.kind != "check_in"):
-                    reason = "arrival route must finish with check-in"
-                elif target and target.kind == "check_out" and source and source.kind in {"visit", "meal"}:
-                    reason = "checkout precedes outside activities"
-                elif source and target and source.meal and source.meal == target.meal:
+                if source and target and source.meal and source.meal == target.meal:
                     reason = "at most one provider per meal"
                 elif source and target and source.place_id in b.hotel_vars and target.place_id in b.hotel_vars and source.place_id != target.place_id:
                     reason = "only one hotel is selected"
@@ -275,36 +297,47 @@ def build_model(planning_input):
                     high_terms.append(cost_expr)
                     mid_terms.append(2*cost_expr)
                     b.cost_upper_bound += max_cost
-                departure = earliest if i == 0 else numbered[i].start+numbered[i].duration
+                departure = day_departure if i == 0 else numbered[i].start+numbered[i].duration
                 if j == 1:
                     m.add(end_time == departure+time_expr).only_enforce_if(arc)
                 else:
-                    m.add(numbered[j].start >= departure+time_expr).only_enforce_if(arc)
-                    if i != 0:
-                        gap = m.new_int_var(0, 1439, f"waiting[{src},{dst},{day.day}]")
-                        m.add(gap == numbered[j].start-departure-time_expr).only_enforce_if(arc)
-                        m.add(gap == 0).only_enforce_if(arc.Not())
-                        gaps.append(gap)
+                    m.add(numbered[j].earliest_arrival == departure+time_expr).only_enforce_if(arc)
+                    if i == 0:
+                        m.add(numbered[j].start == numbered[j].earliest_arrival).only_enforce_if(arc)
+                    elif day.rest_minutes.value:
+                        # A break is taken after service at the origin, before travelling.
+                        if source.kind not in REST_ORIGINS:
+                            m.add(target.rest == 0).only_enforce_if(arc)
+                        elif source.kind == 'visit':
+                            m.add(departure + target.rest <= source.rest_deadline).only_enforce_if(arc)
                 b.constraint_details.append(f"Travel precedence day {day.day} if {arc.name}: start({dst}) >= end({src}) + ({time_expr}); end({src})={departure}")
         for ni, node in numbered.items():
             circuit.append((ni, ni, node.present.Not()))
-            if node.kind == "check_in":
-                # Check-in is the final scheduled activity on arrival day.
-                m.add(arcs[ni, 1] == node.present)
             if node.kind == "check_out":
                 for other in nodes:
-                    if other.kind in {"visit", "meal"}:
-                        m.add(other.start >= node.start+node.duration).only_enforce_if([node.present, other.present])
-                    elif other.kind == "hotel_breakfast" and other.place_id == node.place_id:
+                    if other.kind == "hotel_breakfast" and other.place_id == node.place_id:
                         m.add(node.start >= other.start+other.duration).only_enforce_if([node.present, other.present])
         m.add_circuit(circuit)
         provenance = p.travel_distance_matrix.provenance
         if provenance is not None and provenance.daily_distance_limit_m is not None:
             m.add(sum(edge[1] for edge in data.values()) <= provenance.daily_distance_limit_m)
-        waiting = sum(gaps)
+        waiting = sum(node.start-node.earliest_arrival for node in nodes)
         b.day_waiting.append(waiting)
+        rest = sum(rest_allocations.values())
+        m.add(rest <= day.rest_minutes.value)
+        active = m.new_bool_var(f"active_day[{day.day}]")
+        m.add_max_equality(active, [0, *(node.present for node in nodes)])
+        b.active_days.append(active)
+        m.add(day_departure == earliest).only_enforce_if(active.Not())
         if day.rest_minutes.is_hard:
-            m.add(waiting >= day.rest_minutes.value)
+            m.add(rest >= day.rest_minutes.value * active)
+        b.day_rest.append(rest)
+        b.rest_allocations.append(rest_allocations)
+        b.constraint_details.append(f'Rest day {day.day}: at an eligible origin before transfer; requested={day.rest_minutes.value}; hard={day.rest_minutes.is_hard}; no overnight default waiting')
+        b.day_busy.append(sum(node.duration * node.present for node in nodes) + sum(edge[0] for edge in data.values()))
+        # The selected path telescopes to this same identity. Expose it directly
+        # so propagation accounts for the whole day without fixing any start hour.
+        m.add(end_time == day_departure + b.day_busy[-1] + waiting)
         b.arcs.append(arcs)
         b.edge_data.append(data)
     for group in p.required_place_groups:
@@ -328,10 +361,14 @@ def build_model(planning_input):
     for meal in p.meal_requirements:
         if not meal.is_hard:
             continue
-        choices = [node.present for day, nodes in zip(p.time_constraints.days, b.nodes) for node in nodes
-                   if meal_matches(meal, day.day, node.meal, node.place_id,
-                                   place_tags.get(node.place_id, (Taxonomy.hotel,) if node.kind == "hotel_breakfast" else ()))]
-        m.add(sum(choices) >= meal.minimum_count)
+        matching = [node for day, nodes in zip(p.time_constraints.days, b.nodes) for node in nodes
+                    if meal_matches(meal, day.day, node.meal, node.place_id,
+                                    place_tags.get(node.place_id, (Taxonomy.hotel,) if node.kind == "hotel_breakfast" else ()))]
+        if meal.earliest_start is not None:
+            for node in matching:
+                m.add(node.start >= clock_minutes(meal.earliest_start)).only_enforce_if(node.present)
+                m.add(node.start+node.duration <= clock_minutes(meal.latest_end)).only_enforce_if(node.present)
+        m.add(sum(node.present for node in matching) >= meal.minimum_count)
     for cap in p.price_limits:
         if not cap.is_hard:
             continue

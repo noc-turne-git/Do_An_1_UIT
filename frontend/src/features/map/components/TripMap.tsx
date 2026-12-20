@@ -72,7 +72,7 @@ function PlaceDetails({ place }: { place: MapPlace }) {
   </article>
 }
 
-export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, showPlaceList = true, className = '' }: TripMapProps) {
+export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, showPlaceList = true, className = '' }: TripMapProps) {
   const section = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -282,7 +282,7 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, dest
       </div>
     </div>
     {days.length > 0 && <footer className="trip-map-footer">
-      <p aria-live="polite"><b>┄</b> Tuyến ô tô theo ngày · <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Sửa bản đồ</a>.{' '}
+      <p aria-live="polite"><b>┄</b> Tuyến {({ car: 'ô tô', motorbike: 'xe máy', walking: 'đi bộ', bicycle: 'xe đạp' } as Record<string, string>)[routeMode] ?? 'đường bộ'} theo ngày · <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Sửa bản đồ</a>.{' '}
         {pending > 0 && 'Đang tải đường đi. '}
         {unavailable > 0 && `Chưa có đường đi cho ${unavailable} chặng. `}
         Viền theo ngày, lõi theo loại. Số là thứ tự trong ngày.</p>

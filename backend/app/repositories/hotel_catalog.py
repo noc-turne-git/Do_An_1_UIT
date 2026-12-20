@@ -37,6 +37,7 @@ def hotel_stay_evidence(price):
             breakfast_duration_minutes=defaults.get("breakfast_duration_minutes"),
             service_minutes=budget.get("hotel_service_minutes"),
             service_minutes_source=budget.get("hotel_service_minutes_source"),
+            check_in_until=policy.get("check_in_until"), check_out_from=policy.get("check_out_from"),
         )
     except ValidationError:
         return None

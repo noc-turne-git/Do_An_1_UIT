@@ -350,6 +350,14 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                               role='assistant', content=reply or 'Đã ghi nhận.', created_at=datetime.now(timezone.utc))
     session.add(assistant)
     summary = None
+    # Keep the Composer's reply verbatim. The validated graph renders the
+    # existing itinerary table separately, attached to this turn and receipt.
+    if (turn.tool_status == 'COMPLETED' and turn.run and turn.run.planning_outcome == 'completed'
+            and turn.run.final_result and turn.run.explanation and turn.run.explanation != reply
+            and (not previous_run or previous_run.state.artifacts.itinerary_id != turn.run.state.artifacts.itinerary_id)):
+        summary = MessageRecord(message_id=uuid4(), conversation_id=conversation.conversation_id,
+                                role='assistant', content=turn.run.explanation, created_at=datetime.now(timezone.utc))
+        session.add(summary)
     session.flush()
     # Guest identities refer to the conversation snapshot; account-owned
     # workflow and trip tables are still untouched.

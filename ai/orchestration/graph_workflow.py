@@ -244,7 +244,8 @@ class LangGraphOrchestrator:
                  clarification_defaults=None, clarification_policy=None, persistence=None,
                  require_destination_timezone=False, stop_after=None, budget_agent=None,
                  place_score_ceiling=1.1, score_weights=None, interactions_enabled=False,
-                 interactions_account_only=False, search_limits=None, execute_handoff=False):
+                 interactions_account_only=False, search_limits=None, execute_handoff=False,
+                 routing_provider_factory=None):
         self.persistence = persistence
         self.require_destination_timezone = require_destination_timezone
         if stop_after is not None and stop_after not in STEPS:
@@ -253,6 +254,7 @@ class LangGraphOrchestrator:
         self.components = components
         self.budget_agent = budget_agent
         self.execute_handoff = execute_handoff
+        self.routing_provider_factory = routing_provider_factory
         self.interactions_enabled = interactions_enabled
         self.interactions_account_only = interactions_account_only
         self.search_limits = search_limits or SearchLimits()
@@ -713,14 +715,22 @@ class LangGraphOrchestrator:
         report_planning_stage('building_itinerary')
         try:
             weights, optimization = chat_optimization(handoff.request.budget)
+            from shared.transport import selected_transport
+
+            provider = (self.routing_provider_factory(selected_transport(handoff.request.preferences.transport_modes) or "")
+                        if self.routing_provider_factory else None)
             run.solver_input = await asyncio.to_thread(
                 build_planning_input, handoff, weights=weights, optimization=optimization,
                 solver_config=chat_solver_config(), evaluation_artifact_id=run.state.artifacts.costed_candidates_id,
+                routing_provider=provider,
             )
         except Exception as exc:
-            log_execution(step="planning_input_builder", event_type="handoff.adaptation", phase="failed", error=exc)
+            log_execution(step="planning_input_builder", event_type="handoff.adaptation", phase="failed", error=exc,
+                          result={"error_code": exc.code} if isinstance(exc, ApplicationError) else None)
             if isinstance(exc, ApplicationError):
                 stop("shared_purchase_unsupported" if exc.code == "shared_purchase_unsupported" else "blocked")
+                if exc.code.startswith("road_rout"):
+                    run.explanation = exc.message
                 if exc.code == ROOM_CLARIFICATION:
                     run.explanation = ROOM_BOOKING_QUESTION
             else:

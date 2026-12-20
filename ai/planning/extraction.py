@@ -2,6 +2,7 @@
 from shared.contracts import Activity, Itinerary, ItineraryDay
 from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
 from ai.planning.constraints import activity_cost_status, budget_cost_categories, clock, cost_group, cost_in_scope, legacy_transport_rate, money_status
+from ai.planning.scheduling_policy import day_bounds, visit_preferences
 
 
 def snapshot(built, value):
@@ -10,6 +11,7 @@ def snapshot(built, value):
     days, routes, all_edges = [], [], []
     total_low, total_high, total_waiting, score_places = 0, 0, 0, 0
     visit_minutes, meal_minutes, service_minutes = 0, 0, 0
+    day_metrics = []
     transport_priced = legacy_transport_rate(p) is not None
     breakdown = {g: dict(min=0, max=0) for g in ("activities", "food", "accommodation")}
     if transport_priced:
@@ -18,7 +20,9 @@ def snapshot(built, value):
         numbered = {index+2: node for index, node in enumerate(built.nodes[di])}
         successor = {i: j for (i, j), var in built.arcs[di].items() if value(var)}
         start_id, end_id = day_endpoints(day, p.hotel_nights, hotel)
-        previous_end = built.windows[di][0] if day.activity_window.start.is_hard else 0
+        previous_end = value(built.start_times[di])
+        time_blocks = []
+        day_waiting = day_rest = 0
         low, high, transport = 0, 0, 0
         activities, route, edges = [], [start_id], []
         current = 0
@@ -39,9 +43,18 @@ def snapshot(built, value):
                 start = value(node.start)
                 departure = start+node.duration
                 open_start = current == 0 and start_id in VIRTUAL_IDS
-                arrival = start if open_start else previous_end+travel
-                if activities:
-                    total_waiting += start-arrival
+                # Travel ends at the scheduled service. The CP gap is entirely
+                # before the transfer, including any break at the previous stop.
+                arrival = start
+                if not open_start:
+                    leave = start - travel
+                    day_waiting += leave - previous_end
+                    rest = value(built.rest_allocations[di].get(following, 0))
+                    if rest:
+                        time_blocks.append(dict(kind='rest', start_time=clock(previous_end), end_time=clock(previous_end+rest)))
+                        day_rest += rest
+                    if previous_end + rest < leave:
+                        time_blocks.append(dict(kind='free_time', start_time=clock(previous_end+rest), end_time=clock(leave)))
                 price_status = activity_cost_status(p, node.place_id, node.kind, node.low, node.high)
                 activities.append(Activity(place_id=node.place_id, types=node.types, arrival_time=clock(arrival),
                     start_time=clock(start), departure_time=clock(departure),
@@ -70,6 +83,18 @@ def snapshot(built, value):
                 return_travel = None if open_return else travel
             current = following
         route.append(end_id)
+        available_start, available_end = day_bounds(day)
+        end_of_route = value(built.end_times[di])
+        if end_of_route < available_end and (return_travel is not None or not activities):
+            time_blocks.append(dict(kind='free_time', start_time=clock(end_of_route), end_time=None))
+        target, maximum, busy_budget = visit_preferences(day, p.target_activities_per_day)
+        day_metrics.append(dict(day=day.day, pace=day.pace.value, visit_target=target, preferred_visit_max=maximum,
+            preferred_busy_minutes=busy_budget, visits=sum(a.kind == 'visit' for a in activities),
+            busy_minutes=value(built.day_busy[di]), rest_minutes=day_rest, waiting_minutes=day_waiting,
+            availability=[clock(available_start), clock(available_end)],
+            departure_time=None if start_id in VIRTUAL_IDS else clock(value(built.start_times[di])),
+            route_end=clock(end_of_route)))
+        total_waiting += day_waiting
         if transport_priced:
             low += transport
             high += transport
@@ -79,7 +104,9 @@ def snapshot(built, value):
             day_total_cost=dict(min=low, max=high), price_status=money_status(low, high, estimated_free=estimated_free_day),
             start_location_id=start_id, end_location_id=end_id,
             return_time=None if return_travel is None else clock(value(built.end_times[di])),
-            return_travel_minutes=return_travel))
+            return_travel_minutes=return_travel,
+            departure_time=None if start_id in VIRTUAL_IDS else clock(value(built.start_times[di])),
+            time_blocks=time_blocks))
         total_low += low
         total_high += high
         routes.append(route)
@@ -97,6 +124,7 @@ def snapshot(built, value):
         visited_ids=[a.place_id for day in days for a in day.activities if a.kind == "visit"],
         meals_scheduled=sum(a.kind in {"meal", "hotel_breakfast"} for day in days for a in day.activities),
         routes=routes, selected_edges=all_edges)
+    metrics.update(rest_minutes=sum(d['rest_minutes'] for d in day_metrics), days=day_metrics)
     return days, metrics
 
 
@@ -110,7 +138,7 @@ def extract_itinerary(built, solver, native_status):
         scheduled = {a.place_id for day in days for a in day.activities}
         total_cost = metrics["total_cost"]
         status = "feasible"
-        message = f"CP-SAT {native_status}: {len(days)} days; independent validation is required."
+        message = f"Lịch trình {len(days)} ngày"
     else:
         days, metrics, scheduled, total_cost = [], None, set(), None
         status = "infeasible" if native_status == "INFEASIBLE" else "error"
