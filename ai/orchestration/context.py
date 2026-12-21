@@ -8,6 +8,7 @@ from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
 from ai.schemas.chat_memory import MemorySnapshot
 from ai.workflows.planning.graph_workflow import GraphRun
 from ai.schemas.place_contracts import DetailFields, PlaceReference
+from ai.schemas.favorite_places import FavoriteChoice, ListFavorites
 from ai.workflows.request_updates import empty_request
 from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
 from shared.contracts import (AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, SCHEDULING_PACES,
@@ -84,6 +85,8 @@ class TurnContext:
     place_refs: tuple[PlaceReference, ...] = ()
     place_choice_fields: DetailFields | None = None
     memory: MemorySnapshot | None = None
+    favorite_places: tuple[FavoriteChoice, ...] = ()
+    favorite_page: ListFavorites | None = None
     question: PendingQuestion | None = field(init=False)
     request: TripRequest = field(init=False)
 

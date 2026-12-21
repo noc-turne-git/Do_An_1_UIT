@@ -12,7 +12,20 @@ export type ChatItineraryBudget = Pick<Itinerary, 'currency' | 'budget_cost_cate
   days: Pick<Itinerary['days'][number], 'day' | 'day_total_cost' | 'price_status'>[]
 }
 
+export type FavoriteAnswer = { confirmation_id: string; decision: 'confirm' | 'cancel' }
+export type FavoriteCard = {
+  confirmation_id: string
+  action: 'add' | 'update' | 'delete'
+  place_name: string
+  current_note: string | null
+  proposed_note: string | null
+  expires_at: string
+  revision: number
+  status: 'pending' | 'confirmed' | 'cancelled' | 'expired' | 'conflict'
+}
+
 export type ChatMessage = {
+  favorite_card?: FavoriteCard | null
   message_id: string
   conversation_id: string
   role: 'user' | 'assistant'
@@ -110,6 +123,7 @@ export type ConversationListItem = {
 
 export type ChatTurn = ChatMessage & ChatCheckpoint & {
   assistant: ChatMessage
+  saved_places_changed?: boolean
   trip_summary: ChatMessage | null
   parser_status: 'clarifying' | 'ready' | 'error'
   missing_fields: string[]
@@ -132,6 +146,7 @@ export type ChatTurnContext = {
   expected_transitions?: number
   expected_input_revision?: number
   planning_answer?: PlanningAnswer
+  favorite_answer?: FavoriteAnswer
 }
 
 const planningStages = ['finding_places', 'estimating_budget', 'building_itinerary', 'checking_itinerary'] as const
@@ -265,6 +280,7 @@ export const chatApi = {
     expected_transitions: context?.expected_transitions,
     expected_input_revision: context?.expected_input_revision,
     planning_answer: context?.planning_answer,
+    favorite_answer: context?.favorite_answer,
   }, onProgress),
   history: (conversationId: string) => request<ChatMessage[]>(`/conversations/${encodeURIComponent(conversationId)}/messages`),
   checkpoint: (conversationId: string) => request<ChatCheckpoint>(

@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from pydantic import Field
 from ai.schemas.chat_memory import ReceiptEvidence, SummaryUpdate
 from ai.schemas.place_contracts import PlaceTurnState
+from ai.schemas.favorite_places import FavoriteCard, FavoriteChoice, FavoriteProposal, ListFavorites
 from shared.contracts import (TripRequest, Destination, DestinationConversation, DestinationResult,
                               Model, PendingQuestion)
 from shared.errors import ApplicationError
@@ -38,6 +39,13 @@ class TurnResult:
     memory_update: SummaryUpdate | None = None
     memory_catalog_evidence: tuple[ReceiptEvidence, ...] = ()
     planning_turn: bool = False
+    favorite_turn: bool = False
+    favorite_proposal: FavoriteProposal | None = None
+    favorite_card: FavoriteCard | None = None
+    favorite_choices: tuple[FavoriteChoice, ...] = ()
+    favorite_choices_saved_only: bool = True
+    favorite_page: ListFavorites | None = None
+    saved_places_changed: bool = False
 
 
 def check_reference(previous, *, consultation=None, workflow_id=None, episode_id=None, question_id=None,

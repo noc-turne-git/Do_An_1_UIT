@@ -73,6 +73,40 @@ class ContextBuilder:
                 current = option
         return current, full.context_bytes(), sorted(picked_turns), list(picked_sections)
 
+    def with_favorites(self, request, input_index, choices, page=None):
+        if not choices and page is None:
+            return request
+        items = []
+        current = request
+        source = request.messages[input_index]
+        optional = {}
+        original_size = request.context_bytes()
+
+        def project(fields):
+            messages = list(request.messages)
+            messages[input_index] = dict(source, content={**source['content'], **fields})
+            option = request.model_copy(update={'messages': messages})
+            size = option.context_bytes()
+            return option if size - original_size <= 1536 and self.fits_size(option, size) else None
+
+        if page is not None:
+            next_page = {'favorite_next_page': page.model_dump(mode='json', exclude_none=True)}
+            option = project(next_page)
+            if option is not None:
+                optional = next_page
+                current = option
+        for choice in choices[:5]:
+            item = choice.model_dump(mode='json', exclude_none=True)
+            candidate = {'source': 'favorite_place_choice', 'items': [*items, item]}
+            option = project(dict(optional, favorite_places=candidate))
+            if option is not None:
+                items.append(item)
+                current = option
+        log_execution(step='chat.context_budget', event_type='favorite.context', phase='selected',
+                      result={'candidates': len(choices), 'selected': len(items),
+                              'bytes': current.context_bytes() - original_size})
+        return current
+
     def trace(self, prepared, *, agent, full_bytes, sequences, sections, memory):
         selected_bytes = prepared.context_bytes()
         log_execution(step='chat.context_budget', event_type='memory.context', phase='selected',

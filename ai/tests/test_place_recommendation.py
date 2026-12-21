@@ -215,6 +215,25 @@ def _plan():
     ]}
 
 
+def test_favorite_bonus_changes_only_optional_selection_and_preserves_scores():
+    def place(identifier, value, source='agent_suggested', category='museum'):
+        return SimpleNamespace(place_id=identifier, category=category, source=SimpleNamespace(type=source),
+                               recommendation=SimpleNamespace(score=SimpleNamespace(place_score=value)))
+
+    groups = validate_plan(_plan(), 'Đà Lạt', 3)
+    quotas = {'local_food': 0, 'museum': 1, 'photo_spot': 1}
+    pool = [place('highest', .81), place('favorite', .78), place('too-low', .65),
+            place('required', .40, 'user_requested'), place('other-group', .80, category='photo_spot')]
+    baseline, counts = select(pool, groups, quotas, 2)
+    selected, favorite_counts = select(pool, groups, quotas, 2,
+                                       favorite_ids={'favorite', 'too-low', 'absent', 'other-group'}, favorite_bonus=.05)
+    assert [p.place_id for p in baseline] == ['highest', 'required']
+    assert [p.place_id for p in selected] == ['favorite', 'required']
+    assert selected[0].recommendation.score.place_score == .78
+    assert favorite_counts == counts
+    assert select(pool, groups, quotas, 2, favorite_ids={'favorite'}, favorite_bonus=0)[0] == baseline
+
+
 def test_plan_validation_and_quota_allocation():
     plan = validate_plan(_plan(), "Đà Lạt", 3)
     monday = date(2026, 11, 16)

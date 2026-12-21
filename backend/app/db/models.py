@@ -74,6 +74,9 @@ class SavedPlaceRecord(Base):
     user_id: Mapped[UUID] = mapped_column(sa.ForeignKey('profiles.id', ondelete='CASCADE'), primary_key=True)
     place_id: Mapped[str] = mapped_column(sa.ForeignKey('places.place_id', ondelete='CASCADE'), primary_key=True)
     saved_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    note: Mapped[str | None] = mapped_column(sa.Text)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    revision: Mapped[UUID] = mapped_column(server_default=sa.text('gen_random_uuid()'))
     __table_args__ = (sa.Index('saved_places_recent_idx', 'user_id', 'saved_at'),)
 
 

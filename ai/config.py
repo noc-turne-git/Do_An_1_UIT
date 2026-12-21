@@ -42,6 +42,8 @@ class AISettings(BaseSettings):
     plan_trip_timeout_seconds: float = Field(default=300, gt=0)
     composer_timeout_seconds: float = Field(default=10, gt=0)
     chat_memory_enabled: bool = True
+    chat_long_term_memory_enabled: bool = True
+    place_score_favorite_bonus: float = Field(default=0.05, ge=0, le=1, allow_inf_nan=False)
     chat_summarizer_call_timeout_seconds: float = Field(default=10, gt=0, allow_inf_nan=False)
     chat_model_context_tokens: int = Field(default=131072, gt=0)
     osrm_base_url: str = "https://router.project-osrm.org"

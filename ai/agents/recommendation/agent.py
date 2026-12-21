@@ -27,7 +27,7 @@ from .embeddings import embed_texts, embedding_client
 from .google_places import GoogleHTTP, GooglePlacesProvider
 from .limiter import GoogleLimiter, TripAllowance
 from .scoring import export_score, pool_cap, score
-from .selection import ORDER, allocate_demand, demand, priority_order, select
+from .selection import ORDER, allocate_demand, demand, priority_order, select, selection_key
 
 logger = logging.getLogger(__name__)
 DETERMINISTIC_CONSTRAINTS = {"avoid_place_type", "avoid_region", "require_region"}
@@ -223,6 +223,7 @@ class GoogleRecommendationAgent:
         self.settings = settings
         self.limiter = GoogleLimiter(usage_counter, settings)
         self.catalog = catalog
+        self.favorite_lookup = None
 
     async def find(self, request, destination, time_constraints, *, max_candidates, exclude_place_ids):
         return await self._recommend(request, destination, time_constraints,
@@ -393,10 +394,25 @@ class GoogleRecommendationAgent:
         if len(reserved) > limit:
             raise ApplicationError("place_candidate_limit", "Mandatory places exceed the candidate limit")
         hotel_min = sum(p.place_id in reserved for p in hotel_pool)
-        chosen, quotas = select(activities, groups, quotas, limit - hotel_min, reserved_ids=reserved)
+        bonus = self.settings.place_score_favorite_bonus
+        favorite_ids = ()
+        if self.catalog is not None and self.favorite_lookup is not None and bonus:
+            candidate_ids = [p.place_id for p in verified
+                             if p.place_id not in reserved and p.source.type != "user_requested"]
+            favorite_ids = self.favorite_lookup(candidate_ids)
+        chosen, quotas = select(activities, groups, quotas, limit - hotel_min, reserved_ids=reserved,
+                                favorite_ids=favorite_ids, favorite_bonus=bonus)
         if hotel_pool:
             hotel_pool.sort(key=lambda p: p.place_id not in reserved)
-            chosen.extend(hotel_pool[:limit - len(chosen)])
+            hotel_slots = limit - len(chosen)
+            if favorite_ids:
+                # Keep required hotels first and preserve the original order of selected hotels.
+                optional = sorted(hotel_pool[hotel_min:], key=lambda p: selection_key(
+                    p, favorite_ids=favorite_ids, favorite_bonus=bonus, reserved_ids=reserved))
+                selected_ids = {p.place_id for p in optional[:hotel_slots - hotel_min]}
+                chosen.extend(p for p in hotel_pool if p.place_id in reserved or p.place_id in selected_ids)
+            else:
+                chosen.extend(hotel_pool[:hotel_slots])
             quotas[Taxonomy.hotel] = sum(p.category == "hotel" and p.source.type != "user_requested" for p in chosen)
         result = self._result(chosen, quotas, allowance, warnings)
         result.issues = issues or []

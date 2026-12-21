@@ -63,8 +63,9 @@ class Catalog:
                         description=self.description)]
 
 
-def find(catalog, request, llm=None, limit=10):
+def find(catalog, request, llm=None, limit=10, favorite_lookup=None):
     agent = GoogleRecommendationAgent(AISettings(_env_file=None), catalog=catalog)
+    agent.favorite_lookup = favorite_lookup
     days = [_day(date(2027, 1, i), "08:00", "20:00") for i in [15, 16, 17]]
     dest = SimpleNamespace(selection_status="selected", selected_region=request.destination)
     if llm is None:
@@ -112,6 +113,33 @@ def test_no_model_or_key_needed_and_global_cap_includes_hotels():
     assert any(p.category == "hotel" for p in result.places)
     assert next(p for p in result.places if p.category != "hotel").recommendation.score.relevance == .91
     assert "place_classification_fallback" not in result.report.warnings
+
+
+def test_catalog_bonus_looks_up_eligible_optional_hotels_only():
+    class HotelCatalog(Catalog):
+        async def fetch_hotel_offers(self, *args, **kwargs):
+            return [replace(_place(rating=rating, userRatingCount=500), place_id=identifier,
+                            primary_type='hotel', types=('hotel',))
+                    for identifier, rating in [('first', 4.9), ('second', 4.8), ('favorite', 4.7)]]
+
+        async def fetch_candidates_by_taxonomy(self, *args, **kwargs):
+            return []
+
+    seen = []
+
+    def favorite_lookup(ids):
+        seen.append(set(ids))
+        return {'favorite'}
+
+    request = request_with()
+    baseline = find(HotelCatalog(), request, limit=2)
+    personalized = find(HotelCatalog(), request, limit=2, favorite_lookup=favorite_lookup)
+    assert [p.place_id for p in baseline.places] == ['first', 'second']
+    assert [p.place_id for p in personalized.places] == ['first', 'favorite']
+    assert personalized.places[0] == baseline.places[0]
+    assert personalized.places[1].source.type == 'agent_suggested'
+    assert personalized.report.quotas == baseline.report.quotas
+    assert seen == [{'second', 'favorite'}]
 
 
 def test_unverified_service_does_not_remove_hotel_or_nature():

@@ -10,11 +10,12 @@ Các đường dẫn dưới đây có tiền tố `/api/v1`. Swagger ở `/docs
 |---|---|
 | GET /notifications | Trả items theo thời gian giảm dần và unread_count của tài khoản. Hỗ trợ unread=true, limit và offset. |
 | PATCH /notifications/{id}/read | Đánh dấu đã đọc, trả 204. Gọi lại giữ nguyên thời điểm đọc đầu tiên. |
-| GET, PATCH /profile | Đọc hoặc sửa first_name, last_name, full_name, avatar_url và preferences. Gửi preferences dạng object để thay toàn bộ tùy chọn. |
+| GET, PATCH /profile | Đọc hoặc sửa tên, avatar và preferences. Dùng `preferences_patch` để gộp các key cấp một trong một cập nhật DB. `longTermMemory` nhận Boolean. Client cũ vẫn có thể gửi `preferences` để thay cả object. Mỗi request chỉ gửi một trong hai trường. |
 | GET /places | Tìm theo q trong tên hoặc địa chỉ, lọc category, area_id, min_rating. Bỏ địa điểm đóng cửa vĩnh viễn và nguồn mock. |
 | GET /places/{place_id} | Đọc chi tiết, tọa độ, ảnh, giờ mở cửa và giá. |
-| GET /saved-places | Lọc q, category, area_id. Sắp xếp mới lưu trước. |
+| GET /saved-places | Lọc q, category, area_id. Sắp xếp mới lưu trước. Mỗi mục có `note`, `saved_at`, `updated_at` và `revision`. |
 | PUT, DELETE /saved-places/{place_id} | Lưu hoặc bỏ lưu. Gọi lặp lại cho cùng kết quả. |
+| PATCH /saved-places/{place_id} | Gửi `{note, expected_revision}` để đổi ghi chú. `null` xóa ghi chú. API trả mục mới, 404 nếu tài khoản không có mục, hoặc 409 nếu revision đã đổi. |
 | GET, POST /chat/conversations | Liệt kê với bộ lọc trip_id hoặc tạo chat với title và trip_id tùy chọn. Khách chỉ tạo chat độc lập. |
 | PATCH, DELETE /chat/conversations/{id} | Sửa title hoặc xóa cuộc trò chuyện và tin nhắn. Giữ lại chuyến và kết quả lập lịch. |
 | POST /chat/messages | Trả thêm trip_id khi chat liên kết với chuyến của tài khoản. Xem [hợp đồng chat](CHAT.md). |

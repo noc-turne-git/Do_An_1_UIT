@@ -57,7 +57,7 @@ export function useSavedPlaces() {
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => placeService.saved(userId!, signal),
-    select: (rows) => rows.map(catalogToPlace),
+    select: (rows) => rows.map((row) => ({ ...catalogToPlace(row), savedNote: row.note })),
     enabled: ready && Boolean(userId), retry: false,
   })
   const mutation = useMutation({

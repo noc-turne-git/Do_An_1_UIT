@@ -159,6 +159,12 @@ An attempt to resume it through the structured `/run` or `/solve` endpoint retur
 See [collection and tool status](CHAT.md#tool-contract) for the destination,
 date, traveler and budget rules.
 
+### Thẻ xác nhận Saved Places
+
+Khi rollout tính năng đã bật, lượt đề nghị thêm, sửa ghi chú hoặc gỡ có `assistant.favorite_card`. Thẻ mang ID do server cấp, thao tác, địa điểm, hai giá trị ghi chú, revision, hạn và trạng thái. Nút trên thẻ gửi POST `/api/v1/chat/messages` bằng `conversation_id`, `content`, `input_id`, `expected_revision` và `favorite_answer` gồm `confirmation_id` và `decision` (`confirm` hoặc `cancel`). Payload này dùng chung retry receipt với chat. Các binding lập lịch thuộc lượt riêng.
+
+Favorite mutation commit cùng assistant và receipt. `saved_places_changed` chỉ bật nếu có thay đổi thực tế. GET messages chiếu trạng thái thẻ đã lưu hoặc xác định thẻ đang pending đã hết hạn hay xung đột revision. List Saved Places trả trực tiếp trong reply. [Hợp đồng và ngân sách truy xuất](../ai/LONG_TERM_MEMORY.md).
+
 ## Dữ liệu và kiểm thử
 
 Conversation có thể chưa gắn trip; nhiều conversation có thể cùng gắn một trip.

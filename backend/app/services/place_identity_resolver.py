@@ -20,12 +20,13 @@ class PlaceIdentityResolver:
     def __init__(self, catalog):
         self.catalog = catalog
 
-    async def resolve(self, args, references, fields):
+    async def resolve(self, args, references, fields, *, find_identities=None):
         prepared = self._prepare(args, references, fields)
         if isinstance(prepared, PlaceResolution):
             return prepared
         name, area = prepared
-        rows = await self.catalog.find_identities(name, area_id=area, limit=CHOICE_LIMIT + 1)
+        find = find_identities or self.catalog.find_identities
+        rows = await find(name, area_id=area, limit=CHOICE_LIMIT + 1)
         area_exists = bool(rows or area is None or area in AREA_CITIES or await self.catalog.has_area(area))
         partial = not rows and area_exists and await self.catalog.has_partial_name(name, area_id=area)
         return self._finish(rows, area_exists, partial, fields)

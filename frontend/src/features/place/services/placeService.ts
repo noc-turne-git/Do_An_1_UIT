@@ -32,13 +32,15 @@ async function savedRequest<T>(userId: string, suffix: string, init: RequestInit
   })
 }
 
+type SavedCatalogRow = CatalogMapRow & { note?: string | null }
+
 export const placeService = {
   areas: fetchMapAreas,
   explore: fetchMapPlaces,
   async saved(userId: string, signal: AbortSignal) {
-    const rows: CatalogMapRow[] = []
+    const rows: SavedCatalogRow[] = []
     for (let offset = 0; ; offset += 250) {
-      const page = await savedRequest<CatalogMapRow[]>(userId, `?limit=250&offset=${offset}`, { signal })
+      const page = await savedRequest<SavedCatalogRow[]>(userId, `?limit=250&offset=${offset}`, { signal })
       rows.push(...page)
       if (page.length < 250) return rows
     }

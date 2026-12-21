@@ -29,6 +29,11 @@ chọn nhóm context trước từng request. Repository ghi summary và cursor 
 giao dịch hoàn tất chat. Workflow và catalog tiếp tục sở hữu dữ liệu nghiệp vụ.
 Xem [Short-term Memory](../ai/SHORT_TERM_MEMORY.md) để đọc thứ tự ưu tiên và sơ đồ.
 
+Repository Saved Places dùng chung cho HTTP và `manage_favorite_places`. Chat API
+xác nhận thao tác bằng receipt hiện hành và commit cùng tin phản hồi. Context
+Manager truy xuất favorite theo tài khoản khi cần và Agent B chỉ dùng tín hiệu
+trong khâu chọn ứng viên. Xem [Long-term Memory](../ai/LONG_TERM_MEMORY.md).
+
 ```mermaid
 flowchart TD
     Chat[Chat API] --> Context[Context Manager]

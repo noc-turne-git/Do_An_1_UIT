@@ -238,12 +238,19 @@ def test_catalog_saved_profile_and_rls(accounts, database):
     path = '/api/v1/saved-places'
     for _ in range(2):
         assert client.put(path + '/' + pid).status_code == 204
-    assert len(client.get(path).json()) == 1
+    saved, = client.get(path).json()
+    patch = {'note': 'Ghé buổi sáng', 'expected_revision': saved['revision']}
+    assert client.patch(path + '/' + pid, json={**patch, 'note': 'x' * 501}).status_code == 422
+    changed = client.patch(path + '/' + pid, json=patch)
+    assert changed.status_code == 200
+    assert changed.json()['note'] == patch['note']
+    assert changed.json()['saved_at'] == saved['saved_at'] and changed.json()['revision'] != saved['revision']
     profile = client.patch('/api/v1/profile', json={'first_name': 'An', 'preferences': {'lang': 'vi'}})
     assert profile.json()['full_name'] == 'An'
     assert client.get('/api/v1/profile').json()['preferences'] == {'lang': 'vi'}
     login(other)
     assert client.get(path).json() == []
+    assert client.patch(path + '/' + pid, json=patch).status_code == 404
     assert client.delete(path + '/' + pid).status_code == 204
     with database.engine.begin() as connection:
         connection.execute(text('SET LOCAL ROLE authenticated'))

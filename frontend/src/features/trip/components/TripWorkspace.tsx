@@ -105,7 +105,7 @@ export function TripWorkspace({ trip, savedTrip }: {
           <Button variant="primary" type="submit">Save note</Button>
         </form>}
         {notes.map((item, index) => <p key={index} className="mb-3 shrink-0 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm text-slate-700">{item}</p>)}
-        {tab === 'Ideas' ? <SavedIdeasBoard conversationId={savedTrip?.conversationId ?? undefined} onPlanWithIdea={savedTrip?.onPlanWithIdea} />
+        {tab === 'Ideas' ? <SavedIdeasBoard key={trip.id} destination={trip.destination} conversationId={savedTrip?.conversationId ?? undefined} onPlanWithIdea={savedTrip?.onPlanWithIdea} />
           : savedTrip ? (saved ? <>
             {tab === 'Itinerary' && <ItineraryBoard {...saved} />}
             {tab === 'Trip preferences' && <SavedPreferences {...saved} />}

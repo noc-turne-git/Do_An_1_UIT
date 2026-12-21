@@ -5,15 +5,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, HttpUrl
-from sqlalchemy import delete, or_, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import case, func, literal, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user_id
-from app.db.models import PlaceRecord, ProfileRecord, SavedPlaceRecord
+from app.db.models import PlaceRecord, ProfileRecord
 from app.db.session import get_session
 from app.models.workspace import Input, Label
 from app.repositories.place_catalog import get_public_place
+from app.repositories.saved_places import SavedPlaces, filtered_places
+from ai.schemas.favorite_places import Note
 
 router = APIRouter(prefix='/api/v1', tags=['Catalog and profile'])
 User = Annotated[UUID, Depends(get_current_user_id)]
@@ -49,19 +51,9 @@ class PlaceView(BaseModel):
 
 class SavedPlaceView(PlaceView):
     saved_at: datetime
-
-
-def filtered_places(q, category, area_id):
-    query = select(PlaceRecord).where(PlaceRecord.source.is_distinct_from('mock'))
-    if q:
-        query = query.where(or_(PlaceRecord.name.icontains(q, autoescape=True),
-                                PlaceRecord.address.icontains(q, autoescape=True)))
-    if category:
-        query = query.where(or_(PlaceRecord.category == category, PlaceRecord.primary_taxonomy == category,
-                                PlaceRecord.taxonomy_tags.any(category)))
-    if area_id:
-        query = query.where(PlaceRecord.area_id == area_id)
-    return query
+    updated_at: datetime
+    revision: UUID
+    note: str | None
 
 
 @router.get('/places', response_model=list[PlaceView])
@@ -86,23 +78,44 @@ def get_place(place_id: str, session: DB):
 @router.get('/saved-places', response_model=list[SavedPlaceView])
 def saved_places(user: User, session: DB, q: Label | None = None, category: Label | None = None,
                  area_id: Label | None = None, limit: Limit = 50, offset: Offset = 0):
-    query = filtered_places(q, category, area_id).join(SavedPlaceRecord).add_columns(SavedPlaceRecord.saved_at)
-    rows = session.execute(query.where(SavedPlaceRecord.user_id == user)
-        .order_by(SavedPlaceRecord.saved_at.desc(), PlaceRecord.place_id).limit(limit).offset(offset))
-    return [SavedPlaceView(**PlaceView.model_validate(place).model_dump(), saved_at=saved_at)
-            for place, saved_at in rows]
+    rows = SavedPlaces(session, user).list(q=q, category=category, area_id=area_id, limit=limit, offset=offset)
+    return [saved_view(place, saved) for place, saved in rows]
+
+
+def saved_view(place, saved):
+    return SavedPlaceView(**PlaceView.model_validate(place).model_dump(), saved_at=saved.saved_at,
+                          updated_at=saved.updated_at, revision=saved.revision, note=saved.note)
 
 
 @router.put('/saved-places/{place_id}', status_code=204)
 def save_place(place_id: str, user: User, session: DB):
     get_place(place_id, session)
-    session.execute(insert(SavedPlaceRecord).values(user_id=user, place_id=place_id).on_conflict_do_nothing())
+    SavedPlaces(session, user).add(place_id)
+    session.commit()
 
 
 @router.delete('/saved-places/{place_id}', status_code=204)
 def unsave_place(place_id: str, user: User, session: DB):
-    session.execute(delete(SavedPlaceRecord).where(SavedPlaceRecord.user_id == user,
-                                                  SavedPlaceRecord.place_id == place_id))
+    SavedPlaces(session, user).delete(place_id)
+    session.commit()
+
+
+class SavedPlacePatch(Input):
+    note: Note | None
+    expected_revision: UUID
+
+
+@router.patch('/saved-places/{place_id}', response_model=SavedPlaceView)
+def update_saved_place(place_id: str, body: SavedPlacePatch, user: User, session: DB):
+    repo = SavedPlaces(session, user)
+    saved = repo.get(place_id)
+    if saved is None:
+        raise HTTPException(404, 'Saved place not found')
+    if not repo.update(place_id, body.note, body.expected_revision):
+        raise HTTPException(409, 'Saved place changed')
+    view = saved_view(get_place(place_id, session), repo.get(place_id))
+    session.commit()
+    return view
 
 
 class ProfileView(BaseModel):
@@ -121,6 +134,7 @@ class ProfilePatch(Input):
     full_name: Label | None = None
     avatar_url: HttpUrl | None = None
     preferences: dict | None = None
+    preferences_patch: dict | None = None
 
 
 @router.get('/profile', response_model=ProfileView)
@@ -135,11 +149,26 @@ def profile(user: User, session: DB):
 def update_profile(body: ProfilePatch, user: User, session: DB):
     row = profile(user, session)
     changes = body.model_dump(exclude_unset=True, mode='json')
-    if not changes or ('preferences' in changes and changes['preferences'] is None):
+    patch = changes.pop('preferences_patch', None)
+    if (not changes and not patch) or ('preferences' in changes and (
+            changes['preferences'] is None or 'preferences_patch' in body.model_fields_set)):
         raise HTTPException(422, 'Invalid profile update')
+    for preferences in (changes.get('preferences'), patch):
+        if preferences and 'longTermMemory' in preferences and type(preferences['longTermMemory']) is not bool:
+            raise HTTPException(422, 'longTermMemory must be a boolean')
+    if patch:
+        # PostgreSQL combines concurrent top-level patch keys on the locked row.
+        stored = case((func.jsonb_typeof(ProfileRecord.preferences) == 'object', ProfileRecord.preferences),
+                      else_=literal({}, type_=JSONB))
+        session.execute(update(ProfileRecord).where(ProfileRecord.id == user)
+                        .values(preferences=stored.op('||')(literal(patch, type_=JSONB)))
+                        .execution_options(synchronize_session=False))
+        session.refresh(row)
     for field, value in changes.items():
         setattr(row, field, value)
     if 'full_name' not in changes and {'first_name', 'last_name'} & changes.keys():
         row.full_name = ' '.join(filter(None, (row.first_name, row.last_name))) or None
     session.flush()
-    return row
+    view = ProfileView.model_validate(row)
+    session.commit()
+    return view

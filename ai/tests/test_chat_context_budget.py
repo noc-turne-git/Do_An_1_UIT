@@ -5,6 +5,7 @@ from ai.agents.llm import LLMRequest, MockLLMAdapter
 from ai.agents.runtime.harness import AgentHarness
 from ai.orchestration.context_builder import ContextBuilder, SUMMARY_PRIORITY
 from ai.schemas.chat_memory import MemoryMessage, MemorySnapshot, MemoryTurn, ReceiptEvidence, RollingSummary
+from ai.schemas.favorite_places import FavoriteChoice
 
 
 def request_and_memory():
@@ -67,3 +68,17 @@ def test_harness_rejects_mandatory_context_over_hard_limit_without_calling_provi
             request_id='test', input_data={'content': 'untouched current message'})))
         assert result.error.code == error
         assert mock.requests == []
+
+
+def test_favorite_context_yields_to_existing_request_and_limits_unicode():
+    request, memory = request_and_memory()
+    builder = ContextBuilder(8192, 8192, 16000)
+    prepared, *_ = builder.build(request, 1, memory)
+    choices = tuple(FavoriteChoice(reference_id=f'choice:{i}', place_id=str(i), name='Đà Nẵng ' * 40, area_id=None)
+                    for i in range(5))
+    selected = builder.with_favorites(prepared, 1, choices)
+    content = selected.messages[1]['content']
+    assert 0 < len(content['favorite_places']['items']) < len(choices)
+    assert {k: v for k, v in content.items() if k != 'favorite_places'} == prepared.messages[1]['content']
+    no_room = ContextBuilder(prepared.context_bytes(), 8192, 16000)
+    assert no_room.with_favorites(prepared, 1, choices) is prepared

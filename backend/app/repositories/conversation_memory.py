@@ -79,6 +79,13 @@ class ConversationMemoryRepository:
                    user.memory_seq > after, user.role == 'user', assistant.role == 'assistant'))
         if before is not None:
             query = query.where(assistant.memory_seq < before)
+        response = ConversationTurnRecord.response_payload
+        favorite = select(ConversationTurnRecord.input_id).where(
+            ConversationTurnRecord.conversation_id == user.conversation_id,
+            ConversationTurnRecord.message_id == user.message_id,
+            response['assistant']['message_id'].astext == cast(assistant.message_id, String),
+            response['_favorite_turn'].as_boolean().is_(True)).exists()
+        query = query.where(~favorite)
         if references_only:
             receipt = ConversationTurnRecord
             payload = receipt.response_payload

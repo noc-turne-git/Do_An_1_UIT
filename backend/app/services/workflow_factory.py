@@ -1,5 +1,6 @@
 """Wire production providers without loading sample workflow components."""
 from dataclasses import dataclass
+from functools import partial
 
 from fastapi import HTTPException, Request
 
@@ -45,7 +46,9 @@ class CatalogGraph(LangGraphOrchestrator):
 
 
 def get_graph_orchestrator(request: Request):
-    return _catalog_graph(request, execute_handoff=request.url.path == '/api/v1/chat/messages')
+    if request.url.path == '/api/v1/chat/messages':
+        return partial(_catalog_graph, request, execute_handoff=True)
+    return _catalog_graph(request, execute_handoff=False)
 
 
 def _catalog_graph(request: Request, *, execute_handoff: bool):

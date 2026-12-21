@@ -11,7 +11,9 @@ import {
 } from 'lucide-react'
 
 import { useAuthStore } from '../../auth/store/useAuthStore'
-import { chatApi, type ChatCheckpoint, type ChatMessage, type ChatPlanningProgress, type ChatPlanningStage, type ChatTripRequest, type ChatTurnContext, type PlanningAction, type PlanningAnswer } from '../services/chatApi'
+import { chatApi, type ChatCheckpoint, type ChatMessage, type ChatPlanningProgress, type ChatPlanningStage, type ChatTripRequest, type ChatTurnContext, type PlanningAction, type PlanningAnswer, type FavoriteAnswer } from '../services/chatApi'
+import { FavoriteConfirmationCard } from './FavoriteConfirmationCard'
+import { favoriteCardsByMessage, favoriteLabels, refreshChatSavedPlaces } from '../services/favoriteInteraction'
 import { buildTripPrompt } from '../../trip/services/tripPrompt'
 import { getTripWorkspaceView } from '../../trip/services/savedTripView'
 import { useSavedTrip } from '../../trip/hooks/useSavedTrip'
@@ -122,6 +124,7 @@ export function ChatsHome() {
   })
   const activeProgress = sending && planningProgress?.authUserId === authUserId
     && planningProgress.conversationId === conversationId ? planningProgress : null
+  const favoriteCards = favoriteCardsByMessage(history.data ?? [])
   const pendingTrip = activeProgress?.trip_request
   const pendingTripKey = tripOverviewKey(pendingTrip)
   const showTripPreview = pendingTrip && pendingTripKey !== tripOverviewKey(checkpoint.data?.trip_request)
@@ -194,12 +197,17 @@ export function ChatsHome() {
     }
   }
 
-  const sendTurn = async (content: string, planningAnswer?: PlanningAnswer, destinationOptionId?: string) => {
-    if (!content || sending || saveItinerary.isPending || history.isFetching || checkpoint.isFetching) return
-    const signature = JSON.stringify([authUserId, conversationId, content, planningAnswer, destinationOptionId])
+  const sendingRef = useRef(false)
+  const sendTurn = async (content: string, planningAnswer?: PlanningAnswer, destinationOptionId?: string,
+    favoriteAnswer?: FavoriteAnswer, favoriteRevision?: number) => {
+    if (!content || sendingRef.current || sending || saveItinerary.isPending || history.isFetching || checkpoint.isFetching) return
+    if (favoriteAnswer && useAuthStore.getState().user?.id !== authUserId) return
+    const signature = JSON.stringify([authUserId, conversationId, content, planningAnswer, destinationOptionId, favoriteAnswer, favoriteRevision])
     const retryContext = retryTurn?.signature === signature ? retryTurn.context : null
     const active = checkpoint.data
-    const context = retryContext ?? {
+    const context = retryContext ?? (favoriteAnswer ? {
+      input_id: crypto.randomUUID(), favorite_answer: favoriteAnswer, expected_revision: favoriteRevision,
+    } : {
       input_id: crypto.randomUUID(),
       workflow_id: active?.workflow_id ?? undefined,
       episode_id: active?.episode_id ?? undefined,
@@ -209,7 +217,8 @@ export function ChatsHome() {
       expected_input_revision: active?.input_revision ?? undefined,
       planning_answer: planningAnswer,
       destination_option_id: destinationOptionId,
-    }
+    })
+    sendingRef.current = true
     setPendingMessage({
       message_id: `pending-${crypto.randomUUID()}`,
       conversation_id: conversationId ?? '',
@@ -248,7 +257,10 @@ export function ChatsHome() {
       )
       setPendingMessage(null)
       setRetryTurn(null)
-      queryClient.setQueryData<ChatCheckpoint>(['chat', 'checkpoint', authUserId, message.conversation_id], message)
+      refreshChatSavedPlaces(queryClient, authUserId, message)
+      if (favoriteAnswer) void queryClient.invalidateQueries({ queryKey: ['chat', 'messages', authUserId, message.conversation_id] })
+      queryClient.setQueryData<ChatCheckpoint>(['chat', 'checkpoint', authUserId, message.conversation_id],
+        (current) => current && current.revision > message.revision ? current : message)
       if (message.trip_request === null) {
         void queryClient.invalidateQueries({ queryKey: ['chat', 'checkpoint', authUserId, message.conversation_id] })
       }
@@ -265,12 +277,13 @@ export function ChatsHome() {
       const status = error instanceof Error && 'status' in error ? error.status : undefined
       const canRetry = typeof status !== 'number' || status >= 500 || (status === 409 && retryContext !== null)
       setRetryTurn(canRetry ? { context, signature } : null)
-      if (!planningAnswer && !destinationOptionId) setPrompt((draft) => draft || content)
+      if (!planningAnswer && !destinationOptionId && !favoriteAnswer) setPrompt((draft) => draft || content)
       setChatError(error instanceof DOMException && error.name === 'TimeoutError'
         ? 'Lượt lập lịch mất nhiều thời gian. Bạn có thể thử lại để lấy kết quả của lượt này.'
         : error instanceof Error ? error.message : 'Không thể gửi tin nhắn.')
       if (conversationId && authUserId !== 'anonymous') void checkpoint.refetch()
     } finally {
+      sendingRef.current = false
       setPlanningProgress(null)
       setSending(false)
     }
@@ -362,6 +375,7 @@ export function ChatsHome() {
               <div className="mx-auto flex w-full max-w-[800px] flex-col gap-7">
                 {[...(history.data ?? []), ...(pendingMessage ? [pendingMessage] : [])].map((message) => {
                   const isUser = message.role === 'user'
+                  const favoriteCard = favoriteCards.get(message.message_id)
                   const isCurrentItinerary = Boolean(message.itinerary_id && message.itinerary_id === completedItineraryId)
                   const itineraryDisplay = message.itinerary_id
                     ? message.itinerary_display ?? (isCurrentItinerary ? checkpoint.data?.itinerary_display : undefined)
@@ -403,6 +417,11 @@ export function ChatsHome() {
                               allowItineraryFromContent={Boolean(message.itinerary_id) || !message.trip_snapshot}
                               tripOverviewLabels={labels} />
                           )}
+                          {!isUser && favoriteCard && <FavoriteConfirmationCard card={favoriteCard}
+                            revision={checkpoint.data?.revision} disabled={sending || authUserId === 'anonymous'}
+                            onAnswer={(card, decision) => void sendTurn(
+                              decision === 'cancel' ? 'Hủy thao tác' : favoriteLabels[card.action], undefined, undefined,
+                              { confirmation_id: card.confirmation_id, decision }, card.revision)} />}
                         </div>
                       </article>
                       {!isUser && itineraryBudget && <ChatBudgetChart itinerary={itineraryBudget} />}

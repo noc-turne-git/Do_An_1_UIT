@@ -20,7 +20,7 @@ vi.mock('../src/features/chat/services/chatApi', () => ({
 }))
 vi.mock('../src/features/place/hooks/usePlaces', () => ({
   useSavedPlaceCollection: () => ({
-    places: [{ id: 'saved-place', name: 'Yersin Park', location: 'Da Lat', category: 'Park' }],
+    places: [{ id: 'saved-place', name: 'Yersin Park', location: 'Da Lat', areaId: 'da_lat', category: 'Park' }],
     toggleSaved: vi.fn(), isLoading: false, isError: false,
   }),
   useDiscoverPlaces: () => ({ data: undefined, isPending: false }),

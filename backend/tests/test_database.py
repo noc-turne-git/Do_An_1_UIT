@@ -36,8 +36,10 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert head.revision == '20261221_chat_memory'
-    trip_library = scripts.get_revision(head.down_revision)
+    assert head.revision == '20261221_saved_place_notes'
+    memory = scripts.get_revision(head.down_revision)
+    assert memory.revision == '20261221_chat_memory'
+    trip_library = scripts.get_revision(memory.down_revision)
     assert trip_library.revision == '20261219_trip_library'
     title = scripts.get_revision(trip_library.down_revision)
     assert title.revision == '20261219_conversation_title'

@@ -1,10 +1,16 @@
 """Map verified outcomes to exactly one response path."""
 import json
+import re
+from pydantic import TypeAdapter
 from ai.agents.contracts import AgentStatus
 from ai.workflows.clarification.clarification_questions import LABELS, render_question
 from ai.orchestration.composer import compose
 from ai.workflows.destination.response import render_confirmation
 from ai.schemas.place_contracts import PlaceBatchResult
+from ai.schemas.favorite_places import (
+    FavoriteFailure, FavoriteList, FavoriteNeedsInput, FavoritePending, FavoriteResult,
+    FavoriteUnchanged, ListFavorites, TOOL_NAME as FAVORITES,
+)
 from ai.orchestration.place_response import memory_catalog_evidence, place_turn
 from ai.tools.places.get_place_details import TOOL_NAME
 from ai.workflows.turns import TurnResult
@@ -105,8 +111,64 @@ def _timing_acknowledgement(request):
     return 'Mình đã ghi nhận là bạn chưa chốt ngày đi.'
 
 
-async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None):
+def _favorite_text(value):
+    return re.sub(r'([\\`*_{}\[\]<>#+.!|~()-])', r'\\\1', ' '.join(value.splitlines()))
+
+
+def favorite_turn(context, result):
+    turn = TurnResult(context.request, run=context.previous, consultation=context.consultation,
+                      planning=False, favorite_turn=True)
+    if result.error:
+        turn.error = turn.tool_status = result.error.code
+        turn.reply = _error_message(turn.error)
+        return turn
+    outcome = TypeAdapter(FavoriteResult).validate_python(result.output)
+    turn.tool_status = outcome.status
+    if isinstance(outcome, FavoriteList):
+        lines = [f'- {_favorite_text(item.name)}' + (f' — {_favorite_text(item.note)}' if item.note else '')
+                 for item in outcome.items]
+        if lines:
+            turn.reply = '\n'.join(lines)
+        elif outcome.filter.q or outcome.filter.area_id or outcome.filter.category:
+            turn.reply = ('Mình chưa tìm thấy địa điểm đã lưu nào phù hợp với yêu cầu của bạn. '
+                          'Bạn có thể thử đổi tiêu chí tìm hoặc xem tất cả địa điểm đã lưu nhé.')
+        else:
+            turn.reply = ('Hiện không có địa điểm đã lưu nào để hiển thị. '
+                          'Bạn có thể lưu lại những nơi bạn thích để xem sau nhé.')
+        if outcome.next_offset is not None:
+            turn.favorite_page = ListFavorites(action='list', offset=outcome.next_offset,
+                                               filter=outcome.filter, limit=outcome.limit)
+            turn.reply += '\n\nBạn có thể yêu cầu xem tiếp.'
+    elif isinstance(outcome, FavoritePending):
+        turn.favorite_proposal = outcome.proposal
+        turn.favorite_card = outcome.proposal.card
+        turn.reply = 'Bạn kiểm tra thay đổi trước khi xác nhận nhé.'
+    elif isinstance(outcome, FavoriteNeedsInput):
+        turn.favorite_choices = tuple(outcome.choices)
+        turn.favorite_choices_saved_only = outcome.saved_only
+        turn.reply = ('Bạn chọn địa điểm và nhắc lại thao tác muốn thực hiện nhé.\n\n' + '\n'.join(
+            f'{i}. {_favorite_text(item.name)}' + (f' ({_favorite_text(item.area_id)})' if item.area_id else '')
+            for i, item in enumerate(outcome.choices, 1))) if outcome.choices else 'Bạn cho mình tên và khu vực của địa điểm nhé.'
+    elif isinstance(outcome, FavoriteUnchanged):
+        name = _favorite_text(outcome.place_name)
+        turn.reply = (f'{name} đã có trong danh sách yêu thích.' if outcome.outcome == 'already_saved'
+                      else f'Ghi chú của {name} đã có nội dung này.')
+    elif isinstance(outcome, FavoriteFailure):
+        turn.error = outcome.error_code
+        turn.reply = {
+            'MEMORY_DISABLED': 'Bộ nhớ dài hạn đang tắt. Bạn vẫn có thể quản lý địa điểm trong Saved Places.',
+            'FAVORITE_NOT_FOUND': 'Mình chưa tìm thấy địa điểm phù hợp trong phạm vi thao tác này.',
+        }.get(turn.error, _error_message(turn.error))
+    return turn
+
+
+async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
+                         favorite_rejection=None):
     terminal = agent.terminal_tool_result
+    if (terminal and terminal.tool_name == FAVORITES) or (terminal is None and favorite_rejection is not None):
+        turn = favorite_turn(context, terminal or favorite_rejection)
+        _route('favorite_places', turn.error or turn.tool_status, composer_skipped=True)
+        return turn
     if (terminal and terminal.tool_name == TOOL_NAME) or (terminal is None and place_rejection is not None):
         turn, details = place_turn(context, terminal or place_rejection, failure=agent.error.code if agent.error else None)
         if context.memory is not None:

@@ -102,13 +102,16 @@ def lookup_place_identity_batch(session, keys, *, limit):
     return results
 
 
-def lookup_place_identities(session, name, *, area_id, limit):
+def lookup_place_identities(session, name, *, area_id, limit, saved_by=None):
+    scope = ('AND EXISTS (SELECT 1 FROM public.saved_places s '
+             'WHERE s.user_id = :saved_by AND s.place_id = places.place_id)') if saved_by is not None else ''
     return session.execute(text(f"""
         {PUBLIC_IDENTITIES} AND {NORMALIZED_NAME} = :name
         AND (CAST(:area_id AS text) IS NULL OR area_id = :area_id)
+        {scope}
         ORDER BY place_id LIMIT :limit
     """), {"name": place_key(name), "combining_marks": COMBINING_MARKS,
-           "area_id": area_id, "limit": limit, "virtual_ids": sorted(VIRTUAL_IDS)}).mappings().all()
+           "area_id": area_id, "limit": limit, "virtual_ids": sorted(VIRTUAL_IDS), "saved_by": saved_by}).mappings().all()
 
 
 def has_partial_place_name(session, name, *, area_id):
