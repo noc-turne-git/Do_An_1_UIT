@@ -56,6 +56,26 @@ def test_optional_turns_are_dropped_as_pairs_when_model_limit_is_smaller_than_by
     assert [message['role'] for message in history] == ['user', 'assistant'] * len(sequences)
 
 
+def test_latest_exchange_survives_when_mandatory_context_consumes_soft_budget():
+    request, memory = request_and_memory()
+    soft_limit = request.context_bytes() - 1
+    selected, _, sequences, sections = ContextBuilder(soft_limit, 8192, 16000).build(request, 1, memory)
+    assert sequences == [memory.recent[-1].end_sequence]
+    assert sections == []
+    assert selected.messages[1]['content']['history'] == [
+        {'role': message.role, 'content': message.content} for message in memory.recent[-1].messages
+    ]
+    assert selected.messages[2:] == request.messages[2:]
+
+    for builder in (
+        ContextBuilder(soft_limit, request.context_bytes(), 16000),
+        ContextBuilder(soft_limit, 8192, request.estimated_input_tokens(request.context_bytes()) + request.max_output_tokens),
+    ):
+        limited, _, sequences, _ = builder.build(request, 1, memory)
+        assert sequences == []
+        assert limited == request
+
+
 def test_harness_rejects_mandatory_context_over_hard_limit_without_calling_provider():
     for limits, error in [
         (ExecutionLimits(max_context_bytes=1), 'MAX_CONTEXT_BYTES'),

@@ -22,7 +22,10 @@ class ContextBuilder:
         return self.fits_size(request, request.context_bytes())
 
     def fits_size(self, request: LLMRequest, size: int) -> bool:
-        return (size <= min(self.target_bytes, self.hard_bytes)
+        return size <= self.target_bytes and self.fits_limits(request, size)
+
+    def fits_limits(self, request: LLMRequest, size: int) -> bool:
+        return (size <= self.hard_bytes
                 and request.estimated_input_tokens(size) + request.max_output_tokens <= self.model_context_tokens)
 
     def build(self, request: LLMRequest, input_index: int, memory: MemorySnapshot):
@@ -53,6 +56,13 @@ class ContextBuilder:
 
         picked_turns, picked_sections = [], {}
         current = project(picked_turns, picked_sections)
+        if memory.recent and current.context_bytes() >= self.target_bytes:
+            # Mandatory fields already consume the soft budget. Keep the latest
+            # complete exchange when the provider request still fits its limits.
+            latest = memory.recent[-1].end_sequence
+            option = project([latest], picked_sections)
+            if self.fits_limits(option, option.context_bytes()):
+                return option, full.context_bytes(), [latest], []
         for seq in important:
             option = project([*picked_turns, seq], picked_sections)
             if self.fits(option):

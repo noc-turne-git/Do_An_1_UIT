@@ -40,6 +40,28 @@ def test_orchestrator_keeps_informational_advice_direct():
     assert parsed.request == previous
 
 
+@pytest.mark.parametrize('recovers', [True, False])
+def test_destination_selection_requires_existing_trip_context(recovers):
+    graph, _, components = setup_turn()
+    components.destination_agent.select = AsyncMock()
+    call = planning_call(change('destination.city', 'Nha Trang'), action='destination_selection')
+    retry = finish('conversation') if recovers else planning_call(
+        change('destination.city', 'Nha Trang'), action='destination_selection', call_id='retry')
+    llm = MockLLMAdapter([call, retry])
+
+    turn = chat(graph, 'nha trang', llm=llm)
+
+    assert len(llm.requests) == 2
+    assert any(message['role'] == 'tool' and message['output']['error_code'] == 'NO_ACTIVE_DESTINATION_CONTEXT'
+               for message in llm.requests[1].messages)
+    components.destination_agent.select.assert_not_awaited()
+    assert turn.run is None and turn.consultation is None
+    assert turn.request.destination.city is None
+    assert (turn.error is None) == recovers
+    if recovers:
+        assert turn.reply == 'OK'
+
+
 def test_total_only_leaves_age_split_for_itinerary_collection():
     graph, _, components = setup_turn()
     components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])

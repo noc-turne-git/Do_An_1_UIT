@@ -35,6 +35,13 @@ class PlanTripTool:
 
     async def execute(self, args: PlanTripArgs) -> PlanTripResult:
         context = self.context
+        if args.action == 'destination_selection' and context.previous is None and context.consultation is None:
+            return PlanTripResult(
+                status='BLOCKED',
+                error_code='NO_ACTIVE_DESTINATION_CONTEXT',
+                validation_error='destination_selection requires an existing trip or destination consultation. '
+                                 'Reconsider the request in context. Ask what the user wants if unclear.',
+            )
         validation_error = None
         if (context.question and not context.answer
                 and ambiguous_unknown(context.question, context.content)):

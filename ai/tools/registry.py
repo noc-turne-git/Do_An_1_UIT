@@ -11,7 +11,8 @@ from ai.tools.places.search_contracts import SearchPlaces
 def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, manage_favorite_places=None):
     tools = ToolRegistry()
     tools.register(ToolDefinition(name='plan_trip',
-        description='Lập, sửa, tiếp tục chuyến đi, tư vấn chọn điểm đến hoặc đọc kết quả đã lưu.',
+        description='Xử lý yêu cầu lập lịch, sửa hoặc tiếp tục lịch, đọc kết quả đã lưu '
+                    'hoặc xử lý lựa chọn trong một lượt tư vấn điểm đến. Câu hỏi thông tin dùng luồng tra cứu.',
         input_schema=PlanTripArgs, output_schema=PlanTripResult, handler=plan_trip,
         timeout=timeout, propagate_exceptions=True))
     if recommend_destination is not None:
