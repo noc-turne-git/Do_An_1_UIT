@@ -420,9 +420,16 @@
           "type": "integer"
         },
         "date": {
-          "format": "date",
-          "title": "Date",
-          "type": "string"
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Date"
         },
         "activity_window": {
           "$ref": "#/$defs/ActivityWindow"

@@ -3879,8 +3879,15 @@
         },
         "dates": {
           "items": {
-            "format": "date",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": "Dates",
           "type": "array"
@@ -4541,6 +4548,13 @@
               ]
             },
             "trip.end_date": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
+            "trip.duration_days": {
               "enum": [
                 "UNASKED",
                 "DECLINED",
@@ -5217,9 +5231,16 @@
           "type": "integer"
         },
         "date": {
-          "format": "date",
-          "title": "Date",
-          "type": "string"
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Date"
         },
         "activity_window": {
           "$ref": "#/$defs/ActivityWindow"

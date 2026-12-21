@@ -14,7 +14,7 @@ import { Button } from '../../../components/Button'
 import { SavedIdeasBoard } from '../../idea/components/SavedIdeasBoard'
 import { CalendarBoard, ItineraryBoard, LocalItineraryBoard, PreferencesBoard } from '../../itinerary'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
-import { TripMap } from '../../map'
+import { PlaceDetailsMap as TripMap } from '../../place/components/PlaceDetailsMap'
 import { SavedCalendar, SavedPreferences } from './SavedTripTabs'
 
 const SavedMap = lazy(() => import('./TripMapPanel').then((module) => ({ default: module.SavedItineraryMap })))

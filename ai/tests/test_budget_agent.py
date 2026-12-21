@@ -30,6 +30,28 @@ def make_input(places):
                        time_constraints=fixture("time_constraints"), places=places)
 
 
+def test_budget_agent_keeps_undated_days_distinct(snapshot):
+    from ai.agents.budget.contracts import PriceTripContext
+
+    row = next(r for r in snapshot.rows.values() if r['primary_taxonomy'] == 'museum'
+               and r['agent_c_price_route'] == 'DIRECT')
+    candidate = dict(fixture('place_candidates')[0], place_id=row['place_id'], primary_taxonomy='museum',
+                     taxonomy_tags=['museum'], types=['museum'])
+    data = make_input([candidate])
+    data.request.trip.start_date = data.request.trip.end_date = None
+    for day in data.time_constraints.days:
+        day.date = None
+    data = BudgetInput.model_validate(data.model_dump())
+    before = data.model_dump()
+    agent = BudgetAgent(AISettings(), UnitCatalog([record(row)]), snapshot,
+                        llm=MockLLMAdapter([TimeoutError(), TimeoutError()]))
+    output = asyncio.run(agent.evaluate(data))
+    assert BudgetEvaluation.model_validate_json(output.model_dump_json()) == output
+    assert data.model_dump() == before
+    context = data.context_for_prices(((540, 1200),) * 3, party_size=2, nights=2)
+    assert isinstance(context, PriceTripContext) and context.dates == (None, None, None)
+
+
 @pytest.mark.parametrize("days,explicit,confirmed,required,expected", [
     (1, None, None, None, 0), (3, None, None, None, 2), (5, None, None, None, 4),
     (3, 1, None, None, 1), (3, 0, None, None, 0),

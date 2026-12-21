@@ -12,7 +12,7 @@ type Day = {
 }
 
 const heading = 'Lịch trình chuyến đi'
-const dayPattern = /^Ngày (\d+) · (\d{2}\/\d{2}\/\d{4})$/
+const dayPattern = /^Ngày (\d+) · (\d{2}\/\d{2}\/\d{4}|chưa cung cấp)$/
 const activityPattern = /^•\s+(\d{2}:\d{2})[–-](\d{2}:\d{2}) · ([^·]+?) tại (.+?)(?: · Chi phí: (.+))?$/
 const startPattern = /^Điểm xuất phát · (.+)$/
 const endPattern = /^(?:Điểm kết thúc · .+|\d{2}:\d{2} · Đến .+)$/

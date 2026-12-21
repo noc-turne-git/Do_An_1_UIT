@@ -112,7 +112,7 @@ def estimated_pass_key(published, selection, product, party_size, required):
     trip = selection.trip
     named_cruise = product in NAMED_CRUISE_ROUTES and selection.service_scope == product
     if (published.dataset_sha256 != REVIEWED_DATASET or (product not in SINGLE_VISIT_PASSES and not named_cruise)
-            or not trip or len(trip.dates) != 1 or not party_size
+            or not trip or len(trip.dates) != 1 or trip.dates[0] is None or not party_size
             or (product != "hue_citadel_admission" and (not trip.adults or trip.children != 0))
             or (product == "hue_citadel_admission" and citadel_child_fare(published, trip) is None)):
         return None
@@ -173,4 +173,4 @@ def monument_applicable(published, selection):
     # exact participating monument(s) must still be selected explicitly.
     trip = selection.trip
     return (trip is None or published.dataset_sha256 != REVIEWED_DATASET
-            or all(day >= date(2026, 8, 10) for day in trip.dates))
+            or bool(trip.dates) and all(day is not None and day >= date(2026, 8, 10) for day in trip.dates))

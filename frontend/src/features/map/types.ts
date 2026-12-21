@@ -46,6 +46,7 @@ export interface TripMapProps {
   /** undefined = uncontrolled; null = controlled, no selection. */
   selectedPlaceId?: string | null
   onSelectPlace?: (place: MapPlace | null) => void
+  onOpenPlaceDetails?: (place: MapPlace) => void
   /** Hide the built-in list when the caller already displays place cards. */
   showPlaceList?: boolean
   className?: string

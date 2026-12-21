@@ -467,8 +467,15 @@
         },
         "dates": {
           "items": {
-            "format": "date",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": "Dates",
           "type": "array"

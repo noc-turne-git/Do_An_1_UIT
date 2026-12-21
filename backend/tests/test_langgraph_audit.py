@@ -90,14 +90,14 @@ def test_audit_snapshot_restore_and_resume():
     w = workflow()
     scheduled = observe(w)
     data = confirmed_trip_request()
-    data["trip"]["start_date"] = None
+    data["travelers"]["adults"] = None
     waiting = execute(w, data)
     assert waiting.state.status == "clarifying"
     record("clarification_wait", waiting, scheduled.copy())
     restored = GraphRun.model_validate_json(waiting.model_dump_json())
-    final = execute(w, previous=restored, answer_raw="14/11/2026")
+    final = execute(w, previous=restored, answer_raw="2 người lớn")
     assert final.state.status == "completed"
-    assert final.answers_history[-1].resolved_fields == ["trip.start_date"]
+    assert final.answers_history[-1].resolved_fields == ["travelers.adults"]
     assert final.outputs["planning_input_builder"].budget.amount == 3000000
     assert set(waiting.artifacts) <= set(final.artifacts)
     record("clarification_resume", final, scheduled)

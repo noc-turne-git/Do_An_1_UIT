@@ -6,6 +6,7 @@ import { CalendarBoardRefactored, type CalendarEvent } from './CalendarBoard'
 import { LocalItineraryBoard } from './LocalItineraryBoard'
 import type { SavedItinerary } from '../services/itineraryService'
 import { loadWorkspace, saveActivities, workspaceRequest, type Activity, type Workspace } from '../services/workspaceService'
+import { PlaceDetailPanel, type PlaceDetailSelection } from '../../place/components/PlaceDetailPanel'
 
 type Props = {
   tripId: string
@@ -43,6 +44,7 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
+  const [selectedPlace, setSelectedPlace] = useState<PlaceDetailSelection | null>(null)
   // Retain a newly created ID if the subsequent save fails, so Retry never creates duplicates.
   const createdTrip = useRef<string | null>(null)
   const saveInFlight = useRef(false)
@@ -61,6 +63,10 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
   const dates = when.match(/\d{4}-\d{2}-\d{2}/g) ?? []
   const dateCount = dates.length === 2 ? 1 + (Date.parse(dates[1]) - Date.parse(dates[0])) / 86400000 : 0
   const totalDays = Math.max(dateCount, generated?.itinerary.days.length ?? 0, ...activities.map((item) => item.day))
+  const openPlace = (item: Activity) => setSelectedPlace({
+    placeId: item.place_id, name: item.name, image: item.image ?? undefined, location: destination,
+    visit: `Day ${item.day} · ${item.start_time ? `${item.start_time} – ${item.end_time}` : 'All day'}`,
+  })
   const edit = () => {
     setRevision(saved.revision)
     setDraft(saved.activities.map((item) => ({ ...item })))
@@ -135,6 +141,10 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
     {tab === 'Calendar' ? <>
       <CalendarBoardRefactored
         when={when} value={events} totalDays={totalDays} editable={draft !== null && !saving && !conflict}
+        onOpenEvent={(event) => {
+          const item = activities.find((activity) => activity.id === event.id)
+          if (item) openPlace(item)
+        }}
         onChange={(next) => {
           const moved = new Map(next.map((item) => [item.id, item]))
           setDraft((current) => current?.map((item) => {
@@ -151,7 +161,7 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
         </div>}
       />
       {!persisted && <p className="mt-3 text-sm text-neutral-500">Save creates this trip in your account.</p>}
-      {activities.some((item) => !item.start_time) && <div className="mt-4 rounded-xl border p-4"><h3 className="font-medium">All-day activities</h3>{activities.filter((item) => !item.start_time).map((item) => <p key={item.id} className="mt-2 text-sm">Day {item.day} · {item.name}</p>)}</div>}
+      {activities.some((item) => !item.start_time) && <div className="mt-4 rounded-xl border p-4"><h3 className="font-medium">All-day activities</h3>{activities.filter((item) => !item.start_time).map((item) => <p key={item.id} className="mt-2 text-sm"><button type="button" aria-label={`View details for ${item.name}`} aria-haspopup="dialog" onClick={() => openPlace(item)} className="cursor-pointer text-left">Day {item.day} · {item.name}</button></p>)}</div>}
     </> : <LocalItineraryBoard
       duration={when} activities={saved.activities} destination={destination} dayCount={Math.max(1, totalDays)}
       ideas={saved.ideas}
@@ -159,5 +169,6 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
       summary={generated?.itinerary.summary.summary_message}
       onSave={(next) => save(next, saved.revision, true)}
     />}
+    {tab === 'Calendar' && selectedPlace && <PlaceDetailPanel key={`${selectedPlace.placeId}-${selectedPlace.name}-${selectedPlace.visit}`} selection={selectedPlace} onClose={() => setSelectedPlace(null)} />}
   </div>
 }

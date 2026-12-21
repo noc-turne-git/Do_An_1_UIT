@@ -2,7 +2,7 @@ import { MapPin } from 'lucide-react'
 import { hasCoordinates } from '../../map/model'
 import type { Place } from '../types'
 
-export function PlaceCard({ place, saved, saving, onToggleSaved, onAddToTrip, onSelect, selected }: {
+export function PlaceCard({ place, saved, saving, onToggleSaved, onAddToTrip, onSelect, selected, onOpenDetails }: {
   place: Place
   saved?: boolean
   saving?: boolean
@@ -10,8 +10,11 @@ export function PlaceCard({ place, saved, saving, onToggleSaved, onAddToTrip, on
   onAddToTrip?: () => void
   onSelect?: () => void
   selected?: boolean
+  onOpenDetails?: () => void
 }) {
-  return <article className={`overflow-hidden rounded-2xl border bg-white ${selected ? 'border-[#087f8c] ring-2 ring-[#087f8c]/15' : 'border-neutral-200'}`}>
+  return <article onClick={onOpenDetails ? (event) => {
+    if (!(event.target as HTMLElement).closest('button, a')) onOpenDetails()
+  } : undefined} className={`overflow-hidden rounded-2xl border bg-white ${onOpenDetails ? 'cursor-pointer' : ''} ${selected ? 'border-[#087f8c] ring-2 ring-[#087f8c]/15' : 'border-neutral-200'}`}>
     <div className="relative">
       {place.image
         ? <img src={place.image} alt="" className="h-52 w-full object-cover" />
@@ -24,7 +27,9 @@ export function PlaceCard({ place, saved, saving, onToggleSaved, onAddToTrip, on
     </div>
     <div className="p-4">
       <div className="flex justify-between gap-2">
-        <h3 className="min-w-0 truncate font-semibold">{onSelect
+        <h3 className="min-w-0 truncate font-semibold">{onOpenDetails
+          ? <button type="button" onClick={onOpenDetails} aria-label={`View details for ${place.name}`} aria-haspopup="dialog" className="cursor-pointer text-left hover:text-[#087f8c]">{place.name}</button>
+          : onSelect
           ? <button type="button" onClick={onSelect} aria-pressed={selected} aria-label={`Show ${place.name} on map`} className="cursor-pointer text-left hover:text-[#087f8c]">{place.name}</button>
           : place.name}</h3>
         {place.rating && <span className="shrink-0 text-sm">★ {place.rating}</span>}

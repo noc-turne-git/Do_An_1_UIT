@@ -3,7 +3,7 @@ import type { MapPlace } from '../../map/types'
 import { getDestinationView } from '../../map/destinationViews'
 import type { Place } from '../types'
 
-const TripMap = lazy(() => import('../../map/components/TripMap').then((module) => ({ default: module.TripMap })))
+const TripMap = lazy(() => import('./PlaceDetailsMap').then((module) => ({ default: module.PlaceDetailsMap })))
 
 export function ExploreMap({ location, destinationControl, places, selectedPlaceId, onSelectPlace }: {
   location: string

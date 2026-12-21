@@ -29,12 +29,16 @@
 .trip-map-footer{padding:12px 22px;font-size:11px;color:#5a6e78;line-height:1.7}
 .trip-map-footer p{margin:4px 0 0}
 .trip-map .maplibregl-popup-content{border-radius:15px;padding:0;overflow:hidden;box-shadow:0 8px 30px #233c4633}
-.trip-map-details{padding:16px;max-height:min(340px,45vh);overflow-y:auto;scrollbar-width:thin}
+.trip-map-details{padding:14px;max-height:min(320px,45vh);overflow-y:auto;scrollbar-width:thin}
+.trip-map-details--clickable{cursor:pointer}
+.trip-map-details h3 button{padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.trip-map-details h3 button:hover{color:#087f8c}
+.trip-map-details h3 button:focus-visible{outline:2px solid #087f8c;outline-offset:3px;border-radius:3px}
+.trip-map-preview-address{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.trip-map-preview-link{display:block;margin-top:10px;color:#087f8c;font:600 12px/1.5 system-ui}
 .trip-map .maplibregl-popup-close-button{position:absolute;top:6px;right:9px;z-index:1;font-size:22px;width:28px;height:28px;line-height:1;border-radius:50%;background:white;color:#233c46;box-shadow:0 1px 5px #233c4626}
 .trip-map-details h3{font:650 18px/1.4 system-ui;margin:5px 0}.trip-map-details p{font:12px/1.6 system-ui;color:#5a6e78;margin:6px 0}
-.trip-map-details dl{display:grid;grid-template-columns:80px 1fr;gap:8px;font:12px/1.6 system-ui;margin:14px 0}
-.trip-map-details dt{color:#5a6e78}.trip-map-details dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}.trip-map-details small{color:#73818a;display:block;font:10px/1.6 system-ui}
-.trip-map-details figure{margin:0 0 12px}.trip-map-details img{width:100%;height:140px;object-fit:cover;border-radius:8px}.trip-map-details figcaption{font-size:10px;color:#5a6e78}
+.trip-map-details figure{margin:0 0 10px}.trip-map-details img{width:100%;height:100px;object-fit:cover;border-radius:8px}.trip-map-details figcaption{font-size:10px;color:#5a6e78}
 .trip-map-details .trip-map-rating{display:flex;gap:4px;align-items:center;color:#a26b16;font-size:11px}
 .trip-map .maplibregl-ctrl-attrib{font-size:10px;max-width:100%}
 .trip-map:fullscreen,.trip-map.maplibregl-fullscreen{display:flex;flex-direction:column;width:100%;height:100%;border:0;border-radius:0;background:#fff}

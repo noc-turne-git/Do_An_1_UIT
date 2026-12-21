@@ -433,7 +433,7 @@ class BudgetAgent:
                 if min(end, limit.end) - max(start, limit.start) < duration:
                     continue
                 if not (hours.weekly_schedule or hours.special_hours) or longest_overlap(
-                    hours, day.date.isoweekday(), f"{max(start, limit.start) // 60:02d}:{max(start, limit.start) % 60:02d}",
+                    hours, day.date.isoweekday() if day.date else None, f"{max(start, limit.start) // 60:02d}:{max(start, limit.start) % 60:02d}",
                     f"{min(end, limit.end) // 60:02d}:{min(end, limit.end) % 60:02d}", local_date=day.date,
                 ) >= duration:
                     roles.add(role)

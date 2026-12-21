@@ -89,6 +89,9 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
             if value is not None:
                 raise ValueError('UNASKED cannot supply a value')
             continue
+        if (model_patch and change.path == 'trip.duration_days'
+                and decision not in {'SPECIFIED', 'DECLINED'}):
+            raise ValueError('trip.duration_days requires SPECIFIED or DECLINED; do not rewrite its decision')
         if change.path in TRIP_COLLECTION_FIELDS and decision in LEGACY_DECLINED_DECISIONS:
             decision = 'DECLINED'
         if change.path.startswith('destination.') and decision == 'DECLINED':

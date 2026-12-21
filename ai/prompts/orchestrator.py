@@ -31,6 +31,8 @@ fields. Keep free text where the schema allows it. Do not supply meta, selection
 selection provenance, contact or sensitive data. Preserve unedited list entries.
 No invented budget scope, counts or preferences. Dates are relative to current_date/timezone;
 keep ambiguous date phrases verbatim. Record stated dates/duration only; code derives the rest.
+Calendar dates are optional for planning. If the user gives a duration without exact dates,
+leave start_date/end_date unset and continue planning by day number; never invent dates.
 Room counts/splits belong in trip.room_requirement, nights in trip.lodging_nights.
 For a chosen city use SPECIFIED; otherwise null with UNKNOWN, FLEXIBLE, AI_DECIDE,
 NO_PREFERENCE or DEFERRED as stated. Undecided alternatives use candidate_cities.

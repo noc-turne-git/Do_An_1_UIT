@@ -153,7 +153,7 @@ class PriceTripContext(Model):
     children: Count | None
     children_ages: tuple[Count, ...]
     party_size: PositiveCount | None
-    dates: tuple[LocalDate, ...]
+    dates: tuple[LocalDate | None, ...]
     nights: Count
     destination_city: str | None
     destination_province: str | None

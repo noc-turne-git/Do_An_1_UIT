@@ -90,7 +90,8 @@ def project_result(turn):
                              for a in day.activities)
                 if day.return_time:
                     parts.append(f'Về điểm cuối {day.return_time}')
-                result.facts[str(day.date)] = ', '.join(parts)
+                label = str(day.date) if day.date else f'Ngày {day.day} · chưa cung cấp'
+                result.facts[label] = ', '.join(parts)
             result.warnings = [w.message[:300] for w in validation.warnings[:10]]
         else:
             result.status, result.error_code = 'FAILED', 'UNVERIFIED_RESULT'

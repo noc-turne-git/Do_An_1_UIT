@@ -349,8 +349,13 @@ def test_legacy_room_booking_cannot_reuse_two_room_prices(dataset, snapshot):
 
 
 @pytest.mark.parametrize("exclude", [False, True])
-def test_hotel_handoff_roundtrip_and_real_engine(dataset, snapshot, exclude):
+@pytest.mark.parametrize("undated", [False, True])
+def test_hotel_handoff_roundtrip_and_real_engine(dataset, snapshot, exclude, undated):
     data, agent = hotel_fixture(dataset, snapshot, exclude=exclude)
+    if undated:
+        data.request.trip.start_date = data.request.trip.end_date = None
+        for day in data.time_constraints.days:
+            day.date = None
     output = asyncio.run(agent.evaluate(data))
     place, = data.places
     handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
@@ -378,6 +383,10 @@ def test_hotel_handoff_roundtrip_and_real_engine(dataset, snapshot, exclude):
         (VIRTUAL_START, place.place_id), (place.place_id, place.place_id), (place.place_id, VIRTUAL_END),
     ]
     assert validation.validation.recomputed.cost_in_scope.max == (0 if exclude else 1_200_000)
+    text = render_itinerary(handoff, planning, result.itinerary)
+    if undated:
+        assert all(day.date is None for day in result.itinerary.days)
+        assert 'Ngày 1 · chưa cung cấp' in text and 'Ngày 3 · chưa cung cấp' in text
 
     missing = planning.model_dump()
     for field in ("travel_time_matrix", "travel_distance_matrix"):

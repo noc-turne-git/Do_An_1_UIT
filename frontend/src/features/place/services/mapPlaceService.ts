@@ -28,6 +28,14 @@ export interface CatalogMapRow {
 export const MAP_PLACE_COLUMNS = 'place_id,name,area_id,category,primary_taxonomy,taxonomy_tags,types,latitude,longitude,address,rating,user_rating_count,photos,opening_hours,opening_hours_verified,price,source'
 const PAGE_SIZE = 250
 
+export async function fetchPlaceDetail(placeId: string, signal: AbortSignal) {
+  const { data, error } = await requireSupabase().from('places')
+    .select(`${MAP_PLACE_COLUMNS},description`).eq('place_id', placeId)
+    .abortSignal(signal).maybeSingle<CatalogMapRow & { description: string | null }>()
+  if (error) throw new Error('Could not load place details. Please try again.')
+  return data
+}
+
 type AreaRow = Pick<CatalogMapRow, 'place_id' | 'area_id'>
 type SearchRow = AreaRow & Pick<CatalogMapRow, 'name' | 'address' | 'latitude' | 'longitude'
   | 'primary_taxonomy' | 'category' | 'taxonomy_tags' | 'types'>

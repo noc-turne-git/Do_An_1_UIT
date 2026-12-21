@@ -7,7 +7,7 @@ import pytest
 from ai.agents.budget.contracts import BudgetDiagnostic, PriceSelection, PriceTripContext, PublishedPrice, Unit
 from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.prices import resolve_published_price
-from ai.agents.budget.published_conditions import REVIEWED_DATASET
+from ai.agents.budget.published_conditions import REVIEWED_DATASET, monument_applicable
 from ai.orchestration.budget_interactions import apply_budget_answer, budget_questions
 from ai.orchestration.graph_workflow import LangGraphOrchestrator
 from ai.orchestration.interaction_contracts import ConfirmedBudgetFacts, InteractionAnswer
@@ -27,6 +27,12 @@ def trip(**changes):
         "dates": (date(2026, 12, 22),), "nights": 0, "destination_city": "Huế",
         "destination_province": None, "activity_windows": ((480, 1080),),
     } | changes)
+
+
+def test_date_effective_tariff_is_not_confirmed_for_an_undated_trip():
+    published = SimpleNamespace(dataset_sha256=REVIEWED_DATASET)
+    assert monument_applicable(published, PriceSelection(trip=trip(dates=(date(2026, 12, 22),))))
+    assert not monument_applicable(published, PriceSelection(trip=trip(dates=(None,))))
 
 
 def resolve(payload, *, place="fixture", role="museum", unit=Unit.VISIT, context=None, **selection):

@@ -18,6 +18,20 @@ def previous():
     return TripRequest.model_validate(fixture('trip_request'))
 
 
+def test_duration_decision_from_model_is_validated_without_rewriting_the_output():
+    source = empty_request()
+    invalid = RequestPatch(changes=[Change(path='trip.duration_days', value_json='null', decision='UNKNOWN')])
+    before = invalid.model_dump()
+    with pytest.raises(ValueError, match='requires SPECIFIED or DECLINED'):
+        apply_changes(source, invalid, current_date=TODAY, model_patch=True)
+    assert invalid.model_dump() == before and source.trip.duration_days is None
+    declined = RequestPatch(changes=[Change(path='trip.duration_days', value_json='null', decision='DECLINED')])
+    before = declined.model_dump()
+    result = apply_changes(source, declined, current_date=TODAY, model_patch=True)
+    assert declined.model_dump() == before
+    assert result.meta.field_decisions['trip.duration_days'] == 'DECLINED'
+
+
 def edit(source, **values):
     return apply_changes(source, RequestPatch(changes=[
         Change(path=f'trip.{name}', value_json=json.dumps(value),

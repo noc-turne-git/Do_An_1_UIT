@@ -65,10 +65,10 @@ QuestionKind = Literal["trip_request", "destination_info", "destination_choice",
 DestinationAction = Literal['none', 'delegate', 'suggest_again', 'refine']
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
 NonEmpty = Annotated[str, Field(min_length=1, pattern=r"\S")]
-TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'travelers.adults',
+TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'trip.duration_days', 'travelers.adults',
                                 'preferences.transport_modes'})
 TRIP_COLLECTION_FIELDS = (
-    'trip.start_date', 'trip.end_date', 'travelers.adults', 'travelers.children',
+    'trip.start_date', 'trip.end_date', 'trip.duration_days', 'travelers.adults', 'travelers.children',
     'budget.amount', 'budget.scope', 'preferences.interests', 'preferences.pace',
     'preferences.transport_modes',
 )
@@ -602,6 +602,9 @@ class TripRequest(Contract):
                                    path == 'travelers.children' and self.travelers.children == 0
                                    and self.meta.field_sources.get(path) == 'default'))
                                or path == "preferences.interests" and self.preferences.has_unmapped_required_interest]
+        if duration is not None:
+            self.missing_fields = [path for path in self.missing_fields
+                                   if path not in {'trip.start_date', 'trip.end_date', 'trip.duration_days'}]
         if self.should_ask('destination.selection_mode'):
             self.missing_fields.insert(0, 'destination.selection_mode')
         if self.meta.parser_status != 'error':
@@ -800,7 +803,7 @@ class InterestConstraint(Constraint[str]):
 
 class TimeDay(Model):
     day: Annotated[StrictInt, Field(ge=1)]
-    date: date
+    date: date | None
     activity_window: ActivityWindow
     target_activity_count: ActivityCount
     pace: Constraint[str]
@@ -830,7 +833,9 @@ class TimeConstraints(Contract):
         if not self.days:
             raise ValueError("at least one day required")
         for index, day in enumerate(self.days):
-            if day.day != index + 1 or day.date != self.days[0].date + timedelta(days=index):
+            first = self.days[0].date
+            expected = first + timedelta(days=index) if first is not None else None
+            if day.day != index + 1 or day.date != expected:
                 raise ValueError("days and dates must be consecutive starting at day 1")
         return self
 
@@ -1450,7 +1455,7 @@ class DayTimeBlock(Model):
 
 class ItineraryDay(Model):
     day: int
-    date: date
+    date: date | None
     activities: list[Activity]
     day_total_cost: CostRange | None
     price_status: PriceStatus

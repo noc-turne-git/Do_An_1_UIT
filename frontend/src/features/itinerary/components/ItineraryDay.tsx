@@ -22,6 +22,7 @@ type Props = {
   activeComment: string | null
   comments: Record<string, string[]>
   commentDraft: string
+  onOpenStop?: (stop: Stop) => void
 
   onOpenAddPlace: (day: number) => void
   onToggleMenu: (stopId: string) => void
@@ -48,6 +49,7 @@ export function ItineraryDay({
   activeComment,
   comments,
   commentDraft,
+  onOpenStop,
   onOpenAddPlace,
   onToggleMenu,
   onRemoveStop,
@@ -97,11 +99,14 @@ export function ItineraryDay({
               <div className="relative">
                 {/* Place card */}
                 <article
+                  onClick={onOpenStop ? (event) => {
+                    if (!(event.target as HTMLElement).closest('button, a, input, textarea')) onOpenStop(stop)
+                  } : undefined}
                   className={`group relative rounded-2xl border bg-white transition-all duration-200 ${
                     isMenuOpen || isCommentOpen
                       ? 'border-neutral-300 shadow-sm'
                       : 'border-neutral-200 hover:border-neutral-300 hover:shadow-md'
-                  }`}
+                  } ${onOpenStop ? 'cursor-pointer' : ''}`}
                 >
                   <div className="flex gap-4 p-4">
                     {/* Image */}
@@ -116,7 +121,7 @@ export function ItineraryDay({
                       <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0">
                           <h4 className="truncate text-base font-semibold text-neutral-900">
-                            {stop.name}
+                            {onOpenStop ? <button type="button" aria-label={`View details for ${stop.name}`} aria-haspopup="dialog" onClick={() => onOpenStop(stop)} className="cursor-pointer text-left hover:text-[#087f8c]">{stop.name}</button> : stop.name}
                           </h4>
 
                           <div className="mt-1.5 flex items-center gap-2 text-sm text-neutral-500">

@@ -6,6 +6,13 @@ WEEK = 7 * DAY
 
 
 def opening_intervals(hours, weekday, start, end, *, local_date=None, always_open=False):
+    if weekday is None:
+        # With no travel date, use possible recurring hours, never a guessed weekday
+        # or a dated exception. Calendar availability remains provisional.
+        # Keep alternatives separate: adjacent hours on different weekdays
+        # are not evidence of one continuous service interval.
+        return sorted({interval for number in range(1, 8) for interval in opening_intervals(
+            hours, number, start, end, always_open=always_open)})
     overrides = {}
     if local_date is not None:
         for period in hours.special_hours:
@@ -56,7 +63,7 @@ def availability(place, days, duration):
         return 1.
     if not place.hours_known or duration is None or duration <= 0:
         return .5
-    return sum(longest_overlap(place.opening_hours, day.date.isoweekday(),
+    return sum(longest_overlap(place.opening_hours, day.date.isoweekday() if day.date else None,
                                day.activity_window.start.value, day.activity_window.end.value,
                                local_date=day.date, always_open=place.always_open)
                >= duration for day in days) / len(days)

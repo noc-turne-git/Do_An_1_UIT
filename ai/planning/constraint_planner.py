@@ -118,12 +118,16 @@ class DeterministicConstraintPlanner:
             issues.append(PlannerIssue(code=code, fields=fields, message=message, day=day))
 
         trip = request.trip
-        for name in ("start_date", "end_date"):
-            if getattr(trip, name) is None:
-                issue("missing_required_field", [f"trip.{name}"], f"trip.{name} is required")
+        duration = trip.duration_days
+        if trip.start_date and trip.end_date:
+            duration = (trip.end_date - trip.start_date).days + 1
+        if duration is None:
+            issue("missing_required_field", ["trip.duration_days"], "Trip duration is required")
         if issues:
             raise ConstraintPlanningError(issues)
-        duration = (trip.end_date - trip.start_date).days + 1
+        start_date = trip.start_date
+        if start_date is None and trip.end_date is not None:
+            start_date = trip.end_date - timedelta(days=duration - 1)
         meal_requirements = planner_meal_requirements(request)
         by_day = {pref.day: (index, pref) for index, pref in enumerate(request.daily_preferences)}
         sources = request.meta.field_sources
@@ -229,7 +233,7 @@ class DeterministicConstraintPlanner:
                                min(['08:00', *(r.earliest_start for r in timed_meals)]))
             available_end = (end['value'] if end['is_hard'] else
                              max(['22:00', *(r.latest_end or "23:59" for r in timed_meals)]))
-            days.append({"day": number, "date": trip.start_date + timedelta(days=number - 1),
+            days.append({"day": number, "date": start_date + timedelta(days=number - 1) if start_date else None,
                          "activity_window": {"start": start, "end": end}, "target_activity_count": counts,
                          "pace": pace, "transport_mode": transport, "meal_windows": meals,
                          "rest_minutes": rest,

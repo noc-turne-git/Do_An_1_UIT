@@ -48,13 +48,23 @@ def test_last_question_must_be_processed_before_defaults(exhausted, open_questio
         policy=policy(), exhausted=exhausted, question_open=open_question) == value
 
 
-@pytest.mark.parametrize('path', ['trip.start_date', 'trip.end_date', 'travelers.adults', 'preferences.transport_modes'])
+@pytest.mark.parametrize('path', ['travelers.adults', 'preferences.transport_modes'])
 def test_never_default_fails_safely(path):
     data = request().model_dump()
     group, key = path.split('.')
     data[group][key] = None
     with pytest.raises(ApplicationError, match='Required trip information'):
         apply(TripRequest.model_validate(data), [QuestionSpec('trip_request', (path,))])
+
+
+def test_optional_dates_are_not_defaulted_after_refusal_or_exhaustion():
+    data = request().model_dump()
+    data['trip'].update(start_date=None, end_date=None)
+    data['meta']['field_decisions'].update({'trip.start_date': 'DECLINED', 'trip.end_date': 'DECLINED'})
+    value = TripRequest.model_validate(data)
+    result = apply(value, [QuestionSpec('trip_request', ('trip.start_date', 'trip.end_date'))])
+    assert result == value
+    assert result.trip.start_date is None and result.trip.end_date is None
 
 
 def test_declined_pace_uses_approved_default_and_preserves_decline():

@@ -78,3 +78,40 @@ it('shows the same saved days, times and place names after a fresh page mount', 
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining(`/api/v1${route}/itinerary?include_details=true`),
     expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer test-token' }) }))
 })
+
+it('reloads an undated itinerary and shows chưa cung cấp without losing activities', async () => {
+  const route = `/trips/${itinerary.trip_id}`
+  const undated = { ...itinerary, days: itinerary.days.map((day) => ({ ...day, date: null })) }
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(
+    url.includes('/itinerary?include_details=true') ? { itinerary: undated, place_names: { p001: 'Hồ Xuân Hương' } }
+      : url.endsWith('/chat/conversations') || url.includes('/saved-places?') ? [] : { title: 'Lịch chưa có ngày' },
+  )))
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } })
+    const view = render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[route]}>
+          <Routes><Route path="/trips/:tripId" element={<TripPage />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByRole('heading', { name: 'Lịch chưa có ngày' })
+    const days = screen.getAllByRole('heading', { level: 3 })
+    expect(days).toHaveLength(undated.days.length)
+    days.forEach((heading, index) => {
+      const day = heading.closest('section')!
+      expect(within(day).getByText('chưa cung cấp')).toBeTruthy()
+      expect(within(day).getAllByRole('listitem')).toHaveLength(undated.days[index].activities.length)
+      expect(day.querySelector('time[datetime]')).toBeNull()
+    })
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
+    const calendarDays = screen.getAllByText(/^Day \d+$/)
+    expect(calendarDays).toHaveLength(undated.days.length)
+    calendarDays.forEach((day) => {
+      expect(within(day.closest('header')!).getByText('chưa cung cấp')).toBeTruthy()
+    })
+    view.unmount()
+    client.clear()
+  }
+})

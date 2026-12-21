@@ -7,6 +7,8 @@ import {
 } from 'lucide-react'
 import { useSavedPlaceCollection } from '../hooks/usePlaces'
 import { PlaceCard } from './PlaceCard'
+import { PlaceDetailPanel } from './PlaceDetailPanel'
+import type { Place } from '../types'
 
 const categories = [
   'All',
@@ -92,6 +94,7 @@ export function SavedPlacesView() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortOption>('recent')
   const [showSort, setShowSort] = useState(false)
+  const [selectedPlace, setSelectedPlace] = useState<Place | null>(null)
 
   const [userLocation, setUserLocation] =
     useState<Coordinates | null>(null)
@@ -539,6 +542,7 @@ export function SavedPlacesView() {
                   key={place.id}
                   place={place}
                   saved
+                  onOpenDetails={() => setSelectedPlace(place)}
                   onToggleSaved={() =>
                     toggleSaved(
                       place.id,
@@ -599,6 +603,9 @@ export function SavedPlacesView() {
           )}
         </div>
       )}
+      {selectedPlace && <PlaceDetailPanel key={selectedPlace.id}
+        selection={{ placeId: selectedPlace.id, name: selectedPlace.name, place: selectedPlace }}
+        onClose={() => setSelectedPlace(null)} />}
     </section>
   )
 }

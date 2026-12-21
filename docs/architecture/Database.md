@@ -158,7 +158,7 @@ ghi trong savepoint; lỗi DB rollback transaction. Quy tắc hỏi lại ở
 | Bảng | Dữ liệu |
 | --- | --- |
 | `itineraries` | Kết quả theo request và attempt: status, currency, tổng chi phí min/max, price_status, tổng di chuyển/số điểm, objective_value, solver_status, optimality_proven, unsatisfied_constraints, summary_message. |
-| `itinerary_days` | Ngày thứ mấy, date, chi phí min/max và price_status theo itinerary. |
+| `itinerary_days` | Ngày thứ mấy, date (nullable khi chưa cung cấp ngày cụ thể), chi phí min/max và price_status theo itinerary. |
 | `itinerary_activities` | Thứ tự seq, place_id, arrival/start/departure, phút di chuyển từ điểm trước, chi phí và price_status theo ngày. |
 | `itinerary_dropped_places` | Điểm bị bỏ và lý do. |
 | `relaxation_suggestions` | constraint_type, description, payload và chosen_by_user; không tự áp thay đổi hard constraint. |

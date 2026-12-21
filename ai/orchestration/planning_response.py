@@ -49,7 +49,8 @@ def render_itinerary(handoff, planning_input, itinerary):
     if itinerary.selected_hotel_id:
         lines.append(f"Lưu trú {itinerary.hotel_nights} đêm tại {names[itinerary.selected_hotel_id]}.")
     for day in itinerary.days:
-        lines.extend(["", f"Ngày {day.day} · {day.date:%d/%m/%Y}"])
+        date_label = day.date.strftime('%d/%m/%Y') if day.date else 'chưa cung cấp'
+        lines.extend(["", f"Ngày {day.day} · {date_label}"])
         if day.start_location_id and day.start_location_id not in VIRTUAL_IDS:
             when = f" lúc {day.departure_time}" if day.departure_time else ""
             lines.append(f"Điểm xuất phát · {endpoints.get(day.start_location_id, day.start_location_id)}{when}")

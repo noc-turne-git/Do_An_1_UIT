@@ -410,7 +410,7 @@ class ItineraryDayRecord(Base):
     request_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('workflow_requests.request_id', ondelete="CASCADE"), nullable=False)
     itinerary_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     day: Mapped[int] = mapped_column(sa.Integer, nullable=False)
-    date: Mapped[date] = mapped_column(sa.Date, nullable=False)
+    date: Mapped[date | None] = mapped_column(sa.Date, nullable=True)
     day_cost_min: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
     day_cost_max: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
     price_status: Mapped[str] = mapped_column(price_status_enum, nullable=False, server_default=sa.text("'UNKNOWN'"))

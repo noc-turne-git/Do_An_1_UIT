@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { TripMap } from '../../map'
+import { PlaceDetailsMap as TripMap } from '../../place/components/PlaceDetailsMap'
 import type { TripMapData } from '../../map'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 import { getDestinationAreaIds, getDestinationView } from '../map/destinationViews'

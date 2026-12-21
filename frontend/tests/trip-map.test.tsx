@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { TripMap } from '../src/features/map/components/TripMap'
 import type { MapPlace } from '../src/features/map/types'
@@ -14,8 +14,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ExploreView } from '../src/features/place/components/ExploreView'
 import type { CatalogMapRow } from '../src/features/place/services/mapPlaceService'
 
-const engine = vi.hoisted(() => ({ maps: [] as FakeMap[], popups: [] as HTMLElement[], fetchPlaces: vi.fn(), fetchAreas: vi.fn(), fetchIndex: vi.fn() }))
-vi.mock('../src/features/place/services/mapPlaceService', () => ({ fetchMapPlaces: engine.fetchPlaces, fetchMapAreas: engine.fetchAreas, fetchPlaceIndex: engine.fetchIndex }))
+const engine = vi.hoisted(() => ({ maps: [] as FakeMap[], popups: [] as HTMLElement[], fetchPlaces: vi.fn(), fetchAreas: vi.fn(), fetchIndex: vi.fn(), fetchDetail: vi.fn() }))
+vi.mock('../src/features/place/services/mapPlaceService', () => ({ fetchMapPlaces: engine.fetchPlaces, fetchMapAreas: engine.fetchAreas, fetchPlaceIndex: engine.fetchIndex, fetchPlaceDetail: engine.fetchDetail }))
 type Listener = (...args: unknown[]) => void
 class FakeMap {
   handlers = new Map<string, Listener[]>()
@@ -89,6 +89,7 @@ beforeEach(() => {
   engine.popups.length = 0
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   engine.fetchPlaces.mockReset()
+  engine.fetchDetail.mockReset().mockResolvedValue(null)
   engine.fetchAreas.mockReset().mockResolvedValue(['nha_trang', 'da_lat'])
   vi.spyOn(roadRoutes, 'fetchRoadRoutes').mockResolvedValue([])
 })
@@ -103,20 +104,74 @@ async function loadMap() {
 
 it('selects a keyboard-accessible hotel marker, renders a safe popup and cleans up the map', async () => {
   const select = vi.fn()
-  const view = render(<TripMap places={places} onSelectPlace={select} />)
+  const openDetails = vi.fn()
+  const view = render(<TripMap places={places} onSelectPlace={select} onOpenPlaceDetails={openDetails} />)
   const map = await loadMap()
   fireEvent.click(screen.getByRole('button', { name: /Khách sạn mẫu UI · Khách sạn/ }))
   expect(select).toHaveBeenLastCalledWith(places[0])
   expect(await screen.findByRole('heading', { name: places[0].name })).toBeTruthy()
   expect(screen.getByText('500.000 VND')).toBeTruthy()
-  expect(screen.getByText('24/7')).toBeTruthy()
+  expect(screen.queryByText('24/7')).toBeNull()
   expect(screen.getByText(/4.5 \/ 5/)).toBeTruthy()
   expect(screen.getByRole('img', { name: places[0].name }).getAttribute('src')).toBe('https://example.com/image.jpg')
   expect(screen.getByText('Ảnh kiểm thử')).toBeTruthy()
+  expect(openDetails).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: `View details for ${places[0].name}` }))
+  expect(openDetails).toHaveBeenCalledExactlyOnceWith(places[0])
+  fireEvent.click(screen.getByRole('img', { name: places[0].name }))
+  expect(openDetails).toHaveBeenCalledTimes(2)
   view.unmount()
   await act(async () => {})
   expect(map.remove).toHaveBeenCalledOnce()
   expect(engine.popups[0].isConnected).toBe(false)
+})
+
+it('opens trip-map details only from the preview and preserves the map, camera, popup and day filter on close', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  render(<QueryClientProvider client={client}><TripMapPanel destination="Da Lat" data={{
+    places, days: [{ id: '2', label: 'Ngày 2', placeIds: ['hotel'] }],
+  }} /></QueryClientProvider>)
+  const map = await loadMap()
+  fireEvent.click(screen.getByRole('button', { name: 'Ngày 2' }))
+  await act(async () => map.emit('render'))
+  fireEvent.click(screen.getByRole('button', { name: /Khách sạn mẫu UI · Khách sạn/ }))
+  expect(await screen.findByText('Xem chi tiết →')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(engine.fetchDetail).not.toHaveBeenCalled()
+  const popup = engine.popups.at(-1)!
+  const cameraCalls = map.easeTo.mock.calls.length
+  fireEvent.click(within(popup).getByRole('button', { name: `View details for ${places[0].name}` }))
+  const dialog = within(screen.getByRole('dialog', { name: places[0].name }))
+  expect(dialog.getByText('24/7')).toBeTruthy()
+  expect(engine.fetchDetail).toHaveBeenCalledWith('hotel', expect.any(AbortSignal))
+  fireEvent.click(dialog.getByRole('button', { name: 'Close place details' }))
+  fireEvent.animationEnd(screen.getByRole('dialog'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(popup.isConnected).toBe(true)
+  expect(screen.getByRole('button', { name: 'Ngày 2' }).getAttribute('aria-pressed')).toBe('true')
+  expect(map.easeTo).toHaveBeenCalledTimes(cameraCalls)
+  expect(engine.maps).toHaveLength(1)
+  expect(map.remove).not.toHaveBeenCalled()
+})
+
+it('opens the same details panel from the Explore map preview without losing controlled selection', async () => {
+  engine.fetchPlaces.mockResolvedValue(exploreRows)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  render(<QueryClientProvider client={client}><ExploreView /></QueryClientProvider>)
+  await screen.findByRole('button', { name: 'Show Hon Chong Promontory on map' })
+  const map = await loadMap()
+  fireEvent.click(screen.getByRole('button', { name: /Hon Chong Promontory · Tham quan/ }))
+  const popup = await screen.findByText('Xem chi tiết →')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(popup)
+  expect(screen.getByRole('dialog', { name: 'Hon Chong Promontory' })).toBeTruthy()
+  expect(engine.fetchDetail).toHaveBeenCalledWith('db-hon', expect.any(AbortSignal))
+  fireEvent.keyDown(document, { key: 'Escape' })
+  fireEvent.animationEnd(screen.getByRole('dialog'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByRole('button', { name: 'Show Hon Chong Promontory on map' }).getAttribute('aria-pressed')).toBe('true')
+  expect(map.remove).not.toHaveBeenCalled()
+  expect(engine.maps).toHaveLength(1)
 })
 
 it('synchronizes controlled selection, filters a day and replaces source data without recreating WebGL', async () => {

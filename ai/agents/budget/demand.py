@@ -111,7 +111,7 @@ def day_limits(data):
     boundaries = local_boundaries(trip, timezone)
     result = []
     for day in days:
-        start, end = effective_minutes(day, *boundaries)
+        start, end = effective_minutes(day, *boundaries, total_days=len(days))
         meal_options = {}
         required = set()
         for meal in day.meal_windows:

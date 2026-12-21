@@ -48,7 +48,8 @@ def transport_mode_allowed(day, mode):
 
 
 def opening_windows(hours, day, *, always_open=False):
-    return opening_intervals(hours, day.isoweekday(), 0, 1440, local_date=day, always_open=always_open)
+    return opening_intervals(hours, day.isoweekday() if day else None, 0, 1440,
+                             local_date=day, always_open=always_open)
 
 
 def budget_limit(budget):

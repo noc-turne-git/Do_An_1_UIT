@@ -95,7 +95,7 @@ def test_explicit_itinerary_intent_survives_destination_choice(prior_intent):
     assert selection.tool_status == 'NEEDS_INPUT' and selection.run.itinerary_requested
     assert selection.request.trip.duration_days == 3
     assert selection.run.pending_questions[0].kind == 'trip_request'
-    assert selection.run.pending_questions[0].fields == ['trip.start_date', 'travelers.adults', 'travelers.children']
+    assert selection.run.pending_questions[0].fields == ['travelers.adults', 'travelers.children']
 
 
 def test_itinerary_modification_runs_planning_again():

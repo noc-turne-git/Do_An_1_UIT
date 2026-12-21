@@ -147,7 +147,8 @@ class PlanningHandoff(Contract):
         dates = [day.date for day in self.time_constraints.days]
         if stay.options and (not 0 < stay.nights < len(dates) or
                              (stay.check_in_date, stay.check_out_date) != (dates[0], dates[stay.nights]) or
-                             (dates[stay.nights] - dates[0]).days != stay.nights):
+                             (dates[0] is not None and
+                              (dates[stay.nights] - dates[0]).days != stay.nights)):
             raise ValueError("Lodging options require the active consecutive stay dates")
         ids = [option.place_id for option in stay.options]
         if len(set(ids)) != len(ids):

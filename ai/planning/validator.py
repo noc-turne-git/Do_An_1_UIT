@@ -126,6 +126,8 @@ class ItineraryValidator:
                  actual=itinerary.budget_cost_categories, expected=categories)
         if [(d.day, d.date) for d in itinerary.days] != [(d.day, d.date) for d in p.time_constraints.days]:
             fail("input_integrity", "Day count, numbering or dates differ", actual=[(d.day, str(d.date)) for d in itinerary.days], expected=[(d.day, str(d.date)) for d in p.time_constraints.days])
+        if any(day.date is None for day in p.time_constraints.days):
+            warn("opening_hours", "Chưa cung cấp ngày cụ thể; cần kiểm tra lại giờ mở cửa và ngoại lệ theo ngày khi chốt ngày đi.")
         if itinerary.price_snapshots != p.price_snapshots:
             fail("price_integrity", "Itinerary price evidence differs from the active planning input")
         for place_id, price_snapshot in p.price_snapshots.items():

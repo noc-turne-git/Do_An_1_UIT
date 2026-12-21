@@ -67,6 +67,38 @@ def test_happy_path_and_actual_langgraph_nodes():
     assert r.attempts[0].result == "accepted"
 
 
+def test_duration_only_trip_reaches_real_solver_and_validator():
+    from ai.planning.engine import CPSATPlanningEngine
+    from ai.planning.validator import ItineraryValidator
+
+    components = mock_components()
+    components.planning_engine = CPSATPlanningEngine()
+    components.validator = ItineraryValidator()
+    data = confirmed_trip_request()
+    data['trip'].update(start_date=None, end_date=None)
+    result = execute(workflow(components), data)
+    assert result.state.status == 'completed', result.errors
+    assert [day.day for day in result.final_result.days] == [1, 2, 3]
+    assert all(day.date is None for day in result.final_result.days)
+    assert result.outputs['request_parser'].trip.start_date is None
+    assert result.outputs['validator'].is_valid
+    assert any('Chưa cung cấp ngày cụ thể' in finding.message for finding in result.outputs['validator'].warnings)
+    from ai.orchestration.plan_trip import project_result
+    from ai.orchestration.turns import TurnResult
+    projected = project_result(TurnResult(request=result.outputs['request_parser'], run=result))
+    assert projected.status == 'COMPLETED'
+    assert all(f'Ngày {day} · chưa cung cấp' in projected.facts for day in (1, 2, 3))
+
+
+def test_no_dates_or_duration_asks_duration_instead_of_calendar_dates():
+    data = confirmed_trip_request()
+    data['trip'].update(start_date=None, end_date=None, duration_days=None)
+    data['daily_preferences'] = []
+    result = execute(workflow(), data)
+    assert result.state.status == 'clarifying', result.errors
+    assert result.state.pending_fields == ['trip.duration_days']
+
+
 def test_required_place_resolution_and_legacy_graph_contract():
     from ai.planning.place_references import resolve_places
     from shared.contracts import PlaceCandidates

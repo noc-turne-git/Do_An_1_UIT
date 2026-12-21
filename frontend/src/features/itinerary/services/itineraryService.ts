@@ -39,7 +39,7 @@ export type SavedItinerary = {
     currency: string
     days: {
       day: number
-      date: string
+      date: string | null
       start_location_id?: string | null
       end_location_id?: string | null
       departure_time?: string | null
