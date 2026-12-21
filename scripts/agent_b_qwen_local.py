@@ -212,6 +212,46 @@ def migrate_empty(engine):
     command.upgrade(config, "canonical@head")
 
 
+# Local additions stay separate from the immutable remote snapshot.
+def local_places():
+    return [{
+        "place_id": "local-nha_trang-cafe-culture", "area_id": "nha_trang",
+        "name": "Café Culture", "types": ["cafe", "coffee_shop", "food"],
+        "primary_taxonomy": "restaurant", "taxonomy_tags": ["restaurant"],
+        "description": "Quán cà phê và brunch. https://cafeculturebrunchclub.com/",
+        "address": "120/25-26 Nguyễn Thiện Thuật, Nha Trang",
+        "latitude": 12.2388, "longitude": 109.1967, "business_status": "OPERATIONAL",
+        "opening_hours_verified": True, "last_verified_at": "2026-12-21T00:00:00+07:00",
+        "opening_hours": {"timezone": "Asia/Ho_Chi_Minh", "special_hours": [],
+                          "weekly_schedule": [{"weekday": i, "open": "09:00", "close": "15:30",
+                                               "is_closed": False} for i in range(2, 8)]},
+        "visit_duration": {"min_minutes": 30, "typical_minutes": 45, "max_minutes": 60,
+                           "source": "estimated", "confidence": 0.5},
+        "price": {"currency": "VND", "min": 65000, "max": 90000, "price_status": "ESTIMATED", "scope": "cafe_visit",
+                  "unit": "VND_PER_PERSON_VISIT", "source_urls": ["https://cafeculturebrunchclub.com/menu/"],
+                  "meal_option": {"currency": "VND", "min": 140000, "max": 330000,
+                                  "price_status": "ESTIMATED", "scope": "main_dish_meal",
+                                  "unit": "VND_PER_PERSON_MEAL",
+                                  "source_urls": ["https://cafeculturebrunchclub.com/menu/"]}},
+    }]
+
+
+def add_local_places(engine):
+    guard_target(engine.url)
+    with engine.begin() as connection:
+        for place in local_places():
+            columns = ", ".join(place)
+            connection.execute(text(f"INSERT INTO public.places ({columns}) SELECT {columns} "
+                                    "FROM jsonb_populate_record(NULL::public.places, CAST(:data AS jsonb)) "
+                                    "ON CONFLICT (place_id) DO NOTHING"), {"data": json.dumps(place)})
+            if "meal_option" in place["price"]:
+                # Upgrade only the local seed's original beverage quote.
+                old = {k: v for k, v in place["price"].items() if k != "meal_option"}
+                connection.execute(text("""UPDATE public.places SET price=CAST(:price AS jsonb)
+                    WHERE place_id=:id AND price=CAST(:old AS jsonb)"""),
+                    {"price": json.dumps(place["price"]), "old": json.dumps(old), "id": place["place_id"]})
+
+
 def clone_catalog(engine):
     snapshot_path = OUTPUT / "source-catalog.json"
     if snapshot_path.exists():
@@ -222,7 +262,7 @@ def clone_catalog(engine):
     with engine.begin() as connection:
         count = connection.execute(text("SELECT count(*) FROM public.places")).scalar_one()
         if count:
-            if count != len(snapshot["rows"]):
+            if not len(snapshot["rows"]) <= count <= len(snapshot["rows"]) + len(local_places()):
                 raise RuntimeError("Clone count differs from the saved snapshot; refusing to overwrite")
             return snapshot
         columns = set(connection.execute(text("SELECT column_name FROM information_schema.columns "
@@ -283,6 +323,10 @@ def verify(engine, *, allow_missing=False):
 
     snapshot = json.loads((OUTPUT / "source-catalog.json").read_text(encoding="utf-8"))
     expected = {row["place_id"]: row for row in snapshot["rows"]}
+    for place in local_places():
+        if place["place_id"] in expected:
+            raise RuntimeError("Local addition conflicts with source snapshot")
+        expected[place["place_id"]] = place
     with engine.connect() as connection:
         rows = connection.execute(text("SELECT to_jsonb(p) FROM public.places p ORDER BY place_id")).scalars().all()
     if {row["place_id"] for row in rows} != expected.keys():
@@ -320,8 +364,11 @@ async def prepare(batch_size):
             save(OUTPUT / "source-catalog.json", source_snapshot())
         migrate_empty(engine)
         snapshot = clone_catalog(engine)
-        verify(engine, allow_missing=True)
-        state.update(status="embedding", total=len(snapshot["rows"]), source_sha256=snapshot["sha256"])
+        add_local_places(engine)
+        from scripts.backfill_meal_catalog import backfill
+        backfill(engine)
+        count = verify(engine, allow_missing=True)["verified"]
+        state.update(status="embedding", total=count, source_sha256=snapshot["sha256"])
         save(STATE, state)
         await generate(engine, state, batch_size)
         state.update(verification=verify(engine), status="verifying_source")
@@ -362,7 +409,17 @@ def main():
             if args.action == "ensure" and ready:
                 engine = target_engine()
                 try:
+                    migrate_empty(engine)
+                    add_local_places(engine)
+                    from scripts.backfill_meal_catalog import backfill
+                    backfill(engine)
+                    count = verify(engine, allow_missing=True)["verified"]
+                    state = json.loads(STATE.read_text(encoding="utf-8"))
+                    state["total"] = count
+                    asyncio.run(generate(engine, state, args.batch_size))
                     verification = verify(engine)
+                    state["verification"] = verification
+                    save(STATE, state)
                     print(f"Qwen catalog ready: {verification['verified']} valid vectors.")
                 finally:
                     engine.dispose()

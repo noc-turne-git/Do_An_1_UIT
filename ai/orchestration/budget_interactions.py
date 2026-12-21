@@ -5,7 +5,8 @@ from uuid import NAMESPACE_URL, uuid5
 from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION
 from ai.agents.budget.contracts import Unit, confirmed_lodging_nights
 from ai.agents.budget.prices import profile, requires_shared_purchase, resolve_published_price
-from ai.agents.budget.published_conditions import uses_reviewed_child_age_tariff
+from ai.agents.budget.published_conditions import SERVICE_DETAILS_REQUIRED, UNRESOLVED_EVIDENCE, uses_reviewed_child_age_tariff
+from ai.planning.constraints import map_only
 
 from ai.orchestration.dependency_invalidation import fingerprint
 from ai.orchestration.interaction_contracts import (
@@ -166,6 +167,11 @@ def budget_questions(workflow_id, revision, evaluation, data):
         place = places.get(diagnostic.place_ids[0])
         if (place is None or place.published_price is None
                 or place.published_price.normalization_version == HOTEL_RATE_VERSION):
+            continue
+        if map_only(place.candidate):
+            continue
+        if not diagnostic.required and (place.place_id in SERVICE_DETAILS_REQUIRED | UNRESOLVED_EVIDENCE
+                                        or diagnostic.role == "meal" and place.candidate.supported_meals == []):
             continue
         fact_keys = _PRICE_FIELDS.keys() & set(diagnostic.facts_to_confirm)
         travelers = data.request.travelers

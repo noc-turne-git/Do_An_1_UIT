@@ -965,6 +965,8 @@ class HotelStayEvidence(Model):
 
 
 class PlaceCandidate(Contract):
+    dish_types: list[NonEmpty] | None = Field(default=None, exclude_if=lambda value: value is None)
+    supported_meals: list[MealRole] | None = Field(default=None, exclude_if=lambda value: value is None)
     place_id: str
     google_place_id: str | None
     name: str
@@ -1133,6 +1135,7 @@ class PriceSnapshot(Model):
 
 
 class PlanningPlace(Model):
+    dish_types: list[NonEmpty] | None = Field(default=None, exclude_if=lambda value: value is None)
     place_id: str
     types: list[str]
     primary_taxonomy: Taxonomy | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -1298,7 +1301,16 @@ class RequiredPlaceGroup(Model):
     min_count: PositiveInt
 
 
+class MapOnlyPlace(Model):
+    place_id: str
+    name: str
+    latitude: Annotated[float, Field(ge=-90, le=90)]
+    longitude: Annotated[float, Field(ge=-180, le=180)]
+
+
 class PlanningInput(Contract):
+    map_only_places: list[MapOnlyPlace] = Field(default_factory=list, exclude_if=lambda value: not value)
+    routing_omissions: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     required_place_groups: list[RequiredPlaceGroup] = Field(default_factory=list, exclude_if=lambda v: not v)
     trip_id: UUID
     budget: PlanningBudget
@@ -1481,6 +1493,7 @@ class RoutingEstimate(Model):
 
 
 class Itinerary(Contract):
+    map_only_places: list[MapOnlyPlace] = Field(default_factory=list, exclude_if=lambda value: not value)
     trip_id: UUID
     status: SolverStatus
     currency: str

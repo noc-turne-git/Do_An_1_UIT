@@ -535,6 +535,9 @@ class ValidationIssueRecord(Base):
 
 class PlaceRecord(Base):
     __tablename__ = "places"
+    supported_meals: Mapped[list[str] | None] = mapped_column(ARRAY(sa.Text), nullable=True)
+    dish_types: Mapped[list[str] | None] = mapped_column(ARRAY(sa.Text), nullable=True)
+    meal_service_evidence: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     place_id: Mapped[str] = mapped_column(sa.Text, primary_key=True, nullable=False)
     google_place_id: Mapped[str | None] = mapped_column(sa.Text, unique=True, nullable=True)
     name: Mapped[str] = mapped_column(sa.Text, nullable=False)

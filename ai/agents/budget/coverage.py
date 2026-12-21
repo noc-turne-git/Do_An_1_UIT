@@ -94,7 +94,11 @@ def coverage_diagnostics(data, limits, preference, config, evaluated, profiles, 
     by_role = defaultdict(list)
     for item in evaluated:
         group, role, _ = profiles[item.place_id]
-        for name in MEALS if role == "meal" else (role,):
+        # Keep closed venues in the raw service pool so the diagnostic can
+        # distinguish a missing service from a service outside opening hours.
+        services = item.candidate.supported_meals
+        roles = services if services is not None else MEALS
+        for name in roles if role == "meal" else (role,):
             by_role[group, name].append(item)
     by_reference = {(ref.group, ref.role): ref.reference_budget for ref in references}
     slots = list(demand_slots(data, limits, preference, config))
@@ -264,7 +268,8 @@ def must_visit_availability(data, limits, item, role, nights):
     for day, limit in days:
         if role == "meal":
             states.extend(availability(item.candidate, day.date, (start, end), duration)
-                          for start, end, duration in limit.meal_windows.values())
+                          for name, (start, end, duration) in limit.meal_windows.items()
+                          if item.candidate.supported_meals is None or name in item.candidate.supported_meals)
         else:
             states.append(availability(item.candidate, day.date, None if role == "night" else (limit.start, limit.end),
                                       0 if role == "night" else max(1, item.candidate.visit_duration.min_minutes)))

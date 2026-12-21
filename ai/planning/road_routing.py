@@ -2,6 +2,7 @@
 from collections import OrderedDict
 from collections.abc import Mapping
 from contextlib import nullcontext
+import re
 from math import ceil, isfinite
 from threading import Lock
 from time import monotonic, sleep
@@ -36,6 +37,12 @@ def _wait_for_slot(base_url: str, deadline: float) -> None:
     sleep(max(0, start - monotonic()))
 
 
+class UnroutablePlace(ApplicationError):
+    def __init__(self, place_id):
+        self.place_id = place_id
+        super().__init__("road_route_unavailable", f"Không có đường bộ gần {place_id}.")
+
+
 class OSRMRoutingMatrix:
     def __init__(self, *, mode: str, base_url: str = DEFAULT_OSRM_URL,
                  walking_base_url: str = DEFAULT_WALKING_URL, bicycle_base_url: str = DEFAULT_BICYCLE_URL,
@@ -62,7 +69,7 @@ class OSRMRoutingMatrix:
             daily_distance_limit_m=15_000 if self.mode == TransportMode.WALKING else None,
         )
 
-    def _table(self, client, coordinates, sources, destinations, deadline):
+    def _table(self, client, coordinates, sources, destinations, deadline, block_ids):
         params = {"annotations": "duration,distance", "sources": ";".join(map(str, sources)),
                   "destinations": ";".join(map(str, destinations)),
                   "radiuses": ";".join(["500"] * len(coordinates))}
@@ -97,6 +104,11 @@ class OSRMRoutingMatrix:
                       input=request_info, output=body)
         if response.status_code == 429 or response.status_code >= 500:
             raise ApplicationError("road_routing_failed", "Dịch vụ đường bộ đang bận. Hãy thử lập lịch lại.", retryable=True)
+        if isinstance(body, dict) and body.get("code") == "NoSegment":
+            match = re.fullmatch(r"Could not find a matching segment for coordinate ([0-9]{1,3})",
+                                 str(body.get("message")))
+            if match and int(match[1]) < len(block_ids):
+                raise UnroutablePlace(block_ids[int(match[1])])
         if not response.is_success or not isinstance(body, dict) or body.get("code") != "Ok":
             raise ApplicationError("road_route_unavailable", "Không tìm được tuyến đường bộ cho các địa điểm đã chọn.")
         if body.get("fallback_speed_cells"):
@@ -122,7 +134,8 @@ class OSRMRoutingMatrix:
                     coordinates = [f"{locations[ids[i]][1]:.6f},{locations[ids[i]][0]:.6f}" for i in indices]
                     sources = [positions[i] for i in source_ids]
                     destinations = [positions[i] for i in destination_ids]
-                    key, body = self._table(client, coordinates, sources, destinations, deadline)
+                    key, body = self._table(client, coordinates, sources, destinations, deadline,
+                                            [ids[i] for i in indices])
                     values = {}
                     for field, divisor in (("durations", 60), ("distances", 1)):
                         table = body.get(field)

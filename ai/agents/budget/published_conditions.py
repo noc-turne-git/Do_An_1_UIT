@@ -7,6 +7,7 @@ from .contracts import Unit
 # reviewed publication until the catalog can publish machine-readable guards.
 REVIEWED_DATASET = "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc"
 PUBLIC_ACCESS = {
+    "public_park_or_lakeside",
     "open_nature_access", "open_village_walk", "public_beach_access", "public_market_walk",
     "public_street_or_view", "worship_site_public_access", "showroom_visit",
 }

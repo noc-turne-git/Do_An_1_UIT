@@ -68,6 +68,13 @@ gửi lại cùng lời gọi không làm tăng counter. Xem [contract chat](../
 | Validator | Kiểm tra Itinerary với PlanningInput, trả accept/replan/ask_user/fail. Không gọi LLM để thay đổi kết quả kiểm tra. |
 | Explainer | Diễn đạt kết quả đã được chấp nhận. HTTP hiện dùng AcceptedSummary trả summary_message của itinerary. |
 
+Catalog lưu `supported_meals`, `dish_types` và `meal_service_evidence` trong `places`.
+B đọc các trường này, C giao bữa phục vụ với giờ mở cửa. Script
+`scripts/backfill_meal_catalog.py` bổ sung dữ liệu local có ghi nguồn và phân biệt
+ước lượng, chưa biết và thông tin đã rà soát. Script không gọi LLM.
+C có thể dùng ngân sách tham chiếu mỗi lượt của cùng nhóm tham quan cho loại
+địa điểm thay thế, giữ nguyên số lượt và phân tích sở thích do LLM trả về.
+
 Trong chat, `selected_option_id` được đối chiếu với danh sách lựa chọn đang mở.
 Khi chưa lập lịch, `conversations.trip_request` giữ dữ kiện chuyến đi và
 `guest_graph_snapshot.destination_consultation` giữ trạng thái tư vấn của cả tài khoản

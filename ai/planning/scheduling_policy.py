@@ -9,10 +9,42 @@ PACE_PROFILES.update({'thư thả': PACE_PROFILES['relaxed'], 'cân bằng': PAC
 # Prefer short buffers. Longer unscheduled gaps carry a progressive penalty.
 IDLE_WEIGHT = .12
 EXCESS_GAP_WEIGHT = 4
-REPEAT_PENALTY = 90
+LONG_GAP_MINUTES = 90
+LONG_GAP_WEIGHT = 6
+REPEAT_PENALTY = 300
+CROSS_DAY_REPEAT_PENALTY = 240
+EXTRA_REPEAT_STEP = 60
+PREFERRED_REPEAT_PENALTY = 60
+CAR_DISTANCE_WEIGHT_PER_KM = 8
+CULTURAL_INTEREST_PENALTY = 55
+DISH_REPEAT_WEIGHT = .30
+WITHIN_ALLOWANCE_WEIGHT = .10
 EVENING_BONUS = 60
 TIME_SCALE = 480
 REST_ORIGINS = {'check_in', 'hotel_breakfast', 'visit'}
+
+
+def type_day_allowance(days):
+    """One experience type per three trip days, rounded up."""
+    return max(1, (days + 2)//3)
+
+
+def preferred_categories(p):
+    """A repeated category is preferred only when the trip explicitly targets it."""
+    from shared.taxonomy import planning_interest
+    return {tag for day in p.time_constraints.days for pref in day.preferences
+            for tag in planning_interest(pref, p.interest_types)}
+
+
+def dish_allowance(days):
+    """A specialty may reappear once per two trip days, rounded up."""
+    return max(1, (days + 1)//2)
+
+
+def meal_specialty(place):
+    # A broad multi-dish menu does not establish which dish a traveller orders.
+    dishes = place.dish_types or []
+    return dishes[0] if len(dishes) == 1 and dishes[0] not in {'rice_meal','royal_platter'} else None
 
 
 def gap_allowance(day):
@@ -41,8 +73,14 @@ def visit_mismatch(place, interests):
         return 0
     outdoor = {'beach', 'nature_scenery'}
     if outdoor.intersection(tags) and any(outdoor.intersection(types) for types in interests):
-        return 75
-    return 220
+        return 45
+    if {'culture_history', 'temple_religious', 'museum'}.intersection(tags):
+        return CULTURAL_INTEREST_PENALTY
+    # Shopping is a distinct activity, especially when it extends a nature
+    # itinerary into the evening. Keep the original mismatch cost for it.
+    if 'shopping_market' in tags:
+        return 220
+    return 80
 
 
 def evening_opportunity(place, windows, interests):

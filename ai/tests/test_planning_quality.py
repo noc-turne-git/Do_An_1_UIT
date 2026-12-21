@@ -23,6 +23,20 @@ def solve(p):
     return result
 
 
+def test_different_restaurants_share_a_specialty_penalty_and_validator_checks_it(trip):
+    from ai.planning.constraints import is_restaurant
+    from ai.planning.scheduling_policy import dish_allowance
+    for place in trip.candidate_places:
+        if is_restaurant(place):
+            place.dish_types = ['chicken_rice']
+    result = solve(trip)
+    meals = sum(a.kind == 'meal' for d in result.itinerary.days for a in d.activities)
+    same_day = sum(max(0,sum(a.kind == 'meal' for a in d.activities)-1) for d in result.itinerary.days)
+    expected = max(0, meals-dish_allowance(len(trip.time_constraints.days)),same_day)/(3*len(trip.time_constraints.days))
+    assert result.metrics['objective_components']['M_dish_repeat'] == expected
+    assert expected > 0
+
+
 def test_soft_preferences_cannot_create_midnight_checkout_or_predawn_visits(trip):
     result = solve(trip)
     for day in result.itinerary.days:
@@ -30,6 +44,25 @@ def test_soft_preferences_cannot_create_midnight_checkout_or_predawn_visits(trip
         assert all('08:00' <= a.start_time <= a.departure_time <= '22:00' for a in day.activities)
     checkout = next(a for d in result.itinerary.days for a in d.activities if a.kind == 'check_out')
     assert '09:00' <= checkout.start_time <= '11:30'
+
+
+def test_shortening_either_of_two_long_gaps_improves_idle_score(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.candidate_places = [p for p in trip.candidate_places if p.place_id == 'food']
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = 'hotel'
+    day.rest_minutes.value = 0
+    for meal, times in zip(day.meal_windows, [('08:10','08:55'), ('12:00','12:45'), ('18:00','18:45')], strict=True):
+        meal.required = True
+        meal.start, meal.end = times
+    original = solve(trip)
+    day.meal_windows[0].start, day.meal_windows[0].end = '09:10', '09:55'
+    shorter = solve(trip)
+    # The longer afternoon gap is unchanged. Morning loses an hour of severe waiting.
+    assert (original.metrics['objective_components']['W_idle'] - shorter.metrics['objective_components']['W_idle']
+            == pytest.approx(60 * (1+4+6) / 720))
 
 
 def test_can_visit_a_night_market_after_checkin_before_desk_closure(trip):

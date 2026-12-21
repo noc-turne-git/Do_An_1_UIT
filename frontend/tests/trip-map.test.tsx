@@ -395,6 +395,18 @@ function savedItinerary(ids = ['hotel', 'cafe', 'hotel']): SavedItinerary {
   }
 }
 
+it('shows an island pin without adding a road leg to it', async () => {
+  const saved = savedItinerary(['cafe'])
+  saved.itinerary.map_only_places = [{ place_id: 'island', name: 'Hòn Mun', latitude: 12.1675, longitude: 109.3058 }]
+  const client = new QueryClient()
+  render(<QueryClientProvider client={client}>
+    <SavedItineraryMap {...saved} destination="Nha Trang" />
+  </QueryClientProvider>)
+  const map = await loadMap()
+  expect(map.getSource('trip-places')!.data.features.map(f => f.properties.placeId)).toEqual(['cafe', 'island'])
+  expect(roadRoutes.fetchRoadRoutes).not.toHaveBeenCalled()
+})
+
 it('opens the shared interactive map from the saved-trip tab and draws its road geometry with repeated visits', async () => {
   const saved = savedItinerary(['cafe'])
   saved.itinerary.days[0].start_location_id = 'hotel'

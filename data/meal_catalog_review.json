@@ -1,0 +1,1306 @@
+{
+  "reviewed_on": "2026-12-21",
+  "reviewer": "manual_source_review",
+  "entries": [
+    {
+      "area_id": "can_tho",
+      "name": "Nhà hàng Hoa Sứ",
+      "dish_types": [
+        "fried_elephant_ear_fish",
+        "snails"
+      ],
+      "source_urls": [
+        "https://canthotourist.vn/nha-hang-hoa-su"
+      ],
+      "note": "Official menu images identify fish and pepper snails."
+    },
+    {
+      "area_id": "can_tho",
+      "name": "Quán Chị Tôi",
+      "dish_types": [
+        "fried_rice",
+        "seafood",
+        "chicken"
+      ],
+      "source_urls": [
+        "https://www.foody.vn/can-tho/quan-chi-toi-tran-van-kheo"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "note": "Listing identifies meal services and typical dishes."
+    },
+    {
+      "area_id": "can_tho",
+      "name": "Quán hồi đó",
+      "dish_types": [
+        "rice_meal",
+        "fried_shrimp"
+      ],
+      "source_urls": [
+        "https://quanhoido.com/hoi-do-an-gi/"
+      ],
+      "note": "Official menu includes braised dishes and fried shrimp."
+    },
+    {
+      "area_id": "da_lat",
+      "name": "Fungi Chingu Chợ Đêm",
+      "dish_types": [
+        "barbecue",
+        "bibimbap",
+        "cold_noodle"
+      ],
+      "source_urls": [
+        "https://mia.vn/cam-nang-du-lich/review-fungi-chingu-cho-dem-da-lat-22202"
+      ],
+      "supported_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "note": "Branch-specific menu and split lunch/dinner service."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Nhà hàng Hồng Hạnh 3",
+      "dish_types": [
+        "seafood",
+        "beef_hotpot"
+      ],
+      "source_urls": [
+        "https://travel.quangninh.gov.vn/article/nha-hang-hong-hanh-review-he-thong-6-chi-nhanh-tai-quang-ninh-7c5"
+      ],
+      "supported_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "note": "Bai Chay branch serves seafood and beef hotpot."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Nhà hàng Hồng Hạnh 6",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://travel.quangninh.gov.vn/article/nha-hang-hong-hanh-review-he-thong-6-chi-nhanh-tai-quang-ninh-7c5"
+      ],
+      "note": "Hung Thang branch seafood menu."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Nhà hàng Cua Vàng",
+      "dish_types": [
+        "seafood",
+        "crab"
+      ],
+      "source_urls": [
+        "https://www.bestprice.vn/blog/diem-den-8/ha-long-87/review-top-8-nha-hang-chat-luong-gia-re-o-ha-long_27-2423.html"
+      ],
+      "note": "Golden Crab restaurant seafood and crab dishes."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Nhà hàng Thiên Anh",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://topgo.vn/nha-hang-thien-anh/"
+      ],
+      "note": "Restaurant in Cai Dam specialises in seafood."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Nhà hàng Phương Nam Hạ Long",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://nhahangngocphuongnam.com/"
+      ],
+      "note": "Official site identifies previous Phuong Nam name and seafood service."
+    },
+    {
+      "area_id": "ha_noi",
+      "name": "Hanoi Social Club",
+      "dish_types": [
+        "pasta",
+        "burger",
+        "wraps",
+        "potato_fritters"
+      ],
+      "source_urls": [
+        "https://myhanoi.vn/en/hanoisocialclub"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "note": "Tourism listing specifies breakfast fritters and lunch/dinner dishes."
+    },
+    {
+      "area_id": "ho_chi_minh",
+      "name": "Ănăn Saigon",
+      "dish_types": [
+        "banh_mi",
+        "bun_cha",
+        "cha_ca"
+      ],
+      "source_urls": [
+        "https://anansaigon.com/"
+      ],
+      "note": "Official tasting menu identifies Vietnamese dishes."
+    },
+    {
+      "area_id": "ho_chi_minh",
+      "name": "The Deck Saigon",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://www.thedecksaigon.com/menus/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "note": "Official breakfast, lunch and seafood dinner menus."
+    },
+    {
+      "area_id": "ho_chi_minh",
+      "name": "The Workshop Coffee",
+      "dish_types": [
+        "pasta",
+        "pancakes",
+        "sandwich",
+        "risotto"
+      ],
+      "source_urls": [
+        "https://www.vinaspot.com/en/v/workshop/menu"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch"
+      ],
+      "note": "Published menu transcription has brunch, lunch plates and pasta."
+    },
+    {
+      "area_id": "nha_trang",
+      "name": "Café Culture",
+      "dish_types": [
+        "eggs_benedict",
+        "pancakes",
+        "toast",
+        "burger",
+        "sandwich"
+      ],
+      "source_urls": [
+        "https://cafeculturebrunchclub.com/menu/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch"
+      ],
+      "note": "Official all-day breakfast/brunch menu, service ends 15:30."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Nhà hàng Ba Cửa",
+      "dish_types": [
+        "goat_meat"
+      ],
+      "source_urls": [
+        "https://mail.timabc.com/restaurant/nha-hang-ba-cua"
+      ],
+      "note": "Venue listing identifies goat specialities at Truong Yen."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Nhà hàng Chính Thư",
+      "dish_types": [
+        "goat_meat",
+        "goat_hotpot"
+      ],
+      "source_urls": [
+        "https://mia.vn/cam-nang-du-lich/diem-mat-goi-ten-nhung-quan-de-ngon-ninh-binh-nuc-tieng-2982"
+      ],
+      "supported_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "note": "Goat dishes and hotpot; tourism source lists service from noon."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Nhà hàng Đức Dê",
+      "dish_types": [
+        "goat_meat"
+      ],
+      "source_urls": [
+        "https://visitninhbinh.com.vn/vi/top-quan-de-ngon-ninh-binh-noi-tieng-nhat-ban-nen-thu-6943"
+      ],
+      "note": "Provincial tourism page identifies goat specialities."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Nhà hàng Hoàng Giang",
+      "dish_types": [
+        "goat_meat",
+        "goat_hotpot"
+      ],
+      "source_urls": [
+        "https://www.dulichninhbinh.vn/am-thuc/top-nhung-quan-de-ngon-ninh-binh/"
+      ],
+      "note": "Restaurant section lists steamed goat and goat hotpot."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Nhà hàng Thăng Long",
+      "dish_types": [
+        "goat_meat"
+      ],
+      "source_urls": [
+        "https://ninhbinhtoplist.com/quan-de-nui-ninh-binh/"
+      ],
+      "note": "Included in goat restaurants with venue address."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Nhà hàng Dũng Phố Núi",
+      "dish_types": [
+        "goat_meat"
+      ],
+      "source_urls": [
+        "https://ninhbinhtoplist.com/quan-de-nui-ninh-binh/"
+      ],
+      "note": "Dung De Pho Nui is listed among goat restaurants."
+    },
+    {
+      "area_id": "ho_chi_minh",
+      "name": "Cục Gạch Quán",
+      "dish_types": [
+        "fried_tofu",
+        "sour_fish_soup"
+      ],
+      "source_urls": [
+        "https://guide.michelin.com/vn/en/ho-chi-minh/ho-chi-minh_2978179/restaurant/cuc-gach-quan"
+      ],
+      "note": "Michelin identifies lemongrass tofu and signature sour fish soup."
+    },
+    {
+      "area_id": "ho_chi_minh",
+      "name": "Quán Bụi Garden",
+      "dish_types": [
+        "rice_meal"
+      ],
+      "source_urls": [
+        "https://quan-bui.com/vi/garden/"
+      ],
+      "note": "Official branch description identifies family-style rice meals."
+    },
+    {
+      "area_id": "hue",
+      "name": "Nhà hàng Cung Đình",
+      "dish_types": [
+        "steamed_shrimp",
+        "royal_platter"
+      ],
+      "source_urls": [
+        "https://mia.vn/cam-nang-du-lich/nha-hang-cung-dinh-tro-ve-hue-xua-tai-nha-hang-hue-voi-phong-cach-cung-dinh-doc-dao-2535"
+      ],
+      "note": "Royal Park at 3 Nguyen Sinh Sac serves imperial platters and steamed shrimp."
+    },
+    {
+      "area_id": "hue",
+      "name": "Nhà hàng Tịnh Gia Viên",
+      "dish_types": [
+        "steamed_shrimp",
+        "rice_meal",
+        "royal_platter"
+      ],
+      "source_urls": [
+        "https://www.tinhgiavien.com.vn/danh-muc/1/thuc-don-tinh-gia-vien"
+      ],
+      "note": "Official imperial menu lists shrimp and royal rice."
+    },
+    {
+      "area_id": "hue",
+      "name": "Quán Hạnh",
+      "dish_types": [
+        "banh_khoai",
+        "nem_lui",
+        "banh_beo",
+        "banh_nam",
+        "banh_bot_loc"
+      ],
+      "source_urls": [
+        "https://sgotrip.com/vi/post/local-food/quan-hanh-banh-khoai-nem-lui-hue-108"
+      ],
+      "supported_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "note": "Venue-specific Hue menu and lunch/dinner service."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Aroma Indian Restaurant Tam Cốc",
+      "dish_types": [
+        "naan",
+        "curry"
+      ],
+      "source_urls": [
+        "https://www.happycow.net/reviews/aroma-indian-restaurant-ninh-binh-322758"
+      ],
+      "supported_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "note": "Indian curry restaurant with naan and vegetable curries."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Bamboo Bar and Restaurant",
+      "dish_types": [
+        "goat_meat",
+        "banh_mi",
+        "burger",
+        "steak"
+      ],
+      "source_urls": [
+        "https://wanderlog.com/place/details/1160214/bamboo-bar-and-restaurant"
+      ],
+      "note": "Menu summary lists grilled goat, banh mi, burgers and steak."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Chookie’s Beer Garden",
+      "dish_types": [
+        "pizza",
+        "burger"
+      ],
+      "source_urls": [
+        "https://exploreninhbinh.com/2025/04/29/where-to-eat-in-ninh-binh/"
+      ],
+      "note": "Restaurant section specifies wood-fired pizza and burgers."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Ngon Vegan Restaurant",
+      "dish_types": [
+        "tofu",
+        "curry",
+        "pancakes",
+        "toast"
+      ],
+      "source_urls": [
+        "https://flcchn.com/best-restaurants-tam-coc-ninh-binh/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "note": "Vegan breakfast menu and tofu/vegetable lunch and dinner dishes."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Nhà hàng Trung Tuyết",
+      "dish_types": [
+        "sweet_sour_chicken",
+        "chicken_noodle",
+        "tofu",
+        "pancakes"
+      ],
+      "source_urls": [
+        "https://restaurantguru.com/Trung-Tuyet-Restaurant-tp-Ninh-Binh"
+      ],
+      "note": "Menu summary identifies chicken, tofu, pancakes; venue at Hoang Hoa Tham."
+    },
+    {
+      "area_id": "nha_trang",
+      "name": "Louisiane Brewhouse",
+      "dish_types": [
+        "sushi"
+      ],
+      "source_urls": [
+        "https://louisianebrewhouse.com.vn/sushi-nha-trang-at-lousiane-brewhouse/"
+      ],
+      "note": "Official Brewhouse sushi menu; excludes new Bistro branch."
+    },
+    {
+      "area_id": "phan_thiet",
+      "name": "Nhà hàng Cây Bàng",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://langchai.com.vn/top-5-nha-hang-ngon-o-mui-ne-ma-tin-do-an-uong-khong-nen-bo-qua"
+      ],
+      "note": "Restaurant section identifies seafood."
+    },
+    {
+      "area_id": "phan_thiet",
+      "name": "Nhà hàng Làng Chài Quán",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://nghiduong298.com/quan-an-hai-san-o-phan-thiet/"
+      ],
+      "note": "Mui Ne restaurant section identifies seafood."
+    },
+    {
+      "area_id": "phan_thiet",
+      "name": "Nhà hàng Mũi Né Deli",
+      "dish_types": [
+        "seafood",
+        "lau_tha",
+        "rice_meal"
+      ],
+      "source_urls": [
+        "https://www.vietnamairlines.com/at/vi/plan-book/travel/travel-guide/hai-san-phan-thiet"
+      ],
+      "supported_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "lunch",
+        "dinner"
+      ],
+      "note": "Airline guide specifies seafood, local hotpot and family lunch/dinner."
+    },
+    {
+      "area_id": "phan_thiet",
+      "name": "Nhà hàng Panda",
+      "dish_types": [
+        "claypot_rice",
+        "seafood"
+      ],
+      "source_urls": [
+        "https://pandafood.com.vn/"
+      ],
+      "note": "Official Phan Thiet family rice-pot restaurant menu."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Nhà hàng On The Rocks",
+      "dish_types": [
+        "pizza",
+        "burger",
+        "seafood"
+      ],
+      "source_urls": [
+        "https://mangobayphuquoc.com/wp-content/uploads/2026/12/on-the-rock-menu-vi-2026-12-01.pdf"
+      ],
+      "note": "Official Mango Bay menu lists pizza, burger and seafood."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Nhà hàng The Pepper Tree",
+      "dish_types": [
+        "beef_tartare",
+        "ravioli"
+      ],
+      "source_urls": [
+        "https://laverandaresorts.com/wp-content/uploads/2025/12/Pepper-Tree_Menu-2025-website.pdf"
+      ],
+      "note": "Official menu lists beef tartare and mushroom ravioles."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Nhà hàng The Spice House",
+      "dish_types": [
+        "banh_xeo",
+        "spring_roll",
+        "tofu",
+        "curry",
+        "vegetarian_pho"
+      ],
+      "source_urls": [
+        "https://cassiacottage.com/the-spice-house/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "note": "Official menu and Vietnamese page describe breakfast and later dining."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Nhà hàng Búp",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://visitphuquoc.com.vn/vi/nha-hang-bup"
+      ],
+      "note": "Destination page identifies live seafood at 108 Duong 30/4."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Nhà hàng Ra Khơi",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://visitphuquoc.com.vn/vi/nha-hang-ra-khoi-712"
+      ],
+      "note": "Destination page identifies seafood restaurant on Duong 30/4."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Nhà hàng Xin Chào",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://dulich.phuquoc.gov.vn/vi/nhahangxinchao"
+      ],
+      "note": "Government tourism listing identifies seafood at 66 Tran Hung Dao."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng A Phủ",
+      "dish_types": [
+        "thang_co",
+        "mountain_pork",
+        "chicken",
+        "salmon",
+        "sturgeon"
+      ],
+      "source_urls": [
+        "https://diachiviet.com/dia-diem-an-uong/nha-hang-a-phu-sa-pa/"
+      ],
+      "note": "Venue at 15 Fansipan: northwestern specialities."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Ô Quý Hồ",
+      "dish_types": [
+        "mountain_pork",
+        "chicken"
+      ],
+      "source_urls": [
+        "https://oquyhorestaurant.com/"
+      ],
+      "note": "Official restaurant at 8 Thach Son lists pork and local chicken."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Viet Deli",
+      "dish_types": [
+        "salmon",
+        "sturgeon",
+        "mountain_pork",
+        "chicken"
+      ],
+      "source_urls": [
+        "https://www.nhahangvietdeli.com/"
+      ],
+      "note": "Official menu describes salmon salad, sturgeon and roasted pork."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Hải Lâm",
+      "dish_types": [
+        "chicken",
+        "sturgeon"
+      ],
+      "source_urls": [
+        "https://exotrails.com/routes/nha-hang-hai-lam-sapa"
+      ],
+      "note": "Venue at 69 Xuan Vien: pepper chicken and grilled sturgeon."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Dũng Trâu",
+      "dish_types": [
+        "mountain_pork",
+        "salmon",
+        "sturgeon"
+      ],
+      "source_urls": [
+        "https://mia.vn/cam-nang-du-lich/lon-cap-nach-dung-trau-dia-chi-thuong-thuc-dac-san-tay-bac-chinh-goc-danh-cho-hoi-cuong-xe-dich-607"
+      ],
+      "note": "Pork specialities plus salmon and sturgeon."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Hoa Đồng Tiền",
+      "dish_types": [
+        "grilled_fish",
+        "rice_meal",
+        "pho",
+        "hotpot"
+      ],
+      "source_urls": [
+        "https://mia.vn/cam-nang-du-lich/nha-hang-hoa-dong-tien-sapa-ngay-ngat-voi-khong-gian-pho-co-giua-long-sapa-577"
+      ],
+      "note": "Restaurant article identifies grilled stream fish."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Khám Phá Việt",
+      "dish_types": [
+        "barbecue",
+        "hotpot",
+        "salmon"
+      ],
+      "source_urls": [
+        "https://www.nhahangsapa.com/thucdon/do-nuong/mon-nuong-tai-nha-hang-kham-pha-viet-sa-pa.html"
+      ],
+      "note": "Official site describes barbecue and hotpot; also named A Quynh."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Le Gecko",
+      "dish_types": [
+        "croissant",
+        "granola",
+        "sandwich",
+        "omelette"
+      ],
+      "source_urls": [
+        "https://legeckosapa.com/petit-dejeuner-breakfast-2"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Official breakfast and a la carte menus; breakfast 06:45-10:00."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Moment Romantic",
+      "dish_types": [
+        "salmon_hotpot",
+        "sturgeon_hotpot",
+        "chicken_hotpot"
+      ],
+      "source_urls": [
+        "https://enjoyvietnamtravel.com/place/moment-romantic-restaurant-sapa"
+      ],
+      "note": "Menu summary describes salmon, sturgeon and chicken hotpots."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Nhà hàng Kim Quy",
+      "dish_types": [
+        "seafood",
+        "snails"
+      ],
+      "source_urls": [
+        "https://wanderlog.com/vi/place/details/11973669/nh%C3%A0-h%C3%A0ng-kim-quy"
+      ],
+      "note": "Seafood and marine snails at Bai Chay venue."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Nhà hàng Ngọc Lục Bảo",
+      "dish_types": [
+        "seafood",
+        "crab"
+      ],
+      "source_urls": [
+        "https://onevivu.vn/nha-hang-ngoc-luc-bao/"
+      ],
+      "note": "Seafood restaurant on Ha Long street with signature crab dishes."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Cô Lịch",
+      "dish_types": [
+        "barbecue"
+      ],
+      "source_urls": [
+        "https://luhanhvietnam.com.vn/du-lich/nhung-quan-nuong-ngon-o-sapa-duoc-yeu-thich-hien-nay.html"
+      ],
+      "note": "Restaurant section identifies skewers and grilled meats."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Liên Tôn",
+      "dish_types": [
+        "salmon",
+        "sturgeon_hotpot",
+        "chicken"
+      ],
+      "source_urls": [
+        "https://amazingo.vn/vivu/top-11-nha-hang-ngon-o-sapa-nen-thu-nha-hang-sapa-2025.html"
+      ],
+      "note": "Venue at 51 Xuan Vien: chicken, sturgeon hotpot and salmon."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Red Dao House",
+      "dish_types": [
+        "pork",
+        "curry",
+        "chicken"
+      ],
+      "source_urls": [
+        "https://www.tripadvisor.com/Restaurant_Review-g311304-d1503490-Reviews-Red_Dzao_House-Sapa_Lao_Cai_Province.html"
+      ],
+      "note": "Diner accounts identify sizzling pork and chicken curry."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Father Cooking Restaurant",
+      "dish_types": [
+        "spring_roll",
+        "tofu",
+        "beef_roll"
+      ],
+      "source_urls": [
+        "https://restaurantguru.com/Minh-Toan-Restaurant-Father-Cooking-tp-Ninh-Binh"
+      ],
+      "note": "Menu summary identifies spring rolls, stuffed tofu and beef rolls."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Nhà hàng Sen Tràng An",
+      "dish_types": [
+        "goat_meat",
+        "seafood_hotpot"
+      ],
+      "source_urls": [
+        "https://danhsachvang.vn/xep-hang/nha-hang-ngon-o-ninh-binh"
+      ],
+      "note": "Specific restaurant section identifies goat and seafood hotpot."
+    },
+    {
+      "area_id": "da_lat",
+      "name": "Bánh căn Nhà Chung",
+      "dish_types": [
+        "banh_can"
+      ],
+      "source_urls": [
+        "https://www.vietnamairlines.com/go/vi/plan-book/travel/travel-guide/an-sang-da-lat"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide identifies Nha Chung venue; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "da_lat",
+      "name": "Mì Quảng Nhà Shin",
+      "dish_types": [
+        "mi_quang"
+      ],
+      "source_urls": [
+        "https://mia.vn/cam-nang-du-lich/an-sang-tai-da-lat-top-10-dia-diem-ngon-lac-loi-nhat-dinh-phai-den-1352"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide lists Nha Shin; lunch/dinner remain planning estimates."
+    },
+    {
+      "area_id": "vung_tau",
+      "name": "Bistro Nine",
+      "dish_types": [
+        "duck_confit",
+        "coq_au_vin",
+        "pasta",
+        "barbecue",
+        "seafood"
+      ],
+      "source_urls": [
+        "https://ghienvungtau.com/bistro-nine-vung-tau/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "note": "Venue at 9 Truong Vinh Ky: French dishes and breakfast through dinner."
+    },
+    {
+      "area_id": "phan_thiet",
+      "name": "Nhà hàng Sandals",
+      "dish_types": [
+        "seafood",
+        "salmon",
+        "barbecue",
+        "curry",
+        "burger",
+        "spring_roll"
+      ],
+      "source_urls": [
+        "https://www.sailingclubmuine.com/wp-content/uploads/2024/12/SandalsMenu_ALC_FoodDrink_Final.pdf"
+      ],
+      "note": "Official Sailing Club Mui Ne a la carte menu."
+    },
+    {
+      "area_id": "sa_pa",
+      "name": "Nhà hàng Little Sapa",
+      "dish_types": [
+        "omelette",
+        "spring_roll",
+        "barbecue",
+        "mushroom_soup"
+      ],
+      "source_urls": [
+        "https://www.vietnamonline.com/restaurant/sapa/little-sa-pa-restaurant.html"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "note": "Guide explicitly describes breakfast, lunch and dinner menus."
+    },
+    {
+      "area_id": "hoi_an",
+      "name": "Nhà hàng Cargo Club",
+      "dish_types": [
+        "english_breakfast",
+        "pastry",
+        "spring_roll",
+        "chicken"
+      ],
+      "source_urls": [
+        "https://hoiandaytrip.com/cargo-club-hoi-an/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "note": "Published 2026 menu includes breakfast and later dining dishes."
+    },
+    {
+      "area_id": "hoi_an",
+      "name": "Nhà hàng Vy’s Market",
+      "dish_types": [
+        "cao_lau",
+        "mi_quang",
+        "stuffed_squid"
+      ],
+      "source_urls": [
+        "https://hoianlocal.com/business/vys-market-restaurant/"
+      ],
+      "note": "Restaurant at 3 Nguyen Hoang: cao lau, mi Quang, stuffed squid."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Sunset Sanato Beach Club",
+      "dish_types": [
+        "seafood",
+        "barbecue",
+        "pizza"
+      ],
+      "source_urls": [
+        "https://www.sunsetsanato.com/en/dining/"
+      ],
+      "note": "Official dining page identifies seafood BBQ and pizza; breakfast restricted to in-house guests."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Rory's Beach Bar",
+      "dish_types": [
+        "fish_and_chips",
+        "schnitzel",
+        "calamari"
+      ],
+      "source_urls": [
+        "https://www.top-rated.online/cities/Ph%C3%BA%2BQu%E1%BB%91c/place/p/17475106/Rory%27s%2BBeach%2BBar"
+      ],
+      "note": "Diner evidence of fish and chips, calamari and schnitzel; venue status not verified."
+    },
+    {
+      "area_id": "ha_noi",
+      "name": "Phở 10 Lý Quốc Sư",
+      "dish_types": [
+        "beef_pho"
+      ],
+      "source_urls": [
+        "https://www.vietnamairlines.com/at/en/plan-book/travel/travel-guide/an-sang-ha-noi"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide identifies venue; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "ha_noi",
+      "name": "Phở Gia Truyền Bát Đàn",
+      "dish_types": [
+        "beef_pho"
+      ],
+      "source_urls": [
+        "https://vietnambyregion.com/food/breakfast-by-region/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast",
+        "dinner"
+      ],
+      "note": "Venue service split between morning and evening."
+    },
+    {
+      "area_id": "ha_noi",
+      "name": "Xôi Yến",
+      "dish_types": [
+        "sticky_rice"
+      ],
+      "source_urls": [
+        "https://experience.thesolariagroup.com/explore/xi-yn-hanoi-sticky-rice"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast listing; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "ha_noi",
+      "name": "Bánh cuốn Bà Hoành",
+      "dish_types": [
+        "banh_cuon"
+      ],
+      "source_urls": [
+        "https://opentravelguide.com/vietnam/h%C3%A0-n%E1%BB%99i/hanoi/restaurants/banh-cuon-ba-hoanh/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast service documented; source exclusivity not independently confirmed."
+    },
+    {
+      "area_id": "hoi_an",
+      "name": "Bánh mì Phượng",
+      "dish_types": [
+        "banh_mi"
+      ],
+      "source_urls": [
+        "https://visitdanang.travel/vi/bo-tui-kinh-nghiem-an-sang-hoi-an-ngon-re-co-the-ban-chua-biet-9200"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide names venue; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "hoi_an",
+      "name": "Bánh mì Madam Khanh",
+      "dish_types": [
+        "banh_mi"
+      ],
+      "source_urls": [
+        "https://visitdanang.travel/vi/bo-tui-kinh-nghiem-an-sang-hoi-an-ngon-re-co-the-ban-chua-biet-9200"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide names venue; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "hoi_an",
+      "name": "Cao lầu Thanh",
+      "dish_types": [
+        "cao_lau"
+      ],
+      "source_urls": [
+        "https://visitdanang.travel/vi/bo-tui-kinh-nghiem-an-sang-hoi-an-ngon-re-co-the-ban-chua-biet-9200"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide names venue; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "hue",
+      "name": "Bún bò Huế Bà Tuyết",
+      "dish_types": [
+        "bun_bo"
+      ],
+      "source_urls": [
+        "https://tourhue.vn/quan-an-sang-o-hue/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide names venue; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "hue",
+      "name": "Bún bò Mệ Kéo",
+      "dish_types": [
+        "bun_bo"
+      ],
+      "source_urls": [
+        "https://sovaba.travel/blog/bai-viet-an-sang-gi-o-hue-goi-y-quan-ngon-cho-chuyen-di-tron-ven"
+      ],
+      "supported_meals": [
+        "breakfast"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Morning-service restaurant in Hue breakfast guide."
+    },
+    {
+      "area_id": "hue",
+      "name": "Cơm hến Hoa Đông",
+      "dish_types": [
+        "clam_rice"
+      ],
+      "source_urls": [
+        "https://tourhue.vn/quan-an-sang-o-hue/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide names venue; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Nhà hàng Cổ Ngư",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://vetauthamvinhhalong.com/nha-hang-co-ngu-ha-long/"
+      ],
+      "note": "Specific Ha Long restaurant seafood menu; not the Ho Chi Minh namesake."
+    },
+    {
+      "area_id": "ha_noi",
+      "name": "Quán Ăn Ngon Phan Bội Châu",
+      "dish_types": [
+        "banh_xeo",
+        "bun_bo",
+        "grilled_pork_roll"
+      ],
+      "source_urls": [
+        "https://ngonhanoi.com.vn/quan-an-ngon-18-phan-boi-chau-la-ma-quen/"
+      ],
+      "note": "Official restaurant page lists Hue dishes, banh xeo and grilled pork rolls."
+    },
+    {
+      "area_id": "ninh_binh",
+      "name": "Family Restaurant Tam Cốc",
+      "dish_types": [
+        "goat_meat",
+        "spring_roll"
+      ],
+      "source_urls": [
+        "https://www.tripadvisor.co.uk/Restaurant_Review-g12866457-d26207504-Reviews-Family_Restaurant_Tam_Coc-Ninh_Hai_Hoa_Lu_District_Ninh_Binh_Province.html"
+      ],
+      "note": "Diner evidence for goat and spring rolls; precise branch remains unverified."
+    },
+    {
+      "area_id": "phu_quoc",
+      "name": "Nhà hàng Mỹ Lan",
+      "dish_types": [
+        "seafood"
+      ],
+      "source_urls": [
+        "https://visitphuquoc.com.vn/vi/quan-an-ngon-gan-bai-sao-phu-quoc-dang-thu-khi-du-lich-dao-ngoc-14941"
+      ],
+      "note": "Bai Sao My Lan restaurant seafood service; generic catalog address remains unverified."
+    },
+    {
+      "area_id": "vung_tau",
+      "name": "Quán La Cà",
+      "dish_types": [
+        "rice_meal",
+        "seafood_hotpot"
+      ],
+      "source_urls": [
+        "https://www.megabizdir.com/VN/Vung-Tau/245191-7/genre/167954166588517/Diners/1"
+      ],
+      "note": "Venue posts identify seafood hotpot at 426 Le Hong Phong; operating status has conflicting sources."
+    },
+    {
+      "area_id": "da_nang",
+      "name": "Mì Quảng Bà Mua",
+      "dish_types": [
+        "mi_quang"
+      ],
+      "source_urls": [
+        "https://danangthanhkhe.aeonmall-vietnam.com/en/da-nang-unique/mi-quang-da-nang.html"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide identifies Ba Mua; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "ha_long",
+      "name": "Bún bề bề Huy Chiên",
+      "dish_types": [
+        "mantis_shrimp_noodle"
+      ],
+      "source_urls": [
+        "https://vetauthamvinhhalong.com/bun-be-be-ha-long/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide identifies Huy Chien; later meals retain catalog estimates."
+    },
+    {
+      "area_id": "phan_thiet",
+      "name": "Bánh canh Xíu",
+      "dish_types": [
+        "banh_canh"
+      ],
+      "source_urls": [
+        "https://vivuphanthiet.com/phan-thiet-an-sang-o-dau-ngon-top-cac-quan-an-ngon-chat-luong/"
+      ],
+      "supported_meals": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "reviewed_meals": [
+        "breakfast"
+      ],
+      "note": "Breakfast guide identifies Xiu at Kim Dong; later meals retain catalog estimates."
+    }
+  ]
+}

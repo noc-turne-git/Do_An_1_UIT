@@ -1,5 +1,12 @@
 # Database
 
+`places.supported_meals` là mảng `breakfast/lunch/dinner`; `dish_types` là mảng
+loại món ăn. `null` nghĩa là chưa đủ thông tin, `[]` nghĩa là không có dịch vụ
+tương ứng. `meal_service_evidence` lưu nguồn và cơ sở ước lượng. Migration
+`20261221_meal_services` thêm ba cột này. Dữ liệu bổ sung từ tên catalog được
+ghi rõ là ước lượng, không được coi là menu đã xác minh. Solver dùng taxonomy
+để phạt lặp trải nghiệm và `dish_types` để phạt lặp món ở quán chuyên một món.
+
 ## Phạm vi hiện tại
 
 Đây là schema của **bản code đang phát triển, chưa được đưa lên Supabase chính**.

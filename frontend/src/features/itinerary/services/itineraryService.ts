@@ -34,6 +34,7 @@ export type TripWorkspaceDetails = {
 
 export type SavedItinerary = {
   itinerary: {
+    map_only_places?: { place_id: string; name: string; latitude: number; longitude: number }[]
     currency: string
     days: {
       day: number

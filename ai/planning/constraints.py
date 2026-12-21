@@ -10,8 +10,18 @@ from shared.taxonomy import LEGACY_DINING as DINING_TYPES
 from ai.planning.meal_requirements import MEAL_POLICY
 CAFE_TYPES = frozenset({"cafe", "scenic_cafe"})
 MEALS = {role: (meal.start, meal.end, meal.duration_minutes) for role, meal in MEAL_POLICY.items()}
-MISSED_MEAL_WEIGHT = 1
-REPEATED_RESTAURANT_WEIGHT = .2
+MISSED_MEAL_WEIGHT = 2
+REPEATED_RESTAURANT_WEIGHT = .65
+
+
+def map_only(place):
+    # Some beaches on islands have no "island" tag. Don't infer this from a boat tour category alone.
+    return "island" in place.types or place.place_id in {
+        "curated-nha_trang-1aeda15f3cf6",  # Bãi Tranh
+        "curated-nha_trang-2226658bbb8d",  # Hòn Miễu
+        "curated-nha_trang-621d985e7ab0",  # Hòn Khô
+        "curated-nha_trang-b2ac695cdbef",  # Điệp Sơn
+    }
 
 
 def is_restaurant(place):

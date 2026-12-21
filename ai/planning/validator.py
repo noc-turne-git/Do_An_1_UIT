@@ -8,11 +8,14 @@ from shared.contracts import Finding, ValidationResult, clock_minutes
 from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
 from shared.taxonomy import Taxonomy, matches_interest, planning_interest, planning_place_tags
 from ai.planning.meal_requirements import meal_matches
+from ai.planning.scheduling_policy import type_day_allowance, dish_allowance, meal_specialty, DISH_REPEAT_WEIGHT
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
 from ai.planning.scheduling_policy import (
-    EVENING_BONUS, EXCESS_GAP_WEIGHT, IDLE_WEIGHT, REPEAT_PENALTY, TIME_SCALE, TIME_SLOTS,
+    EVENING_BONUS, EXCESS_GAP_WEIGHT, IDLE_WEIGHT, CROSS_DAY_REPEAT_PENALTY, REPEAT_PENALTY, TIME_SCALE, TIME_SLOTS,
     REST_ORIGINS, day_bounds, evening_opportunity, full_day, gap_allowance, preferred_node_window,
-    score_denominators, visit_category, visit_mismatch, visit_preferences,
+    score_denominators, visit_category, visit_mismatch, visit_preferences, preferred_categories, PREFERRED_REPEAT_PENALTY,
+    LONG_GAP_MINUTES, LONG_GAP_WEIGHT, WITHIN_ALLOWANCE_WEIGHT,
+    CAR_DISTANCE_WEIGHT_PER_KM, EXTRA_REPEAT_STEP,
 )
 from ai.planning.constraints import (activity_cost_status, budget_cost_categories, budget_limit, cost_group, cost_in_scope, legacy_transport_rate,
                                      is_restaurant, meal_score, money_status, opening_windows,
@@ -60,6 +63,9 @@ class ItineraryValidator:
         limit = budget_limit(p.budget)
         total_low = total_high = total_travel = distance = waiting = total_score = 0
         visit_score_total = meal_score_total = total_rest = 0
+        category_days = Counter()
+        dishes_scheduled = Counter()
+        dish_day_counts = Counter()
         pace_penalty = time_penalty = fit_penalty = long_gaps = 0
         visit_den, meal_score_den, hotel_den = score_denominators(p)
         score_hotel = 0
@@ -89,6 +95,12 @@ class ItineraryValidator:
                                 total_travel_minutes=total_travel, total_scheduled_places=sum(len(d.activities) for d in itinerary.days)))
             return ValidationReport(result, groups, recomputed)
 
+        if itinerary.map_only_places != p.map_only_places:
+            fail("input_integrity", "Map markers differ from planning input")
+        for name in p.routing_omissions:
+            warn("travel_time", f"Đã bỏ {name} vì không tìm được đường bộ đến địa điểm này.")
+        for pin in p.map_only_places:
+            warn("travel_time", f"{pin.name} chỉ hiển thị trên bản đồ, chưa tính lịch đi đảo.", pid=pin.place_id)
         if itinerary.status != "feasible":
             fail("input_integrity", f"No feasible itinerary to validate: {itinerary.diagnostics.native_solver_status or itinerary.status}",
                  actual=itinerary.diagnostics.native_solver_status or itinerary.status, expected="OPTIMAL/FEASIBLE có lịch trình")
@@ -126,6 +138,10 @@ class ItineraryValidator:
         if itinerary.hotel_nights != (p.hotel_nights if hotel else 0):
             fail("hotel", "Incorrect number of nights", actual=itinerary.hotel_nights, expected=p.hotel_nights if hotel else 0)
         visited = {activity.place_id for day in itinerary.days for activity in day.activities}
+        unverified = [pid for pid in visited & places.keys()
+                      if places[pid].data_quality and not places[pid].data_quality.opening_hours_verified]
+        if unverified:
+            warn("opening_hours", f"Giờ mở cửa của {len(unverified)} địa điểm trong lịch chưa được xác minh.")
         for group in p.required_place_groups:
             count = len(visited.intersection(group.place_ids))
             if count < group.min_count:
@@ -234,6 +250,9 @@ class ItineraryValidator:
                             categories[category] += 1
                     else:
                         meals_by_place[pid] += 1
+                        if specialty := meal_specialty(place):
+                            dishes_scheduled[specialty] += 1
+                            dish_day_counts[specialty, num] += 1
                     day_count += 1
                     if place.price_confidence_score is not None and place.price_confidence_score < low_price_confidence:
                         warn("price_integrity", "Low price confidence", num, pid)
@@ -398,6 +417,7 @@ class ItineraryValidator:
                     counts.max.is_hard and day_count > counts.max.value or
                     counts.target.is_hard and day_count != counts.target.value):
                 fail("activity_count", "Activity count violates hard limit", num, actual=day_count, expected=[counts.min.value, counts.max.value])
+            category_days.update(categories.keys())
             fit_penalty += REPEAT_PENALTY*sum(count-1 for count in categories.values())/visit_den
             day_rest = bounded_blocks = 0
             breaks = {}
@@ -425,13 +445,12 @@ class ItineraryValidator:
                     if z-a < min(15, source_day.rest_minutes.value):
                         fail('rest_time', 'Rest block is shorter than its scheduling minimum', num)
                     day_rest += z-a
-            longest = 0
             for begin, finish_gap in gaps:
                 idle = finish_gap-begin-breaks.get(begin, 0)
-                longest = max(longest, idle)
-                if idle > 90:
+                long_gaps += EXCESS_GAP_WEIGHT * max(0, idle-gap_allowance(source_day))
+                if idle > LONG_GAP_MINUTES:
+                    long_gaps += LONG_GAP_WEIGHT * (idle-LONG_GAP_MINUTES)
                     warn('waiting', f'Long unscheduled interval ({idle} minutes)', num)
-            long_gaps += EXCESS_GAP_WEIGHT * max(0, longest-gap_allowance(source_day))
             if bounded_blocks != day_waiting:
                 fail('waiting', 'Rest/free blocks do not account for actual waiting time', num,
                      actual=bounded_blocks, expected=day_waiting)
@@ -470,6 +489,13 @@ class ItineraryValidator:
                     a.kind == 'visit' and clock_minutes(a.start_time) < 720 for a in output_day.activities)):
                 pace_penalty += 1/(8*len(itinerary.days))
             if target is not None and p.target_activities_per_day is None:
+                if target > 0 and full_day(left, right) and p.optimization.prefer_meals:
+                    pace_penalty += max(0, target-visit_count)/(target*len(itinerary.days))
+                    desired = [tags for pref in source_day.preferences if (tags := planning_interest(pref, p.interest_types))]
+                    if not any((a.kind or "visit") == "visit" and a.place_id in places
+                               and not visit_mismatch(places[a.place_id], desired) for a in output_day.activities):
+                        pace_penalty += 1/len(itinerary.days)
+                        warn("pace", "Ngày này chưa có điểm tham quan phù hợp với sở thích.", num)
                 pace_penalty += max(0, visit_count-target)/(max(1, target)*len(itinerary.days))
             if preferred_max is not None:
                 pace_penalty += 2*max(0, visit_count-preferred_max)/(max(1, preferred_max)*len(itinerary.days))
@@ -581,15 +607,44 @@ class ItineraryValidator:
                           + (.05*score_hotel/hotel_den if hotel_den else 0),
             T_travel=norm(total_travel, travel_den), C_total=cost/(2*cost_den) if cost_den else 0, P_soft=soft,
             P_pace=pace_penalty, P_time=time_penalty, P_fit=fit_penalty, W_idle=(waiting-total_rest+long_gaps)/travel_den)
+        allowed_days = type_day_allowance(len(p.time_constraints.days))
+        preferred = preferred_categories(p)
+        for category, count in category_days.items():
+            if count > allowed_days:
+                excess = count-allowed_days
+                if category in preferred:
+                    fit_penalty += PREFERRED_REPEAT_PENALTY*excess/visit_den
+                    continue
+                fit_penalty += excess*(CROSS_DAY_REPEAT_PENALTY+EXTRA_REPEAT_STEP*(excess-1))/visit_den
+                warn('diversity', f'Loại trải nghiệm {category} xuất hiện trong {count} ngày, vượt mức ưu tiên {allowed_days}.')
+        components["P_fit"] = fit_penalty
         w = p.weights
         utility = (w.alpha*components["S_places"]-w.beta*components["T_travel"]-w.gamma*components["C_total"]
                    -w.delta*(components['P_soft']+pace_penalty+time_penalty+fit_penalty)-IDLE_WEIGHT*components['W_idle'])
         if p.optimization.prefer_meals:
+            if p.travel_distance_matrix.mode == "car":
+                components["D_road"] = CAR_DISTANCE_WEIGHT_PER_KM*distance/(1000*travel_den)
+                utility -= w.beta*components["D_road"]
             included = sum(a.kind in {"meal", "hotel_breakfast"} for day in itinerary.days for a in day.activities)
             opportunities = sum(len(day.meal_windows) for day in p.time_constraints.days)
             meal_den = len(MEALS)*len(p.time_constraints.days)
             components["M_missing"] = (opportunities-included)/meal_den
+            for key, count in meals_by_place.items():
+                if count > 1:
+                    warn("meal", f"Lịch có {count} bữa tại cùng một quán.", pid=key)
             components["M_repeat"] = sum(count-1 for count in meals_by_place.values())/meal_den
+            allowed_dishes = dish_allowance(len(p.time_constraints.days))
+            dish_excess = {dish: max(0, count-allowed_dishes,
+                sum(max(0,n-1) for (name,day),n in dish_day_counts.items() if name == dish))
+                for dish,count in dishes_scheduled.items()}
+            components['M_dish_repeat'] = sum(dish_excess.values())/meal_den
+            utility -= DISH_REPEAT_WEIGHT*components['M_dish_repeat']
+            components['M_dish_within'] = sum(count-1-dish_excess[dish]
+                                              for dish,count in dishes_scheduled.items())/meal_den
+            utility -= WITHIN_ALLOWANCE_WEIGHT*components['M_dish_within']
+            for dish, count in dishes_scheduled.items():
+                if dish_excess[dish]:
+                    warn('meal', f'Nhóm món {dish} còn lặp trong ngày hoặc vượt mức ưu tiên toàn chuyến. Đã xếp {count} bữa, mức ưu tiên toàn chuyến là {allowed_dishes} bữa.')
             utility -= MISSED_MEAL_WEIGHT*components["M_missing"] + REPEATED_RESTAURANT_WEIGHT*components["M_repeat"]
         if summary.objective_value is None or not isclose(summary.objective_value, utility, abs_tol=1e-9):
             fail("summary_consistency", "Utility differs from independently recomputed components", actual=summary.objective_value if summary.objective_value is not None else "Không có", expected=utility)

@@ -336,6 +336,52 @@ def test_road_routing_failure_preserves_agent_artifacts_and_does_not_publish_a_p
     assert not run.attempts
 
 
+def test_cafe_and_island_do_not_become_meals_or_fake_road_stops(graph_data):
+    from ai.planning.configuration import default_optimization, default_solver_config, default_weights
+    from ai.planning.handoff_adapter import build_planning_input
+    from ai.planning.road_routing import UnroutablePlace
+    from ai.planning.routing_matrix import HaversineRoutingMatrix
+
+    components, agent = graph_data
+    pool = components.place_agent.find.return_value
+    cafe = candidate("required", must=True).model_copy(update={"category": "restaurant", "types": ["restaurant"]})
+    island = candidate("island").model_copy(update={"category": "beach", "types": ["island"]})
+    optional = candidate("optional").model_copy(update={"category": "restaurant", "types": ["restaurant"]})
+    components.place_agent.find.return_value = RecommendationResult([cafe, island, optional], pool.report)
+    evaluate = agent.evaluate.side_effect
+
+    async def evaluate_cafe(data):
+        output = await evaluate(data)
+        output.places = [evaluated(cafe, {"cafe": 80}), evaluated(island, {"beach": None},
+                         group="SIGHTSEEING", unknown=True), evaluated(optional, {"lunch": 80})]
+        output.trip_budget.known_must_visit_min_per_person = 0
+        return output
+
+    agent.evaluate.side_effect = evaluate_cafe
+    handoff = execute(build(graph_data)).outputs["planning_input_builder"]
+    provider = Mock()
+    calls = []
+
+    def route(points):
+        calls.append(set(points))
+        if "optional" in points:
+            raise UnroutablePlace("optional")
+        return HaversineRoutingMatrix(mode="motorbike").build(points)
+
+    provider.build.side_effect = route
+    params = dict(weights=default_weights(), optimization=default_optimization(),
+                  solver_config=default_solver_config(), routing_provider=provider)
+    p = build_planning_input(handoff, **params)
+    assert calls == [{"optional", "required"}, {"required"}]
+    assert p.routing_omissions == ["optional"]
+    assert [pin.place_id for pin in p.map_only_places] == ["island"]
+    place, = p.candidate_places
+    assert place.activity_role == "visit" and "cafe" in place.types and place.meal_scores is None
+    provider.build.side_effect = UnroutablePlace("required")
+    with pytest.raises(ApplicationError, match="required"):
+        build_planning_input(handoff, **params)
+
+
 def test_adapter_transfers_different_final_scores_per_meal(graph_data):
     from ai.planning.configuration import default_optimization, default_solver_config, default_weights
     from ai.planning.handoff_adapter import build_planning_input

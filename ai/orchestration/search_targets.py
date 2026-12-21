@@ -57,6 +57,16 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
             continue
         if diagnostic.must_visit_reference is not None:
             continue
+        # Per-venue warnings are evidence, not a shortage. C emits a separate
+        # missing_slots diagnostic if no priced alternative covers a demand slot.
+        if (diagnostic.code == "PRICE_UNAVAILABLE" and not diagnostic.required
+                and diagnostic.missing_slots is None and diagnostic.date is None
+                and len(diagnostic.place_ids) == 1
+                and any(other.group == diagnostic.group and other.price_min is not None
+                        and other.price_max is not None and any(
+                            rating.role == role or (role == "meal" and rating.role in {"breakfast", "lunch", "dinner"})
+                            for rating in other.ratings) for other in evaluation.places)):
+            continue
         purpose, reason = _SLOT_DIAGNOSTICS[diagnostic.code]
         must_price = (diagnostic.code == "PRICE_UNAVAILABLE" and diagnostic.required
                       and diagnostic.missing_slots is None and len(diagnostic.place_ids) == 1

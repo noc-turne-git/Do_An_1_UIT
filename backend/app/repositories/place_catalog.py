@@ -11,6 +11,7 @@ from ai.agents.destination.catalog import AREA_CITIES, PROVINCES, area_key
 from ai.planning.place_references import place_key
 from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
+from shared.meal_services import MEAL_SERVICES
 from shared.taxonomy import CANONICAL_IDS, SERVICE_TYPES, ServiceTag
 
 from .hotel_catalog import HOTEL_CANDIDATES, hotel_stay_evidence, planning_hotel
@@ -19,7 +20,8 @@ from .hotel_catalog import HOTEL_CANDIDATES, hotel_stay_evidence, planning_hotel
 PLACE_COLUMNS = """
     place_id, google_place_id, name, types, primary_taxonomy, taxonomy_tags,
     business_status, rating, user_rating_count, latitude, longitude, address,
-    opening_hours, visit_duration
+    opening_hours, visit_duration, opening_hours_verified, last_verified_at, supported_meals, dish_types,
+    price #>> '{agent_c_budget,default_rate,service_scope}' AS service_scope
 """
 VALID_LOCATION = "latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180"
 ACTIVITY_FILTER = """primary_taxonomy IS DISTINCT FROM 'hotel'
@@ -47,7 +49,9 @@ CANDIDATE_TIES = """
     rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id ASC
     LIMIT :candidate_limit
 """
-FALLBACK_CANDIDATES = text(f"{CANDIDATE_FILTER} ORDER BY {CANDIDATE_TIES}")
+# A small retrieval window must still include venues with documented meal times.
+SERVICE_PRIORITY = "(place_id = ANY(CAST(:reviewed_ids AS text[]))) DESC"
+FALLBACK_CANDIDATES = text(f"{CANDIDATE_FILTER} ORDER BY {SERVICE_PRIORITY}, {CANDIDATE_TIES}")
 
 
 def discover_places(session, *, city=None, latitude=None, longitude=None, limit=8):
@@ -122,7 +126,7 @@ SEMANTIC_CANDIDATES = {
     schema: text(f"""
         {_with_distance(schema)}
         AND (embedding IS NULL OR embedding_model = ANY(CAST(:embedding_models AS text[])))
-        ORDER BY query_distance ASC NULLS LAST, {CANDIDATE_TIES}
+        ORDER BY {SERVICE_PRIORITY}, query_distance ASC NULLS LAST, {CANDIDATE_TIES}
     """)
     for schema in ("public", "extensions")
 }
@@ -218,6 +222,7 @@ class PlaceCatalog:
         params = dict(area_id=self._area_id(city), taxonomy=taxonomy, candidate_limit=limit,
                       service_types=list(SERVICE_TYPES.get(taxonomy, ())),
                       excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating)
+        params["reviewed_ids"] = list(MEAL_SERVICES) if taxonomy in {"restaurant", "local_food"} else []
         statement = FALLBACK_CANDIDATES
         if embedding is not None:
             statement = SEMANTIC_CANDIDATES.get(vector_schema)
@@ -285,6 +290,12 @@ class PlaceCatalog:
                 rating=float(row["rating"]) if row["rating"] is not None else None,
                 user_rating_count=row["user_rating_count"],
                 opening_hours=hours or OpeningHours(timezone=timezone, weekly_schedule=[], special_hours=[]),
+                supported_meals=tuple(row["supported_meals"]) if row.get("supported_meals") is not None else None,
+                dish_types=tuple(row["dish_types"]) if row.get("dish_types") is not None else None,
+                service_scope=row.get("service_scope"),
+                opening_hours_verified=bool(hours and (hours.weekly_schedule or hours.special_hours)
+                                            and row.get("opening_hours_verified")),
+                last_verified_at=row.get("last_verified_at"),
                 hours_known=hours is not None, always_open=False, price_level=None, visit_duration=duration,
                 price_record_present=price_record_present,
                 hotel_stay=hotel_stay_evidence(row.get("price")) if primary == "hotel" else None,

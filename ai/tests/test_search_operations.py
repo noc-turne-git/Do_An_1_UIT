@@ -210,6 +210,23 @@ def test_verified_shared_pass_updates_both_places_and_counts_once(snapshot, amou
     assert ("must_visit_minimum_above_allowed_budget" in handoff.conflicts) is (amount == 99_999)
 
 
+def test_optional_unpriced_meal_does_not_repeat_search_when_covered(snapshot):
+    meal, optional = place("main", "restaurant"), place("unpriced", "restaurant")
+    data = input_for(meal, optional, includes=("food",))
+    meal.supported_meals = ["lunch", "dinner"]
+    optional.supported_meals = ["lunch", "dinner"]
+    data.time_constraints.days[0].meal_windows = [
+        MealWindow(type="breakfast", start="09:00", end="10:00", duration_minutes=30, required=True),
+        MealWindow(type="lunch", start="11:30", end="13:30", duration_minutes=30, required=True)]
+    evaluation, _ = run(snapshot, data, [price_row(meal, scope="main_dish_meal", unit=Unit.MEAL)])
+    area = SearchArea(destination_artifact_id=ID, area_id="fixture", region=data.destination.selected_region,
+                      timezone="Asia/Ho_Chi_Minh")
+    targets = build_search_targets(evaluation, data, area, 0, set())
+    assert any(t.target.role == "breakfast" and t.target.required for t in targets)
+    assert not any(t.target.role == "meal" and t.target.purpose == SearchPurpose.PRICED_ALTERNATIVE
+                   for t in targets)
+
+
 def test_targets_distinguish_unknown_lunch_and_distinct_trip_coverage(snapshot):
     museum = place("museum")
     meal = place("meal", "restaurant")

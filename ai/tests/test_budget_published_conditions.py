@@ -48,8 +48,9 @@ def test_adult_budget_estimate_requires_known_audience(children, usable):
         assert "published_standard_adult_estimate" in price.warnings
 
 
-def test_public_access_is_free_for_family_and_scoped_to_public_path():
-    payload = reviewed(min_vnd=0, max_vnd=0, unit=Unit.VISIT, service_scope="open_nature_access",
+@pytest.mark.parametrize("scope", ["open_nature_access", "public_park_or_lakeside"])
+def test_public_access_is_free_for_family_and_scoped_to_public_path(scope):
+    payload = reviewed(min_vnd=0, max_vnd=0, unit=Unit.VISIT, service_scope=scope,
                        price_status="ESTIMATED_FREE", requires_conditions=True)
     assert resolve(payload, context=trip(children=1, party_size=3)).price_min == 0
     assert resolve(payload, service_scope="guided_tour").price_min is None

@@ -33,6 +33,17 @@ def provider(body=None, *, mode="car", handler=None):
     return OSRMRoutingMatrix(mode=mode, client=client), calls
 
 
+def test_no_segment_identifies_only_a_valid_coordinate_in_request_order():
+    routes, _ = provider({"code": "NoSegment", "message": "Could not find a matching segment for coordinate 1"})
+    with pytest.raises(road_routing.UnroutablePlace) as error:
+        routes.build(LOCATIONS)
+    assert error.value.place_id == "b"
+    routes, _ = provider({"code": "NoSegment", "message": "Could not find a matching segment for coordinate 2"})
+    with pytest.raises(ApplicationError) as error:
+        routes.build(LOCATIONS)
+    assert not isinstance(error.value, road_routing.UnroutablePlace)
+
+
 def test_road_matrices_preserve_direction_and_provider_units_and_cache_valid_results():
     routes, calls = provider(response())
     result = routes.build(LOCATIONS)

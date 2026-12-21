@@ -81,6 +81,13 @@ def select(scored, groups, quotas, limit, *, required_interests=(), reserved_ids
         deficits = {}
         for key in keys:
             candidates = [p for p in pool if p.category == key]
+            if dining:
+                # Spend the existing quota on venues with documented meal service first.
+                def service_priority(place):
+                    roles = getattr(place, "supported_meals", None)
+                    return (not roles, "breakfast" not in (roles or ()))
+
+                candidates.sort(key=service_priority)
             chosen.extend(candidates[:quotas[key]])
             remaining[key] = candidates[quotas[key]:]
             deficits[key] = max(0, quotas[key] - len(candidates))

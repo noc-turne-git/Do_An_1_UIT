@@ -29,6 +29,28 @@ def rate(role, price, reference, in_scope):
                   budget_score=fit_score(price.price_min, price.price_max, amount, price.confidence))
 
 
+def complete_visit_references(references, profiles):
+    """Use the same group's per-visit envelope for alternative visit roles.
+
+    This is deterministic budget arithmetic. It never changes preference output
+    or adds demand counts to the agent's proposed activities.
+    """
+    from .contracts import BudgetRole, Unit
+    result = list(references)
+    existing = {(r.group, r.role) for r in references}
+    for group, role, unit in sorted(set(profiles.values())):
+        if group != Group.SIGHTSEEING or unit != Unit.VISIT or (group, role) in existing:
+            continue
+        peers = [r for r in references if r.group == group and r.price_unit == unit
+                 and r.reference_budget is not None and r.count > 0]
+        if peers:
+            amount = sum(r.reference_budget*r.count for r in peers)//sum(r.count for r in peers)
+            result.append(BudgetRole(group=group, role=role, count=0, weight=0,
+                                     price_unit=unit, reference_budget=amount))
+            existing.add((group, role))
+    return result
+
+
 def evaluate_places(candidates, profiles, prices, references, context, must, meal_roles):
     by_role = {(ref.group, ref.role): ref for ref in references}
     ranks = defaultdict(list)

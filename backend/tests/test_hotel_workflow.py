@@ -579,7 +579,9 @@ def test_handoff_estimates_routes_for_hotel_and_terminals(dataset, snapshot):
     handoff = PlanningHandoff.model_validate_json(handoff.model_dump_json())
     planning = build_planning_input(handoff, **params)
     times, distances = planning.travel_time_matrix, planning.travel_distance_matrix
-    assert times.locations == distances.locations == sorted([*pool, hotel.place_id, "terminal", "departure"])
+    # Unpriced suggestions must never break routing for a valid stay.
+    assert not planning.candidate_places
+    assert times.locations == distances.locations == sorted([hotel.place_id, "terminal", "departure"])
     assert times.provenance.status == distances.provenance.status == "ESTIMATED"
     result = CPSATPlanningEngine().solve(planning)
     assert {(day.start_location_id, day.end_location_id) for day in result.itinerary.days} == {

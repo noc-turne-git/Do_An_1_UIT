@@ -89,10 +89,13 @@ của Composer trong cùng lượt.
 ```text
 U = alpha*S_places - beta*T_travel - gamma*C_total
     - delta*(P_soft + P_pace + P_time + P_fit)
-    - 0.12*W_idle - 1*M_missing - 0.2*M_repeat
+    - 0.12*W_idle - beta*D_road
+    - 2*M_missing - 0.65*M_repeat - 0.30*M_dish_repeat - 0.10*M_dish_within
 ```
 
-Hai thành phần bữa ăn cuối chỉ áp dụng khi `prefer_meals=true`.
+Các thành phần bữa ăn chỉ áp dụng khi `prefer_meals=true`. Khi đó, với ô tô,
+`D_road` là 8 lần số km đường bộ chia cho tổng số phút khả dụng. Hệ số này
+chỉ dùng để tính điểm, thời gian và khoảng cách hiển thị vẫn lấy từ ma trận.
 
 - S tách 75% visit, 20% meal, 5% hotel với mẫu số cố định từ pool/slot input,
   tránh cộng bữa/khách sạn làm bão hòa toàn bộ điểm trải nghiệm.
@@ -100,17 +103,28 @@ Hai thành phần bữa ăn cuối chỉ áp dụng khi `prefer_meals=true`.
   trong phạm vi/ngân sách. Không tự đặt mục tiêu tiêu 90% ngân sách. Trường
   spending target tường minh vẫn được hỗ trợ bởi optimization hiện có.
 - P_soft giữ các cận mềm, target CLI tường minh, thiếu nghỉ được phân bổ,
-  overrun và thiếu bao phủ sở thích. P_pace kiểm quá target/max visit và tải busy
+  overrun và thiếu bao phủ sở thích. Với ngày phủ 10:00–16:00 và ưu tiên bữa ăn,
+  P_pace tính cả thiếu và vượt số lượt theo nhịp độ khi không có mục tiêu riêng.
+  Các ngày ngắn chỉ phạt phần vượt. P_pace cũng kiểm mức tối đa và tải busy
   gồm dịch vụ, hoạt động, bữa ăn và di chuyển. Ngày có ít nhất 3 lượt tham quan
   và khung giờ phủ 10:00–16:00 được ưu tiên có một lượt trước trưa.
   P_time áp dụng giờ ăn ưu tiên khi đủ thời lượng phục vụ. P_fit tính độ phù hợp,
   số lần lặp nhóm trong ngày và ưu tiên điểm phù hợp buổi tối nếu có bằng chứng.
-- W_idle cộng số phút trống trong lịch với 4 lần phần vượt ngưỡng của khoảng
-  trống dài nhất mỗi ngày, rồi chia cho tổng thời lượng khung giờ. Ngưỡng là
+- W_idle cộng số phút trống sau khi trừ nghỉ với 4 lần phần vượt ngưỡng của từng
+  khoảng và thêm 6 lần phần vượt 90 phút, rồi chia cho tổng thời lượng khung giờ. Ngưỡng là
   60, 45 và 30 phút theo nhịp độ thư thả, cân bằng và khám phá nhiều.
   Validator cảnh báo khi có khoảng trống trên 90 phút.
 - Hệ số hữu tỷ dùng LCM; không còn tie-break tổng giờ bắt đầu, không thưởng
-  giờ bắt đầu sớm hoặc giờ kết thúc muộn. Một lần solve, không thêm heuristic.
+  giờ bắt đầu sớm hoặc giờ kết thúc muộn.
+
+Với lịch ưu tiên bữa ăn có ít nhất 2 ngày, 60 nút ứng viên, 4 worker và
+15 giây tìm kiếm, Solver dùng 75% thời gian để giải toàn chuyến. Khi có
+nghiệm khả thi chưa chứng minh tối ưu, phần còn lại dành cho từng ngày,
+ưu tiên ngày trống lâu nhất. Mỗi lần thử giữ lịch các ngày khác, tất cả
+ràng buộc và hàm mục tiêu toàn chuyến. Chỉ nhận nghiệm có điểm cao hơn.
+Khi khoảng trống vượt 90 phút, các bữa đã chọn ở quán riêng và không trùng
+món trong ngày được giữ quán nhưng có thể đổi giờ. Kết quả tối ưu của một
+ngày không chứng minh tối ưu toàn chuyến.
 
 Validator kiểm độc lập operational bounds, departure, từng cạnh OSRM, arrival,
 opening/service/meal windows, entitlement, rest/free blocks và toàn bộ chi phí,
@@ -118,6 +132,32 @@ utility, metrics từng ngày. Kiểm thử âm cố ý làm hỏng output chỉ
 production không sửa output để vượt Validator.
 
 ## Regression
+
+### Đa dạng trải nghiệm và món ăn
+
+Solver phạt lặp taxonomy trong ngày với hệ số 300. Trong toàn chuyến đi D ngày,
+mỗi loại trải nghiệm được ưu tiên xuất hiện tối đa `ceil(D/3)` ngày. Phần vượt
+mức k có phạt `(240*k + 60*k*(k-1)) / visit_den`, nhân trọng số `delta`.
+Với loại trùng trực tiếp với sở thích có cấu trúc, chỉ phạt `60*k / visit_den`.
+Điểm ngoài sở thích bị trừ 80, nhóm văn hóa 55, nhóm ngoài trời liên quan 45
+và mua sắm ngoài sở thích 220,
+trước bước chia cho visit_den và nhân delta.
+Đây là ưu tiên mềm, yêu cầu bắt buộc vẫn được thực thi khi phải lặp.
+
+Quán chuyên một loại món được gắn nhãn từ `PlanningPlace.dish_types`.
+Với D ngày, món đó được ưu tiên xuất hiện tối đa `ceil(D/2)` bữa. Mỗi bữa vượt
+mức bị trừ `0.30 / (3*D)`. Cộng với phạt lặp quán 0.65, mức phạt biên 0.95
+vẫn nhỏ hơn mức phạt bỏ bữa 2.0. Không suy đoán món đã gọi ở quán nhiều món
+hoặc khi dữ liệu món chưa biết. Validator tính lại độc lập cả hai thành phần.
+
+Ví dụ 2 ngày ưu tiên tối đa 1 ngày cho một loại trải nghiệm và 1 bữa cho một
+món chuyên biệt. Với 4 ngày, hai mức này đều là 2. Độ dài chuyến đi được lấy
+từ số ngày trong TimeConstraints, không đọc lại câu người dùng.
+
+Riêng cùng một ngày, lặp món vẫn bị phạt dù toàn chuyến chưa vượt hạn mức.
+Với mỗi món, lấy phần lớn hơn giữa số bữa vượt hạn mức toàn chuyến và tổng
+số bữa lặp trong ngày. Hai khoản không cộng chồng, giữ mức phạt biên 0.30.
+Mỗi lần lặp còn lại trong hạn mức có trọng số 0.10 để ưu tiên món mới khi có lựa chọn.
 
 `scripts/benchmark_planning_quality.py` chỉ gọi Engine hiện có. `--prepare` đóng
 băng fixture có nhãn kiểm thử và ma trận OSRM; `--phase before/after --repeats 5`

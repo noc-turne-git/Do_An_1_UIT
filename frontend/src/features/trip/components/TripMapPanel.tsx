@@ -36,6 +36,12 @@ export function TripMapPanel({ destination, data }: { destination: string; data?
   </div>
 }
 
+function islandMarkers(itinerary?: SavedItinerary['itinerary']) {
+  return (itinerary?.map_only_places ?? []).map(({ place_id, name, latitude, longitude }) => ({
+    id: place_id, name: name + ' (chỉ xem trên bản đồ)', latitude, longitude, category: 'other' as const,
+  }))
+}
+
 export function SavedItineraryMap({ destination, ...saved }: SavedItinerary & { destination: string }) {
   const { itinerary, place_names: names, details } = saved
   const data = useMemo<TripMapData>(() => {
@@ -49,18 +55,18 @@ export function SavedItineraryMap({ destination, ...saved }: SavedItinerary & { 
     })
     const ids = [...new Set(days.flatMap((day) => day.placeIds))]
     return {
-      places: ids.map((id) => {
+      places: [...ids.map((id) => {
         const point = details?.place_coordinates?.[id]
         const visits = activities.filter((activity) => activity.place_id === id)
-        const category = visits.some((activity) => ['check_in', 'check_out', 'hotel_breakfast'].includes(activity.kind ?? ''))
+        const category: TripMapData['places'][number]['category'] = visits.some((activity) => ['check_in', 'check_out', 'hotel_breakfast'].includes(activity.kind ?? ''))
           ? 'hotel' : visits.some((activity) => activity.kind === 'meal') ? 'restaurant' : 'other'
         return { id, name: names[id] ?? id, latitude: point?.[0], longitude: point?.[1], category }
-      }),
+      }), ...islandMarkers(itinerary)],
       // Keep repeated visits, unlocated stops and empty days from the saved itinerary.
       days,
       routing: itineraryRouting(itinerary.routing_estimate),
     }
-  }, [itinerary.days, itinerary.routing_estimate, names, details?.place_coordinates])
+  }, [itinerary, names, details?.place_coordinates])
   return <TripMapPanel destination={destination} data={data} />
 }
 
@@ -81,6 +87,9 @@ export function SavedTripMap({ destination, workspace, userId, saved }: { destin
   const data = useMemo(() => {
     if (!query.data) return
     const places = Object.values(query.data.places).map(catalogToMapPlace)
+    for (const marker of islandMarkers(saved?.itinerary)) {
+      if (!places.some((place) => place.id === marker.id)) places.push(marker)
+    }
     const grouped = new Map<number, string[]>()
     // /map omits unlocated stops. Preserve those gaps from the matching workspace.
     const activities = query.data.revision === revision ? workspace.activities : query.data.activities
