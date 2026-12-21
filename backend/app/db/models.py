@@ -535,6 +535,9 @@ class ValidationIssueRecord(Base):
 
 class PlaceRecord(Base):
     __tablename__ = "places"
+    routing_latitude: Mapped[float | None] = mapped_column(sa.Double, nullable=True)
+    routing_longitude: Mapped[float | None] = mapped_column(sa.Double, nullable=True)
+    routing_label: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     supported_meals: Mapped[list[str] | None] = mapped_column(ARRAY(sa.Text), nullable=True)
     dish_types: Mapped[list[str] | None] = mapped_column(ARRAY(sa.Text), nullable=True)
     meal_service_evidence: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)

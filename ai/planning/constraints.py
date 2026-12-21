@@ -15,14 +15,15 @@ REPEATED_RESTAURANT_WEIGHT = .65
 
 
 def map_only(place):
+    if place.location.road_access is not None:
+        return False
     # Some beaches on islands have no "island" tag. Don't infer this from a boat tour category alone.
     return "island" in place.types or place.place_id in {
         "curated-nha_trang-1aeda15f3cf6",  # Bãi Tranh
         "curated-nha_trang-2226658bbb8d",  # Hòn Miễu
         "curated-nha_trang-621d985e7ab0",  # Hòn Khô
         "curated-nha_trang-b2ac695cdbef",  # Điệp Sơn
-        # Bay markers have no designated road access point. A named beach,
-        # pier or viewpoint with its own coordinates remains routable.
+        # Older snapshots have only the geographic marker for these bays.
         "curated-nha_trang-02f76cb310d2",  # Vịnh Vân Phong
         "curated-nha_trang-27ddb9849192",  # Vịnh Nha Trang
         "curated-nha_trang-e361dbcd55ae",  # Vịnh Ninh Vân

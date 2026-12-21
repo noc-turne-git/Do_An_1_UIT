@@ -12,6 +12,13 @@ const firstLeg = { steps: [
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
+it('routes both directions through the land access point and keeps the original pin', () => {
+  const island = { ...places[1], roadAccess: { latitude: 12.2, longitude: 109.2, label: 'Pier' } }
+  const [batch] = routeBatches([places[0], island], [day(['0', '1', '0'])])
+  expect(batch.stops).toEqual(['108.000000,16.000000', '109.200000,12.200000', '108.000000,16.000000'])
+  expect(island).toMatchObject({ latitude: 16, longitude: 108.01 })
+})
+
 it('splits at missing or repeated coordinates, preserving visit indices and a shared waypoint for long routes', () => {
   const batches = routeBatches(places, [day(['0', '1', '1', '0', 'missing', '2', '3'])])
   expect(batches.map(batch => batch.first)).toEqual([0, 2, 5])

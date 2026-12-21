@@ -101,6 +101,10 @@ export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItin
             <div>
               <h3 className="font-semibold">Day {day.day}</h3>
               <p className="flex items-center gap-1 text-sm text-neutral-500"><CalendarDays size={14} /> <time dateTime={day.date}>{day.date}</time></p>
+              {showTravel && day.start_location_id && itinerary.road_access_points?.[day.start_location_id] &&
+                <p className="text-sm text-neutral-600">Điểm đón · {itinerary.road_access_points[day.start_location_id].label}</p>}
+              {showTravel && day.end_location_id && itinerary.road_access_points?.[day.end_location_id] &&
+                <p className="text-sm text-neutral-600">Điểm trả · {itinerary.road_access_points[day.end_location_id].label}</p>}
             </div>
           </header>
           {day.activities.length === 0 && <p className="mt-2 text-sm text-neutral-600">No activities planned.</p>}
@@ -118,6 +122,9 @@ export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItin
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <h4 className="break-words font-semibold">{placeNames[activity.place_id] ?? activity.place_id}</h4>
+                      {showTravel && itinerary.road_access_points?.[activity.place_id] && (
+                        <p className="text-sm text-neutral-600">Đường bộ đến {itinerary.road_access_points[activity.place_id].label}. Chưa tính chặng đi tàu.</p>
+                      )}
                       <p className="whitespace-nowrap text-sm tabular-nums text-neutral-600">
                         <time>{activity.start_time}</time> – <time>{activity.departure_time}</time>
                       </p>

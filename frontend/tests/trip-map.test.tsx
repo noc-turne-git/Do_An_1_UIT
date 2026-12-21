@@ -241,6 +241,8 @@ it('opens the best geocoded match across areas on Enter and allows a manual area
   expect(engine.fetchIndex).not.toHaveBeenCalled()
   fireEvent.keyDown(input, { key: 'Enter' })
   await screen.findByRole('button', { name: 'Nha Trang' })
+  // Wait for the new area's catalog before emitting load on its map instance.
+  await screen.findByRole('button', { name: 'Show Pô Nagar on map' })
   const map = await loadMap()
   await waitFor(() => expect(map.easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [109.205, 12.27] })))
   fireEvent.click(screen.getByRole('button', { name: 'Nha Trang' }))
@@ -405,6 +407,22 @@ it('shows an island pin without adding a road leg to it', async () => {
   const map = await loadMap()
   expect(map.getSource('trip-places')!.data.features.map(f => f.properties.placeId)).toEqual(['cafe', 'island'])
   expect(roadRoutes.fetchRoadRoutes).not.toHaveBeenCalled()
+})
+
+it('keeps an island marker at sea and routes an explicit drop-off to its pier', async () => {
+  const saved = savedItinerary(['cafe'])
+  saved.itinerary.days[0].end_location_id = 'mun'
+  saved.place_names.mun = 'Hòn Mun'
+  saved.details!.place_coordinates.mun = [12.1675, 109.3058]
+  saved.itinerary.road_access_points = { mun: { latitude: 12.1987645, longitude: 109.2028926, label: 'Bến tàu' } }
+  render(<QueryClientProvider client={new QueryClient()}>
+    <SavedItineraryMap {...saved} destination="Nha Trang" />
+  </QueryClientProvider>)
+  const map = await loadMap()
+  const markers = map.getSource('trip-places')!.data.features
+  expect(markers.find(f => f.properties.placeId === 'mun')?.geometry).toMatchObject({ coordinates: [109.3058, 12.1675] })
+  await waitFor(() => expect(roadRoutes.fetchRoadRoutes).toHaveBeenCalledWith(
+    ['108.100000,16.100000', '109.202893,12.198764'], expect.any(AbortSignal), expect.any(Object)))
 })
 
 it('opens the shared interactive map from the saved-trip tab and draws its road geometry with repeated visits', async () => {

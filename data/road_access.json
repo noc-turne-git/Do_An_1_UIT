@@ -1,0 +1,29 @@
+{
+  "curated-nha_trang-27ddb9849192": {
+    "label": "Điểm ngắm vịnh ven đường Trần Phú",
+    "latitude": 12.2434148,
+    "longitude": 109.1959496,
+    "source": "https://www.openstreetmap.org/node/6822389685"
+  },
+  "curated-nha_trang-e361dbcd55ae": {
+    "label": "Lối vào làng chài Ninh Vân, cuối đường ĐT.652D",
+    "latitude": 12.3878293,
+    "longitude": 109.3178363,
+    "source": "https://www.openstreetmap.org/way/94530155",
+    "reference": "https://khanhhoa.gov.vn/vi/diem-du-lich/ve-dep-lang-chai-ninh-van"
+  },
+  "curated-nha_trang-02f76cb310d2": {
+    "label": "Khu vực bến Đầm Môn",
+    "latitude": 12.6692199,
+    "longitude": 109.4033832,
+    "source": "https://www.openstreetmap.org/node/4651050093",
+    "reference": "https://toursnhatrang.net/tour/tour-vinh-van-phong/"
+  },
+  "seed-nha_trang-hon-mun": {
+    "label": "Bến tàu du lịch Nha Trang, 388 Võ Thị Sáu",
+    "latitude": 12.1987645,
+    "longitude": 109.2028926,
+    "source": "https://www.openstreetmap.org/way/891787474",
+    "reference": "https://mia.vn/cam-nang-du-lich/ben-tau-du-lich-nha-trang-21160"
+  }
+}

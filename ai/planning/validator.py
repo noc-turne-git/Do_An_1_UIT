@@ -103,6 +103,13 @@ class ItineraryValidator:
 
         if itinerary.map_only_places != p.map_only_places:
             fail("input_integrity", "Map markers differ from planning input")
+        routed = {a.place_id for day in itinerary.days for a in day.activities}
+        routed.update(pid for day in itinerary.days for pid in (day.start_location_id, day.end_location_id))
+        access = {key: point for key, point in p.road_access_points.items() if key in routed}
+        if itinerary.road_access_points != access:
+            fail("input_integrity", "Road access points differ from planning input")
+        for key, point in access.items():
+            warn("travel_time", f"Tuyến đường bộ đến {point.label}. Chưa tính chặng đi tàu.", pid=key)
         for name in p.routing_omissions:
             warn("travel_time", f"Đã bỏ {name} vì không tìm được đường bộ đến địa điểm này.")
         for pin in p.map_only_places:

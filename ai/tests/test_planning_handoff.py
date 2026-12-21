@@ -389,6 +389,56 @@ def test_cafe_and_map_pins_do_not_become_meals_or_fake_road_stops(graph_data, pi
         build_planning_input(handoff, **params)
 
 
+@pytest.mark.parametrize("key,kind", [
+    ("curated-nha_trang-27ddb9849192", "natural_feature"),
+    ("seed-nha_trang-hon-mun", "island"),
+])
+def test_separate_road_access_keeps_original_pin_and_respects_shared_ticket(graph_data, key, kind):
+    from ai.planning.configuration import default_optimization, default_solver_config, default_weights
+    from ai.planning.handoff_adapter import build_planning_input
+    from ai.planning.routing_matrix import HaversineRoutingMatrix
+    from shared.contracts import RoadAccess
+
+    components, agent = graph_data
+    pool = components.place_agent.find.return_value
+    stop = candidate("required", must=True)
+    pin = candidate(key).model_copy(update={"category": "nature_scenery", "types": [kind]})
+    pin.location.road_access = RoadAccess(latitude=12.2, longitude=109.2, label="Bến thử nghiệm")
+    original = (pin.location.latitude, pin.location.longitude)
+    components.place_agent.find.return_value = RecommendationResult([stop, pin], pool.report)
+    evaluate = agent.evaluate.side_effect
+    shared = kind == "island"
+
+    async def budget(data):
+        output = await evaluate(data)
+        item = evaluated(pin, {"nature_scenery": None if shared else 85}, group="SIGHTSEEING",
+                         unknown=shared, warnings=["published_shared_purchase_required"] if shared else [])
+        output.places = [evaluated(stop, {"lunch": 80}), item]
+        output.trip_budget.known_must_visit_min_per_person = 0
+        return output
+
+    agent.evaluate.side_effect = budget
+    handoff = execute(build(graph_data)).outputs["planning_input_builder"]
+    provider = Mock(wraps=HaversineRoutingMatrix(mode="motorbike"))
+    params = dict(weights=default_weights(), optimization=default_optimization(),
+                  solver_config=default_solver_config(), routing_provider=provider)
+    if shared:
+        ordinary = build_planning_input(handoff, **params)
+        assert [p.place_id for p in ordinary.map_only_places] == [key]
+        assert key not in provider.build.call_args.args[0]
+        handoff.request.trip.departure.location = pin.location.road_access.label
+    planning = build_planning_input(handoff, **params)
+    assert provider.build.call_args.args[0][key] == (12.2, 109.2)
+    assert planning.road_access_points[key] == pin.location.road_access
+    assert not planning.map_only_places
+    visits = {p.place_id: p for p in planning.candidate_places}
+    if shared:
+        assert key not in visits
+        assert planning.time_constraints.days[-1].end_location_id == key
+    else:
+        assert (visits[key].latitude, visits[key].longitude) == original
+
+
 def test_adapter_transfers_different_final_scores_per_meal(graph_data):
     from ai.planning.configuration import default_optimization, default_solver_config, default_weights
     from ai.planning.handoff_adapter import build_planning_input

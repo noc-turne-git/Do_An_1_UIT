@@ -36,8 +36,12 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert head.revision == '20261219_trip_library'
-    title = scripts.get_revision(head.down_revision)
+    assert head.revision == '20261222_road_access'
+    meals = scripts.get_revision(head.down_revision)
+    assert meals.revision == '20261221_meal_services'
+    library = scripts.get_revision(meals.down_revision)
+    assert library.revision == '20261219_trip_library'
+    title = scripts.get_revision(library.down_revision)
     assert title.revision == '20261219_conversation_title'
     joined = scripts.get_revision(title.down_revision)
     assert joined.revision == '20261219_merge_workspace_planner'

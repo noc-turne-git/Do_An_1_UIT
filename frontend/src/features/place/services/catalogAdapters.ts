@@ -64,6 +64,8 @@ export function catalogCategory(row: Pick<CatalogMapRow, 'primary_taxonomy' | 'c
 
 export function catalogToMapPlace(row: CatalogMapRow): MapPlace {
   return { id: row.place_id, name: row.name, latitude: row.latitude, longitude: row.longitude,
+    roadAccess: row.routing_latitude != null && row.routing_longitude != null && row.routing_label
+      ? { latitude: row.routing_latitude, longitude: row.routing_longitude, label: row.routing_label } : undefined,
     address: row.address, category: catalogCategory(row),
     rating: row.rating, reviewCount: row.user_rating_count, image: catalogImage(row.photos),
     cost: catalogPrice(row.price), openingHours: catalogHours(row.opening_hours, row.opening_hours_verified),

@@ -158,6 +158,8 @@ def test_solver_and_validator_use_road_values_and_keep_their_provenance():
                          'distances': [[value * 10 for value in row] for row in table]}, mode='motorbike')
     matrices = routes.build({place_id: (11.94, 108.44 + i / 1000) for i, place_id in enumerate(ids)})
     payload.update(travel_time_matrix=matrices.time.model_dump(), travel_distance_matrix=matrices.distance.model_dump())
+    payload['road_access_points'] = {key: dict(latitude=11.94, longitude=108.44+i/1000, label='Pier')
+                                     for i, key in enumerate(ids) if not key.startswith('__VIRTUAL')}
     planning = PlanningInput.model_validate(payload)
     itinerary = CPSATPlanningEngine().solve(planning).itinerary
     validation = asyncio.run(ItineraryValidator().validate(itinerary, planning))
@@ -166,3 +168,6 @@ def test_solver_and_validator_use_road_values_and_keep_their_provenance():
     assert itinerary.routing_estimate.provenance == matrices.distance.provenance
     assert itinerary.routing_estimate.total_distance_m > 0
     assert itinerary.routing_estimate.total_distance_m == itinerary.summary.total_travel_minutes * 600
+    assert itinerary.road_access_points
+    itinerary.road_access_points.clear()
+    assert not ItineraryValidator().check(itinerary, planning).validation.is_valid

@@ -168,7 +168,8 @@ def budget_questions(workflow_id, revision, evaluation, data):
         if (place is None or place.published_price is None
                 or place.published_price.normalization_version == HOTEL_RATE_VERSION):
             continue
-        if map_only(place.candidate):
+        if map_only(place.candidate) or (not diagnostic.required and place.candidate.location.road_access
+                                          and requires_shared_purchase(place)):
             continue
         if not diagnostic.required and (place.place_id in SERVICE_DETAILS_REQUIRED | UNRESOLVED_EVIDENCE
                                         or diagnostic.role == "meal" and place.candidate.supported_meals == []):

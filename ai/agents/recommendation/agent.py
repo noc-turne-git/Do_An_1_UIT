@@ -16,6 +16,7 @@ from ai.orchestration.interaction_contracts import (
     RecommendationIssue, ReferenceEvidence, ScopeEvidence, SearchUsage,
 )
 from ai.planning.place_references import match_place_references, place_key, required_place_references, resolve_places
+from ai.planning.endpoint_references import endpoint_matches, endpoint_references
 from shared.contracts import PlaceCandidate, RecommendationReport
 from shared.errors import ApplicationError
 from shared.taxonomy import Taxonomy as CatalogTaxonomy, interest_taxonomies, matches_interest, place_taxonomies, place_services
@@ -377,6 +378,8 @@ class GoogleRecommendationAgent:
         hotel_pool = [p for p in verified if p.category == "hotel"]
         activities = [p for p in verified if p.category != "hotel"]
         reserved = {p.place_id for p in verified if p.source.type == "user_requested"}
+        endpoint_ids = {key for ids in endpoint_matches(request, verified).values() for key in ids}
+        reserved.update(p.place_id for p in verified if p.location.road_access and p.place_id in endpoint_ids)
         for rule in request.additional_constraints:
             if rule.type == "place_feature" and rule.min_count:
                 candidates = sorted((p for p in activities if applies(rule, p) and supported(p, rule)),
@@ -419,7 +422,7 @@ class GoogleRecommendationAgent:
             warnings.append("embedding_missing")
         refs = required_place_references(request)
         avoid_refs = request.destination.avoid_places
-        places = await self.catalog.fetch_references(city, timezone, [*refs, *avoid_refs])
+        places = await self.catalog.fetch_references(city, timezone, [*refs, *avoid_refs, *endpoint_references(request)])
         hotels = await self._hotel_rows(city, request, days, excluded, semantic=True) if issues is not None else []
         places = [*places, *hotels]
         required = resolve_for_recommendation(refs, places, issues)
@@ -432,6 +435,7 @@ class GoogleRecommendationAgent:
         avoided_ids = {identifier for keys in match_place_references(avoid_refs, places).values()
                        for identifier in keys}
         keep, banned_types = place_filter(request, days, excluded | avoided_ids)
+        endpoint_ids = {key for ids in endpoint_matches(request, places).values() for key in ids}
         pool = {}
         for place in places:
             ref = mandatory.get(place.place_id)
@@ -440,6 +444,8 @@ class GoogleRecommendationAgent:
             elif ref:
                 warnings.append(f"blocked_must_visit: {ref} (candidate_filter)")
                 reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT, ref, [place.place_id])
+            elif place.location.road_access and place.place_id in endpoint_ids and keep(place):
+                pool[place.place_id] = Match(place, Taxonomy(place.primary_type), 0)
         ambiguous_ids = {
             identifier for matches in match_place_references(refs, places).values() if len(matches) > 1
             for identifier in matches

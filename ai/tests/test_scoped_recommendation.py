@@ -114,6 +114,27 @@ def test_no_model_or_key_needed_and_global_cap_includes_hotels():
     assert "place_classification_fallback" not in result.report.warnings
 
 
+def test_pier_endpoint_kept_without_making_the_island_a_required_visit():
+    from shared.contracts import RoadAccess
+
+    request = request_with()
+    request.trip.departure.location = 'Bến tàu du lịch Nha Trang'
+
+    class PierCatalog(Catalog):
+        async def fetch_references(self, city, timezone, references):
+            assert request.trip.departure.location in references
+            point = RoadAccess(label='Bến tàu du lịch Nha Trang, 388 Võ Thị Sáu',
+                               latitude=12.1987645, longitude=109.2028926)
+            island = replace(_place(), name='Hòn Mun', place_id='mun', primary_type='nature_scenery',
+                             types=('island',))
+            return [replace(island, location=island.location.model_copy(update={'road_access': point}))]
+
+    result = find(PierCatalog(), request, limit=2)
+    island = next(p for p in result.places if p.place_id == 'mun')
+    assert island.source.type == 'agent_suggested'
+    assert island.location.road_access.label.startswith(request.trip.departure.location)
+
+
 def test_unverified_service_does_not_remove_hotel_or_nature():
     places = find(Catalog(), request_with(FEATURE)).places
     assert {p.place_id for p in places} == {"hotel", "nature_scenery"}

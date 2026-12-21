@@ -224,6 +224,17 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 
 ## Ma trận định tuyến từ PlanningHandoff
 
+Catalog giữ ghim gốc trong `latitude`, `longitude` và điểm tiếp cận đường bộ
+trong `routing_latitude`, `routing_longitude`, `routing_label`. Ba trường sau
+phải có đủ hoặc cùng trống. Khi chuẩn bị DB local, `data/road_access.json` bổ sung
+các điểm đã rà soát. B truyền `location.road_access` và giữ ứng viên được xác định
+là điểm đón trả. Adapter dùng tọa độ tiếp cận cho OSRM. Một bến tàu có thể làm đầu
+chặng mà không thỏa yêu cầu tham quan đảo hay thay thế vé chung.
+
+Engine lưu `road_access_points` cho các điểm đã xếp và đầu chặng trong Itinerary.
+Validator đối chiếu với PlanningInput. Bản đồ dùng các điểm này để tải tuyến,
+vẫn vẽ ghim ở vị trí gốc. Các chặng tàu chưa được mô hình hóa.
+
 Ngân sách lập lịch mặc định tính lưu trú, ăn uống, tham quan và hoạt động. LLM Orchestrator ghi nhận yêu cầu tính cả di chuyển, còn Orchestrator sở hữu câu hỏi xác nhận chuyển phạm vi. Agent C phân bổ giữa ba nhóm đủ điều kiện theo nhu cầu và ưu tiên. Adapter chuyển phạm vi và số tiền của cả nhóm sang Engine. Engine ghi các nhóm được cộng trong `Itinerary.budget_cost_categories`, Validator đối chiếu lại từ PlanningInput và persistence giữ trường này trong artifact. API trả phạm vi từ artifact đã lưu. Lịch lịch sử có thể thiếu trường này, khi đó giao diện dùng nhãn tổng trong phạm vi chung. Ma trận tuyến đường phục vụ thời gian, khoảng cách và phương tiện.
 
 Adapter lấy một phương tiện nội vùng từ yêu cầu. Orchestrator hỏi lại khi thiếu hoặc mơ hồ. Nếu caller bỏ qua cả hai ma trận, Adapter dùng `OSRMRoutingMatrix` trong `ai/planning/road_routing.py` để đọc OSRM Table theo mạng đường bộ. Provider giữ riêng từng chiều, đổi giây sang phút và làm tròn lên theo đơn vị contract; không dùng Haversine, `fallback_speed`, giá trị 0 hay khoảng cách tự tạo cho chặng không đi được. Thiếu tuyến hoặc lỗi dịch vụ dừng lần lập lịch và giữ dữ liệu đã lưu. Khi khách đổi phương tiện, projection của bước ràng buộc thời gian thay đổi và graph invalidate các artifact phụ thuộc, gồm handoff, ma trận trong PlanningInput và lịch.

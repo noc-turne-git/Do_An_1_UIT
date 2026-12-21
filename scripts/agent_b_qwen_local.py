@@ -256,6 +256,14 @@ def reviewed_locations():
 def add_local_places(engine):
     guard_target(engine.url)
     with engine.begin() as connection:
+        access = json.loads((ROOT / "data/road_access.json").read_text(encoding="utf-8"))
+        for key, point in access.items():
+            connection.execute(text("""
+                UPDATE public.places SET routing_latitude=:latitude, routing_longitude=:longitude,
+                    routing_label=:label
+                WHERE place_id=:id AND routing_latitude IS NULL AND routing_longitude IS NULL
+                    AND routing_label IS NULL
+            """), dict(point, id=key))
         for key, (lat, lon, address), corrected in reviewed_locations():
             # Address is part of place_text. generate() rebuilds these two vectors.
             connection.execute(text("""

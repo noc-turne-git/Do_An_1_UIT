@@ -835,7 +835,14 @@ class TimeConstraints(Contract):
         return self
 
 
+class RoadAccess(Model):
+    latitude: Annotated[float, Field(strict=True, ge=-90, le=90)]
+    longitude: Annotated[float, Field(strict=True, ge=-180, le=180)]
+    label: NonEmpty
+
+
 class Location(Model):
+    road_access: RoadAccess | None = Field(default=None, exclude_if=lambda value: value is None)
     latitude: Annotated[float, Field(ge=-90, le=90)]
     longitude: Annotated[float, Field(ge=-180, le=180)]
     address: str | None
@@ -1309,6 +1316,7 @@ class MapOnlyPlace(Model):
 
 
 class PlanningInput(Contract):
+    road_access_points: dict[str, RoadAccess] = Field(default_factory=dict, exclude_if=lambda value: not value)
     map_only_places: list[MapOnlyPlace] = Field(default_factory=list, exclude_if=lambda value: not value)
     routing_omissions: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     required_place_groups: list[RequiredPlaceGroup] = Field(default_factory=list, exclude_if=lambda v: not v)
@@ -1364,6 +1372,8 @@ class PlanningInput(Contract):
             raise ValueError("matrix units must be minutes and m respectively")
         if times.locations != distances.locations or times.mode != distances.mode:
             raise ValueError("matrix locations/order and modes must agree")
+        if not self.road_access_points.keys() <= set(times.locations) - VIRTUAL_IDS:
+            raise ValueError("Road access points require real matrix locations")
         if times.provenance != distances.provenance:
             raise ValueError("matrix provenance must agree")
         ids = [place.place_id for place in self.candidate_places]
@@ -1493,6 +1503,7 @@ class RoutingEstimate(Model):
 
 
 class Itinerary(Contract):
+    road_access_points: dict[str, RoadAccess] = Field(default_factory=dict, exclude_if=lambda value: not value)
     map_only_places: list[MapOnlyPlace] = Field(default_factory=list, exclude_if=lambda value: not value)
     trip_id: UUID
     status: SolverStatus

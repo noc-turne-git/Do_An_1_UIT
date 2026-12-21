@@ -4,6 +4,7 @@ export type MapPlaceCategory = 'restaurant' | 'cafe' | 'hotel' | 'attraction' | 
 
 /** Callers own provenance, geocoding and itinerary decisions. */
 export interface MapPlace {
+  roadAccess?: { latitude: number; longitude: number; label: string }
   id: string
   name: string
   latitude?: number | null

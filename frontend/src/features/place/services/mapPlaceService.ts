@@ -10,6 +10,9 @@ export interface CatalogMapRow {
   types: string[] | null
   latitude: number | null
   longitude: number | null
+  routing_latitude?: number | null
+  routing_longitude?: number | null
+  routing_label?: string | null
   address: string | null
   rating: number | null
   user_rating_count: number | null

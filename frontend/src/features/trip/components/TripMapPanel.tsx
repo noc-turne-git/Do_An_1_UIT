@@ -60,7 +60,9 @@ export function SavedItineraryMap({ destination, ...saved }: SavedItinerary & { 
         const visits = activities.filter((activity) => activity.place_id === id)
         const category: TripMapData['places'][number]['category'] = visits.some((activity) => ['check_in', 'check_out', 'hotel_breakfast'].includes(activity.kind ?? ''))
           ? 'hotel' : visits.some((activity) => activity.kind === 'meal') ? 'restaurant' : 'other'
-        return { id, name: names[id] ?? id, latitude: point?.[0], longitude: point?.[1], category }
+        const roadAccess = itinerary.road_access_points?.[id]
+        return { id, name: names[id] ?? id, latitude: point?.[0], longitude: point?.[1], category,
+          roadAccess, address: roadAccess?.label }
       }), ...islandMarkers(itinerary)],
       // Keep repeated visits, unlocated stops and empty days from the saved itinerary.
       days,
@@ -86,7 +88,10 @@ export function SavedTripMap({ destination, workspace, userId, saved }: { destin
   })
   const data = useMemo(() => {
     if (!query.data) return
-    const places = Object.values(query.data.places).map(catalogToMapPlace)
+    const places = Object.values(query.data.places).map(catalogToMapPlace).map(place => {
+      const roadAccess = saved?.itinerary.road_access_points?.[place.id]
+      return roadAccess ? { ...place, roadAccess, address: roadAccess.label } : place
+    })
     for (const marker of islandMarkers(saved?.itinerary)) {
       if (!places.some((place) => place.id === marker.id)) places.push(marker)
     }
@@ -99,6 +104,24 @@ export function SavedTripMap({ destination, workspace, userId, saved }: { destin
       const ids = grouped.get(activity.day) ?? []
       ids.push(activity.place_id)
       grouped.set(activity.day, ids)
+    }
+    // Workspace activities omit pickup/drop-off stops. Only restore the
+    // original access endpoints while the visit order still matches.
+    for (const day of saved?.itinerary.days ?? []) {
+      const ids = grouped.get(day.day)
+      if (!ids || ids.length !== day.activities.length || !ids.every((id, i) => id === day.activities[i].place_id)) continue
+      for (const [id, start] of [[day.start_location_id, true], [day.end_location_id, false]] as const) {
+        if (!id || !saved) continue
+        const roadAccess = saved.itinerary.road_access_points?.[id]
+        const pin = saved.details?.place_coordinates[id]
+        if (!roadAccess || !pin) continue
+        if (!places.some(place => place.id === id)) {
+          places.push({ id, name: saved.place_names[id] ?? id, latitude: pin[0], longitude: pin[1],
+            category: 'other', roadAccess, address: roadAccess.label })
+        }
+        if (start && ids[0] !== id) ids.unshift(id)
+        if (!start && ids[ids.length - 1] !== id) ids.push(id)
+      }
     }
     const days = Array.from(grouped, ([day, placeIds]) => ({ id: String(day), label: 'Ngày ' + day, placeIds }))
     return { places, days, routing: itineraryRouting(saved?.itinerary.routing_estimate) }

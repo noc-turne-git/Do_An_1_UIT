@@ -41,6 +41,7 @@ def _activity_cost(activity, currency):
 
 def render_itinerary(handoff, planning_input, itinerary):
     names = {item.place_id: item.candidate.name for item in handoff.budget_evaluation.places}
+    endpoints = {**names, **{key: point.label for key, point in itinerary.road_access_points.items()}}
     labels = {"check_in": "Nhận phòng", "check_out": "Trả phòng",
               "meal": "Ăn uống", "hotel_breakfast": "Ăn sáng", "visit": "Tham quan"}
     meal_labels = {"breakfast": "Ăn sáng", "lunch": "Ăn trưa", "dinner": "Ăn tối"}
@@ -51,7 +52,7 @@ def render_itinerary(handoff, planning_input, itinerary):
         lines.extend(["", f"Ngày {day.day} · {day.date:%d/%m/%Y}"])
         if day.start_location_id and day.start_location_id not in VIRTUAL_IDS:
             when = f" lúc {day.departure_time}" if day.departure_time else ""
-            lines.append(f"Điểm xuất phát · {names.get(day.start_location_id, day.start_location_id)}{when}")
+            lines.append(f"Điểm xuất phát · {endpoints.get(day.start_location_id, day.start_location_id)}{when}")
         for activity in day.activities:
             label = labels.get(activity.kind, "Hoạt động")
             if activity.kind == "meal":
@@ -62,8 +63,10 @@ def render_itinerary(handoff, planning_input, itinerary):
         if not day.activities:
             lines.append("Không có hoạt động được xếp lịch.")
         if day.end_location_id and day.end_location_id not in VIRTUAL_IDS:
-            name = names.get(day.end_location_id, day.end_location_id)
+            name = endpoints.get(day.end_location_id, day.end_location_id)
             lines.append(f"{day.return_time} · Đến {name}" if day.return_time else f"Điểm kết thúc · {name}")
+    if itinerary.road_access_points:
+        lines.append("Lịch chỉ tính đường bộ đến điểm tiếp cận, chưa bao gồm hành trình đi tàu.")
     cost = itinerary.summary.total_cost
     if cost is not None:
         label = "Chi phí ước tính trong phạm vi ngân sách"

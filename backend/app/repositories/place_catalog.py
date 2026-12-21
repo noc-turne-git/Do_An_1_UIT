@@ -20,6 +20,7 @@ from .hotel_catalog import HOTEL_CANDIDATES, hotel_stay_evidence, planning_hotel
 PLACE_COLUMNS = """
     place_id, google_place_id, name, types, primary_taxonomy, taxonomy_tags,
     business_status, rating, user_rating_count, latitude, longitude, address,
+    routing_latitude, routing_longitude, routing_label,
     opening_hours, visit_duration, opening_hours_verified, last_verified_at, supported_meals, dish_types,
     price #>> '{agent_c_budget,default_rate,service_scope}' AS service_scope
 """
@@ -209,7 +210,12 @@ class PlaceCatalog:
                    btrim(regexp_replace(regexp_replace(
                        lower(translate(normalize(name, NFKD), 'Đđ', 'Dd')),
                        :combining_marks, '', 'g'), '[[:space:]]+', ' ', 'g'))
-                   = ANY(CAST(:names AS text[])))
+                   = ANY(CAST(:names AS text[])) OR EXISTS (
+                       SELECT 1 FROM unnest(ARRAY[routing_label, split_part(routing_label, ',', 1)]) AS access(label)
+                       WHERE btrim(regexp_replace(regexp_replace(
+                           lower(translate(normalize(access.label, NFKD), 'Đđ', 'Dd')),
+                           :combining_marks, '', 'g'), '[[:space:]]+', ' ', 'g'))
+                       = ANY(CAST(:names AS text[]))))
         """), area_id=self._area_id(city), ids=list(references),
             names=[place_key(ref) for ref in references], combining_marks="[\u0300-\u036f]")
         return self._places(rows, timezone)
@@ -284,7 +290,9 @@ class PlaceCatalog:
                 types = (*types, ServiceTag.cafe.value)
             places.append(GooglePlace(
                 place_id=row["place_id"], google_place_id=row["google_place_id"], name=row["name"],
-                location=Location(latitude=row["latitude"], longitude=row["longitude"], address=row["address"]),
+                location=Location(latitude=row["latitude"], longitude=row["longitude"], address=row["address"],
+                    road_access=dict(latitude=row["routing_latitude"], longitude=row["routing_longitude"],
+                                     label=row["routing_label"]) if row.get("routing_latitude") is not None else None),
                 types=types, primary_type=primary, taxonomy_tags=tags or (primary,),
                 business_status=row["business_status"],
                 rating=float(row["rating"]) if row["rating"] is not None else None,
