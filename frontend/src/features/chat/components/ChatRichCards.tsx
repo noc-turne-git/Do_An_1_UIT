@@ -33,10 +33,12 @@ function money(amount: number, currency: string) {
 
 type OverviewDetail = { label: string; icon: LucideIcon; value: ReactNode }
 
-export function ChatTripOverviewCard({ destination, timing, details, interests }: {
-  destination?: string | null; timing?: string; details: OverviewDetail[]; interests: string[]
+export function ChatTripOverviewCard({ destination, timing, details, interests, avoidances }: {
+  destination?: string | null; timing?: string; details: OverviewDetail[]; interests: string[]; avoidances: string[]
 }) {
-  if (!destination && !timing && !details.length && !interests.length) return null
+  const groups = [{ label: 'Sở thích', items: interests }, { label: 'Cần tránh', items: avoidances }]
+    .filter(({ items }) => items.length > 0)
+  if (!destination && !timing && !details.length && !groups.length) return null
   return (
     <section aria-label="Chuyến đi hiện tại" className="chat-trip-overview min-w-0 overflow-hidden rounded-2xl border border-[#dce7dc] bg-white text-[#203a2b] shadow-[0_5px_20px_#24452b0a]">
       <header className="relative flex items-center justify-between gap-4 overflow-hidden bg-gradient-to-br from-[#183c31] to-[#40715a] px-4 py-4 text-white sm:px-5">
@@ -49,7 +51,7 @@ export function ChatTripOverviewCard({ destination, timing, details, interests }
         </div>
         <Compass size={56} strokeWidth={0.9} className="shrink-0 text-white/35" aria-hidden="true" />
       </header>
-      {(details.length > 0 || interests.length > 0) && <div className="space-y-3 p-3 sm:p-4">
+      {(details.length > 0 || groups.length > 0) && <div className="space-y-3 p-3 sm:p-4">
         {details.length > 0 && (
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2">
             {details.map(({ label, icon: Icon, value }, index) => <div key={index} className="min-w-0 rounded-xl border border-[#e8eee7] p-3">
@@ -58,12 +60,12 @@ export function ChatTripOverviewCard({ destination, timing, details, interests }
             </div>)}
           </dl>
         )}
-        {interests.length > 0 && <div>
-          <p className="mb-1.5 text-xs font-medium text-[#52705a]">Sở thích</p>
+        {groups.map(({ label, items }) => <div key={label}>
+          <p className="mb-1.5 text-xs font-medium text-[#52705a]">{label}</p>
           <ul className="flex flex-wrap gap-1.5">
-            {interests.map((interest, index) => <li key={index} className="max-w-full rounded-full border border-[#dce8dc] bg-[#f5f8f4] px-2.5 py-1 text-xs font-medium break-words">{interest}</li>)}
+            {items.map((item, index) => <li key={index} className="max-w-full rounded-full border border-[#dce8dc] bg-[#f5f8f4] px-2.5 py-1 text-xs font-medium break-words">{item}</li>)}
           </ul>
-        </div>}
+        </div>)}
       </div>}
     </section>
   )
@@ -71,7 +73,7 @@ export function ChatTripOverviewCard({ destination, timing, details, interests }
 
 export function ChatTripOverview({ request }: { request: ChatTripRequest }) {
   const facts = tripFacts(request)
-  const { start, end, duration, count, adults, children, budget, budgetScope, interests, pace, transport } = facts
+  const { start, end, duration, count, adults, children, budget, budgetScope, interests, avoidances, pace, transport } = facts
   const dates = start && end ? `${shortDate(start)}${start !== end ? ` – ${shortDate(end)}` : ''}`
     : start ? `Từ ${shortDate(start)}` : end ? `Đến ${shortDate(end)}` : ''
   const days = duration !== null ? `${duration} ngày` : ''
@@ -97,7 +99,7 @@ export function ChatTripOverview({ request }: { request: ChatTripRequest }) {
   if (pace) details.push({ label: 'Nhịp độ', icon: Compass, value: paceNames[pace] ?? pace })
 
   return <ChatTripOverviewCard destination={facts.destination} timing={[days, dates].filter(Boolean).join(' · ')}
-    details={details} interests={interests.map((interest) => interestNames[interest] ?? interest)} />
+    details={details} interests={interests.map((interest) => interestNames[interest] ?? interest)} avoidances={avoidances} />
 }
 
 export function ChatDestinationChoices({ options, disabled, onSelect }: {

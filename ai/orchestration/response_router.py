@@ -5,7 +5,7 @@ from ai.workflows.clarification.clarification_questions import LABELS, render_qu
 from ai.orchestration.composer import compose
 from ai.workflows.destination.response import render_confirmation
 from ai.schemas.place_contracts import PlaceBatchResult
-from ai.orchestration.place_response import place_turn
+from ai.orchestration.place_response import memory_catalog_evidence, place_turn
 from ai.tools.places.get_place_details import TOOL_NAME
 from ai.workflows.turns import TurnResult
 from ai.logging import log_execution, trace_span
@@ -109,6 +109,8 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
     terminal = agent.terminal_tool_result
     if (terminal and terminal.tool_name == TOOL_NAME) or (terminal is None and place_rejection is not None):
         turn, details = place_turn(context, terminal or place_rejection, failure=agent.error.code if agent.error else None)
+        if context.memory is not None:
+            turn.memory_catalog_evidence = memory_catalog_evidence(details, turn.place_lookup)
         answer_requested = (any(item.result.status == 'FOUND' for item in details.items)
                             if isinstance(details, PlaceBatchResult)
                             else details is not None and details.answer_focus is not None)

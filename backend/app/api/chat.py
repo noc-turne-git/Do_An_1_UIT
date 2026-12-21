@@ -27,8 +27,8 @@ from ai.workflows.planning.planning_handoff import PlanningHandoff
 from ai.workflows.planning.progress import PlanningStage, planning_progress
 from app.core.logging import log_chat_turn
 from app.services.chat_context import (
-    fill_itinerary_identities, itinerary_place_references, load_consultation, load_place_receipt,
-    resume_context, store_place_receipt,
+    fill_itinerary_identities, itinerary_place_references, load_chat_memory, load_consultation, load_place_receipt,
+    resume_context, stage_chat_memory, store_place_receipt,
 )
 from app.services.catalog_place_reader import get_catalog_place_reader
 from app.services.place_identity_resolver import PlaceIdentityResolver
@@ -89,6 +89,7 @@ class ChatAssistantView(MessageView):
     itinerary_display: str | None = None
     itinerary_budget: ItineraryBudgetView | None = None
     previous_trip_snapshot: TripRequest | None = None
+    planning_turn: bool | None = None
 
 
 class HistoryMessageView(ChatAssistantView):
@@ -357,7 +358,10 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     question_id=body.question_id if not resuming else None,
                     answer=accepted_answer if not resuming else None,
                     expected_transitions=body.expected_transitions if not resuming else None)
+                turn.planning_turn = bool(turn.run and turn.run.itinerary_requested)
             else:
+                memory = (load_chat_memory(session, conversation, before=message.memory_seq)
+                          if postgres and request.app.state.settings.chat_memory_enabled else None)
                 place_refs = itinerary_place_references(previous_run)
                 if place_reader is not None and place_refs:
                     place_refs = await fill_itinerary_identities(place_reader, place_refs)
@@ -367,7 +371,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                 turn = await run_turn(request.app.state.settings, graph=graph, previous=previous_run,
                     consultation=consultation, destination_option_id=body.destination_option_id,
                     trip_id=conversation.trip_id, request_id=conversation.request_id,
-                    seed=previous, content=body.content, history=history, trip_details=conversation.trip_details or {},
+                    seed=previous, content=body.content, history=history, memory=memory,
+                    trip_details=conversation.trip_details or {},
                     correlation_id=request.state.request_id, conversation_id=str(conversation.conversation_id),
                     current_date=datetime.now(timezone_info).date(),
                     workflow_id=body.workflow_id, episode_id=body.episode_id, question_id=body.question_id,
@@ -419,6 +424,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     offer = consultation.question if consultation else None
     assistant_view = ChatAssistantView.model_validate(assistant)
     assistant_view.previous_trip_snapshot = before_turn
+    assistant_view.planning_turn = turn.planning_turn
     if turn.planning and run is not None and run.planning_outcome == "completed" and run.final_result is not None:
         itinerary_id = run.state.artifacts.itinerary_id
         if itinerary_id is not None and itinerary_id != previous_itinerary_id:
@@ -440,8 +446,10 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         selection_policy=SelectionPolicy.model_validate(episode.model_dump(include=set(SelectionPolicy.model_fields))) if episode else None,
         **_planning_projection(run), **_saved_trip_projection(session, conversation))
     receipt.response_payload = store_place_receipt(response.model_dump(mode='json'), conversation,
-                                                   assistant.message_id, turn.place_lookup, place_receipt)
+        assistant.message_id, turn.place_lookup, place_receipt, memory_catalog_evidence=turn.memory_catalog_evidence)
     session.flush()
+    if turn.memory_update is not None:
+        stage_chat_memory(session, conversation, turn.memory_update)
     log_execution(event_type='chat.turn', phase='response_staged', step='chat.send_message', result={
         'parser_status': response.parser_status, 'workflow_status': response.workflow_status,
         'error_code': response.error_code, 'revision': response.revision,
@@ -495,6 +503,7 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
                       ~has_message_itinerary & itinerary_id.is_not(None)), payload['itinerary']))
                 .label('itinerary_budget_source'),
             payload['assistant']['previous_trip_snapshot'].astext.label('turn_baseline'),
+            assistant['planning_turn'].as_boolean().label('planning_turn'),
             payload['tool_status'].astext.label('tool_status'),
             legacy_summary_id.label('legacy_summary_id'),
             payload['trip_summary']['content'].astext.label('legacy_summary_content'),
@@ -527,6 +536,7 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
                 message.itinerary_budget = ItineraryBudgetView.model_validate(summary_turn.itinerary_budget_source)
         if turn is not None:
             message.trip_snapshot = TripRequest.model_validate(turn.trip_snapshot)
+            message.planning_turn = turn.planning_turn
             itinerary_id = turn.message_itinerary_id
             legacy_summary_has_itinerary = turn.legacy_summary_id and (
                 turn.itinerary_display is None or turn.itinerary_display == turn.legacy_summary_content)

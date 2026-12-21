@@ -12,6 +12,7 @@
 | Solver và cách chạy Planning độc lập | [Planning Engine](ai/PLANNING_ENGINE.md) |
 | Chạy Agent B với Qwen trên clone catalog local | [Agent B Qwen local](ai/AGENT_B_QWEN_LOCAL.md) |
 | API hội thoại | [Chat](api/CHAT.md) |
+| Short-term Memory, cấu hình và bộ kiểm thử | [Short-term Memory](ai/SHORT_TERM_MEMORY.md) |
 | API hồ sơ, catalog, chuyến đi, workspace và chia sẻ | [Workspace](api/WORKSPACE.md) |
 | Test, fixture và lịch trình mẫu | [Testing](testing.md) |
 

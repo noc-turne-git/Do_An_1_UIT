@@ -34,12 +34,18 @@ class TurnMetrics:
         self.active = {}
         self.ticks = {}
         self.result = {'status': 'in_progress', 'duration_ms': None}
+        self.memory = {'contexts': [], 'compactions': [], 'persistence': []}
 
     def observe(self, event):
         data = event.get('result') or {}
         if not isinstance(data, dict):
             data = {}
         kind, phase = event.get('event_type'), event.get('phase')
+        memory_group = {'memory.context': 'contexts', 'memory.compaction': 'compactions',
+                        'memory.persistence': 'persistence'}.get(kind)
+        if memory_group:
+            self.memory[memory_group].append(dict(data, status=phase, sequence=event['sequence'],
+                duration_ms=event.get('duration_ms'), error=event.get('error')))
         agent = data.get('agent') or event.get('agent')
         key = (event.get('span_id'), agent)
         if kind == 'llm.attempt' and phase == 'started':
@@ -101,11 +107,14 @@ class TurnMetrics:
     def snapshot(self, event):
         groups = {name: aggregate([c for c in self.calls if c['agent'] == name])
                   for name in dict.fromkeys(c['agent'] for c in self.calls)}
+        memory = dict(self.memory, compaction_attempts=sum(item.get('attempts', 0)
+            for item in self.memory['compactions']),
+            peak_context_bytes=max((item['selected_bytes'] for item in self.memory['contexts']), default=0))
         return deepcopy(dict(schema_version=1, conversation_id=event['conversation_id'],
             run_id=event['run_id'], workflow_id=event.get('workflow_id'), trip_id=event.get('trip_id'),
             last_sequence=event['sequence'], updated_at=event['timestamp'],
             **self.result, llm=aggregate(self.calls), by_agent=groups, llm_calls=self.calls,
-            tools=list(self.tools.values()), spans=self.spans,
+            tools=list(self.tools.values()), spans=self.spans, memory=memory,
             duration_note='Nested span durations overlap. Use turn duration for total elapsed time.'))
 
 

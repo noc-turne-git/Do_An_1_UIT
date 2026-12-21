@@ -49,6 +49,7 @@ def test_send_creates_conversation_without_trip_and_stores_unicode_message(caplo
     assert rows[1].conversation_id == rows[0].conversation_id
     assert not any(isinstance(row, TripRecord) for row in rows)
     assert data['content'] == 'Đi Đà Lạt 3 ngày' and data['role'] == 'user'
+    assert data['assistant']['planning_turn'] is False
     assert response.headers['x-request-id']
     assert response.headers['x-trace-run-id']
     assert 'chat.message_staged' in caplog.text
@@ -124,6 +125,7 @@ def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_tur
         SimpleNamespace(assistant_id=str(old_reply.message_id), trip_snapshot=previous,
                         previous_trip_snapshot=previous, message_itinerary_id=None,
                         has_message_itinerary=False, itinerary_budget_source=budget,
+                        planning_turn=None,
                         turn_baseline=None, tool_status=None,
                         itinerary_turn=1, legacy_itinerary_id=old_itinerary_id, itinerary_display=None,
                         legacy_summary_id=str(old_summary.message_id) if legacy_summary else None,
@@ -132,6 +134,7 @@ def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_tur
                         previous_trip_snapshot=previous,
                         message_itinerary_id=None if latest_baseline == 'legacy_lookup' else new_itinerary_id,
                         has_message_itinerary=True, itinerary_budget_source=budget,
+                        planning_turn=latest_baseline != 'legacy_lookup',
                         turn_baseline=json.dumps(current) if latest_baseline == 'receipt' else None,
                         tool_status='FOUND' if latest_baseline == 'legacy_lookup' else None,
                         itinerary_turn=1, legacy_itinerary_id=new_itinerary_id, itinerary_display=itinerary_display,
@@ -144,7 +147,9 @@ def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_tur
     user_view, old_view, *summaries, new_view = response.json()
     assert user_view['trip_snapshot'] is None
     assert old_view['trip_snapshot'] == old_view['previous_trip_snapshot'] == previous
+    assert old_view['planning_turn'] is None
     assert new_view['trip_snapshot'] == current
+    assert new_view['planning_turn'] is (latest_baseline != 'legacy_lookup')
     assert new_view['previous_trip_snapshot'] == (None if latest_baseline == 'history' else current)
     assert old_view['itinerary_id'] == (None if legacy_summary else old_itinerary_id)
     assert old_view['itinerary_display'] is None

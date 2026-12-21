@@ -1,0 +1,69 @@
+import asyncio
+
+from ai.agents.contracts import AgentContext, AgentDefinition, ExecutionLimits
+from ai.agents.llm import LLMRequest, MockLLMAdapter
+from ai.agents.runtime.harness import AgentHarness
+from ai.orchestration.context_builder import ContextBuilder, SUMMARY_PRIORITY
+from ai.schemas.chat_memory import MemoryMessage, MemorySnapshot, MemoryTurn, ReceiptEvidence, RollingSummary
+
+
+def request_and_memory():
+    turns = tuple(MemoryTurn(
+        user=MemoryMessage(sequence=i, role='user', content=chr(65 + i) * 280),
+        assistant=MemoryMessage(sequence=i + 1, role='assistant', content='Đã ghi nhận', evidence=(
+            (ReceiptEvidence(reference_id='artifact'),) if i == 1 else ())))
+        for i in (1, 3, 5))
+    entries = {key: [{'text': key * 10, 'source_seqs': [1]}] for key in SUMMARY_PRIORITY}
+    memory = MemorySnapshot(cursor=0, summary=RollingSummary(**entries),
+                            recent=turns[1:], important=turns[:1], oldest=(), threshold_reached=False)
+    request = LLMRequest(output_schema={'type': 'object'}, tools=[{'name': 'plan_trip'}], messages=[
+        {'role': 'system', 'content': 'protected system'},
+        {'role': 'user', 'content': {'content': 'protected user', 'active_question': {'id': 'active'}, 'history': []}},
+        {'role': 'assistant', 'tool_calls': [{'id': 'x', 'name': 'plan_trip', 'arguments': {}}]},
+        {'role': 'tool', 'call_id': 'x', 'output': {'status': 'completed'}, 'error': None},
+        {'role': 'user', 'content': {'validation_error': 'INVALID_AGENT_OUTPUT'}},
+    ])
+    return request, memory
+
+
+def test_context_preserves_mandatory_data_and_prefers_references_then_summary_sections():
+    request, memory = request_and_memory()
+    full, full_bytes, all_turns, all_sections = ContextBuilder(8192, 8192, 16000).build(request, 1, memory)
+    assert all_turns == [2, 4, 6]
+    assert set(all_sections) == set(SUMMARY_PRIORITY)
+    selected, measured, turns, sections = ContextBuilder(1440, 8192, 16000).build(request, 1, memory)
+    assert measured == full_bytes
+    assert selected.context_bytes() <= 1440
+    assert turns == [2]
+    assert sections[:2] == ['verified_facts', 'pending_actions']
+    assert sections == list(selected.messages[1]['content']['rolling_summary']['sections'])
+    assert selected.messages[1]['content']['active_question'] == {'id': 'active'}
+    assert selected.messages[1]['content']['content'] == 'protected user'
+    assert selected.tools == request.tools
+    assert selected.messages[0] == full.messages[0]
+    assert selected.messages[2:] == full.messages[2:]
+    assert request.messages[1]['content']['history'] == []
+    assert set(memory.summary.model_dump()) == set(SUMMARY_PRIORITY)
+
+
+def test_optional_turns_are_dropped_as_pairs_when_model_limit_is_smaller_than_bytes_budget():
+    request, memory = request_and_memory()
+    model_limit = 5000
+    selected, _, sequences, _ = ContextBuilder(8192, 8192, model_limit).build(request, 1, memory)
+    assert selected.estimated_input_tokens(selected.context_bytes()) + selected.max_output_tokens <= model_limit
+    history = selected.messages[1]['content']['history']
+    assert [message['role'] for message in history] == ['user', 'assistant'] * len(sequences)
+
+
+def test_harness_rejects_mandatory_context_over_hard_limit_without_calling_provider():
+    for limits, error in [
+        (ExecutionLimits(max_context_bytes=1), 'MAX_CONTEXT_BYTES'),
+        (ExecutionLimits(max_model_context_tokens=4096), 'MAX_MODEL_CONTEXT'),
+    ]:
+        mock = MockLLMAdapter([])
+        definition = AgentDefinition(name='test', description='test', system_prompt='test',
+                                     output_schema=RollingSummary, limits=limits)
+        result = asyncio.run(AgentHarness(mock).run(definition, AgentContext(
+            request_id='test', input_data={'content': 'untouched current message'})))
+        assert result.error.code == error
+        assert mock.requests == []

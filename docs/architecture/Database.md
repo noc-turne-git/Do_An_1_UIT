@@ -10,6 +10,11 @@ Không suy ra rằng database được trỏ bởi `.env` đã có đầy đủ 
 ORM mô tả bảng ứng dụng; CHECK, trigger, RLS, embedding và một số bảng kỹ thuật
 được định nghĩa bằng SQL. Không dùng `create_all()` để thay thế schema SQL.
 
+Migration `20261221_chat_memory` thêm `messages.memory_seq` và chỉ mục theo
+`(conversation_id, memory_seq)`. `conversations.rolling_summary` (JSONB) và
+`summary_upto_seq` lưu cùng nhau; cursor bằng 0 khi chưa có summary. Receipt có thể
+giữ metadata bằng chứng catalog cho một assistant message. Xem [Short-term Memory](../ai/SHORT_TERM_MEMORY.md).
+
 ## Quan hệ chính
 
 ```mermaid

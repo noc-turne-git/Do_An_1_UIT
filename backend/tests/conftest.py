@@ -69,7 +69,18 @@ def database():
                 'email', 'legacy@example.test', 'language', 'vi')
             WHERE id = :id
         """), {'id': legacy_user})
+    command.upgrade(config, '20261219_trip_library')
+    legacy_chat = uuid4()
+    with db.engine.begin() as connection:
+        connection.execute(text('INSERT INTO conversations(conversation_id, user_id) VALUES (:chat, :user)'),
+                           {'chat': legacy_chat, 'user': legacy_user})
+        connection.execute(text("""
+            INSERT INTO messages(conversation_id, role, content, created_at)
+            VALUES (:chat, 'assistant', 'legacy-reply', '2026-01-02'),
+                   (:chat, 'user', 'legacy-user', '2026-01-01')
+        """), {'chat': legacy_chat})
     command.upgrade(config, 'canonical@head')
+    db.pre_memory_chat_id = legacy_chat
     db.pre_upgrade_user_id = legacy_user
     db.pre_upgrade_request_id = legacy_request
     yield db

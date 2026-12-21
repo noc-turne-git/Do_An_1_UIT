@@ -23,6 +23,12 @@ xác minh lựa chọn và múi giờ với workflow; Agent B dùng chung hợp 
 với graph. `ai/planning/` sở hữu constraint planner, adapter, routing, solver và
 validator. Backend lắp provider và persistence qua các interface hiện có.
 
+Chat Context Manager tải Short-term Memory theo conversation. TurnContext giữ
+context của lượt, Orchestrator dùng lại Agent Harness để compact các lượt cũ và
+chọn nhóm context trước từng request. Repository ghi summary và cursor trong
+giao dịch hoàn tất chat. Workflow và catalog tiếp tục sở hữu dữ liệu nghiệp vụ.
+Xem [Short-term Memory](../ai/SHORT_TERM_MEMORY.md) để đọc thứ tự ưu tiên và sơ đồ.
+
 ```mermaid
 flowchart TD
     Chat[Chat API] --> Context[Context Manager]
@@ -88,7 +94,7 @@ lịch thuộc workflow và episode.
 | recommend_destination | Trước khi có workflow, Orchestrator xếp hạng tối đa ba ID từ catalog. `destination_consultation.consult` kiểm tra lựa chọn, ràng buộc và tạo câu hỏi. Agent A vẫn xếp hạng khi cần tư vấn phức tạp hoặc được ủy quyền. |
 | get_place_details | Đọc một địa điểm theo PK đã xác thực, theo tên hoặc theo tham chiếu hội thoại. Resolver thuộc backend. Router hiển thị kết quả terminal bằng dữ kiện catalog. |
 | plan_trip | Kiểm tra các thay đổi có cấu trúc, gộp với TripRequest cũ, tiếp tục graph hoặc đọc kết quả. |
-| Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. Trò chuyện dùng nguyên văn FinishDecision.reply sau khi kiểm tra schema. Composer nhận dữ kiện đã kiểm tra khi tổng hợp kết quả hoặc diễn đạt thông tin. |
+| Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. Trò chuyện dùng nguyên văn FinishDecision.reply sau khi kiểm tra schema. Composer dùng dữ kiện đã kiểm tra khi tổng hợp kết quả nghiệp vụ. Nhánh `information` dùng Context Builder để chọn history và summary từ snapshot sau compaction. |
 | Destination Agent A | Resolve địa danh, đề xuất candidate hoặc trả điểm đến đã chọn theo intent/authority. Một candidate không tự cấp quyền chọn thay user. |
 | Constraint Planner | Dùng request và defaults tường minh để tạo TimeConstraints; không gọi LLM để tối ưu lịch hoặc tự nới ràng buộc cứng. |
 | Place Agent B | Code lập nhóm từ ý định đã lưu, truy vấn catalog, lọc và xếp hạng. LLM chỉ đọc bằng chứng cho điều kiện địa điểm bắt buộc chưa xác minh được bằng dữ liệu cấu trúc. |

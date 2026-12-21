@@ -1,12 +1,15 @@
 """Build the server side of a chat turn after ownership and receipt checks."""
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from ai.interface import GraphRun, empty_request
 from ai.logging import log_execution
+from ai.schemas.chat_memory import MEMORY_CATALOG_RECEIPT_KEY
 from ai.schemas.place_contracts import PlaceReceipt, PlaceReference
 from ai.workflows.turns import DestinationConsultation, check_reference
 from app.db.models import ConversationTurnRecord, MessageRecord
+from app.repositories.conversation_memory import ConversationMemoryRepository
 from app.services.conversations import ConversationWorkflowPersistence
 from shared.contracts import TripRequest
 from shared.errors import ApplicationError
@@ -96,7 +99,7 @@ async def fill_itinerary_identities(reader, references):
     )
 
 
-def store_place_receipt(payload, conversation, assistant_id, lookup, previous):
+def store_place_receipt(payload, conversation, assistant_id, lookup, previous, *, memory_catalog_evidence=()):
     recent = (lookup.recent if lookup else None) or (previous.recent if previous else None)
     recent_places = (lookup.recent_places if lookup and lookup.recent else
                      previous.recent_places if previous else [])
@@ -106,6 +109,8 @@ def store_place_receipt(payload, conversation, assistant_id, lookup, previous):
                                 assistant_message_id=str(assistant_id), recent=recent, recent_places=recent_places,
                                 choices=choices, fields=lookup.fields if choices else None)
         payload[PLACE_RECEIPT_KEY] = metadata.model_dump(mode='json')
+    if memory_catalog_evidence:
+        payload[MEMORY_CATALOG_RECEIPT_KEY] = [item.model_dump(mode='json') for item in memory_catalog_evidence]
     return payload
 
 
@@ -142,6 +147,27 @@ def load_chat_context(session, principal, conversation, receipt, body):
         previous = (TripRequest.model_validate(conversation.trip_request)
                     if conversation.trip_request else empty_request())
     return persistence, previous_run, previous, history
+
+
+def load_chat_memory(session, conversation, *, before):
+    return ConversationMemoryRepository(session, conversation).load(before=before)
+
+
+def stage_chat_memory(session, conversation, candidate):
+    # A supplemental workflow checkpoint can commit the staged user message.
+    # Stage derived memory only after the assistant and receipt are ready, so
+    # those intermediate commits and resume behavior remain independent.
+    try:
+        with session.begin_nested():
+            saved = ConversationMemoryRepository(session, conversation).save(candidate)
+    except SQLAlchemyError as exc:
+        log_execution(step='chat.memory.save', event_type='memory.persistence', phase='failed',
+                      error=type(exc).__name__)
+        return
+    log_execution(step='chat.memory.save', event_type='memory.persistence', phase='staged' if saved else 'skipped',
+        result={'previous_cursor': candidate.expected_cursor, 'candidate_cursor': candidate.cursor,
+                'summary_bytes': len(candidate.summary.model_dump_json().encode('utf-8'))},
+        error=None if saved else 'MEMORY_CURSOR_CONFLICT')
 
 
 def resume_context(repository, conversation):

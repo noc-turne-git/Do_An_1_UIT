@@ -5,6 +5,7 @@ from functools import lru_cache
 from uuid import UUID
 
 from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
+from ai.schemas.chat_memory import MemorySnapshot
 from ai.workflows.planning.graph_workflow import GraphRun
 from ai.schemas.place_contracts import DetailFields, PlaceReference
 from ai.workflows.request_updates import empty_request
@@ -82,6 +83,7 @@ class TurnContext:
     trip_details: dict = field(default_factory=dict)
     place_refs: tuple[PlaceReference, ...] = ()
     place_choice_fields: DetailFields | None = None
+    memory: MemorySnapshot | None = None
     question: PendingQuestion | None = field(init=False)
     request: TripRequest = field(init=False)
 
@@ -123,7 +125,10 @@ class TurnContext:
         run = self.previous
         question = self.question
         active = None
-        history = self.history[-12:]
+        history = (self.history[-12:] if self.memory is None else [
+            {'role': message.role, 'content': message.content}
+            for turn in self.memory.recent for message in turn.messages
+        ])
         if question:
             active = question.model_dump(mode='json', include={
                 'kind', 'fields', 'items', 'options', 'constraint_proposal'})
@@ -132,13 +137,13 @@ class TurnContext:
                 active['items'] = [dict(no=1, fields=question.fields, text=question.question)]
             # The numbered text already appears in items. Keep user messages and
             # the rest of each assistant reply, including destination confirmations.
-            history = [dict(msg, content=msg['content'].removesuffix(question.question).rstrip())
-                       if msg.get('role') == 'assistant' and isinstance(msg.get('content'), str)
-                       else msg for msg in history]
-            history = [msg for msg in history if msg.get('content') != '']
-            if question.kind == 'trip_request':
-                # The structured request already carries earlier trip decisions.
-                history = history[-4:]
+            if self.memory is None:
+                history = [dict(msg, content=msg['content'].removesuffix(question.question).rstrip())
+                           if msg.get('role') == 'assistant' and isinstance(msg.get('content'), str)
+                           else msg for msg in history]
+                history = [msg for msg in history if msg.get('content') != '']
+                if question.kind == 'trip_request':
+                    history = history[-4:]
             if not active['options']:
                 active.pop('options')
             if active['constraint_proposal'] is None:
@@ -165,4 +170,6 @@ class TurnContext:
             ]
         if self.place_choice_fields:
             projection['place_choice_fields'] = self.place_choice_fields
+        if self.memory is not None and run:
+            projection['artifacts'] = run.state.artifacts.model_dump(mode='json', exclude_none=True)
         return {k: v for k, v in projection.items() if v is not None and v != {}}

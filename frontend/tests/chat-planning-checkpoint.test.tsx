@@ -55,6 +55,7 @@ it('keeps trip cards at their original turns and restores them from message hist
     ...initial, revision: 2, message_id: 'message', conversation_id: 'conversation', role: 'user',
     content: '3 days, 2 adults, no children, 5000000 VND', created_at: '',
     assistant: { message_id: 'reply', conversation_id: 'conversation', role: 'assistant', created_at: '',
+      planning_turn: true,
       content: [
         'Mình sẽ lên kế hoạch cho chuyến đi **Nha Trang** mà bạn đã chọn nhé!',
         '📍 **Điểm đến:** Nha Trang',
@@ -71,8 +72,12 @@ it('keeps trip cards at their original turns and restores them from message hist
       travelers: { adults: 2, children: 0 },
       budget: { amount: 5000000, currency: 'VND', scope: 'whole_trip' },
       preferences: { interests: null, pace: null, transport_modes: ['ô tô'] },
+      additional_constraints: [
+        { type: 'avoid_place_type', description: 'Luôn tránh các hoạt động trên thuyền vì dễ say sóng' },
+        { type: 'place_feature', description: 'Ưu tiên hoạt động ngoài trời' },
+      ],
       meta: { field_sources: { 'trip.duration_days': 'user', 'travelers.adults': 'user', 'travelers.children': 'user',
-        'budget.amount': 'user', 'preferences.transport_modes': 'user' }, field_decisions: {} },
+        'budget.amount': 'user', 'preferences.transport_modes': 'user', 'additional_constraints': 'user' }, field_decisions: {} },
     },
   }
   vi.mocked(chatApi.send).mockResolvedValue(next)
@@ -93,6 +98,9 @@ it('keeps trip cards at their original turns and restores them from message hist
   expect(overview.textContent).toContain('5.000.000 ₫')
   expect(overview.textContent).toContain('2 khách')
   expect(overview.textContent).toContain('ô tô')
+  expect(within(overview).getByText('Cần tránh')).toBeTruthy()
+  expect(within(overview).getByText('Luôn tránh các hoạt động trên thuyền vì dễ say sóng')).toBeTruthy()
+  expect(within(overview).queryByText('Ưu tiên hoạt động ngoài trời')).toBeNull()
   const transportValue = within(overview).getByText('ô tô')
   expect(transportValue.parentElement?.querySelector('svg.lucide-car-front')).toBeTruthy()
   const reply = screen.getByRole('article', { name: 'Phản hồi từ Travelio' })
@@ -102,8 +110,15 @@ it('keeps trip cards at their original turns and restores them from message hist
   expect(within(reply).queryByRole('region', { name: 'Chuyến đi hiện tại' })).toBeNull()
   expect(overview.compareDocumentPosition(within(reply).getByRole('listitem')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const followUp: ChatTurn = {
-    ...next, message_id: 'follow-up', content: 'Điểm tham quan thứ hai ngày 2 có vé vào cửa không?',
-    assistant: { ...next.assistant, message_id: 'follow-up-reply',
+    ...next, message_id: 'follow-up', content: 'Mình thích ngắm bình minh. Điểm tham quan thứ hai ngày 2 có vé vào cửa không?',
+    trip_request: {
+      ...next.trip_request!,
+      preferences: { ...next.trip_request!.preferences!, interests: ['ngắm bình minh'] },
+      meta: { ...next.trip_request!.meta, field_sources: {
+        ...next.trip_request!.meta.field_sources, 'preferences.interests': 'user',
+      } },
+    },
+    assistant: { ...next.assistant, message_id: 'follow-up-reply', planning_turn: false,
       previous_trip_snapshot: next.trip_request,
       content: '## Thông tin địa điểm — Thác Prenn\n\n📍 **Điểm đến:** Nha Trang\n\n📅 **Thời lượng:** 3 ngày' },
   }
@@ -131,10 +146,11 @@ it('keeps trip cards at their original turns and restores them from message hist
       content: 'Bạn muốn đi bằng phương tiện nào? Mình sẽ dùng thông tin này để tính thời gian di chuyển.' },
     trip_request: {
       ...next.trip_request!, travelers: { adults: 2, children: 1 },
+      destination: { ...next.trip_request!.destination, avoid_places: ['Bến tàu'] },
       trip: { start_date: '2026-12-21', end_date: '2026-12-23', duration_days: null },
       budget: { amount: 8000000, currency: 'VND', scope: 'whole_trip' },
       meta: { field_sources: { ...next.trip_request!.meta.field_sources,
-        'trip.start_date': 'user', 'trip.end_date': 'user' }, field_decisions: {} },
+        'trip.start_date': 'user', 'trip.end_date': 'user', 'destination.avoid_places': 'user' }, field_decisions: {} },
     },
   }
   vi.mocked(chatApi.send).mockImplementationOnce((_content, _id, _context, onProgress) => {
@@ -171,9 +187,9 @@ it('keeps trip cards at their original turns and restores them from message hist
   unmount()
   client.clear()
 
-  // The first visible reply repeated a snapshot from before this history page.
+  // Ordinary turns do not get a card even when their snapshot changes.
   vi.mocked(chatApi.history).mockResolvedValue([
-    { ...followUp.assistant, trip_snapshot: next.trip_request },
+    { ...followUp.assistant, trip_snapshot: followUp.trip_request },
     changed,
     { ...changed.assistant, trip_snapshot: changed.trip_request },
   ])
@@ -182,8 +198,11 @@ it('keeps trip cards at their original turns and restores them from message hist
     <MemoryRouter initialEntries={['/chats?conversation_id=conversation']}><ChatsHome /></MemoryRouter>
   </QueryClientProvider>)
   const restoredCard = await screen.findByRole('region', { name: 'Chuyến đi hiện tại' })
+  expect(screen.getAllByRole('region', { name: 'Chuyến đi hiện tại' })).toHaveLength(1)
   expect(restoredCard.textContent).toContain('8.000.000 ₫')
   expect(within(restoredCard).getByText('Ngân sách')).toBeTruthy()
+  expect(within(restoredCard).getByText('Luôn tránh các hoạt động trên thuyền vì dễ say sóng')).toBeTruthy()
+  expect(within(restoredCard).getByText('Bến tàu')).toBeTruthy()
   reloaded.clear()
 })
 

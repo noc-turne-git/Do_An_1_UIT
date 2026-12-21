@@ -4,6 +4,7 @@ from uuid import uuid4
 from pydantic import TypeAdapter, ValidationError
 
 from ai.agents.destination.catalog import AREA_CITIES, area_key
+from ai.schemas.chat_memory import ReceiptEvidence
 from ai.schemas.place_contracts import PlaceBatchResult, PlaceLookupResult, PlaceReference, PlaceTurnState
 from ai.workflows.turns import TurnResult
 
@@ -187,6 +188,38 @@ def place_turn(context, terminal, *, failure=None):
     turn.error = result.error_code
     turn.reply = render_lookup(result, metadata)
     return turn, result
+
+
+def memory_catalog_evidence(result, metadata):
+    """Derive evidence directly from validated fields rendered in this reply."""
+    if result is None:
+        return ()
+    if isinstance(result, PlaceBatchResult):
+        found = [item.result for item in result.items if item.result.status == 'FOUND']
+        references = metadata.recent_places
+    elif result.status == 'FOUND':
+        found, references = [result], [metadata.recent]
+    else:
+        return ()
+    evidence = []
+    for details, reference in zip(found, references):
+        place = details.place
+        if reference is None or reference.place_id != place.place_id:
+            continue
+        unavailable = set(details.missing_fields) | {warning.field for warning in details.warnings}
+        available = set(details.requested_fields) - unavailable
+        fact_lines = [f'{place.name} (place_id: {place.place_id})']
+        hours = place.opening_hours
+        if ('opening_hours' in available and place.opening_hours_verified is True
+                and hours and (hours.weekly_schedule or hours.special_hours)):
+            fact_lines.append(f'{place.name} — ' + ' '.join(_render_hours(place)))
+        if ('price' in available and place.price
+                and place.price.source_status in {'VERIFIED_PRICE', 'VERIFIED_FREE', 'VERIFIED'}):
+            # Keep the qualifications attached to the price.
+            fact_lines.append(f'{place.name} — ' + ' '.join(_render_price(place.price)))
+        evidence.extend(ReceiptEvidence(reference_id=reference.reference_id, fact=fact, status='completed')
+                        for fact in fact_lines if len(fact.encode('utf-8')) <= 1024)
+    return tuple(evidence)
 
 
 def render_lookup(result, metadata):

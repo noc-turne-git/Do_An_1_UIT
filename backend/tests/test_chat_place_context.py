@@ -219,10 +219,15 @@ def test_place_chat_catalog_and_receipt_references_across_requests(place_chat, m
     assert {item["reference_id"] for item in projection["place_refs"]} >= {ref}
     with Session(chat.database.engine) as session:
         recent = session.get(ConversationTurnRecord, selected_payload["input_id"]).response_payload[PLACE_RECEIPT_KEY]["recent"]
-    followup, _, followup_counts = send(chat, "Bây giờ chỗ đó còn mở không?",
+    followup, followup_payload, followup_counts = send(chat, "Bây giờ chỗ đó còn mở không?",
         place_call(reference_id=recent["reference_id"], fields=["opening_hours"]), previous=selected)
     assert followup["tool_status"] == "FOUND" and "09:00–17:00" in followup["assistant"]["content"]
     assert "chưa xác nhận" in followup["assistant"]["content"]
+    assert '_memory_catalog_evidence' not in followup
+    with Session(chat.database.engine) as session:
+        stored = session.get(ConversationTurnRecord, followup_payload["input_id"]).response_payload
+    assert any('09:00–17:00' in item['fact'] and item['reference_id'] == stored[PLACE_RECEIPT_KEY]['recent']['reference_id']
+               for item in stored['_memory_catalog_evidence'])
 
     stale, _, stale_counts = send(chat, "Mình chọn địa điểm 2.", place_call(reference_id=ref),
                                   place_call("retry", reference_id=ref), previous=followup)

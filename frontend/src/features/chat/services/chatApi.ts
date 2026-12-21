@@ -20,6 +20,7 @@ export type ChatMessage = {
   created_at: string
   trip_snapshot?: ChatTripRequest | null
   previous_trip_snapshot?: ChatTripRequest | null
+  planning_turn?: boolean | null
   itinerary_id?: string | null
   itinerary_display?: string | null
   itinerary_budget?: ChatItineraryBudget | null
@@ -70,11 +71,12 @@ export type ChatQuestion = {
 }
 
 export type ChatTripRequest = {
-  destination: { city: string | null; destination_source: string | null }
+  destination: { city: string | null; destination_source: string | null; avoid_places?: string[] }
   trip: { start_date: string | null; end_date: string | null; duration_days: number | null }
   travelers: { adults: number | null; children: number | null }
   budget: { amount: number | null; currency: string; scope: string | null }
   preferences?: { interests: string[] | null; pace: string | null; transport_modes: string[] | null }
+  additional_constraints?: { type: string; description: string }[]
   meta: { field_sources: Record<string, string>; field_decisions: Record<string, string> }
 }
 

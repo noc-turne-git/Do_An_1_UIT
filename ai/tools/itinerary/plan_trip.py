@@ -60,6 +60,7 @@ class PlanTripTool:
                         # The graph can detect a conflict after staging a checkpoint.
                         # Keep the previous snapshot and its revision intact on rejection.
                         raise InvalidAnswer('The workflow rejected this answer')
+                turn.planning_turn = bool(turn.planning and turn.run and turn.run.itinerary_requested)
             except DestinationFailure as exc:
                 self.turn = TurnResult(context.request, run=context.previous, error=str(exc))
                 self.result = PlanTripResult(status='FAILED', error_code=self.turn.error)

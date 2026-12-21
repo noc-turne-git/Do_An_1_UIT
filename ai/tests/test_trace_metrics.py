@@ -153,3 +153,30 @@ def test_chat_question_trace_and_metrics_viewer(tmp_path, monkeypatch, capsys):
                                     'conversation001', '--run-id', 'run001', '--mode', 'metrics'])
     main()
     assert 'chat-new' in capsys.readouterr().out
+
+
+def test_chat_memory_metrics_keep_budget_and_failed_compaction_with_raw_validation(tmp_path, monkeypatch):
+    from orchestrator_support import chat, finish
+    from test_chat_memory import snapshot
+    from test_graph_workflow import workflow
+
+    monkeypatch.setitem(traces._settings, 'trace_root', tmp_path)
+    monkeypatch.setattr(traces, 'testing_process', lambda: False)
+    malformed = {'user_needs': [{'text': 'original', 'source_seqs': [1000]}]}
+    summarizer = MockLLMAdapter([{'kind': 'final', 'output': malformed,
+                                 'token_usage': {'total_tokens': 30}}] * 2)
+    with traces.runtime_trace(enabled=True), traces.diagnostic_scope(conversation_id='memory', run_id='memory-run'):
+        result = chat(workflow(), 'Hello', finish('conversation'), memory=snapshot(), summarizer_llm=summarizer)
+        traces.log_execution(event_type='http.turn', phase='completed', result={'http_status': 201})
+    assert result.reply == 'OK' and result.memory_update is None
+    path = traces.trace_paths(root=tmp_path, conversation_id='memory')[0]
+    metrics = json.loads((path.parent / 'metrics.json').read_text(encoding='utf-8'))
+    assert metrics['memory']['compaction_attempts'] == 1
+    attempt, = metrics['memory']['compactions']
+    assert attempt['status'] == 'failed' and attempt['error'] == 'INVALID_AGENT_OUTPUT'
+    assert attempt['duration_ms'] >= 0 and attempt['validation_retries'] == 1
+    assert metrics['memory']['peak_context_bytes'] == metrics['memory']['contexts'][0]['selected_bytes']
+    assert metrics['by_agent']['rolling_summarizer']['tokens']['total_tokens'] == 60
+    events = [resolve(json.loads(line), path.parent) for line in path.read_text(encoding='utf-8').splitlines()]
+    assert any(event['event_type'] == 'llm.output_validation'
+               and event['input']['response_output'] == malformed for event in events)

@@ -1,12 +1,16 @@
 import type { ChatMessage, ChatTripRequest } from './chatApi'
 
 export function tripFacts(request: ChatTripRequest) {
-  const { destination, trip, travelers, budget, preferences, meta } = request
+  const { destination, trip, travelers, budget, preferences, additional_constraints, meta } = request
   const known = (path: string) => meta.field_decisions[path] !== 'DECLINED'
     && (meta.field_sources[path] === 'user'
       || (path.startsWith('trip.') && meta.field_sources[path] === 'inferred'))
   const adults = known('travelers.adults') ? travelers.adults : null
   const children = known('travelers.children') ? travelers.children : null
+  const avoidedPlaces = known('destination.avoid_places') ? destination.avoid_places ?? [] : []
+  const avoidanceRules = known('additional_constraints') ? (additional_constraints ?? [])
+    .filter(({ type }) => type === 'avoid_region' || type === 'avoid_place_type')
+    .map(({ description }) => description) : []
   return {
     destination: destination.destination_source === 'user' || destination.destination_source === 'AGENT_DELEGATED'
       ? destination.city : null,
@@ -19,6 +23,7 @@ export function tripFacts(request: ChatTripRequest) {
     budget: known('budget.amount') && budget.amount !== null ? budget : null,
     budgetScope: known('budget.scope') ? budget.scope : null,
     interests: known('preferences.interests') ? preferences?.interests ?? [] : [],
+    avoidances: [...new Set([...avoidedPlaces, ...avoidanceRules].filter((value) => value.trim()))],
     pace: known('preferences.pace') ? preferences?.pace : null,
     transport: known('preferences.transport_modes') ? preferences?.transport_modes ?? [] : [],
   }
@@ -31,6 +36,7 @@ export function tripOverviewKey(request?: ChatTripRequest | null) {
     ...facts,
     budget: budget && [budget.amount, budget.currency, budgetScope],
     interests: [...facts.interests].sort(),
+    avoidances: [...facts.avoidances].sort(),
     transport: [...facts.transport].sort(),
   })
 }
@@ -43,14 +49,15 @@ export function tripOverviewUpdates(messages: ChatMessage[]) {
     const baseline: string | null = message.previous_trip_snapshot
       ? tripOverviewKey(message.previous_trip_snapshot) : previous
     const current = tripOverviewKey(message.trip_snapshot)
-    if (current !== baseline) updates.set(message.message_id, message.trip_snapshot)
+    const planningTurn = message.planning_turn ?? Boolean(message.itinerary_id)
+    if (planningTurn && current !== baseline) updates.set(message.message_id, message.trip_snapshot)
     previous = current
   }
   return updates
 }
 
 export function tripOverviewLabels(request: ChatTripRequest) {
-  const { destination, start, end, duration, count, adults, children, budget, interests, pace, transport } = tripFacts(request)
+  const { destination, start, end, duration, count, adults, children, budget, interests, avoidances, pace, transport } = tripFacts(request)
   const labels = new Set<string>()
   if (destination) labels.add('Điểm đến:')
   if (start || end || duration !== null) {
@@ -63,6 +70,7 @@ export function tripOverviewLabels(request: ChatTripRequest) {
   }
   if (budget) labels.add('Ngân sách:')
   if (interests.length) labels.add('Sở thích:')
+  if (avoidances.length) labels.add('Cần tránh:')
   if (pace) labels.add('Nhịp độ:')
   if (transport.length) labels.add('Di chuyển:')
   return labels

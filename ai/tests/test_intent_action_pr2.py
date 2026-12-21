@@ -24,6 +24,7 @@ def test_orchestrator_hands_recommendation_to_graph_without_inventing_selection(
     parsed = chat(graph, 'Suggest destinations', planning_call(action='destination_recommendation'),
                   seed=empty_request())
     assert parsed.planning is True
+    assert parsed.planning_turn is False
     assert parsed.request.destination.selection_intent == 'USER_UNKNOWN'
     assert parsed.request.destination.selection_authority == 'USER'
     assert parsed.request.destination.destination_source is None
@@ -97,12 +98,14 @@ def test_choice_resumes_snapshot_without_starting_itinerary():
     assert chosen.outputs['destination_agent'].selection_method == 'USER_CHOICE'
     assert chosen.outputs['request_parser'].destination.destination_source == 'user'
     assert chosen.itinerary_requested is False
+    assert choice.planning_turn is False
     assert 'constraint_planner' not in chosen.visits
     follow_up = chat(graph, 'ok', finish('destination_next_step'), previous=chosen)
     assert 'lên lịch trình' in follow_up.reply and 'điều chỉnh lựa chọn' in follow_up.reply
     assert follow_up.run == chosen and not follow_up.run.pending_questions
     planned = chat(graph, 'Lên lịch trình nhé', planning_call(), previous=chosen)
     assert planned.run.itinerary_requested and planned.run.pending_questions[0].kind == 'trip_request'
+    assert planned.planning_turn is True
     assert planned.request.destination.city == option.city
 
 

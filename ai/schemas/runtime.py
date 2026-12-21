@@ -33,6 +33,7 @@ class ExecutionLimits(Contract):
     llm_timeout: float | None = Field(default=10, gt=0, allow_inf_nan=False)
     tool_timeout: float | None = Field(default=5, gt=0, allow_inf_nan=False)
     max_context_bytes: int = Field(default=262144, ge=1)
+    max_model_context_tokens: int | None = Field(default=None, ge=1)
     max_output_bytes: int = Field(default=65536, ge=1)
     max_output_tokens: int = Field(default=4096, ge=1)
     max_total_tokens: int = Field(default=100000, ge=1)
