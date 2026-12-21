@@ -230,7 +230,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             pin = item.candidate
             if key in protected:
                 raise ApplicationError("road_route_unavailable",
-                    f"{pin.name} chỉ có thể hiển thị trên bản đồ. Bạn có muốn bỏ yêu cầu ghé đảo không?")
+                    f"{pin.name} chỉ có thể hiển thị trên bản đồ. Bạn có muốn bỏ yêu cầu ghé điểm này không?")
             pins.append(dict(place_id=key, name=pin.name, latitude=pin.location.latitude,
                              longitude=pin.location.longitude))
             continue
@@ -317,7 +317,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         for pin in pins:
             if pin["place_id"] in endpoint_ids:
                 raise ApplicationError("road_route_unavailable",
-                    f"{pin['name']} ở đảo. Bạn chọn điểm đón trả trên đất liền nhé.")
+                    f"{pin['name']} chưa có điểm đón trả đường bộ. Bạn chọn vị trí khác nhé.")
         hard_tags = [planning_interest(pref, interest_types or {}) for pref in
                      [*times.required_interests, *(pref for day in times.days for pref in day.preferences)]
                      if pref.is_hard]

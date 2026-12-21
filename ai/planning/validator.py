@@ -106,7 +106,7 @@ class ItineraryValidator:
         for name in p.routing_omissions:
             warn("travel_time", f"Đã bỏ {name} vì không tìm được đường bộ đến địa điểm này.")
         for pin in p.map_only_places:
-            warn("travel_time", f"{pin.name} chỉ hiển thị trên bản đồ, chưa tính lịch đi đảo.", pid=pin.place_id)
+            warn("travel_time", f"{pin.name} chỉ hiển thị trên bản đồ, chưa có trong lịch trình đường bộ.", pid=pin.place_id)
         if itinerary.status != "feasible":
             fail("input_integrity", f"No feasible itinerary to validate: {itinerary.diagnostics.native_solver_status or itinerary.status}",
                  actual=itinerary.diagnostics.native_solver_status or itinerary.status, expected="OPTIMAL/FEASIBLE có lịch trình")

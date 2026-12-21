@@ -336,7 +336,13 @@ def test_road_routing_failure_preserves_agent_artifacts_and_does_not_publish_a_p
     assert not run.attempts
 
 
-def test_cafe_and_island_do_not_become_meals_or_fake_road_stops(graph_data):
+@pytest.mark.parametrize("pin_id,kind", [
+    ("island", "island"),
+    ("curated-nha_trang-02f76cb310d2", "natural_feature"),
+    ("curated-nha_trang-27ddb9849192", "natural_feature"),
+    ("curated-nha_trang-e361dbcd55ae", "natural_feature"),
+])
+def test_cafe_and_map_pins_do_not_become_meals_or_fake_road_stops(graph_data, pin_id, kind):
     from ai.planning.configuration import default_optimization, default_solver_config, default_weights
     from ai.planning.handoff_adapter import build_planning_input
     from ai.planning.road_routing import UnroutablePlace
@@ -345,15 +351,16 @@ def test_cafe_and_island_do_not_become_meals_or_fake_road_stops(graph_data):
     components, agent = graph_data
     pool = components.place_agent.find.return_value
     cafe = candidate("required", must=True).model_copy(update={"category": "restaurant", "types": ["restaurant"]})
-    island = candidate("island").model_copy(update={"category": "beach", "types": ["island"]})
+    pin = candidate(pin_id).model_copy(update={"category": "nature_scenery", "types": [kind]})
     optional = candidate("optional").model_copy(update={"category": "restaurant", "types": ["restaurant"]})
-    components.place_agent.find.return_value = RecommendationResult([cafe, island, optional], pool.report)
+    components.place_agent.find.return_value = RecommendationResult([cafe, pin, optional], pool.report)
     evaluate = agent.evaluate.side_effect
 
     async def evaluate_cafe(data):
         output = await evaluate(data)
-        output.places = [evaluated(cafe, {"cafe": 80}), evaluated(island, {"beach": None},
-                         group="SIGHTSEEING", unknown=True), evaluated(optional, {"lunch": 80})]
+        unknown = kind == "island"
+        output.places = [evaluated(cafe, {"cafe": 80}), evaluated(pin, {"nature_scenery": None if unknown else 80},
+                         group="SIGHTSEEING", unknown=unknown), evaluated(optional, {"lunch": 80})]
         output.trip_budget.known_must_visit_min_per_person = 0
         return output
 
@@ -374,7 +381,7 @@ def test_cafe_and_island_do_not_become_meals_or_fake_road_stops(graph_data):
     p = build_planning_input(handoff, **params)
     assert calls == [{"optional", "required"}, {"required"}]
     assert p.routing_omissions == ["optional"]
-    assert [pin.place_id for pin in p.map_only_places] == ["island"]
+    assert [marker.place_id for marker in p.map_only_places] == [pin_id]
     place, = p.candidate_places
     assert place.activity_role == "visit" and "cafe" in place.types and place.meal_scores is None
     provider.build.side_effect = UnroutablePlace("required")

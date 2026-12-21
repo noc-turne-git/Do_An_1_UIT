@@ -6,6 +6,7 @@ ensure: reuse or prepare the catalog; serve: launch backend with the selected pr
 """
 import argparse
 import asyncio
+import csv
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -236,9 +237,33 @@ def local_places():
     }]
 
 
+def reviewed_locations():
+    """Apply only the two reviewed corrections to the old Nha Trang snapshot."""
+    original = {
+        # Market building, https://www.openstreetmap.org/relation/16755650
+        "curated-nha_trang-6849908705c7": (12.276, 109.213, "Đường Vĩnh Hải, Vĩnh Hải, Nha Trang, Khánh Hòa"),
+        # Visitor parking, https://www.openstreetmap.org/node/11668326621
+        "curated-nha_trang-54ce345e7e5e": (12.4235, 109.08, "Xã Ninh Sim, Ninh Hòa, Khánh Hòa"),
+    }
+    with (ROOT / "data/places_nha_trang.csv").open(encoding="utf-8-sig", newline="") as source:
+        for row in csv.DictReader(source):
+            key = row["place_id"]
+            if key in original:
+                yield key, original[key], dict(latitude=float(row["latitude"]),
+                                               longitude=float(row["longitude"]), address=row["address"])
+
+
 def add_local_places(engine):
     guard_target(engine.url)
     with engine.begin() as connection:
+        for key, (lat, lon, address), corrected in reviewed_locations():
+            # Address is part of place_text. generate() rebuilds these two vectors.
+            connection.execute(text("""
+                UPDATE public.places SET latitude=:latitude, longitude=:longitude, address=:address,
+                    embedding=NULL, embedding_model=NULL, embedding_hash=NULL, embedded_at=NULL
+                WHERE place_id=:id AND area_id='nha_trang'
+                    AND latitude=:old_lat AND longitude=:old_lon AND address=:old_address
+            """), dict(corrected, id=key, old_lat=lat, old_lon=lon, old_address=address))
         for place in local_places():
             columns = ", ".join(place)
             connection.execute(text(f"INSERT INTO public.places ({columns}) SELECT {columns} "
@@ -323,6 +348,10 @@ def verify(engine, *, allow_missing=False):
 
     snapshot = json.loads((OUTPUT / "source-catalog.json").read_text(encoding="utf-8"))
     expected = {row["place_id"]: row for row in snapshot["rows"]}
+    for key, original, corrected in reviewed_locations():
+        row = expected.get(key)
+        if row and (row["latitude"], row["longitude"], row["address"]) == original:
+            expected[key] = {**row, **corrected}
     for place in local_places():
         if place["place_id"] in expected:
             raise RuntimeError("Local addition conflicts with source snapshot")

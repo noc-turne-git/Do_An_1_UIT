@@ -21,6 +21,11 @@ def map_only(place):
         "curated-nha_trang-2226658bbb8d",  # Hòn Miễu
         "curated-nha_trang-621d985e7ab0",  # Hòn Khô
         "curated-nha_trang-b2ac695cdbef",  # Điệp Sơn
+        # Bay markers have no designated road access point. A named beach,
+        # pier or viewpoint with its own coordinates remains routable.
+        "curated-nha_trang-02f76cb310d2",  # Vịnh Vân Phong
+        "curated-nha_trang-27ddb9849192",  # Vịnh Nha Trang
+        "curated-nha_trang-e361dbcd55ae",  # Vịnh Ninh Vân
     }
 
 
