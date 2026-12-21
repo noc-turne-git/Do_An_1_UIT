@@ -1,5 +1,6 @@
 """Offline PlanningEngine implementation; callers own presentation and phase policy."""
 import asyncio
+from collections import defaultdict
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -9,7 +10,10 @@ import time
 from ortools.sat.python import cp_model
 
 from ai.planning.extraction import extract_itinerary, snapshot
-from ai.planning.scheduling_policy import LONG_GAP_MINUTES, meal_specialty
+from ai.planning.scheduling_policy import (
+    CAR_DAILY_SOFT_METERS, COMPACT_GAP_MINUTES, DISH_FAMILY, LONG_GAP_MINUTES,
+    full_day, meal_specialty, visit_category, visit_preferences,
+)
 from ai.planning.solvers.cp_sat import build_model
 
 
@@ -45,6 +49,40 @@ class SolutionRecorder(cp_model.CpSolverSolutionCallback):
             self.progress({"event": "solution", **record})
 
 
+def compact_routes(model, built, places):
+    """Search a restricted copy. None of these limits apply to the full model."""
+    restaurants = defaultdict(list)
+    specialties = defaultdict(list)
+    for i, nodes in enumerate(built.nodes):
+        day = built.input.time_constraints.days[i]
+        model.add(sum(v[1] for v in built.edge_data[i].values()) <= CAR_DAILY_SOFT_METERS)
+        target = visit_preferences(day, built.input.target_activities_per_day)[0]
+        if target is not None and full_day(*built.windows[i]):
+            model.add(built.day_visit_counts[i] == target)
+        model.add(sum(n.present for n in nodes if n.meal) == len(day.meal_windows))
+        model.add_at_most_one(n.present for n in nodes if n.kind == 'visit'
+                              and visit_category(places[n.place_id]) == 'shopping_market')
+        dishes = defaultdict(list)
+        for n in nodes:
+            model.add(n.start-n.earliest_arrival-n.rest <= COMPACT_GAP_MINUTES)
+            if n.kind == 'meal':
+                restaurants[n.place_id].append(n.present)
+                if dish := meal_specialty(places[n.place_id]):
+                    dishes[DISH_FAMILY.get(dish, dish)].append(n.present)
+                    specialties[dish].append(n.present)
+        for choices in dishes.values():
+            model.add_at_most_one(choices)
+    model.add(sum(built.long_legs) == 0)
+    for choices in restaurants.values():
+        model.add_at_most_one(choices)
+    # Menus with no unique specialty already have the one-restaurant limit.
+    flexible = sum(meal_specialty(places[key]) is None for key in restaurants)
+    slots = sum(len(day.meal_windows) for day in built.input.time_constraints.days)
+    if len(specialties)+flexible >= slots:
+        for choices in specialties.values():
+            model.add_at_most_one(choices)
+
+
 def improve_days(built, incumbent, deadline, callback):
     """Reoptimize one day at a time, retaining all trip constraints and the global bound."""
     attempts = []
@@ -55,32 +93,18 @@ def improve_days(built, incumbent, deadline, callback):
     order = sorted(range(len(built.nodes)), key=longest_gap, reverse=True)
     places = {p.place_id: p for p in built.input.candidate_places}
     callback.global_bound = incumbent.best_objective_bound
+    # Before locking other days, try exchanging stops across the entire trip.
+    if built.input.travel_distance_matrix.mode == "car":
+        order.insert(0, None)
     for pos, index in enumerate(order):
         if time.monotonic() >= deadline:
             break
         model = built.model.clone()
         model.clear_hints()
-        selected = [n for nodes in built.nodes for n in nodes if n.kind == 'meal' and incumbent.value(n.present)]
-        daily_dishes = [meal_specialty(places[n.place_id]) for n in built.nodes[index]
-                        if n.kind == 'meal' and incumbent.value(n.present)]
-        for other, nodes in enumerate(built.nodes):
-            if other == index:
-                # Keep a diverse meal assignment when repairing a large gap.
-                # Times, visit choices and route order remain free to move.
-                if longest_gap(index) > LONG_GAP_MINUTES:
-                    for node in nodes:
-                        if node.kind != 'meal' or not incumbent.value(node.present):
-                            continue
-                        dish = meal_specialty(places[node.place_id])
-                        if (sum(n.place_id == node.place_id for n in selected) == 1
-                                and (not dish or daily_dishes.count(dish) == 1)):
-                            model.add(node.present == 1)
-                continue
-            for node in nodes:
-                model.add(node.present == incumbent.value(node.present))
-                if incumbent.value(node.present):
-                    model.add(node.start == incumbent.value(node.start))
-                    model.add(node.rest == incumbent.value(node.rest))
+        if index is None:
+            compact_routes(model, built, places)
+        else:
+            fix_other_days(model, built, incumbent, index, places, longest_gap(index))
         model.add(built.utility > incumbent.value(built.utility))
         local = cp_model.CpSolver()
         local.parameters.copy_from(incumbent.parameters)
@@ -88,15 +112,33 @@ def improve_days(built, incumbent, deadline, callback):
         remaining = deadline-time.monotonic()
         if remaining <= 0:
             break
-        local.parameters.max_time_in_seconds = remaining/(len(order)-pos)
+        local.parameters.max_time_in_seconds = remaining/2 if index is None else remaining/(len(order)-pos)
         callback.offset = built.input.solver_config.time_limit_seconds-remaining
         status = local.solve(model, callback)
         improved = status in (cp_model.FEASIBLE, cp_model.OPTIMAL)
-        attempts.append(dict(day=index+1, status=local.status_name(status), improved=improved,
+        attempts.append(dict(day=index+1 if index is not None else None, status=local.status_name(status), improved=improved,
                              seconds=local.wall_time, response=local.response_stats()))
         if improved:
             incumbent = local
     return incumbent, attempts
+
+
+def fix_other_days(model, built, incumbent, index, places, gap):
+    selected = [n for nodes in built.nodes for n in nodes if n.kind == 'meal' and incumbent.value(n.present)]
+    daily_dishes = [meal_specialty(places[n.place_id]) for n in built.nodes[index]
+                    if n.kind == 'meal' and incumbent.value(n.present)]
+    for other, nodes in enumerate(built.nodes):
+        for node in nodes:
+            if other != index:
+                model.add(node.present == incumbent.value(node.present))
+                if incumbent.value(node.present):
+                    model.add(node.start == incumbent.value(node.start))
+                    model.add(node.rest == incumbent.value(node.rest))
+            elif gap > LONG_GAP_MINUTES and node.kind == 'meal' and incumbent.value(node.present):
+                dish = meal_specialty(places[node.place_id])
+                if (sum(n.place_id == node.place_id for n in selected) == 1
+                        and (not dish or daily_dishes.count(dish) == 1)):
+                    model.add(node.present == 1)
 
 
 class CPSATPlanningEngine:
@@ -144,7 +186,7 @@ class CPSATPlanningEngine:
                   and planning_input.solver_config.time_limit_seconds >= 15)
         if refine:
             solver.parameters.num_full_subsolvers = solver.parameters.num_search_workers // 2
-            solver.parameters.max_time_in_seconds *= .75
+            solver.parameters.max_time_in_seconds *= .5 if planning_input.travel_distance_matrix.mode == "car" else .75
         # Full probing can exhaust the short API deadline on dense routing circuits
         # before the search finds its first itinerary. Keep presolve and LP enabled.
         solver.parameters.cp_model_probing_level = 0

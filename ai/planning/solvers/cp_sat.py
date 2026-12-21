@@ -12,7 +12,7 @@ from shared.taxonomy import Taxonomy, matches_interest, planning_interest, plann
 from ai.planning.meal_requirements import meal_matches
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
 from ai.planning.utils.travel_matrix import edge_cost
-from ai.planning.scheduling_policy import REST_ORIGINS, day_bounds
+from ai.planning.scheduling_policy import REST_ORIGINS, day_bounds, CAR_LEG_SOFT_METERS
 
 
 @dataclass
@@ -62,6 +62,7 @@ class BuiltModel:
     score: object = 0
     travel: object = 0
     distance: object = 0
+    long_legs: list = field(default_factory=list)
     cost_min: object = 0
     cost_max: object = 0
     cost_midpoint_twice: object = 0
@@ -288,6 +289,8 @@ def build_model(planning_input):
                     t, distance = values(from_id, to_id)
                     cost = edge_cost(distance, transport_rate) or 0
                     time_expr, dist_expr, cost_expr = t*arc, distance*arc, cost*arc
+                    if source and target and distance > CAR_LEG_SOFT_METERS:
+                        b.long_legs.append((distance-CAR_LEG_SOFT_METERS)*arc)
                     max_cost = cost
                 data[i, j] = (time_expr, dist_expr, cost_expr)
                 travel_terms.append(time_expr)

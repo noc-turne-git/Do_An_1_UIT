@@ -13,6 +13,9 @@ from ai.planning.scheduling_policy import (
     score_denominators, visit_category, visit_mismatch, visit_preferences, preferred_categories, PREFERRED_REPEAT_PENALTY,
     LONG_GAP_MINUTES, LONG_GAP_WEIGHT, WITHIN_ALLOWANCE_WEIGHT,
     CAR_DISTANCE_WEIGHT_PER_KM, EXTRA_REPEAT_STEP,
+    CAR_DAILY_SOFT_METERS, CAR_EXCESS_WEIGHT_PER_KM, IDLE_MINUTE_WEIGHT,
+    SHOPPING_REPEAT_PENALTY, DISH_FAMILY, RELATED_DISH_WEIGHT,
+    CAR_LEG_EXCESS_WEIGHT_PER_KM, visit_shortfall_weight,
 )
 from shared.taxonomy import planning_interest
 from ai.planning.scheduling_policy import type_day_allowance, dish_allowance, meal_specialty, DISH_REPEAT_WEIGHT
@@ -51,9 +54,10 @@ def add_objective(built):
         "P_pace": [],
         "P_time": [],
         "P_fit": [],
-        "W_idle": [(sum(built.day_waiting)-sum(built.day_rest), window_den)],
+        "W_idle": [(IDLE_MINUTE_WEIGHT*(sum(built.day_waiting)-sum(built.day_rest)), window_den)],
     }
     category_days = defaultdict(list)
+    shortfall_weight = visit_shortfall_weight(p)
     places = {place.place_id: place for place in p.candidate_places}
     for index, day in enumerate(p.time_constraints.days):
         counts = day.target_activity_count
@@ -72,10 +76,10 @@ def add_objective(built):
                             and not visit_mismatch(places[node.place_id], interests)]
                 m.add_max_equality(empty, [0, 1-sum(relevant)])
                 components['P_pace'].append((empty, len(built.nodes)))
-            deviation = m.new_int_var(0, len(built.nodes[index])+target, f'pace_deviation[{day.day}]')
+            deviation = m.new_int_var(0, max(len(built.nodes[index]), target*shortfall_weight), f'pace_deviation[{day.day}]')
             difference = built.day_visit_counts[index]-target
             if full_day(*built.windows[index]) and p.optimization.prefer_meals:
-                m.add_abs_equality(deviation, difference)
+                m.add_max_equality(deviation, [difference, -difference*shortfall_weight])
             else:
                 m.add_max_equality(deviation, [0, difference])
             components['P_pace'].append((deviation, max(1, target)*len(built.nodes)))
@@ -155,7 +159,8 @@ def add_objective(built):
             if len(choices) > 1:
                 repeats = m.new_int_var(0, len(choices), f'repeat[{category},{day.day}]')
                 m.add_max_equality(repeats, [0, sum(choices)-1])
-                components['P_fit'].append((REPEAT_PENALTY*repeats, visit_den))
+                penalty = SHOPPING_REPEAT_PENALTY if category == 'shopping_market' else REPEAT_PENALTY
+                components['P_fit'].append((penalty*repeats, visit_den))
         left, right = built.windows[index]
         early, late = [], []
         for node in built.nodes[index]:
@@ -199,11 +204,22 @@ def add_objective(built):
     if p.optimization.prefer_meals:
         if p.travel_distance_matrix.mode == "car":
             components["D_road"] = [(CAR_DISTANCE_WEIGHT_PER_KM*built.distance, 1000*window_den)]
+            components["D_road"].append((CAR_LEG_EXCESS_WEIGHT_PER_KM*sum(built.long_legs), 1000*window_den))
+            # Sum actual selected edges, including real start/end legs. A long
+            # day cannot be offset by a short day elsewhere in the trip.
+            longest_leg = max(map(max, p.travel_distance_matrix.values))
+            for index, edges in enumerate(built.edge_data):
+                distance = sum(edge[1] for edge in edges.values())
+                upper = (len(built.nodes[index])+1)*longest_leg
+                over = m.new_int_var(0, upper, f"road_excess_m[{index}]")
+                m.add_max_equality(over, [0, distance-CAR_DAILY_SOFT_METERS])
+                components["D_road"].append((CAR_EXCESS_WEIGHT_PER_KM*over, 1000*window_den))
             weights["D_road"] = -w.beta
         scheduled_meals = []
         restaurant_uses = defaultdict(list)
         dish_uses = defaultdict(list)
         dish_day_uses = defaultdict(lambda: defaultdict(list))
+        family_uses = defaultdict(list)
         for day_index, nodes in enumerate(built.nodes):
             for node in nodes:
                 if node.kind in {"meal", "hotel_breakfast"}:
@@ -213,6 +229,8 @@ def add_objective(built):
                     if specialty := meal_specialty(places[node.place_id]):
                         dish_uses[specialty].append(node.present)
                         dish_day_uses[specialty][day_index].append(node.present)
+                        if family := DISH_FAMILY.get(specialty):
+                            family_uses[family].append(node.present)
         repeats = []
         for place_id, uses in restaurant_uses.items():
             if len(uses) > 1:
@@ -239,6 +257,13 @@ def add_objective(built):
                 m.add_max_equality(used, uses)
                 within_allowance.append(sum(uses)-used-excess)
         components["M_dish_repeat"] = [(sum(dish_repeats), meal_den)]
+        related = []
+        for family, uses in family_uses.items():
+            excess = m.new_int_var(0, len(uses), f'family_repeat[{family}]')
+            m.add_max_equality(excess, [0, sum(uses)-type_day_allowance(len(built.nodes))])
+            related.append(excess)
+        components["M_related"] = [(sum(related), meal_den)]
+        weights["M_related"] = -RELATED_DISH_WEIGHT
         components["M_dish_within"] = [(sum(within_allowance), meal_den)]
         weights['M_dish_within'] = -WITHIN_ALLOWANCE_WEIGHT
         weights['M_dish_repeat'] = -DISH_REPEAT_WEIGHT
@@ -261,6 +286,7 @@ def add_objective(built):
         formula += f" - {MISSED_MEAL_WEIGHT}*M_missing - {REPEATED_RESTAURANT_WEIGHT}*M_repeat"
         formula += f" - {DISH_REPEAT_WEIGHT}*M_dish_repeat"
         formula += f" - {WITHIN_ALLOWANCE_WEIGHT}*M_dish_within"
+        formula += f" - {RELATED_DISH_WEIGHT}*M_related"
     built.objective_info = dict(formula=formula,
         integer_utility_scale=scale, weights=w.model_dump(), score_denominator=visit_den,
         score_denominators=dict(visits=visit_den, meals=meal_score_den, hotel=hotel_den),
