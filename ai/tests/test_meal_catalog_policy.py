@@ -31,6 +31,23 @@ def test_catalog_review_handles_accents_longer_dish_names_and_descriptions():
     assert literal_dishes('Nhà hàng', 'Chuyên cơm cháy, thịt dê núi.')[0] == ['crispy_rice', 'goat_meat']
 
 
+def test_banh_can_breakfast_needs_a_morning_window_and_preserves_reviewed_services():
+    period = dict(weekday=1, open='06:00', close='21:00', is_closed=False)
+    row = dict(place_id='estimated', name='Bánh căn', primary_taxonomy='local_food',
+               price={'scope': 'main_dish_meal'}, visit_duration={'typical_minutes': 45},
+               opening_hours=dict(timezone='Asia/Ho_Chi_Minh', weekly_schedule=[period], special_hours=[]))
+    meals, dishes, evidence = annotations(row)
+    assert dishes == ['banh_can'] and meals == ['breakfast', 'lunch', 'dinner']
+    assert evidence['externally_verified'] is False
+    assert evidence['breakfast_basis'] == 'banh_can_with_morning_service_window'
+    assert annotations({**row, 'name': 'Bánh canh'})[0] == ['lunch', 'dinner']
+    assert annotations({**row, 'place_id': 'candidate-nha_trang-2c5bba78343e'})[0] == ['breakfast', 'dinner']
+    assert annotations({**row, 'opening_hours': None})[0] == ['lunch', 'dinner']
+    for opening in ('09:30', '14:00'):
+        period['open'] = opening
+        assert annotations(row)[0] == ['lunch', 'dinner']
+
+
 def test_multi_dish_menu_is_not_assumed_to_repeat_one_specific_dish():
     from types import SimpleNamespace
     from ai.planning.scheduling_policy import meal_specialty, type_day_allowance, dish_allowance

@@ -17,6 +17,22 @@ from shared.catalog_dishes import literal_dishes
 REVIEW = ROOT / 'data/meal_catalog_review.json'
 VERSION = 2
 
+
+def breakfast_fits_weekly_schedule(row):
+    """Require a regular morning service window for a dish-based estimate."""
+    from ai.agents.recommendation.availability import longest_overlap
+    from ai.planning.meal_requirements import MEAL_POLICY
+    from shared.contracts import OpeningHours
+
+    if not (row.get('opening_hours') or {}).get('weekly_schedule'):
+        return False
+    hours = OpeningHours.model_validate(row['opening_hours'])
+    breakfast = MEAL_POLICY['breakfast']
+    duration = max(breakfast.duration_minutes, (row.get('visit_duration') or {}).get('typical_minutes') or 0)
+    return any(longest_overlap(hours, day, breakfast.start, breakfast.end) >= duration
+               for day in range(1, 8))
+
+
 def annotations(row):
     if row['primary_taxonomy'] not in {'restaurant', 'local_food'}:
         return [], [], {'basis': 'non_dining_taxonomy'}
@@ -53,6 +69,13 @@ def annotations(row):
             evidence['meal_basis'] = 'web_service_review_with_catalog_estimates'
         evidence.update(dish_basis='web_menu_review', dish_source_urls=record['source_urls'],
                         review_note=record['note'], reviewed_meals=record.get('reviewed_meals', []))
+    # Only extend the generic main-meal estimate. Explicit service evidence
+    # takes precedence, and C still checks availability for the actual date.
+    if (dishes == ['banh_can'] and meals == ['lunch', 'dinner']
+            and evidence['meal_basis'] == 'service_scope_estimate' and breakfast_fits_weekly_schedule(row)):
+        meals = ['breakfast', *meals]
+        evidence['meal_basis'] = 'service_scope_with_breakfast_estimate'
+        evidence['breakfast_basis'] = 'banh_can_with_morning_service_window'
     # No dish found is unknown except for a documented drinks-only service.
     if not dishes and scope in {'cafe_visit', 'snack_per_person'}:
         dishes = []
@@ -71,7 +94,7 @@ def backfill(engine):
     folder = ROOT/'logs/meal-catalog-review'
     folder.mkdir(exist_ok=True)
     with engine.begin() as db:
-        rows = list(db.execute(text('''SELECT place_id,name,description,area_id,primary_taxonomy,price,
+        rows = list(db.execute(text('''SELECT place_id,name,description,area_id,primary_taxonomy,price,opening_hours,visit_duration,
             supported_meals,dish_types,meal_service_evidence FROM public.places
             WHERE primary_taxonomy IN ('restaurant','local_food') ORDER BY place_id''')).mappings())
         changes = []
