@@ -15,10 +15,10 @@ from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.services.persistence import WorkflowPersistence
 from ai.interface import LangGraphOrchestrator, GraphRun
-from ai.orchestration.plan_trip import PlanTripService
+from ai.workflows.planning.service import PlanTripService
 from app.services.workflow_factory import CatalogGraph, get_graph_orchestrator
 from app.services.planning import RouteData, planning_input
-from ai.orchestration.planning_handoff import PlanningHandoff
+from ai.workflows.planning.planning_handoff import PlanningHandoff
 
 router = APIRouter(prefix='/api/v1', tags=['Persistence'])
 
@@ -38,13 +38,6 @@ class TripItineraryView(BaseModel):
     itinerary: Itinerary
     place_names: dict[str, str]
     details: TripWorkspaceDetails | None = Field(default=None, exclude_if=lambda value: value is None)
-
-
-class SavedTripListItem(BaseModel):
-    trip_id: UUID
-    title: str | None
-    start_date: str | None
-    end_date: str | None
 
 
 class RequestView(BaseModel):
@@ -78,17 +71,19 @@ def create_trip(body: TripCreate, user: UUID = Depends(get_current_user_id), ses
     return TripRepository(session, user).create(**fields)
 
 
-def list_saved_trips(session: Session, user: UUID, *, limit: int, offset: int):
-    rows = session.execute(select(TripRecord.trip_id, TripRecord.title, ArtifactRecord.payload)
+def list_saved_trips(session: Session, user: UUID, *, limit: int, offset: int, archived: bool = False):
+    rows = session.execute(select(TripRecord, ArtifactRecord.payload)
         .join(WorkflowRequestRecord, WorkflowRequestRecord.trip_id == TripRecord.trip_id)
         .join(ArtifactRecord, (ArtifactRecord.request_id == WorkflowRequestRecord.request_id)
               & (ArtifactRecord.artifact_id == TripRecord.saved_itinerary_id))
-        .where(TripRecord.user_id == user, ArtifactRecord.artifact_type == 'itinerary')
+        .where(TripRecord.user_id == user, ArtifactRecord.artifact_type == 'itinerary',
+               TripRecord.archived_at.is_not(None) if archived else TripRecord.archived_at.is_(None))
         .order_by(TripRecord.created_at.desc(), TripRecord.trip_id).offset(offset).limit(limit))
-    return [SavedTripListItem(trip_id=trip_id, title=title,
-                             start_date=payload['days'][0]['date'] if payload['days'] else None,
-                             end_date=payload['days'][-1]['date'] if payload['days'] else None)
-            for trip_id, title, payload in rows]
+    return [TripView.model_validate({
+        **TripView.model_validate(trip).model_dump(),
+        'start_date': payload['days'][0]['date'] if payload['days'] else None,
+        'end_date': payload['days'][-1]['date'] if payload['days'] else None,
+    }) for trip, payload in rows]
 
 
 @router.get('/trips/{trip_id}', response_model=TripView)
@@ -164,6 +159,9 @@ def get_trip_itinerary(trip_id: UUID, user: UUID = Depends(get_current_user_id),
             location = candidate.get('location') or {}
             if location.get('latitude') is not None and location.get('longitude') is not None:
                 coordinates[place_id] = (location['latitude'], location['longitude'])
+        for place_id, location in (handoff.get('endpoint_locations') or {}).items():
+            if place_id in place_ids and location.get('latitude') is not None and location.get('longitude') is not None:
+                coordinates[place_id] = (location['latitude'], location['longitude'])
         missing_coordinates = place_ids - coordinates.keys()
         if missing_coordinates:
             rows = session.execute(select(PlaceRecord.place_id, PlaceRecord.latitude, PlaceRecord.longitude)
@@ -202,7 +200,7 @@ def latest_artifact(request_id: UUID, artifact_type: str, user: UUID = Depends(g
         raise HTTPException(422, 'Invalid artifact type')
     row = RequestRepository(session, user).request(request_id, share=True)
     if row.graph_snapshot is not None:
-        from ai.orchestration.workflow_state import STEPS, REFS
+        from ai.workflows.planning.workflow_state import STEPS, REFS
         run = WorkflowPersistence(session, user).load_graph(request_id, read_only=True)
         step = next(s for s, kind in TYPES.items() if kind == artifact_type)
         identifier = getattr(run.state.artifacts, REFS[STEPS.index(step)])

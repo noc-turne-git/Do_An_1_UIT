@@ -34,6 +34,13 @@ class LLMRequest(Contract):
     max_output_tokens: int = 4096
     max_output_bytes: int = 65536
 
+    def context_bytes(self) -> int:
+        return len(self.model_dump_json().encode('utf-8'))
+
+    def estimated_input_tokens(self, context_bytes: int) -> int:
+        # Byte-based bound for unknown provider tokenizers, including framing.
+        return context_bytes + 64 + 16 * (len(self.messages) + len(self.tools))
+
 class LLMAdapter(Protocol):
     async def respond(self, request: LLMRequest) -> LLMResponse: ...
 

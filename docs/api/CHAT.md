@@ -38,18 +38,32 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
   "question_id": null, "expected_revision": null, "expected_input_revision": null, "expected_transitions": null }`.
   Omitting conversation_id creates one atomically with the first message (201).
   Response: `{ message_id, conversation_id, role, content, created_at, assistant,
-  trip_id, trip_summary, parser_status, missing_fields, error_code, tool_status, handoff_id,
+  trip_id, trip_summary, trip_request, parser_status, missing_fields, error_code, tool_status, handoff_id,
   input_id, revision, input_revision, workflow_id,
   episode_id, workflow_status, questions, clarification_round, destination_round,
   remaining_destination_rounds, selection_policy, transitions }`. The full issued
   question/options snapshot and selection authority are returned for the UI. A response
   can have `remaining_destination_rounds=0` while a question remains open.
+  For newly accepted itineraries, the reply carries `assistant.itinerary_display`.
+  Older saved receipts can still contain a separate `trip_summary` message.
   The information cap does not revoke the user's ability to choose, refine or delegate.
   `input_id` is an idempotency identity: an identical committed retry returns the stored
   response, while reuse with different content returns 409.
   Only user messages can be submitted. Text is trimmed, nonblank, max 10,000 characters.
+- GET `/api/v1/chat/progress` uses the same chat credentials and
+  `X-Chat-Progress-ID` as the active send. It returns the current `stage`
+  and, when available, the validated `trip_request` being used for planning.
+  The turn response remains authoritative for saved history.
 - GET `/api/v1/chat/conversations/{id}/messages?limit=100`: latest 1–100 messages,
-  returned chronologically. Replaces the former trip-based history route.
+  returned chronologically. Assistant messages with a saved turn receipt include its
+  `trip_snapshot`. The first snapshot on the page may also include the preceding
+  `previous_trip_snapshot` so the client can detect changes across page boundaries.
+  A reply that delivers a new accepted itinerary includes its `itinerary_id` and
+  its `itinerary_display` when stored in the receipt. The checkpoint can supply the
+  display for its own itinerary when an older receipt only carries the ID.
+- GET `/api/v1/chat/conversations/{id}/checkpoint` and POST
+  `/api/v1/chat/conversations/{id}/save-trip` include the saved `trip_request` (or null)
+  alongside the workflow state. Chat uses it to display the current trip fields.
 - GET `/api/v1/chat/conversations/{id}`: `{ conversation_id, trip_id, request_id,
   active_episode_id, revision, trip_request, trip_details, turn_context }`.
   Copy `turn_context` fields into the next POST and generate a fresh `input_id`.
@@ -154,6 +168,12 @@ An attempt to resume it through the structured `/run` or `/solve` endpoint retur
 See [collection and tool status](CHAT.md#tool-contract) for the destination,
 date, traveler and budget rules.
 
+### Thẻ xác nhận Saved Places
+
+Khi rollout tính năng đã bật, lượt đề nghị thêm, sửa ghi chú hoặc gỡ có `assistant.favorite_card`. Thẻ mang ID do server cấp, thao tác, địa điểm, hai giá trị ghi chú, revision, hạn và trạng thái. Nút trên thẻ gửi POST `/api/v1/chat/messages` bằng `conversation_id`, `content`, `input_id`, `expected_revision` và `favorite_answer` gồm `confirmation_id` và `decision` (`confirm` hoặc `cancel`). Payload này dùng chung retry receipt với chat. Các binding lập lịch thuộc lượt riêng.
+
+Favorite mutation commit cùng assistant và receipt. `saved_places_changed` chỉ bật nếu có thay đổi thực tế. GET messages chiếu trạng thái thẻ đã lưu hoặc xác định thẻ đang pending đã hết hạn hay xung đột revision. List Saved Places trả trực tiếp trong reply. [Hợp đồng và ngân sách truy xuất](../ai/LONG_TERM_MEMORY.md).
+
 ## Dữ liệu và kiểm thử
 
 Conversation có thể chưa gắn trip; nhiều conversation có thể cùng gắn một trip.
@@ -197,10 +217,11 @@ the receipt prevents a duplicate committed turn, workflow or episode.
 Configure `LLM_PROVIDER=openai`, `OPENAI_MODEL` and `OPENAI_API_KEY` (or
 `LLM_MODEL` and `LLM_API_KEY`). The HTTP graph also requires PostgreSQL and
 the place catalog. `OPENAI_BASE_URL` optionally selects a compatible provider.
-The chat orchestrator always uses AgentHarness. Default timeouts are 75 seconds
-for the orchestrator including tools, 60 for plan_trip, and 10 for the composer.
+The chat orchestrator always uses AgentHarness. Default timeouts are 330 seconds
+for the orchestrator including tools, 300 for plan_trip, and 10 for the composer.
 For local experiments, `DISABLE_EXECUTION_TIMEOUTS=true` disables these execution
 deadlines and LLM/embedding client HTTP timeouts. Manual cancellation still works.
+The solver keeps its own configured search limit.
 Set it back to false to restore the configured deadlines. External providers and
 proxies may still impose their own time limits.
 Set `VITE_DISABLE_EXECUTION_TIMEOUTS=true` in the root `.env.local` to also
@@ -244,7 +265,7 @@ sends the original text and turn references. The orchestrator constructs this ca
 
 Other actions are `itinerary_modification`, `destination_recommendation`,
 `destination_selection`, `selection_delegation` and `read_result`. Reading
-requires an empty patch. See `ai/orchestration/orchestrator_contracts.py`.
+requires an empty patch. See `ai/schemas/trip_tools.py`.
 
 | tool_status | Chat behavior |
 | --- | --- |

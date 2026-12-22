@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { useChatTurn } from '../../chat/services/useChatTurn'
-import { chatApi, type ChatMessage, type ConversationSummary } from '../../chat/services/chatApi'
+import { chatApi, type ChatMessage, type ConversationSummary, type FavoriteAnswer, type FavoriteCard } from '../../chat/services/chatApi'
+import { favoriteLabels } from '../../chat/services/favoriteInteraction'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { workspaceRequest } from '../../itinerary/services/workspaceService'
 
@@ -72,9 +73,16 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSubmit || sendingRef.current) return
-    const text = draft.trim()
+    await sendMessage(draft.trim())
+  }
+  async function answerFavorite(card: FavoriteCard, decision: FavoriteAnswer['decision']) {
+    if (!enabled || !chatId || sendingRef.current || useAuthStore.getState().user?.id !== userId) return
+    await sendMessage(decision === 'cancel' ? 'Hủy thao tác' : favoriteLabels[card.action],
+      { confirmation_id: card.confirmation_id, decision }, card.revision)
+  }
+  async function sendMessage(text: string, favorite?: FavoriteAnswer, revision?: number) {
     sendingRef.current = true
-    setDraft('')
+    if (!favorite) setDraft('')
     setSending(true)
     setError('')
     let id = chatId
@@ -94,7 +102,7 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
         content: text,
         created_at: new Date().toISOString(),
       })
-      const message = await send(text, id)
+      const message = await send(text, id, favorite, revision)
       const messagesKey = ['chat', 'messages', userId, id]
       await client.cancelQueries({ queryKey: messagesKey, exact: true })
       const turn = [message, message.assistant, ...(message.trip_summary ? [message.trip_summary] : [])]
@@ -106,7 +114,7 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
       void client.invalidateQueries({ queryKey: ['trip-workspace', tripId, userId] })
       void client.invalidateQueries({ queryKey: ['saved-trip', tripId, userId] })
     } catch (cause) {
-      setDraft((current) => typeof current === 'string' && current ? current : text)
+      if (!favorite) setDraft((current) => typeof current === 'string' && current ? current : text)
       setError(cause instanceof Error ? cause.message : 'Could not send your message. Try again.')
     } finally {
       sendingRef.current = false
@@ -116,7 +124,7 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
     }
   }
   const pending = pendingMessage && pendingMessage.conversation_id === chatId ? pendingMessage : null
-  return { chats, setMainChat, selected, chatId, messages: history.data, pending, draft, setDraft, openChat, submit, canSubmit, change, sending,
+  return { chats, setMainChat, selected, chatId, messages: history.data, pending, draft, setDraft, openChat, submit, answerFavorite, canSubmit, change, sending,
     loading,
     error: error || (list.isError || history.isError || conversation.isError ? 'Could not load chats.' : change.isError ? 'Could not update chat.' : '') }
 }

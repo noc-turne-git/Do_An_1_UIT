@@ -65,6 +65,9 @@ QuestionKind = Literal["trip_request", "destination_info", "destination_choice",
 DestinationAction = Literal['none', 'delegate', 'suggest_again', 'refine']
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
 NonEmpty = Annotated[str, Field(min_length=1, pattern=r"\S")]
+SCHEDULING_PACES = ('relaxed', 'balanced', 'active')
+SCHEDULING_PACE_ALIASES = {'thư thả': 'relaxed', 'cân bằng': 'balanced', 'khám phá nhiều': 'active'}
+SUPPORTED_SCHEDULING_PACES = (*SCHEDULING_PACES, *SCHEDULING_PACE_ALIASES)
 TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'trip.duration_days', 'travelers.adults',
                                 'preferences.transport_modes'})
 TRIP_COLLECTION_FIELDS = (
@@ -167,6 +170,7 @@ class RoomRequirement(Model):
 class Trip(Model):
     start_date: date | None
     end_date: date | None
+    timing_note: NonEmpty | None = None
     duration_days: Annotated[StrictInt, Field(ge=1)] | None
     timezone: str | None
     arrival: TripBoundary
@@ -179,7 +183,7 @@ class Trip(Model):
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
         payload = handler(self)
-        for key in ("lodging_required", "lodging_nights", "lodging_preferences", "room_requirement"):
+        for key in ("timing_note", "lodging_required", "lodging_nights", "lodging_preferences", "room_requirement"):
             if payload.get(key) is None:
                 payload.pop(key, None)
         return payload
@@ -497,6 +501,13 @@ class TripRequest(Contract):
         data = deepcopy(value)
         meta = RequestMeta.model_validate(data['meta'])
         data['meta'] = meta
+        # Older stored requests may still contain the retired aggregate count.
+        # Leave the actual composition and the original stored artifact intact.
+        travelers = data.get('travelers')
+        if isinstance(travelers, dict):
+            travelers.pop('total', None)
+        for metadata in (meta.field_sources, meta.field_decisions, meta.field_confidences):
+            metadata.pop('travelers.total', None)
         for path in TRIP_COLLECTION_FIELDS:
             if (meta.field_decisions.get(path) == 'DECLINED'
                     and meta.field_sources.get(path) != 'default'):
@@ -508,12 +519,24 @@ class TripRequest(Contract):
                 meta.field_confidences.pop(path, None)
         return data
 
+    @property
+    def calendar_deferred(self) -> bool:
+        return (self.trip.start_date is None and self.trip.end_date is None and (
+            self.trip.timing_note is not None or any(
+                self.meta.field_decisions.get(path) == 'DECLINED'
+                for path in ('trip.start_date', 'trip.end_date'))))
+
     def should_ask(self, path: str) -> bool:
         """Collection eligibility; executable planning data is checked separately."""
+        if path in {'trip.start_date', 'trip.end_date'} and self.calendar_deferred:
+            return False
         if (path == "travelers.children" and self.travelers.children == 0
                 and self.meta.field_sources.get(path) == 'default'):
             return False
         if path == "preferences.interests" and self.preferences.has_unmapped_required_interest:
+            return True
+        if (path == 'preferences.pace' and self.preferences.pace is not None
+                and self.preferences.pace not in SUPPORTED_SCHEDULING_PACES):
             return True
         if path == "preferences.transport_modes" and self.preferences.transport_modes is not None:
             return (selected_transport(self.preferences.transport_modes) is None
@@ -598,10 +621,15 @@ class TripRequest(Contract):
                 decision = 'UNASKED'
             self.meta.field_decisions[path] = decision
         # Derived data, never trust a stale parser-provided list.
-        self.missing_fields = [path for path in TRIP_COLLECTION_FIELDS if (self.meta.field_decisions[path] == "UNASKED" and not (
-                                   path == 'travelers.children' and self.travelers.children == 0
-                                   and self.meta.field_sources.get(path) == 'default'))
-                               or path == "preferences.interests" and self.preferences.has_unmapped_required_interest]
+        self.missing_fields = [
+            path for path in TRIP_COLLECTION_FIELDS
+            if ((self.meta.field_decisions[path] == "UNASKED"
+                 and not (path == "travelers.children" and self.travelers.children == 0
+                          and self.meta.field_sources.get(path) == "default"))
+                or (path == "preferences.interests" and self.preferences.has_unmapped_required_interest)
+                or (path == "preferences.pace" and self.should_ask(path)))
+            and not (path in {"trip.start_date", "trip.end_date"} and self.calendar_deferred)
+        ]
         if duration is not None:
             self.missing_fields = [path for path in self.missing_fields
                                    if path not in {'trip.start_date', 'trip.end_date', 'trip.duration_days'}]
@@ -1199,6 +1227,7 @@ class RoadRoutingProvenance(Model):
     network_mode: Literal["car", "motorbike", "walking", "bicycle"] = "car"
     exclude: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     daily_distance_limit_m: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
+    fallback: EstimatedRoutingProvenance | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 RoutingProvenance = Annotated[EstimatedRoutingProvenance | RoadRoutingProvenance, Field(discriminator="method")]
@@ -1208,8 +1237,9 @@ class TravelMatrix(Model):
     locations: list[str] = Field(description="Canonical locations and optional reserved open boundaries. Open boundary rows and columns use model zeros.")
     mode: str
     unit: Literal["minutes", "m"]
-    values: list[list[Minutes]]
+    values: list[list[Minutes | None]]  # Null cells cannot be traversed.
     provenance: RoutingProvenance | None = None
+    estimated_pairs: list[tuple[Minutes, Minutes]] = Field(default_factory=list, exclude_if=lambda value: not value)
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
@@ -1224,8 +1254,17 @@ class TravelMatrix(Model):
         if len(set(self.locations)) != n or len(self.values) != n or any(len(row) != n for row in self.values):
             raise ValueError("Matrix must be square with unique locations")
         for index, place_id in enumerate(self.locations):
-            if place_id in VIRTUAL_IDS and (any(self.values[index]) or any(row[index] for row in self.values)):
+            if place_id in VIRTUAL_IDS and (
+                any(value != 0 for value in self.values[index]) or any(row[index] != 0 for row in self.values)
+            ):
                 raise ValueError("Virtual endpoints require zero model travel in both directions")
+        fallback = isinstance(self.provenance, RoadRoutingProvenance) and self.provenance.fallback
+        if bool(self.estimated_pairs) != bool(fallback) or len(set(self.estimated_pairs)) != len(self.estimated_pairs):
+            raise ValueError("Estimated pairs require matching fallback provenance")
+        if any(i == j or i >= n or j >= n or self.values[i][j] is None
+               or self.locations[i] in VIRTUAL_IDS or self.locations[j] in VIRTUAL_IDS
+               for i, j in self.estimated_pairs):
+            raise ValueError("Invalid estimated routing pair")
         return self
 
 
@@ -1381,6 +1420,12 @@ class PlanningInput(Contract):
             raise ValueError("Road access points require real matrix locations")
         if times.provenance != distances.provenance:
             raise ValueError("matrix provenance must agree")
+        if times.estimated_pairs != distances.estimated_pairs or any(
+            (time is None) != (distance is None)
+            for time_row, distance_row in zip(times.values, distances.values)
+            for time, distance in zip(time_row, distance_row)
+        ):
+            raise ValueError("matrix availability and fallback pairs must agree")
         ids = [place.place_id for place in self.candidate_places]
         for group in self.required_place_groups:
             if (not set(group.place_ids) <= set(ids) or len(set(group.place_ids)) != len(group.place_ids)
@@ -1501,10 +1546,20 @@ class Diagnostics(Model):
     native_solver_status: Literal["OPTIMAL", "FEASIBLE", "INFEASIBLE", "UNKNOWN", "MODEL_INVALID"] | None = None
 
 
+class RoutingLeg(Model):
+    day: PositiveInt
+    from_place_id: str
+    to_place_id: str
+    duration_minutes: Minutes
+    distance_m: Minutes
+    method: Literal["OSRM", "HAVERSINE", "COLOCATED"]
+
+
 class RoutingEstimate(Model):
     mode: str
     total_distance_m: Money
     provenance: RoutingProvenance
+    legs: list[RoutingLeg] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Itinerary(Contract):
@@ -1652,7 +1707,7 @@ class PendingQuestion(Model):
             if self.question != '\n'.join(f'{i.no}. {i.text}' for i in self.items):
                 raise ValueError('Question text must match its numbered snapshot')
         if self.kind == "planning_interaction":
-            from ai.orchestration.interaction_contracts import InteractionQuestion
+            from ai.schemas.interaction_contracts import InteractionQuestion
 
             if self.interaction is None:
                 raise ValueError("planning question requires typed interaction")
@@ -1728,7 +1783,7 @@ class AnswerHistory(Model):
         if any(v is not None for v in ids) and not all(v is not None for v in ids):
             raise ValueError("canonical answer requires answer, episode and question identity")
         if self.kind == "planning_interaction":
-            from ai.orchestration.interaction_contracts import InteractionAnswer
+            from ai.schemas.interaction_contracts import InteractionAnswer
 
             if self.interaction is None or self.answer_id is None:
                 raise ValueError("planning answer requires canonical identity and typed action")
@@ -1767,7 +1822,7 @@ class AnswerHistory(Model):
         if set(self.resolved_fields) & set(self.declared_unknown_fields):
             raise ValueError("field cannot be resolved and unknown")
         if question.kind == "planning_interaction":
-            from ai.orchestration.interaction_contracts import InteractionAnswer, InteractionQuestion
+            from ai.schemas.interaction_contracts import InteractionAnswer, InteractionQuestion
 
             issued = InteractionQuestion.model_validate(question.interaction)
             submitted = InteractionAnswer.model_validate(self.interaction)

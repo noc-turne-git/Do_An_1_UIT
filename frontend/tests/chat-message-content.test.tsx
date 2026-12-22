@@ -1,11 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import { ChatItinerary } from '../src/features/chat/components/ChatItinerary'
 
 afterEach(cleanup)
 
 it('renders undated itinerary days and activities in saved chat messages', () => {
-  render(<ChatItinerary content={[
+  render(<ChatItinerary allowItineraryFromContent content={[
     'Lịch trình chuyến đi',
     'Ngày 1 · chưa cung cấp',
     '• 09:00–10:00 · Tham quan tại Hồ Xuân Hương · Chi phí: Miễn phí',
@@ -34,8 +34,10 @@ it('formats the trip introduction and questions without rewriting the reply', ()
   ].join('\n')} />)
 
   expect(container.querySelector('strong')?.textContent).toBe('Đà Lạt')
-  expect(container.querySelectorAll('p')).toHaveLength(4)
-  expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+  expect(screen.queryByRole('region', { name: 'Chuyến đi hiện tại' })).toBeNull()
+  expect(screen.getByText('Thời gian:').parentElement?.textContent).toContain('3 ngày')
+  expect(screen.getByText('Sở thích:').parentElement?.textContent).toContain('Thư giãn giữa thiên nhiên để giảm stress')
+  expect(within(container.querySelector('ol')!).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
     'Bạn dự định khởi hành ngày nào?',
     'Chuyến đi có bao nhiêu người lớn (tính cả bạn) và bao nhiêu trẻ em?',
     'Bạn muốn di chuyển bằng phương tiện nào?',
@@ -50,4 +52,142 @@ it('keeps unsupported syntax, line breaks and HTML as text and preserves list nu
   expect(screen.getByRole('list').getAttribute('start')).toBe('4')
   expect(screen.getAllByRole('listitem')).toHaveLength(2)
   expect(screen.getByText('Lời kết **chưa đóng')).toBeTruthy()
+})
+
+it('updates saved place replies while retaining hours, price links and missing data', () => {
+  const { container } = render(<ChatItinerary content={[
+    'Địa điểm — Địa điểm fixture',
+    'Khu vực catalog — da_lat',
+    'Trạng thái trong catalog — đang hoạt động theo hồ sơ.',
+    'Xác minh giờ mở cửa — chưa xác minh.',
+    'Múi giờ đã lưu — Asia/Ho_Chi_Minh.',
+    'Thứ 2 — 09:00–17:00',
+    'Chủ nhật — đóng theo lịch lưu',
+    'Ngoại lệ 01/01/2027 — 10:00–15:00 (ngày lễ)',
+    'Catalog chưa có đủ dữ liệu về giá nguồn.',
+    'Nguồn giá — https://example.com/prices',
+    'Nguồn bản ghi — csv.',
+    'Mốc xác minh bản ghi — 2026-12-21T00:00:00+00:00.',
+  ].join('\n\n')} />)
+
+  expect(screen.getByRole('heading', { name: 'Địa điểm fixture' })).toBeTruthy()
+  expect(screen.getByText('Đà Lạt')).toBeTruthy()
+  expect(screen.queryByText('da_lat')).toBeNull()
+  expect(screen.getByText('chưa xác minh.')).toBeTruthy()
+  expect(screen.getByText('giờ Việt Nam.')).toBeTruthy()
+  const schedule = container.querySelector('.chat-place-schedule')!
+  expect(within(schedule).getByRole('heading', { name: 'Giờ mở cửa' })).toBeTruthy()
+  expect(within(schedule).getByText('09:00–17:00')).toBeTruthy()
+  expect(within(schedule).getByText('đóng theo lịch lưu')).toBeTruthy()
+  expect(within(schedule).getByText('10:00–15:00 (ngày lễ)')).toBeTruthy()
+  expect(screen.getByText('Mình chưa có đủ thông tin về giá.')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'example.com' }).getAttribute('href')).toBe('https://example.com/prices')
+  expect(container.textContent).not.toMatch(/catalog|nguồn bản ghi|csv/i)
+  expect(screen.getByText('2026-12-21T00:00:00+00:00.')).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Chuyến đi hiện tại' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Lịch trình chuyến đi' })).toBeNull()
+})
+
+it('formats new place replies without requiring a record source', () => {
+  const { container } = render(<ChatItinerary content={[
+    '## Thông tin địa điểm — Thác Datanla',
+    'Khu vực — Đà Lạt',
+    'Thứ 2 — 07:00–17:00',
+    'Xác minh lịch mở cửa — chưa có thông tin xác minh.',
+    'Mình chưa xác nhận được địa điểm có đang mở cửa ngay lúc này.',
+  ].join('\n\n')} />)
+
+  expect(screen.getByRole('heading', { name: 'Thác Datanla' })).toBeTruthy()
+  expect(screen.getByText('Đà Lạt')).toBeTruthy()
+  expect(container.querySelector('.chat-place-schedule')?.textContent).toContain('07:00–17:00')
+  expect(screen.getByText('Mình chưa xác nhận được địa điểm có đang mở cửa ngay lúc này.')).toBeTruthy()
+})
+
+it('formats catalog prices and puts their sources on separate lines in one row', () => {
+  render(<ChatItinerary content={[
+    '## Thông tin địa điểm — Ngũ Hành Sơn',
+    'Giá tham khảo — 40,000–80,000 VND · VND_PER_PERSON_VISIT · ước tính.',
+    'Phạm vi giá — managed_nature_admission.',
+    'Điều kiện giá — Một lượt tham quan cơ bản cho người lớn..',
+    'Mốc dữ liệu giá — 2026-12-11T23:31:00+07:00.',
+    'Nguồn giá — https://example.com/tourism/admission',
+    'Nguồn giá — https://example.org/city/ticket-prices',
+    'Mình chưa tính tổng chi phí cho cả nhóm.',
+  ].join('\n\n')} />)
+
+  expect(screen.getByText('40.000–80.000 ₫/người/lượt (ước tính)')).toBeTruthy()
+  expect(screen.getByText('Một lượt tham quan cơ bản cho người lớn.')).toBeTruthy()
+  expect(screen.getByText('23:31, 11/12/2026')).toBeTruthy()
+  expect(screen.queryByText('Phạm vi giá')).toBeNull()
+  expect(screen.queryByText('Mình chưa tính tổng chi phí cho cả nhóm.')).toBeNull()
+  const sources = screen.getByText('Nguồn giá').closest('.chat-place-row')!
+  expect(sources.querySelectorAll('br')).toHaveLength(1)
+  expect(within(sources).getByRole('link', { name: 'example.com' }).getAttribute('href')).toBe('https://example.com/tourism/admission')
+  expect(within(sources).getByRole('link', { name: 'example.org' }).getAttribute('href')).toBe('https://example.org/city/ticket-prices')
+})
+
+it('keeps ordinary replies with a place label in Markdown', () => {
+  render(<ChatItinerary content={'Địa điểm — **Đà Lạt**\n\nThứ 2 — ngày khởi hành.'} />)
+
+  expect(screen.getByText('Đà Lạt').tagName).toBe('STRONG')
+  expect(screen.getByText('Thứ 2 — ngày khởi hành.')).toBeTruthy()
+})
+
+it('shows the direct answer below the existing place card', () => {
+  const { container } = render(<ChatItinerary content={[
+    '## Thông tin địa điểm — Bảo tàng Điêu khắc Chăm',
+    'Khu vực — Đà Nẵng',
+    'Thứ 3 — 08:00–17:00',
+    '---',
+    'Thứ Hai — lịch hiện có chưa ghi giờ mở cửa.',
+  ].join('\n\n')} />)
+
+  const card = container.querySelector('.chat-place-details')!
+  expect(within(card).getByText('08:00–17:00')).toBeTruthy()
+  expect(card.nextElementSibling?.textContent).toBe('Thứ Hai — lịch hiện có chưa ghi giờ mở cửa.')
+  expect(container.querySelector('hr')).toBeNull()
+})
+
+it('formats all three place details in a batch and keeps the direct answer below them', () => {
+  const { container } = render(<ChatItinerary content={[
+    '## Thông tin địa điểm — Hồ Xuân Hương',
+    'Thứ 2 — 00:00–23:59',
+    '---',
+    '## Thông tin địa điểm — Hồ Tuyền Lâm',
+    'Thứ 2 — 06:00–18:00',
+    '---',
+    '## Thông tin địa điểm — Thác Datanla',
+    'Thứ 2 — 07:00–17:00',
+    '---',
+    'Đây là giờ mở cửa theo lịch hiện có.',
+  ].join('\n\n')} />)
+
+  const cards = container.querySelectorAll('.chat-place-details')
+  expect(Array.from(cards, (card) => card.querySelector('h2')?.textContent)).toEqual([
+    'Hồ Xuân Hương', 'Hồ Tuyền Lâm', 'Thác Datanla',
+  ])
+  expect(Array.from(cards, (card) => card.querySelector('.chat-place-schedule .chat-place-value')?.textContent))
+    .toEqual(['00:00–23:59', '06:00–18:00', '07:00–17:00'])
+  expect(cards[2].nextElementSibling?.textContent).toBe('Đây là giờ mở cửa theo lịch hiện có.')
+})
+
+it('formats successful place lookups after and between unsuccessful lookups', () => {
+  const { container } = render(<ChatItinerary content={[
+    '## Mục 1',
+    'Mình chưa tìm thấy địa điểm này.',
+    '---',
+    '## Thông tin địa điểm — Vườn A',
+    'Khu vực — Đà Lạt',
+    '---',
+    '## Mục 3',
+    'Bạn cho mình biết khu vực cụ thể nhé.',
+    '---',
+    '## Thông tin địa điểm — Vườn B',
+    'Khu vực — Đà Lạt',
+  ].join('\n\n')} />)
+
+  const cards = container.querySelectorAll('.chat-place-details')
+  expect(Array.from(cards, (card) => card.querySelector('h2')?.textContent)).toEqual(['Vườn A', 'Vườn B'])
+  expect(screen.getByText('Mình chưa tìm thấy địa điểm này.').closest('.chat-place-details')).toBeNull()
+  expect(screen.getByText('Bạn cho mình biết khu vực cụ thể nhé.').closest('.chat-place-details')).toBeNull()
 })

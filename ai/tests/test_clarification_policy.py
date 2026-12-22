@@ -3,7 +3,7 @@ from pydantic import ValidationError
 
 from ai.config import AISettings
 from ai.interface import get_clarification_policy, build_orchestrator
-from ai.orchestration.clarification_policy import (
+from ai.workflows.clarification.clarification_policy import (
     ClarificationPolicy, NEVER_DEFAULT, PREFERENCE_FIELDS, TRIP_NEVER_DEFAULT,
     DESTINATION_NEVER_DEFAULT,
 )

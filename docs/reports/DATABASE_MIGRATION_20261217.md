@@ -19,4 +19,3 @@ Frontend `.env.local` và backend `backend/.env` hiện cùng trỏ BichNgan.
 Đã kiểm tra API catalog và các thao tác chuyến/workspace/lưu địa điểm/chia sẻ trên
 DB đích, rollback toàn bộ dữ liệu của lượt kiểm tra. Việc này chưa xác nhận tất cả
 màn hình frontend đã nối API; Explore hiện còn dữ liệu viết sẵn.
-

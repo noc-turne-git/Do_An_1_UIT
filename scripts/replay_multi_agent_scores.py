@@ -19,7 +19,7 @@ def main():
     args = parser.parse_args()
     source = args.source.resolve()
     sys.path[:0] = [str(source / folder) for folder in ("", "backend", "scripts")]
-    from ai.orchestration import planning_handoff
+    from ai.workflows.planning import planning_handoff
 
     build = planning_handoff.prepare_planning_handoff
     captured = []

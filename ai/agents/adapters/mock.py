@@ -3,7 +3,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 from shared.errors import ApplicationError
 from shared.contracts import TripRequest, DestinationResult, TimeConstraints, PlaceCandidate, BudgetResult
-from ai.orchestration.mock_workflow import mock_components
+from ai.workflows.planning.mock_workflow import mock_components
 from ai.agents.runtime.context import execution_identity
 from ai.agents.contracts import AgentDefinition, AgentContext, AgentStatus
 from ai.agents.tools import ToolDefinition, ToolRegistry

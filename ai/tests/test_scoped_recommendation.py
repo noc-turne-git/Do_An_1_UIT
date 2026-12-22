@@ -13,8 +13,8 @@ from ai.agents.recommendation.agent import GoogleRecommendationAgent, structured
 from ai.agents.recommendation.features import FeatureChecks, validate_checks, verification_turn
 from ai.config import AISettings
 from ai.orchestration.context import _field_guide
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.request_updates import RequestPatch, apply_changes
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.request_updates import RequestPatch, apply_changes
 from shared.contracts import AdditionalConstraint, TaxonomyInterest, TripRequest
 from shared.errors import ApplicationError
 from test_place_recommendation import _day, _place
@@ -63,8 +63,9 @@ class Catalog:
                         description=self.description)]
 
 
-def find(catalog, request, llm=None, limit=10):
+def find(catalog, request, llm=None, limit=10, favorite_lookup=None):
     agent = GoogleRecommendationAgent(AISettings(_env_file=None), catalog=catalog)
+    agent.favorite_lookup = favorite_lookup
     days = [_day(date(2027, 1, i), "08:00", "20:00") for i in [15, 16, 17]]
     dest = SimpleNamespace(selection_status="selected", selected_region=request.destination)
     if llm is None:
@@ -133,6 +134,32 @@ def test_pier_endpoint_kept_without_making_the_island_a_required_visit():
     island = next(p for p in result.places if p.place_id == 'mun')
     assert island.source.type == 'agent_suggested'
     assert island.location.road_access.label.startswith(request.trip.departure.location)
+
+def test_catalog_bonus_looks_up_eligible_optional_hotels_only():
+    class HotelCatalog(Catalog):
+        async def fetch_hotel_offers(self, *args, **kwargs):
+            return [replace(_place(rating=rating, userRatingCount=500), place_id=identifier,
+                            primary_type='hotel', types=('hotel',))
+                    for identifier, rating in [('first', 4.9), ('second', 4.8), ('favorite', 4.7)]]
+
+        async def fetch_candidates_by_taxonomy(self, *args, **kwargs):
+            return []
+
+    seen = []
+
+    def favorite_lookup(ids):
+        seen.append(set(ids))
+        return {'favorite'}
+
+    request = request_with()
+    baseline = find(HotelCatalog(), request, limit=2)
+    personalized = find(HotelCatalog(), request, limit=2, favorite_lookup=favorite_lookup)
+    assert [p.place_id for p in baseline.places] == ['first', 'second']
+    assert [p.place_id for p in personalized.places] == ['first', 'favorite']
+    assert personalized.places[0] == baseline.places[0]
+    assert personalized.places[1].source.type == 'agent_suggested'
+    assert personalized.report.quotas == baseline.report.quotas
+    assert seen == [{'second', 'favorite'}]
 
 
 def test_unverified_service_does_not_remove_hotel_or_nature():

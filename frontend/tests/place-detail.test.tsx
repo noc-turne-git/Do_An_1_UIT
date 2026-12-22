@@ -124,8 +124,14 @@ it('opens a saved card from its surface and keeps search, category and focus aft
 })
 
 it('keeps the saved action independent from opening details', () => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
   setup(<SavedPlacesView />)
   fireEvent.click(screen.getByRole('button', { name: 'Remove from saved' }))
+  expect(toggleSaved).not.toHaveBeenCalled()
+  const dialog = screen.getByRole('dialog', { name: 'Remove from saved places?' })
+  expect(screen.queryByRole('dialog', { name: 'Lake' })).toBeNull()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove place' }))
   expect(toggleSaved).toHaveBeenCalledWith('lake-id')
   expect(screen.queryByRole('dialog')).toBeNull()
 })

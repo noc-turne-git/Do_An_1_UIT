@@ -24,17 +24,17 @@ it('shows only trips returned for the authenticated account', async () => {
 })
 
 
-it('preserves trip metadata and loads the shared library for the signed-in account', async () => {
+it('preserves saved trip metadata for the signed-in account', async () => {
   getSession.mockResolvedValue({ data: { session: { user: { id: 'owner' } } } })
-  workspaceRequest.mockResolvedValue([{ trip_id: 'shared', user_id: 'friend', title: 'Shared trip',
+  workspaceRequest.mockResolvedValue([{ trip_id: 'saved', user_id: 'owner', title: 'Saved trip',
     destination: 'Hội An', start_date: '2026-12-01', end_date: '2026-12-03',
     budget: 500, currency: 'USD', travelers: ['Sam'], cover_url: 'https://example.org/trip.jpg' }])
   expect(await tripService.list('another-account')).toEqual([])
   expect(workspaceRequest).not.toHaveBeenCalled()
-  expect(await tripService.list('owner')).toMatchObject([{ id: 'shared', ownerId: 'friend',
+  expect(await tripService.list('owner')).toMatchObject([{ id: 'saved', ownerId: 'owner',
     destination: 'Hội An', startDate: '2026-12-01', endDate: '2026-12-03', budget: '500 USD',
     travelers: ['Sam'], cover: 'https://example.org/trip.jpg' }])
-  expect(workspaceRequest.mock.calls[0][0]).toContain('scope=library')
+  expect(workspaceRequest.mock.calls[0][0]).toContain('saved_only=true')
 })
 
 it('creates a read-only link for the public trip page', async () => {
@@ -43,4 +43,17 @@ it('creates a read-only link for the public trip page', async () => {
   expect(workspaceRequest).toHaveBeenCalledWith('/trips/trip/links', {
     method: 'POST', body: JSON.stringify({ kind: 'view' }),
   })
+})
+
+it('requests only saved itineraries from the shared trip service', async () => {
+  getSession.mockResolvedValue({ data: { session: { user: { id: 'owner' } } } })
+  workspaceRequest.mockResolvedValue([{
+    trip_id: 'saved-trip', user_id: 'owner', title: 'Đà Lạt', start_date: '2027-01-03', end_date: '2027-01-04',
+    destination: 'Đà Lạt', budget: null, currency: 'VND', travelers: [], cover_url: null,
+  }])
+  const signal = new AbortController().signal
+  expect(await tripService.list('owner', signal)).toMatchObject([
+    { id: 'saved-trip', name: 'Đà Lạt', startDate: '2027-01-03', endDate: '2027-01-04' },
+  ])
+  expect(workspaceRequest).toHaveBeenCalledWith('/trips?saved_only=true&limit=100&offset=0', { signal })
 })

@@ -7,7 +7,7 @@ from ai.agents.destination.agent import constraint_areas
 from ai.agents.destination.catalog import area_key
 from ai.agents.recommendation.agent import banned_place_types, classifier_constraints, _hotel_amenity_requirements
 from ai.agents.recommendation.features import applies, supported
-from ai.orchestration.planning_handoff import PlanningHandoff, shared_purchase_exclusions
+from ai.workflows.planning.planning_handoff import PlanningHandoff, shared_purchase_exclusions
 from ai.planning.constraints import DINING_TYPES, MEALS, map_only, cost_in_scope, transport_mode_allowed
 from ai.planning.endpoint_references import resolve_endpoint_days
 from ai.planning.meal_requirements import planner_meal_requirements
@@ -366,15 +366,22 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
 
     travel_time_matrix = solver_matrix(travel_time_matrix)
     travel_distance_matrix = solver_matrix(travel_distance_matrix)
+    modeled = {item.place_id for item in [*activities, *hotels]}
     if (transport_mode(travel_time_matrix.mode) != selected or transport_mode(travel_distance_matrix.mode) != selected
             or any(not transport_mode_allowed(day, travel_time_matrix.mode) for day in times.days)):
         raise ApplicationError("unsupported_transport_mode", "Routing data does not cover the requested transport mode")
-    modeled = {item.place_id for item in [*activities, *hotels]}
     if selected_place_ids is not None and modeled != selected_place_ids:
         raise ApplicationError("invalid_place_selection", "Selected places must have eligible prices and scores")
     ids = endpoint_ids | modeled
     if not (ids <= set(travel_time_matrix.locations) and ids <= set(travel_distance_matrix.locations)):
         raise ApplicationError("missing_matrix_locations", "Matrices must cover activities, hotels and day endpoints")
+    invalid_required = sorted(
+        place_id for i, place_id in enumerate(travel_time_matrix.locations)
+        if travel_time_matrix.values[i][i] is None and place_id in endpoint_ids | required_activities
+    )
+    if invalid_required:
+        raise ApplicationError("required_routing_coordinates_unavailable",
+                               f"Invalid routing coordinates for required locations: {', '.join(invalid_required)}")
     overrides = interest_types or {}
     mapped_interests = {}
 

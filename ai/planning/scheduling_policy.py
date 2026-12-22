@@ -1,11 +1,10 @@
 """Approved scheduling policy and input projections, independent of solver state."""
-from shared.contracts import clock_minutes
+from shared.contracts import SCHEDULING_PACE_ALIASES, clock_minutes
 
 # target visits, preferred maximum, daily busy minutes, rest minutes
 PACE_PROFILES = {'relaxed': (2, 3, 360, 90), 'balanced': (3, 4, 480, 60), 'active': (4, 6, 600, 45)}
 # Existing owner-approved default values are schema identifiers too. Lookup never rewrites the stored value.
-PACE_PROFILES.update({'thư thả': PACE_PROFILES['relaxed'], 'cân bằng': PACE_PROFILES['balanced'],
-                      'khám phá nhiều': PACE_PROFILES['active']})
+PACE_PROFILES.update({alias: PACE_PROFILES[pace] for alias, pace in SCHEDULING_PACE_ALIASES.items()})
 # Prefer short buffers. Longer unscheduled gaps carry a progressive penalty.
 IDLE_WEIGHT = .18
 IDLE_MINUTE_WEIGHT = 2

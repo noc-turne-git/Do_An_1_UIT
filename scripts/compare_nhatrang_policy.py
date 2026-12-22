@@ -12,7 +12,7 @@ from ai.agents.budget.contracts import BudgetInput, Price
 from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.prices import profile
 from ai.agents.budget.scoring import complete_visit_references, evaluate_places
-from ai.orchestration.planning_handoff import PlanningHandoff, prepare_planning_handoff
+from ai.workflows.planning.planning_handoff import PlanningHandoff, prepare_planning_handoff
 from ai.planning.handoff_adapter import build_planning_input
 from ai.planning.engine import CPSATPlanningEngine
 from ai.planning.validator import ItineraryValidator

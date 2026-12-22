@@ -3,11 +3,11 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
-from ai.orchestration.interaction_contracts import (
+from ai.schemas.interaction_contracts import (
     InitialRecommendationResult, InteractionAnswer, InteractionQuestion, RouteDecision,
     SearchTarget, SupplementalSearchRequest, SupplementalSearchResult,
 )
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 from shared.contracts import ArtifactReferences, DestinationResult, PendingQuestion
 
 

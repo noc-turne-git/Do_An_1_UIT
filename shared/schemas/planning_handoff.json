@@ -5438,6 +5438,20 @@
           ],
           "title": "End Date"
         },
+        "timing_note": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timing Note"
+        },
         "duration_days": {
           "anyOf": [
             {

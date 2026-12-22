@@ -11,7 +11,7 @@ from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.scoring import fit_score
 from ai.agents.llm import MockLLMAdapter
 from ai.config import AISettings
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 from test_budget_prices import record, snapshot
 
 

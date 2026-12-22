@@ -1,6 +1,6 @@
 """Test-only requests with explicit user provenance for populated fields."""
 
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 from shared.contracts import TRIP_COLLECTION_FIELDS
 
 

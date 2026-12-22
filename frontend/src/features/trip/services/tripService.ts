@@ -25,7 +25,7 @@ export const tripService = {
     if (!session?.data.session || (userId && session.data.session.user.id !== userId)) return []
     const stored: StoredTrip[] = []
     for (let offset = 0; ; offset += 100) {
-      const page = await workspaceRequest<StoredTrip[]>(`/trips?scope=library&limit=100&offset=${offset}`, { signal })
+      const page = await workspaceRequest<StoredTrip[]>(`/trips?saved_only=true&limit=100&offset=${offset}`, { signal })
       stored.push(...page)
       if (page.length < 100) break
     }

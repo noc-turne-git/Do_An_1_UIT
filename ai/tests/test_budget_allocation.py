@@ -4,7 +4,7 @@ from ai.agents.budget.allocation import allocate_groups, fallback_strategy, refe
 from ai.agents.budget.config import BudgetConfig
 from ai.agents.budget.contracts import BUDGET_GROUPS, Group
 from ai.agents.budget.demand import Context, DayLimit, fallback_preference, normalize_input, preference_issue
-from ai.orchestration.request_updates import empty_request
+from ai.workflows.request_updates import empty_request
 
 
 def test_group_allocation_and_reference_rounding():

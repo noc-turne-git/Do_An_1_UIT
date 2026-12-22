@@ -7,14 +7,14 @@ import { fetchRoadRoutes, osrmBaseUrl, routeBatches } from './roadRoutes'
 export function useTripRoutes(places: readonly MapPlace[], days?: readonly MapDay[], routing?: MapRouting): MapRoutes {
   const requests = useMemo(() => {
     const groups = new Map<string, ReturnType<typeof routeBatches>>()
-    for (const batch of routeBatches(places, days ?? [])) {
+    for (const batch of routeBatches(places, days ?? [], routing?.roadLegKeys)) {
       const key = batch.stops.join(';')
       const group = groups.get(key) ?? []
       group.push(batch)
       groups.set(key, group)
     }
     return [...groups.values()]
-  }, [places, days])
+  }, [places, days, routing?.roadLegKeys])
 
   const results = useQueries({
     queries: requests.map(([{ stops }]) => ({

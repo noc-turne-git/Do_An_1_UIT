@@ -1,13 +1,13 @@
 """Stable in-process entry points used by the API; no FastAPI or database imports."""
-from ai.orchestration.graph_workflow import GraphLimits, GraphRun, LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.request_updates import empty_request
-from ai.orchestration.workflow_state import WorkflowRun
+from ai.workflows.planning.graph_workflow import GraphLimits, GraphRun, LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.request_updates import empty_request
+from ai.workflows.planning.workflow_state import WorkflowRun
 from uuid import uuid4
 from ai.logging import current_diagnostic_identity, diagnostic_scope, log_execution
 from shared.validation import validate_trip_request
-from ai.orchestration.clarification_policy import ClarificationPolicy
-from ai.orchestration.turns import TurnResult, StaleTurn
+from ai.workflows.clarification.clarification_policy import ClarificationPolicy
+from ai.workflows.turns import TurnResult, StaleTurn
 
 
 def get_clarification_policy(settings) -> ClarificationPolicy:
@@ -39,7 +39,7 @@ async def recommend_places(settings, trip_request, *, google_usage_counter=None,
     from ai.agents.destination.agent import ExplicitDestinationAgent
     from ai.agents.recommendation.agent import GoogleRecommendationAgent
     from ai.planning.constraint_planner import DeterministicConstraintPlanner
-    from ai.orchestration.destination_timezone import apply_destination_timezone
+    from ai.agents.destination.timezone import apply_destination_timezone
     from shared.contracts import TripRequest
 
     request = TripRequest.model_validate(trip_request)
@@ -88,6 +88,7 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
         require_destination_timezone=settings.place_recommendation_enabled, stop_after=stop_after,
         budget_agent=budget_agent, score_weights=settings.score_aggregation_weights,
         execute_handoff=execute_handoff,
+        handoff_timeout_seconds=settings.execution_timeout(settings.plan_trip_timeout_seconds),
         routing_provider_factory=settings.build_routing_provider,
         interactions_enabled=settings.planning_interactions_enabled, interactions_account_only=True,
         search_limits=settings.planning_search_limits,
@@ -97,7 +98,7 @@ def build_orchestrator(settings, *, persistence=None, clarification_policy=None,
 
 
 async def run_turn(settings, *, graph=None, history=(), conversation_id=None,
-                   correlation_id=None, **kwargs):
+                   correlation_id=None, place_reader=None, place_resolver=None, **kwargs):
     """Text turns enter the same bounded orchestrator for HTTP and Python."""
     from ai.orchestration.llm_orchestrator import orchestrate
     graph = graph or build_orchestrator(settings)
@@ -117,7 +118,8 @@ async def run_turn(settings, *, graph=None, history=(), conversation_id=None,
                               'has_previous_run': kwargs.get('previous') is not None})
         try:
             result = await orchestrate(settings, graph, history=list(history),
-                conversation_id=conversation_id, correlation_id=correlation_id, **kwargs)
+                conversation_id=conversation_id, correlation_id=correlation_id,
+                place_reader=place_reader, place_resolver=place_resolver, **kwargs)
             # Transport code commits after this scope has exited; carry the
             # generated diagnostic ID without changing the public response.
             result.diagnostic_run_id = str(trace_run_id)

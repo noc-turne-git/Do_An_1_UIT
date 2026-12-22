@@ -74,6 +74,9 @@ class SavedPlaceRecord(Base):
     user_id: Mapped[UUID] = mapped_column(sa.ForeignKey('profiles.id', ondelete='CASCADE'), primary_key=True)
     place_id: Mapped[str] = mapped_column(sa.ForeignKey('places.place_id', ondelete='CASCADE'), primary_key=True)
     saved_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    note: Mapped[str | None] = mapped_column(sa.Text)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    revision: Mapped[UUID] = mapped_column(server_default=sa.text('gen_random_uuid()'))
     __table_args__ = (sa.Index('saved_places_recent_idx', 'user_id', 'saved_at'),)
 
 
@@ -122,10 +125,16 @@ class ConversationRecord(Base):
     guest_graph_snapshot: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     active_episode_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
     revision: Mapped[int] = mapped_column(sa.Integer, nullable=False, server_default=sa.text('0'))
+    rolling_summary: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    summary_upto_seq: Mapped[int] = mapped_column(sa.BigInteger, nullable=False, server_default=sa.text('0'))
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False)
     __table_args__ = (sa.Index('conversations_user_idx', 'user_id'),
         sa.Index('conversations_trip_idx', 'trip_id'),
         sa.Index('conversations_anonymous_session_idx', 'anonymous_session_id'),
+        sa.CheckConstraint(
+            "(summary_upto_seq = 0 AND rolling_summary IS NULL) OR "
+            "(summary_upto_seq > 0 AND rolling_summary IS NOT NULL AND jsonb_typeof(rolling_summary) = 'object')",
+            name='conversations_memory_cursor_check'),
         sa.CheckConstraint('(user_id IS NOT NULL) <> (anonymous_session_id IS NOT NULL)',
                            name='conversations_owner_check'),
         sa.ForeignKeyConstraint(['request_id', 'active_episode_id'],
@@ -167,10 +176,13 @@ class MessageRecord(Base):
     conversation_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('conversations.conversation_id', ondelete='CASCADE'), nullable=False)
     role: Mapped[str] = mapped_column(message_role_enum, nullable=False)
     content: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    memory_seq: Mapped[int] = mapped_column(sa.BigInteger, nullable=False,
+                                           server_default=sa.text("nextval('public.chat_memory_seq')"))
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()'))
     __table_args__ = (
         sa.Index('messages_trip_idx', 'trip_id', 'created_at'),
         sa.Index('messages_conversation_idx', 'conversation_id', 'created_at'),
+        sa.Index('messages_conversation_memory_idx', 'conversation_id', 'memory_seq', unique=True),
     )
 
     trip: Mapped["TripRecord"] = relationship(foreign_keys=[trip_id])

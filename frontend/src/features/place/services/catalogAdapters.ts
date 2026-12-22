@@ -77,7 +77,7 @@ const CARD_CATEGORIES = { restaurant: 'Restaurants', cafe: 'Cafes', hotel: 'Stay
 export function catalogToPlace(row: CatalogMapRow): Place {
   const mapPlace = catalogToMapPlace(row)
   return {
-    id: mapPlace.id, name: mapPlace.name, category: CARD_CATEGORIES[mapPlace.category ?? 'other'],
+    id: mapPlace.id, areaId: row.area_id, name: mapPlace.name, category: CARD_CATEGORIES[mapPlace.category ?? 'other'],
     location: row.address ?? '', rating: row.rating == null ? '' : String(row.rating),
     image: mapPlace.image?.url ?? '', latitude: row.latitude, longitude: row.longitude, mapPlace,
   }

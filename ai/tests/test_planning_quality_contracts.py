@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 from ai.planning.constraint_planner import DeterministicConstraintPlanner, PlannerDefaults, ConstraintPlanningError
 from ai.planning.meal_requirements import MEAL_POLICY
 from shared.contracts import DailyPreference, MealRequirement, TripRequest

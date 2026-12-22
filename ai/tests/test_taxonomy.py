@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.request_updates import RequestPatch, apply_changes
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.request_updates import RequestPatch, apply_changes
 from ai.planning.constraint_planner import DeterministicConstraintPlanner, PlannerDefaults
 from shared.contracts import TripRequest
 from shared.taxonomy import TERMS, Taxonomy, interest_taxonomies, matches_interest, place_taxonomies, term_key

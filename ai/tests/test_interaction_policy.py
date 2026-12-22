@@ -4,8 +4,8 @@ from uuid import UUID
 import pytest
 
 from ai.agents.budget.contracts import RequiredCostAssessment
-from ai.orchestration.interaction_contracts import RouteReason, SearchTarget
-from ai.orchestration.interaction_policy import PolicyInput, QuestionOpportunity, SearchOpportunity, select_route
+from ai.schemas.interaction_contracts import RouteReason, SearchTarget
+from ai.workflows.planning.interaction_policy import PolicyInput, QuestionOpportunity, SearchOpportunity, select_route
 from shared.contracts import ArtifactReferences, Region
 
 

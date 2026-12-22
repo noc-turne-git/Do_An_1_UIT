@@ -1,5 +1,5 @@
 """Question policy regressions for consultation and traveler collection."""
-from ai.orchestration.request_updates import empty_request
+from ai.workflows.request_updates import empty_request
 from orchestrator_support import chat, planning_call
 from test_graph_workflow import execute, workflow
 
@@ -19,7 +19,7 @@ def test_family_does_not_supply_a_traveler_count():
 
 
 def test_declined_required_traveler_count_is_not_asked_again():
-    from ai.orchestration.mock_workflow import fixture
+    from ai.workflows.planning.mock_workflow import fixture
     data = fixture('trip_request')
     data['travelers']['adults'] = None
     data['meta']['field_sources'].pop('travelers.adults', None)
@@ -28,9 +28,9 @@ def test_declined_required_traveler_count_is_not_asked_again():
     assert all('travelers.adults' not in q.fields for q in run.pending_questions)
 
 
-def test_selected_destination_checks_missing_travelers_before_planning_and_resumes():
-    from ai.orchestration.mock_workflow import fixture
-    from ai.orchestration.graph_workflow import GraphRun
+def test_selected_destination_checks_missing_adults_before_planning_and_resumes():
+    from ai.workflows.planning.mock_workflow import fixture
+    from ai.workflows.planning.graph_workflow import GraphRun
     from test_destination_resolution import answer
 
     data = fixture('trip_request')

@@ -7,13 +7,20 @@ export const osrmBaseUrl = (import.meta.env.VITE_OSRM_BASE_URL || 'https://route
 const MAX_STOPS = 25
 const SNAP_RADIUS_METERS = 500
 
-export function itineraryRouting(estimate?: SavedItinerary['itinerary']['routing_estimate']): MapRouting | undefined {
+const legKey = (day: string, from: string, to: string) => JSON.stringify([day, from, to])
+
+export function itineraryRouting(estimate?: SavedItinerary['itinerary']['routing_estimate'], savedLegs = true): MapRouting | undefined {
   const provenance = estimate?.provenance
   if (estimate && provenance?.method === 'OSRM' && provenance.source_url && provenance.profile) {
     return { mode: estimate.mode, source_url: provenance.source_url, profile: provenance.profile,
-      network_mode: provenance.network_mode, exclude: provenance.exclude }
+      network_mode: provenance.network_mode, exclude: provenance.exclude,
+      roadLegKeys: savedLegs && estimate.legs ? new Set(estimate.legs.filter((leg) => leg.method === 'OSRM')
+        .map((leg) => legKey(String(leg.day), leg.from_place_id, leg.to_place_id))) : undefined }
   }
   const mode = estimate?.mode
+  if (mode && provenance?.method === 'HAVERSINE') {
+    return { mode, source_url: osrmBaseUrl, profile: 'driving', roadLegKeys: new Set() }
+  }
   if (mode === 'walking' || mode === 'bicycle') {
     return { mode, profile: 'driving', source_url: mode === 'walking'
       ? 'https://routing.openstreetmap.de/routed-foot' : 'https://routing.openstreetmap.de/routed-bike' }
@@ -27,7 +34,7 @@ function coordinate(place: MapPlace) {
   return `${place.longitude!.toFixed(6)},${place.latitude!.toFixed(6)}`
 }
 
-export function routeBatches(places: readonly MapPlace[], days: readonly MapDay[]) {
+export function routeBatches(places: readonly MapPlace[], days: readonly MapDay[], roadLegKeys?: ReadonlySet<string>) {
   // Route a copy so markers and the original geographic bounds stay intact.
   const byId = indexMapPlaces(places.map(place => place.roadAccess && hasCoordinates(place)
     ? { ...place, latitude: place.roadAccess.latitude, longitude: place.roadAccess.longitude }
@@ -36,7 +43,9 @@ export function routeBatches(places: readonly MapPlace[], days: readonly MapDay[
   for (const day of days) {
     let batch: Batch | undefined
     for (const { index, from, to } of dayLegs(day, byId)) {
-      if (!batch || batch.stops.length >= MAX_STOPS || index !== batch.first + batch.stops.length - 1) {
+      if (roadLegKeys && !roadLegKeys.has(legKey(day.id, from.id, to.id))) continue
+      // The Table evaluates each directed pair independently; use the same boundaries.
+      if (roadLegKeys || !batch || batch.stops.length >= MAX_STOPS || index !== batch.first + batch.stops.length - 1) {
         batch = { dayId: day.id, first: index, stops: [coordinate(from)] }
         batches.push(batch)
       }

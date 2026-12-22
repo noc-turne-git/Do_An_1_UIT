@@ -17,6 +17,11 @@ Không suy ra rằng database được trỏ bởi `.env` đã có đầy đủ 
 ORM mô tả bảng ứng dụng; CHECK, trigger, RLS, embedding và một số bảng kỹ thuật
 được định nghĩa bằng SQL. Không dùng `create_all()` để thay thế schema SQL.
 
+Migration `20261221_chat_memory` thêm `messages.memory_seq` và chỉ mục theo
+`(conversation_id, memory_seq)`. `conversations.rolling_summary` (JSONB) và
+`summary_upto_seq` lưu cùng nhau; cursor bằng 0 khi chưa có summary. Receipt có thể
+giữ metadata bằng chứng catalog cho một assistant message. Xem [Short-term Memory](../ai/SHORT_TERM_MEMORY.md).
+
 ## Quan hệ chính
 
 ```mermaid
@@ -102,7 +107,7 @@ Upscale thành `trips.budget`. Chat hiện chưa tự đọc profile để đi�
 | --- | --- |
 | `trips` | UUID `trip_id`, chủ sở hữu `user_id`, title, destination, start_date/end_date, budget BIGINT không âm, currency mặc định VND, travelers TEXT[], cover_url, archived_at, created_at/updated_at, `is_chat_draft` đánh dấu bản nháp do Chat tạo, `saved_itinerary_id` trỏ đến lịch đã lưu. Ngày có thể thiếu khi đang lên kế hoạch; end_date không trước start_date. |
 | `trips.workspace` | JSONB chứa ideas, notes, preferences, activities do người dùng chỉnh tay; `workspace_revision` là số phiên bản để tránh ghi đè đồng thời. |
-| `saved_places` | PK ghép user_id/place_id và saved_at; place_id phải tồn tại trong catalog. |
+| `saved_places` | PK ghép user_id/place_id. `saved_at` ghi ngày lưu, `note` có thể null, `updated_at` và `revision` hỗ trợ cập nhật cạnh tranh. `place_id` phải tồn tại trong catalog. |
 | `trip_members` | PK ghép trip_id/user_id và joined_at; thành viên có thể sửa workspace theo quyền API. |
 | `notifications` | Mỗi thông báo thuộc một tài khoản và một chuyến. Backend ghi sự kiện mời và thay đổi thành viên, lưu thời điểm đọc vào read_at. Xóa chuyến sẽ xóa thông báo liên quan. |
 | `trip_links` | link_id, trip_id, token_hash duy nhất, kind=view/invite, created_at/expires_at. Chỉ lưu SHA-256; token thô trả một lần. |

@@ -475,6 +475,25 @@ def test_hotel_selection_and_physical_boundaries(dataset):
     assert result.metrics["objective_components"]["P_soft"] == pytest.approx(1/(width*10))
 
 
+def test_required_place_and_dynamic_hotel_endpoints_respect_unavailable_arcs(dataset):
+    planning = problem(dataset, "A", optional_places="H1 H2", days=2, with_hotels=True,
+                       target_activities_per_day=0)
+    weights(planning)
+    original = solve(planning).itinerary
+    assert original.selected_hotel_id == "H2"
+    for matrix in (planning.travel_time_matrix, planning.travel_distance_matrix):
+        a, h2 = (matrix.locations.index(pid) for pid in ("A", "H2"))
+        matrix.values[a][h2] = matrix.values[h2][a] = None
+    assert not ItineraryValidator().check(original, planning).validation.is_valid
+    result = solve(planning)
+    assert result.itinerary.selected_hotel_id == "H1"
+    assert "A" in result.metrics["visited_ids"]
+    for matrix in (planning.travel_time_matrix, planning.travel_distance_matrix):
+        a, h1 = (matrix.locations.index(pid) for pid in ("A", "H1"))
+        matrix.values[a][h1] = matrix.values[h1][a] = None
+    assert solve(planning).native_status == "INFEASIBLE"
+
+
 def test_included_breakfast_can_rescue_infeasible_draft(dataset):
     p = problem(dataset, "A", optional_places="H2", days=2, with_hotels=True, meals=["breakfast"])
     p.time_constraints.days[0].meal_windows = []

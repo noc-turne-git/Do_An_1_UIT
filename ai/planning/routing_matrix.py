@@ -6,13 +6,14 @@ from itertools import combinations
 from math import asin, ceil, cos, isfinite, radians, remainder, sin, sqrt
 from typing import Protocol
 
-from shared.contracts import EstimatedRoutingProvenance, TravelMatrix
+from shared.contracts import EstimatedRoutingProvenance, RoutingLeg, TravelMatrix
 from shared.errors import ApplicationError
 from shared.planning_endpoints import VIRTUAL_IDS
 from shared.transport import TransportMode, transport_mode
 
 EARTH_RADIUS_METERS = 6_371_008.8
 MAX_MATRIX_VALUE = 2**31 - 1  # TravelMatrix uses the shared Minutes integer bounds for both units.
+WALKING_DISTANCE_LIMIT_M = 15_000
 
 Coordinates = tuple[float, float]  # latitude, longitude in degrees
 
@@ -35,7 +36,7 @@ def with_open_endpoints(matrix: TravelMatrix, endpoint_ids: set[str]) -> TravelM
     n = len(matrix.locations) + len(extra)
     return TravelMatrix(
         locations=[*matrix.locations, *extra], mode=matrix.mode, unit=matrix.unit,
-        provenance=matrix.provenance,
+        provenance=matrix.provenance, estimated_pairs=matrix.estimated_pairs,
         values=[row + [0] * len(extra) for row in matrix.values] + [[0] * n for _ in extra],
     )
 
@@ -57,21 +58,49 @@ def _valid_coordinate(value: object, limit: int) -> bool:
     return type(value) in (int, float) and -limit <= value <= limit
 
 
-def validate_routing_locations(locations: Mapping[str, Coordinates]) -> None:
+def valid_coordinates(coordinates: object) -> bool:
+    return isinstance(coordinates, (tuple, list)) and len(coordinates) == 2 and (
+        _valid_coordinate(coordinates[0], 90) and _valid_coordinate(coordinates[1], 180)
+    )
+
+
+def validate_routing_locations(locations: Mapping[str, Coordinates], *, allow_invalid_coordinates=False) -> None:
     for place_id, coordinates in locations.items():
         if not isinstance(place_id, str) or not place_id.strip() or place_id in VIRTUAL_IDS:
             raise ApplicationError("invalid_routing_place_id", "Routing requires a non-empty canonical place_id")
-        if not isinstance(coordinates, (tuple, list)) or len(coordinates) != 2 or not (
-            _valid_coordinate(coordinates[0], 90) and _valid_coordinate(coordinates[1], 180)
-        ):
+        if not allow_invalid_coordinates and not valid_coordinates(coordinates):
             raise ApplicationError("invalid_routing_coordinates", f"Invalid latitude or longitude for {place_id}")
+
+
+def itinerary_routing_legs(planning, days) -> list[RoutingLeg]:
+    times, distances = planning.travel_time_matrix, planning.travel_distance_matrix
+    provenance = distances.provenance
+    if provenance is None:
+        return []
+    indices = {place_id: index for index, place_id in enumerate(distances.locations)}
+    estimated = set(distances.estimated_pairs)
+    legs = []
+    for day in days:
+        stops = [day.start_location_id, *(activity.place_id for activity in day.activities), day.end_location_id]
+        for origin, destination in zip(stops, stops[1:]):
+            if origin in VIRTUAL_IDS or destination in VIRTUAL_IDS or origin not in indices or destination not in indices:
+                continue
+            i, j = indices[origin], indices[destination]
+            duration, distance = times.values[i][j], distances.values[i][j]
+            if duration is None or distance is None:
+                continue  # The validator separately rejects unavailable arcs.
+            method = ("COLOCATED" if duration == distance == 0 else
+                      "HAVERSINE" if (i, j) in estimated else provenance.method)
+            legs.append(RoutingLeg(day=day.day, from_place_id=origin, to_place_id=destination,
+                                   duration_minutes=duration, distance_m=distance, method=method))
+    return legs
 
 
 # Walking assumes at most 15 km of transfers (about 3 h 45 min at 4 km/h),
 # leaving time for visits and rest. This is a planning policy, not a network limit.
 ROUTING_PROFILES = {
     TransportMode.WALKING: EstimatedRoutingProvenance(
-        speed_kmh=4, road_distance_factor=1.2, daily_distance_limit_m=15_000),
+        speed_kmh=4, road_distance_factor=1.2, daily_distance_limit_m=WALKING_DISTANCE_LIMIT_M),
     TransportMode.BICYCLE: EstimatedRoutingProvenance(speed_kmh=12, road_distance_factor=1.3),
     TransportMode.MOTORBIKE: EstimatedRoutingProvenance(speed_kmh=30, road_distance_factor=1.3),
     TransportMode.CAR: EstimatedRoutingProvenance(speed_kmh=25, road_distance_factor=1.4),
@@ -93,25 +122,24 @@ class HaversineRoutingMatrix:
             values["speed_kmh"] = speed_kmh
         self.provenance = EstimatedRoutingProvenance.model_validate(values)
 
+    def estimate(self, origin: Coordinates, destination: Coordinates) -> tuple[int, int]:
+        meters = _haversine_meters(origin, destination) * self.provenance.road_distance_factor
+        if meters == 0:
+            return 0, 0
+        minutes = (meters * 0.06) / self.provenance.speed_kmh + self.provenance.auxiliary_minutes
+        if any(not isfinite(value) or value > MAX_MATRIX_VALUE for value in (meters, minutes)):
+            raise ApplicationError("routing_matrix_out_of_range", "Estimated route exceeds matrix bounds")
+        return ceil(minutes), ceil(meters)
+
     def build(self, locations: Mapping[str, Coordinates]) -> RoutingMatrices:
         validate_routing_locations(locations)
         ids = sorted(locations)
         distances = [[0] * len(ids) for _ in ids]
         times = [[0] * len(ids) for _ in ids]
         for i, j in combinations(range(len(ids)), 2):
-            origin, destination = locations[ids[i]], locations[ids[j]]
-            if tuple(origin) == tuple(destination):
-                continue
-            meters = _haversine_meters(origin, destination) * self.provenance.road_distance_factor
-            if meters == 0:
-                continue
-            minutes = (meters * 0.06) / self.provenance.speed_kmh + self.provenance.auxiliary_minutes
-            if any(not isfinite(value) or value > MAX_MATRIX_VALUE for value in (meters, minutes)):
-                raise ApplicationError(
-                    "routing_matrix_out_of_range", f"Route exceeds matrix bounds for {ids[i]} and {ids[j]}"
-                )
-            distances[i][j] = distances[j][i] = ceil(meters)
-            times[i][j] = times[j][i] = ceil(minutes)
+            minutes, meters = self.estimate(locations[ids[i]], locations[ids[j]])
+            distances[i][j] = distances[j][i] = meters
+            times[i][j] = times[j][i] = minutes
         return RoutingMatrices(
             time=TravelMatrix(locations=ids, mode=self.mode, unit="minutes", values=times, provenance=self.provenance),
             distance=TravelMatrix(locations=ids, mode=self.mode, unit="m", values=distances, provenance=self.provenance),

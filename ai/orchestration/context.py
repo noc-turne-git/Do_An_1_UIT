@@ -3,13 +3,17 @@ from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
 
-from ai.orchestration.destination_timezone import VIETNAM_TIMEZONE, timezone_or_none
-from ai.orchestration.graph_workflow import GraphRun
-from ai.orchestration.request_updates import empty_request
-from ai.orchestration.request_schema import request_guide
-from ai.orchestration.planning_answers import model_question
-from ai.orchestration.turns import DestinationConsultation, StaleTurn, check_reference
-from shared.contracts import AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, TripRequest
+from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
+from ai.schemas.chat_memory import MemorySnapshot
+from ai.workflows.planning.graph_workflow import GraphRun
+from ai.schemas.place_contracts import DetailFields, PlaceReference
+from ai.schemas.favorite_places import FavoriteChoice, ListFavorites
+from ai.workflows.request_updates import empty_request
+from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
+from shared.contracts import (AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, SCHEDULING_PACES,
+                              SUPPORTED_SCHEDULING_PACES, TripRequest)
+from ai.schemas.request_schema import request_guide
+from ai.workflows.planning.answers import model_question
 
 
 def _field_guide():
@@ -57,6 +61,11 @@ class TurnContext:
     answer: AnswerHistory | None = None
     expected_transitions: int | None = None
     trip_details: dict = field(default_factory=dict)
+    place_refs: tuple[PlaceReference, ...] = ()
+    place_choice_fields: DetailFields | None = None
+    memory: MemorySnapshot | None = None
+    favorite_places: tuple[FavoriteChoice, ...] = ()
+    favorite_page: ListFavorites | None = None
     question: PendingQuestion | None = field(init=False)
     request: TripRequest = field(init=False)
 
@@ -77,6 +86,12 @@ class TurnContext:
         source = previous.outputs.get('request_parser') if previous else None
         self.request = (source or self.seed or empty_request()).model_copy(deep=True)
 
+    @property
+    def saved_pace_requires_profile(self) -> bool:
+        pace = self.request.preferences.pace
+        return (pace is not None and pace not in SUPPORTED_SCHEDULING_PACES
+                and self.request.meta.field_sources.get('preferences.pace') == 'user')
+
     def update_base(self):
         request = self.request.model_copy(deep=True)
         if self.previous and self.previous.state.status == 'failed':
@@ -92,7 +107,10 @@ class TurnContext:
         run = self.previous
         question = self.question
         active = None
-        history = self.history[-12:]
+        history = (self.history[-12:] if self.memory is None else [
+            {'role': message.role, 'content': message.content}
+            for turn in self.memory.recent for message in turn.messages
+        ])
         if question:
             active = question.model_dump(mode='json', include={
                 'kind', 'fields', 'items', 'options', 'constraint_proposal'})
@@ -103,13 +121,13 @@ class TurnContext:
                 active['interaction'] = model_question(question)
             # The numbered text already appears in items. Keep user messages and
             # the rest of each assistant reply, including destination confirmations.
-            history = [dict(msg, content=msg['content'].removesuffix(question.question).rstrip())
-                       if msg.get('role') == 'assistant' and isinstance(msg.get('content'), str)
-                       else msg for msg in history]
-            history = [msg for msg in history if msg.get('content') != '']
-            if question.kind == 'trip_request':
-                # The structured request already carries earlier trip decisions.
-                history = history[-4:]
+            if self.memory is None:
+                history = [dict(msg, content=msg['content'].removesuffix(question.question).rstrip())
+                           if msg.get('role') == 'assistant' and isinstance(msg.get('content'), str)
+                           else msg for msg in history]
+                history = [msg for msg in history if msg.get('content') != '']
+                if question.kind == 'trip_request':
+                    history = history[-4:]
             if not active['options']:
                 active.pop('options')
             if active['constraint_proposal'] is None:
@@ -124,4 +142,19 @@ class TurnContext:
             workflow_status=run.state.status if run else None,
             trip_request_schema=_field_guide(), value_types=request_guide()[1].copy(),
             constraint_scopes=CONSTRAINT_SCOPES.copy())
+        if self.saved_pace_requires_profile:
+            projection['saved_pace_requires_profile'] = {
+                'field': 'preferences.pace',
+                'saved_value': base.preferences.pace,
+                'allowed_values': SCHEDULING_PACES,
+            }
+        if self.place_refs:
+            projection['place_refs'] = [
+                ref.model_dump(mode='json', exclude_none=True, exclude={'external_id'})
+                for ref in self.place_refs
+            ]
+        if self.place_choice_fields:
+            projection['place_choice_fields'] = self.place_choice_fields
+        if self.memory is not None and run:
+            projection['artifacts'] = run.state.artifacts.model_dump(mode='json', exclude_none=True)
         return {k: v for k, v in projection.items() if v is not None and v != {}}

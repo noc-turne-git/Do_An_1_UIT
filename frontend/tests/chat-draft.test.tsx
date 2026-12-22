@@ -7,6 +7,7 @@ import { ChatsHome } from '../src/features/chat/components/ChatsHome'
 import { chatApi, type ChatMessage, type ChatTurn } from '../src/features/chat/services/chatApi'
 import { workspaceRequest } from '../src/features/itinerary/services/workspaceService'
 import { TripDetailRedesign } from '../src/features/trip/components/TripDetailRedesign'
+import { useAuthStore } from '../src/features/auth/store/useAuthStore'
 
 vi.mock('../src/features/chat/services/chatApi', () => ({
   chatApi: { send: vi.fn(), history: vi.fn(), conversation: vi.fn(), list: vi.fn(), checkpoint: vi.fn() },
@@ -35,6 +36,7 @@ HTMLElement.prototype.scrollIntoView = vi.fn()
 afterEach(() => {
   cleanup()
   vi.resetAllMocks()
+  useAuthStore.setState({ user: null })
 })
 
 it.each(['main', 'trip', 'new trip'] as const)('allows a new draft while %s chat is sending', async (view) => {
@@ -97,4 +99,53 @@ it('restores grouped question references, retries one receipt, and advances afte
   expect(sent.mock.calls[2][2]).toMatchObject({ expected_revision: 5, expected_input_revision: 2, expected_transitions: 8 })
   expect(sent.mock.calls[2][2]?.question_id).toBeUndefined()
   expect(sent.mock.calls[2][2]?.input_id).not.toBe(original?.input_id)
+})
+
+it.each(['main', 'trip'] as const)('sends the favorite card binding and refreshes Saved Places in %s chat', async (surface) => {
+  useAuthStore.setState({ user: { id: 'user', role: 'traveler', email: 'user@example.test', firstName: '', lastName: '' } })
+  const card = { confirmation_id: 'issued-by-server', action: 'add', status: 'pending', revision: 1,
+    place_name: 'Cafe', current_note: null, proposed_note: 'Ghé sáng',
+    expires_at: new Date(Date.now() + 60000).toISOString() } as const
+  vi.mocked(chatApi.history).mockResolvedValue([{ ...reply.assistant, favorite_card: card }])
+  vi.mocked(chatApi.list).mockResolvedValue([])
+  vi.mocked(chatApi.checkpoint).mockResolvedValue(reply)
+  vi.mocked(chatApi.conversation).mockResolvedValue({ ...conversation, trip_details: {} })
+  vi.mocked(workspaceRequest).mockResolvedValue([conversation])
+  vi.mocked(chatApi.send).mockResolvedValue({ ...reply, saved_places_changed: true, revision: 2 })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const invalidate = vi.spyOn(client, 'invalidateQueries')
+  const screen = render(<QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={[surface === 'main' ? '/chats?conversation_id=chat' : '/trips/trip?chatId=chat']}>
+      {surface === 'main' ? <ChatsHome /> : <TripDetailRedesign trip={trip} tripId="trip" userId="user"
+        workspace={{ trip_id: 'trip', revision: 0, activities: [] }} />}
+    </MemoryRouter>
+  </QueryClientProvider>)
+  const button = await screen.findByRole('button', { name: 'Lưu' })
+  await waitFor(() => expect(screen.queryByText('Loading chat…')).toBeNull())
+  fireEvent.click(button)
+  await waitFor(() => expect(chatApi.send).toHaveBeenCalledOnce())
+  expect(vi.mocked(chatApi.send).mock.calls[0][2]).toEqual({
+    input_id: expect.any(String), expected_revision: 1,
+    favorite_answer: { confirmation_id: 'issued-by-server', decision: 'confirm' },
+  })
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['places', 'saved', 'user'] }))
+})
+
+it('guards favorite cache invalidation when the account changes before commit is acknowledged', async () => {
+  const user = { id: 'user', role: 'traveler' as const, email: '', firstName: '', lastName: '' }
+  useAuthStore.setState({ user })
+  vi.mocked(chatApi.conversation).mockResolvedValue({ ...conversation, trip_details: {} })
+  let acknowledge!: (value: ChatTurn) => void
+  vi.mocked(chatApi.send).mockReturnValue(new Promise((resolve) => { acknowledge = resolve }))
+  const client = new QueryClient()
+  const invalidate = vi.spyOn(client, 'invalidateQueries')
+  const { result } = renderHook(() => useChatTurn('user', 'chat'), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  })
+  const sending = result.current.send('Lưu', 'chat', { confirmation_id: 'issued-by-server', decision: 'confirm' }, 1)
+  expect(invalidate).not.toHaveBeenCalled()
+  useAuthStore.setState({ user: { ...user, id: 'new-account' } })
+  acknowledge({ ...reply, saved_places_changed: true, revision: 2 })
+  await sending
+  expect(invalidate).not.toHaveBeenCalled()
 })

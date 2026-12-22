@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from shared.contracts import TripRequest
-from ai.orchestration.graph_workflow import DataRequirement, GraphLimits, LangGraphOrchestrator
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.workflow_state import STEPS
+from ai.workflows.planning.graph_workflow import DataRequirement, GraphLimits, LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.workflow_state import STEPS
 from support import confirmed_trip_request
 
 
@@ -83,8 +83,8 @@ def test_duration_only_trip_reaches_real_solver_and_validator():
     assert result.outputs['request_parser'].trip.start_date is None
     assert result.outputs['validator'].is_valid
     assert any('Chưa cung cấp ngày cụ thể' in finding.message for finding in result.outputs['validator'].warnings)
-    from ai.orchestration.plan_trip import project_result
-    from ai.orchestration.turns import TurnResult
+    from ai.tools.itinerary.result import project_result
+    from ai.workflows.turns import TurnResult
     projected = project_result(TurnResult(request=result.outputs['request_parser'], run=result))
     assert projected.status == 'COMPLETED'
     assert all(f'Ngày {day} · chưa cung cấp' in projected.facts for day in (1, 2, 3))

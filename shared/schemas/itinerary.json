@@ -667,6 +667,17 @@
           ],
           "default": null,
           "title": "Daily Distance Limit M"
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EstimatedRoutingProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -705,6 +716,21 @@
             }
           ],
           "title": "Provenance"
+        },
+        "legs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/RoutingLeg"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Legs"
         }
       },
       "required": [
@@ -713,6 +739,55 @@
         "provenance"
       ],
       "title": "RoutingEstimate",
+      "type": "object"
+    },
+    "RoutingLeg": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "exclusiveMinimum": 0,
+          "title": "Day",
+          "type": "integer"
+        },
+        "from_place_id": {
+          "title": "From Place Id",
+          "type": "string"
+        },
+        "to_place_id": {
+          "title": "To Place Id",
+          "type": "string"
+        },
+        "duration_minutes": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Duration Minutes",
+          "type": "integer"
+        },
+        "distance_m": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Distance M",
+          "type": "integer"
+        },
+        "method": {
+          "enum": [
+            "OSRM",
+            "HAVERSINE",
+            "COLOCATED"
+          ],
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "day",
+        "from_place_id",
+        "to_place_id",
+        "duration_minutes",
+        "distance_m",
+        "method"
+      ],
+      "title": "RoutingLeg",
       "type": "object"
     },
     "Summary": {

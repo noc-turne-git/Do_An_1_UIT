@@ -45,7 +45,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                        expose_headers=['X-Request-ID', 'X-Trace-Run-ID'])
     app.include_router(router)
     app.include_router(chat_router)
-    app.include_router(places_router)  # /places/discover precedes /places/{place_id}
+    # Register /places/discover before the catalog's /places/{place_id} route.
+    app.include_router(places_router)
     app.include_router(catalog_router)
     app.include_router(workspace_router)
     app.include_router(workflows_router)

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { apiRequest } from '../../../services/api/client'
 import type { Session } from '@supabase/supabase-js'
 import { requireGoogleProvider, requireSupabase, supabase } from '../../../lib/supabase'
 
@@ -64,25 +65,31 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   savePreferences: async (changes) => {
     const user = get().user
     if (!user) throw new Error('Vui lòng đăng nhập trước khi lưu sở thích.')
-    const client = requireSupabase()
-    const { data: current, error: readError } = await client.from('profiles').select('preferences, first_name, last_name').eq('id', user.id).single()
-    if (readError) throw readError
-    const preferences = { ...current.preferences, ...changes }
-    const hasSavedName = Boolean(current.first_name?.trim() || current.last_name?.trim())
-    const firstName = typeof changes.firstName === 'string' ? changes.firstName.trim() : hasSavedName ? current.first_name ?? '' : user.firstName
-    const lastName = typeof changes.lastName === 'string' ? changes.lastName.trim() : hasSavedName ? current.last_name ?? '' : user.lastName
-    delete preferences.firstName
-    delete preferences.lastName
-    delete preferences.email
-    const { data: saved, error } = await client.from('profiles').update({ preferences, first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}`.trim() })
-      .eq('id', user.id).select('preferences, first_name, last_name').single()
+    const { data, error } = await requireSupabase().auth.getSession()
     if (error) throw error
-    if (!saved) throw new Error('Không thể lưu hồ sơ. Vui lòng thử lại.')
+    if (data.session?.user.id !== user.id) throw new Error('Vui lòng đăng nhập lại.')
+    const { firstName, lastName, ...preferences_patch } = changes
+    delete preferences_patch.email
+    const names = {
+      ...(typeof firstName === 'string' ? { first_name: firstName.trim() || null } : {}),
+      ...(typeof lastName === 'string' ? { last_name: lastName.trim() || null } : {}),
+    }
+    if (!Object.keys(preferences_patch).length && !Object.keys(names).length) return
+    let saved: { preferences: Preferences; first_name: string | null; last_name: string | null }
+    try {
+      saved = await apiRequest('/api/v1/profile', {
+        method: 'PATCH', headers: { Authorization: 'Bearer ' + data.session.access_token },
+        body: JSON.stringify({ ...names, ...(Object.keys(preferences_patch).length ? { preferences_patch } : {}) }),
+      })
+    } catch (cause) {
+      throw new Error(cause instanceof Error || (cause && typeof cause === 'object' && 'message' in cause)
+        ? String(cause.message) : 'Không thể lưu hồ sơ.', { cause })
+    }
     const savedPreferences: Preferences = { ...saved.preferences }
     delete savedPreferences.firstName
     delete savedPreferences.lastName
     delete savedPreferences.email
-    if (get().user?.id === user.id) set({ preferences: savedPreferences, user: { ...user, firstName: saved.first_name ?? '', lastName: saved.last_name ?? '' }, profileError: '' })
+    if (get().user?.id === user.id) set({ preferences: savedPreferences, user: { ...user, firstName: saved.first_name ?? (typeof firstName === 'string' ? '' : user.firstName), lastName: saved.last_name ?? (typeof lastName === 'string' ? '' : user.lastName) }, profileError: '' })
   },
   logout: async () => {
     const { error } = await requireSupabase().auth.signOut()

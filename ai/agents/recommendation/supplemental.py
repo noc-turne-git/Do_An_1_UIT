@@ -8,7 +8,7 @@ from ai.agents.recommendation.google_places import GoogleHTTP, GooglePlacesProvi
 from ai.agents.recommendation.limiter import TripAllowance
 from ai.agents.recommendation.scoring import pool_cap
 from ai.agents.destination.catalog import AREA_CITIES, area_key
-from ai.orchestration.interaction_contracts import (
+from ai.schemas.interaction_contracts import (
     OutcomeStatus, SearchPurpose, SearchUsage, SupplementalSearchResult, TargetOutcome,
 )
 from ai.planning.place_references import match_place_references

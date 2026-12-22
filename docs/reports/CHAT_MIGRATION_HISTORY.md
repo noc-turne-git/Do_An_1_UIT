@@ -11,4 +11,3 @@ ownership has RLS; authenticated clients can read their conversations/messages,
 while writes go through the backend. service_role retains CRUD grants. No existing
 message content or trip is deleted. Old Conversations already linked to legacy
 Trips are kept as-is; prepare-trip rejects relinking them.
-

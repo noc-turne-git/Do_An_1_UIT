@@ -5,9 +5,9 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from ai.orchestration.date_normalization import normalize_trip_dates
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.request_updates import Change, RequestPatch, apply_changes, empty_request
+from ai.workflows.date_normalization import normalize_trip_dates
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.request_updates import Change, RequestPatch, apply_changes, empty_request
 from shared.contracts import TripRequest
 
 

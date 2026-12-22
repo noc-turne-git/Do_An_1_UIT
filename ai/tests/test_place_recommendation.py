@@ -17,7 +17,7 @@ from ai.agents.recommendation.limiter import GoogleLimiter, TripAllowance
 from ai.agents.recommendation.scoring import export_score, pool_cap, popularity, quality, score
 from ai.agents.recommendation.selection import allocate_demand, demand, group_caps, priority_order, select
 from ai.agents.recommendation.validation import validate_classifications, validate_plan
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.mock_workflow import fixture
 from shared.contracts import ActivityWindow, TripRequest
 
 
@@ -225,6 +225,25 @@ def _plan():
     ]}
 
 
+def test_favorite_bonus_changes_only_optional_selection_and_preserves_scores():
+    def place(identifier, value, source='agent_suggested', category='museum'):
+        return SimpleNamespace(place_id=identifier, category=category, source=SimpleNamespace(type=source),
+                               recommendation=SimpleNamespace(score=SimpleNamespace(place_score=value)))
+
+    groups = validate_plan(_plan(), 'Đà Lạt', 3)
+    quotas = {'local_food': 0, 'museum': 1, 'photo_spot': 1}
+    pool = [place('highest', .81), place('favorite', .78), place('too-low', .65),
+            place('required', .40, 'user_requested'), place('other-group', .80, category='photo_spot')]
+    baseline, counts = select(pool, groups, quotas, 2)
+    selected, favorite_counts = select(pool, groups, quotas, 2,
+                                       favorite_ids={'favorite', 'too-low', 'absent', 'other-group'}, favorite_bonus=.05)
+    assert [p.place_id for p in baseline] == ['highest', 'required']
+    assert [p.place_id for p in selected] == ['favorite', 'required']
+    assert selected[0].recommendation.score.place_score == .78
+    assert favorite_counts == counts
+    assert select(pool, groups, quotas, 2, favorite_ids={'favorite'}, favorite_bonus=0)[0] == baseline
+
+
 def test_plan_validation_and_quota_allocation():
     plan = validate_plan(_plan(), "Đà Lạt", 3)
     monday = date(2026, 11, 16)
@@ -249,8 +268,13 @@ def _semantic_group(taxonomy, origin, priority):
             "evidence_priorities": [priority], "queries": ["Find places for this experience."]}
 
 
-@pytest.mark.parametrize(("status", "retryable"), [(429, True), (503, True), (None, True), (401, False)])
-def test_embedding_provider_errors_classify_temporary_failures(status, retryable):
+@pytest.mark.parametrize(("status", "message", "retryable"), [
+    (429, "simulated provider error", True), (503, "simulated provider error", True),
+    (None, "simulated provider error", True), (401, "simulated provider error", False),
+    (400, "Invalid dimensions", False),
+    (400, "Function id 'example': DEGRADED function cannot be invoked", True),
+])
+def test_embedding_provider_errors_classify_temporary_failures(status, message, retryable):
     from openai import AsyncOpenAI
     from ai.agents.recommendation.embeddings import embed_texts
     from shared.errors import ApplicationError
@@ -258,7 +282,7 @@ def test_embedding_provider_errors_classify_temporary_failures(status, retryable
     def respond(request):
         if status is None:
             raise httpx.ReadTimeout("simulated timeout", request=request)
-        return httpx.Response(status, json={"error": {"message": "simulated provider error"}})
+        return httpx.Response(status, json={"error": {"message": message}})
 
     async def run():
         async with AsyncOpenAI(

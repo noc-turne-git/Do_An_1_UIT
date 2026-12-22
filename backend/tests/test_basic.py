@@ -7,10 +7,11 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings
+from app.db.session import get_session
 from shared.errors import ApplicationError
 from app.main import create_app
 from shared.contracts import CostRange, TravelMatrix, TripRequest
-from ai.orchestration.llm import MockLLMClient, create_llm_client
+from ai.agents.llm.legacy import MockLLMClient, create_llm_client
 
 
 @pytest.mark.smoke
@@ -23,6 +24,17 @@ def test_health_and_cors():
         denied = client.get("/api/v1/health", headers={"Origin": "https://untrusted.example"})
         assert "access-control-allow-origin" not in denied.headers
         assert client.get("/missing").json()["error"]["code"] == "http_error"
+
+
+def test_discovery_route_takes_precedence_over_place_id():
+    app = create_app(Settings(_env_file=None, database_url=None))
+    app.dependency_overrides[get_session] = lambda: None
+    with TestClient(app) as client:
+        path = '/api/v1/places/discover'
+        response = client.get(path, params={'city': 'Unsupported city'})
+        assert response.status_code == 200
+        assert response.json() == {'city': 'Unsupported city', 'places': []}
+        assert client.get(path).status_code == 422
 
 
 def test_config_environment(monkeypatch):

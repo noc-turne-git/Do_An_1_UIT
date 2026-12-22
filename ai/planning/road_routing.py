@@ -1,9 +1,10 @@
-"""Directed road-network matrices. Missing routes never become straight-line estimates."""
+"""Directed OSRM matrices with estimates for transfers of unknown availability."""
 from collections import OrderedDict
 from collections.abc import Mapping
 from contextlib import nullcontext
+from itertools import combinations
+from math import ceil
 import re
-from math import ceil, isfinite
 from threading import Lock
 from time import monotonic, sleep
 from urllib.parse import urlsplit
@@ -12,7 +13,8 @@ import httpx
 
 from ai.logging import log_execution
 from ai.planning.routing_matrix import (
-    MAX_MATRIX_VALUE, Coordinates, RoutingMatrices, validate_routing_locations,
+    MAX_MATRIX_VALUE, Coordinates, HaversineRoutingMatrix, RoutingMatrices,
+    valid_coordinates, validate_routing_locations,
 )
 from shared.contracts import RoadRoutingProvenance, TravelMatrix
 from shared.errors import ApplicationError
@@ -21,6 +23,7 @@ from shared.transport import TransportMode, transport_mode
 DEFAULT_OSRM_URL = "https://router.project-osrm.org"
 DEFAULT_WALKING_URL = "https://routing.openstreetmap.de/routed-foot"
 DEFAULT_BICYCLE_URL = "https://routing.openstreetmap.de/routed-bike"
+_NO_SEGMENT_INDEX = re.compile(r"Could not find a matching segment for coordinate (\d+)\.?")
 _lock = Lock()
 _next_start: dict[str, float] = {}
 _cache: OrderedDict[tuple, tuple[float, dict]] = OrderedDict()
@@ -49,27 +52,28 @@ class OSRMRoutingMatrix:
                  motorbike_base_url: str | None = None, timeout_seconds: float = 12,
                  client: httpx.Client | None = None):
         self.mode = transport_mode(mode)
-        if self.mode not in {TransportMode.CAR, TransportMode.MOTORBIKE, TransportMode.WALKING, TransportMode.BICYCLE}:
-            raise ApplicationError("road_routing_unsupported_mode",
-                                   "Chưa có dịch vụ định tuyến thực tế cho phương tiện này. "
-                                   "Hãy chọn ô tô, xe máy, xe đạp hoặc đi bộ.")
         selected_url = {TransportMode.WALKING: walking_base_url, TransportMode.BICYCLE: bicycle_base_url,
-                        TransportMode.MOTORBIKE: motorbike_base_url or base_url}.get(self.mode, base_url)
-        self.base_url = selected_url.rstrip("/")
+                        TransportMode.MOTORBIKE: motorbike_base_url,
+                        TransportMode.PUBLIC_TRANSPORT: None}.get(self.mode, base_url)
+        self.estimator = HaversineRoutingMatrix(mode=mode)
+        self.base_url = selected_url.rstrip("/") if selected_url else None
+        self.timeout_seconds = timeout_seconds
+        self.client = client
+        self.provenance = None
+        if self.base_url is None:
+            return
         parsed_url = urlsplit(self.base_url)
         if (parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc
                 or parsed_url.username or parsed_url.password or parsed_url.query or parsed_url.fragment):
             raise ValueError("OSRM requires an absolute HTTP(S) base URL without credentials, query or fragment")
-        self.timeout_seconds = timeout_seconds
-        self.client = client
         self.provenance = RoadRoutingProvenance(
             source_url=self.base_url,
             # OSRM's graph is selected when the server imports its Lua profile.
-            network_mode="car" if self.mode == TransportMode.MOTORBIKE and not motorbike_base_url else self.mode,
-            daily_distance_limit_m=15_000 if self.mode == TransportMode.WALKING else None,
+            network_mode=self.mode,
+            daily_distance_limit_m=self.estimator.provenance.daily_distance_limit_m,
         )
 
-    def _table(self, client, coordinates, sources, destinations, deadline, block_ids):
+    def _table(self, client, coordinates, sources, destinations, deadline):
         params = {"annotations": "duration,distance", "sources": ";".join(map(str, sources)),
                   "destinations": ";".join(map(str, destinations)),
                   "radiuses": ";".join(["500"] * len(coordinates))}
@@ -86,7 +90,7 @@ class OSRMRoutingMatrix:
         if cached:
             log_execution(step="routing_matrix", event_type="routing.osrm.table", phase="cached",
                           input=request_info, output=cached[1])
-            return key, cached[1]
+            return key, cached[1], "Ok"
         _wait_for_slot(self.base_url, deadline)
         response = None
         try:
@@ -98,74 +102,163 @@ class OSRMRoutingMatrix:
             log_execution(step="routing_matrix", event_type="routing.osrm.table", phase="failed",
                           input=request_info, output={"body": response.text} if response is not None else None,
                           error=exc)
-            raise ApplicationError("road_routing_failed", "Không tải được dữ liệu đường bộ. Hãy thử lập lịch lại.",
+            outage = isinstance(exc, httpx.ConnectError) or (
+                response is not None and response.status_code in (429, 503)
+            )
+            code = "road_routing_failed" if outage else "road_routing_block_failed"
+            raise ApplicationError(code, "Không tải được dữ liệu đường bộ.",
                                    retryable=True) from exc
         log_execution(step="routing_matrix", event_type="routing.osrm.table", phase="received",
                       input=request_info, output=body)
-        if response.status_code == 429 or response.status_code >= 500:
-            raise ApplicationError("road_routing_failed", "Dịch vụ đường bộ đang bận. Hãy thử lập lịch lại.", retryable=True)
-        if isinstance(body, dict) and body.get("code") == "NoSegment":
-            match = re.fullmatch(r"Could not find a matching segment for coordinate ([0-9]{1,3})",
-                                 str(body.get("message")))
-            if match and int(match[1]) < len(block_ids):
-                raise UnroutablePlace(block_ids[int(match[1])])
-        if not response.is_success or not isinstance(body, dict) or body.get("code") != "Ok":
-            raise ApplicationError("road_route_unavailable", "Không tìm được tuyến đường bộ cho các địa điểm đã chọn.")
-        if body.get("fallback_speed_cells"):
-            raise ApplicationError("road_route_unavailable", "Routing returned straight-line fallback cells")
-        return key, body
+        code = body.get("code") if isinstance(body, dict) else None
+        if (response.is_success and code == "Ok") or (
+            response.status_code in (200, 400) and code in ("NoSegment", "NoTable", "NoRoute", "TooBig")
+        ):
+            return key, body, code
+        error_code = "road_routing_failed" if response.status_code in (429, 503) else "road_routing_block_failed"
+        raise ApplicationError(error_code, f"OSRM Table unavailable (HTTP {response.status_code})",
+                               retryable=True)
 
     def build(self, locations: Mapping[str, Coordinates]) -> RoutingMatrices:
-        validate_routing_locations(locations)
+        validate_routing_locations(locations, allow_invalid_coordinates=True)
         ids = sorted(locations)
-        n = len(ids)
-        durations = [[0] * n for _ in ids]
-        distances = [[0] * n for _ in ids]
+        valid = {i: tuple(locations[pid]) for i, pid in enumerate(ids) if valid_coordinates(locations[pid])}
+        available = list(valid)
+        coordinates = {i: f"{lon:.6f},{lat:.6f}" for i, (lat, lon) in valid.items()}
+        durations = [[None] * len(ids) for _ in ids]
+        distances = [[None] * len(ids) for _ in ids]
+        for i in available:
+            durations[i][i] = distances[i][i] = 0
+        snapped_failures, blocked_pairs, road_pairs = set(), set(), set()
+        unresolved_pairs = set()
         deadline = monotonic() + 40
+        service_available = True
+
+        def block(client, source_ids, destination_ids):
+            nonlocal service_available
+            source_ids = [i for i in source_ids if i not in snapped_failures]
+            destination_ids = [i for i in destination_ids if i not in snapped_failures]
+            indices = list(dict.fromkeys([*source_ids, *destination_ids]))
+            if not service_available or not source_ids or not destination_ids or len({coordinates[i] for i in indices}) < 2:
+                return
+            positions = {index: i for i, index in enumerate(indices)}
+            try:
+                key, body, code = self._table(client, [coordinates[i] for i in indices],
+                                              [positions[i] for i in source_ids],
+                                              [positions[i] for i in destination_ids], deadline)
+            except ApplicationError as exc:
+                service_available = exc.code != "road_routing_failed"
+                log_execution(step="routing_matrix", event_type="routing.osrm.table", phase="unavailable", error=exc)
+                return
+            if code == "NoSegment":
+                message = body.get("message")
+                match = _NO_SEGMENT_INDEX.fullmatch(message) if isinstance(message, str) else None
+                if match and len(match[1]) <= 3 and int(match[1]) < len(indices):
+                    snapped_failures.add(indices[int(match[1])])
+                    block(client, source_ids, destination_ids)
+                    return
+            if code != "Ok":
+                if code in ("NoRoute", "NoTable"):
+                    affected = {(i, j) for i in source_ids for j in destination_ids if valid[i] != valid[j]}
+                    if len(source_ids) == len(destination_ids) == 1:
+                        blocked_pairs.update(affected)
+                        unresolved_pairs.difference_update(affected)
+                    else:
+                        unresolved_pairs.update(affected)
+                # Narrow an aggregate error when the server gives no coordinate index.
+                if len(source_ids) >= len(destination_ids) and len(source_ids) > 1:
+                    middle = len(source_ids) // 2
+                    block(client, source_ids[:middle], destination_ids)
+                    block(client, source_ids[middle:], destination_ids)
+                elif len(destination_ids) > 1:
+                    middle = len(destination_ids) // 2
+                    block(client, source_ids, destination_ids[:middle])
+                    block(client, source_ids, destination_ids[middle:])
+                elif code == "NoSegment":
+                    log_execution(step="routing_matrix", event_type="routing.osrm.table", phase="unresolved",
+                                  output={"from": ids[source_ids[0]], "to": ids[destination_ids[0]]})
+                return
+
+            usable = len(source_ids), len(destination_ids)
+            time_table = _shaped_table(body.get("durations"), usable)
+            distance_table = _shaped_table(body.get("distances"), usable)
+            fallback_cells = body.get("fallback_speed_cells", [])
+            if not isinstance(fallback_cells, list) or any(
+                not isinstance(pair, list) or len(pair) != 2 or any(type(i) is not int for i in pair)
+                for pair in fallback_cells
+            ):
+                return
+            osrm_estimates = {tuple(pair) for pair in fallback_cells}
+            cacheable = time_table is not None and distance_table is not None and not osrm_estimates
+            for row, i in enumerate(source_ids):
+                for col, j in enumerate(destination_ids):
+                    seconds = time_table[row][col] if time_table is not None else _MISSING
+                    meters = distance_table[row][col] if distance_table is not None else _MISSING
+                    if (row, col) in osrm_estimates or seconds is None or meters is None:
+                        if valid[i] != valid[j]:
+                            blocked_pairs.add((i, j))
+                            unresolved_pairs.discard((i, j))
+                    elif _valid_value(seconds, 60) and _valid_value(meters, 1) and (i != j or seconds == meters == 0):
+                        if valid[i] != valid[j]:
+                            durations[i][j], distances[i][j] = ceil(seconds / 60), ceil(meters)
+                            road_pairs.add((i, j))
+                            unresolved_pairs.discard((i, j))
+                    else:
+                        cacheable = False
+            if cacheable:
+                with _lock:
+                    _cache[key] = (monotonic() + 1800, body)
+                    while len(_cache) > 128:
+                        _cache.popitem(last=False)
+
         # A table request has at most 100 coordinates; larger pools use directed blocks.
-        block_size = n if n <= 100 else 50
-        groups = [list(range(i, min(i + block_size, n))) for i in range(0, n, block_size or 1)] if n > 1 else []
-        manager = nullcontext(self.client) if self.client is not None else httpx.Client(headers={"User-Agent": "TravelWeb/1.0"})
-        with manager as client:
-            for source_ids in groups:
-                for destination_ids in groups:
-                    indices = list(dict.fromkeys([*source_ids, *destination_ids]))
-                    positions = {index: i for i, index in enumerate(indices)}
-                    coordinates = [f"{locations[ids[i]][1]:.6f},{locations[ids[i]][0]:.6f}" for i in indices]
-                    sources = [positions[i] for i in source_ids]
-                    destinations = [positions[i] for i in destination_ids]
-                    key, body = self._table(client, coordinates, sources, destinations, deadline,
-                                            [ids[i] for i in indices])
-                    values = {}
-                    for field, divisor in (("durations", 60), ("distances", 1)):
-                        table = body.get(field)
-                        if (not isinstance(table, list) or len(table) != len(sources)
-                                or any(not isinstance(row, list) or len(row) != len(destinations) for row in table)):
-                            raise ApplicationError("road_routing_invalid_response", f"Invalid OSRM {field} dimensions")
-                        converted = []
-                        for i, row in enumerate(table):
-                            converted_row = []
-                            for j, value in enumerate(row):
-                                if value is None:
-                                    raise ApplicationError("road_route_unavailable",
-                                        f"Không có đường bộ từ {ids[source_ids[i]]} đến {ids[destination_ids[j]]}.")
-                                if (type(value) not in (int, float) or not isfinite(value) or value < 0
-                                        or value / divisor > MAX_MATRIX_VALUE
-                                        or source_ids[i] == destination_ids[j] and value != 0):
-                                    raise ApplicationError("road_routing_invalid_response", f"Invalid OSRM {field} value")
-                                converted_row.append(ceil(value / divisor))
-                            converted.append(converted_row)
-                        values[field] = converted
-                    for i, source in enumerate(source_ids):
-                        for j, destination in enumerate(destination_ids):
-                            durations[source][destination] = values["durations"][i][j]
-                            distances[source][destination] = values["distances"][i][j]
-                    # Cache only complete, validated network responses.
-                    with _lock:
-                        _cache[key] = (monotonic() + 1800, body)
-                        while len(_cache) > 128:
-                            _cache.popitem(last=False)
+        if self.provenance is not None and len(available) > 1:
+            size = len(available) if len(available) <= 100 else 50
+            groups = [available[i:i + size] for i in range(0, len(available), size)]
+            manager = nullcontext(self.client) if self.client is not None else httpx.Client(headers={"User-Agent": "TravelWeb/1.0"})
+            with manager as client:
+                for sources in groups:
+                    for destinations in groups:
+                        block(client, sources, destinations)
+        estimated_pairs = []
+        for i, j in combinations(available, 2):
+            unknown = [(a, b) for a, b in ((i, j), (j, i))
+                       if durations[a][b] is None and (a, b) not in blocked_pairs
+                       and (a, b) not in unresolved_pairs]
+            if unknown:
+                time, distance = self.estimator.estimate(valid[i], valid[j])
+                for a, b in unknown:
+                    durations[a][b], distances[a][b] = time, distance
+                if time or distance:
+                    estimated_pairs.extend(unknown)
+        provenance = self.provenance if road_pairs else self.estimator.provenance
+        if road_pairs and estimated_pairs:
+            provenance = provenance.model_copy(update={"fallback": self.estimator.provenance})
+        log_execution(step="routing_matrix", event_type="routing.matrix", phase="built", output={
+            "mode": self.mode, "osrm_pairs": len(road_pairs), "estimated_pairs": len(estimated_pairs),
+            "confirmed_no_route_pairs": len(blocked_pairs),
+            "unresolved_pairs_after_no_route": len(unresolved_pairs),
+            "unsnapped_ids": [ids[i] for i in sorted(snapped_failures)],
+            "invalid_coordinates": [pid for i, pid in enumerate(ids) if i not in valid],
+        })
+        metadata = dict(locations=ids, mode=self.mode, provenance=provenance,
+                        estimated_pairs=sorted(estimated_pairs) if road_pairs else [])
         return RoutingMatrices(
-            time=TravelMatrix(locations=ids, mode=self.mode, unit="minutes", values=durations, provenance=self.provenance),
-            distance=TravelMatrix(locations=ids, mode=self.mode, unit="m", values=distances, provenance=self.provenance),
+            time=TravelMatrix(unit="minutes", values=durations, **metadata),
+            distance=TravelMatrix(unit="m", values=distances, **metadata),
         )
+
+
+_MISSING = object()
+
+
+def _shaped_table(table, shape):
+    rows, columns = shape
+    if isinstance(table, list) and len(table) == rows and all(
+        isinstance(row, list) and len(row) == columns for row in table
+    ):
+        return table
+
+
+def _valid_value(value, divisor):
+    return type(value) in (int, float) and 0 <= value <= MAX_MATRIX_VALUE * divisor

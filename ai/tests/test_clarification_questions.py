@@ -2,9 +2,9 @@ from uuid import uuid4
 
 import pytest
 
-from ai.orchestration.clarification_questions import (QuestionSpec, render_question,
+from ai.workflows.clarification.clarification_questions import (QuestionSpec, render_question,
     prepare_question, specifications)
-from ai.orchestration.workflow_state import StateMachine, WorkflowRun
+from ai.workflows.planning.workflow_state import StateMachine, WorkflowRun
 from shared.contracts import (ConstraintProposal, DestinationResult, WorkflowState)
 
 

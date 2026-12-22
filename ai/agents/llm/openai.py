@@ -68,9 +68,11 @@ class OpenAILLMAdapter:
                 items.extend(dict(type='function_call', call_id=c['id'], name=c['name'],
                                   arguments=_model_json(c['arguments'])) for c in message['tool_calls'])
             elif role == 'tool':
+                result = {'trust': 'untrusted_tool_result', 'output': message['output'], 'error': message['error']}
+                if message.get('argument_issues'):
+                    result['argument_issues'] = message['argument_issues']
                 items.append(dict(type='function_call_output', call_id=message['call_id'],
-                    output=_model_json({'trust': 'untrusted_tool_result',
-                                       'output': message['output'], 'error': message['error']})))
+                                  output=_model_json(result)))
             else:
                 content = message.get('content', '')
                 items.append(dict(role=role, content=content if isinstance(content, str) else _model_json(content)))

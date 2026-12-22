@@ -17,16 +17,16 @@ from ai.agents.recommendation.agent import GoogleRecommendationAgent
 from ai.agents.recommendation.contracts import Match, Taxonomy
 from ai.config import AISettings
 from ai.interface import plan_handoff
-from ai.orchestration.budget_interactions import apply_budget_answer, budget_questions
-from ai.orchestration.interaction_contracts import (
+from ai.workflows.planning.budget_interactions import apply_budget_answer, budget_questions
+from ai.schemas.interaction_contracts import (
     ConfirmedBudgetFacts, InteractionAnswer, SearchPurpose, SupplementalSearchRequest,
 )
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.planning_handoff import EndpointLocation, PlanningHandoff, prepare_planning_handoff
-from ai.orchestration.planning_response import render_itinerary
-from ai.orchestration.score_aggregation import ScoreWeights
-from ai.orchestration.search_progress import TargetMetrics, assess_progress, target_metrics
-from ai.orchestration.search_targets import build_search_targets
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.planning.planning_handoff import EndpointLocation, PlanningHandoff, prepare_planning_handoff
+from ai.workflows.planning.planning_response import render_itinerary
+from ai.workflows.planning.score_aggregation import ScoreWeights
+from ai.workflows.planning.search_progress import TargetMetrics, assess_progress, target_metrics
+from ai.workflows.planning.search_targets import build_search_targets
 from ai.planning.engine import CPSATPlanningEngine
 from ai.planning.handoff_adapter import build_planning_input
 from ai.planning.routing_matrix import HaversineRoutingMatrix
@@ -379,6 +379,7 @@ def test_hotel_handoff_roundtrip_and_real_engine(dataset, snapshot, exclude, und
     services = [activity for day in result.itinerary.days for activity in day.activities]
     assert [activity.kind for activity in services] == ["check_in", "check_out"]
     assert services[0].estimated_total_cost.max == 1_200_000
+    # The booking anchors each overnight leg. Arrival and onward travel are open.
     assert [(day.start_location_id, day.end_location_id) for day in result.itinerary.days] == [
         (VIRTUAL_START, place.place_id), (place.place_id, place.place_id), (place.place_id, VIRTUAL_END),
     ]

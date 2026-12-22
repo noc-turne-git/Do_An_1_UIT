@@ -8,8 +8,8 @@ import pytest
 from ai.agents.budget.contracts import PublishedPrice
 from ai.agents.llm import MockLLMAdapter
 from ai.orchestration.context import TurnContext
-from ai.orchestration.orchestrator_contracts import PlanTripArgs
-from ai.orchestration.planning_answers import model_question
+from ai.schemas.trip_tools import PlanTripArgs
+from ai.workflows.planning.answers import model_question
 from orchestrator_support import chat, planning_call
 from test_budget_prices import published_payload
 from test_interaction_graph import TODAY, start
@@ -103,7 +103,7 @@ def test_missing_typed_action_is_schema_feedback_to_the_originating_agent(waitin
 
 def test_composer_gets_only_the_price_basis_of_accepted_selected_venues():
     from types import SimpleNamespace
-    from ai.orchestration.plan_trip import accepted_price_basis
+    from ai.tools.itinerary.result import accepted_price_basis
     from shared.contracts import PriceSnapshot
 
     def snapshot(attendees):

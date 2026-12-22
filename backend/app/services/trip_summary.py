@@ -1,5 +1,5 @@
 """Compatibility entry points for the shared source-aware trip renderer."""
-from ai.orchestration.destination_response import render_trip_details
+from ai.workflows.destination.response import render_trip_details
 from shared.contracts import TripRequest
 
 

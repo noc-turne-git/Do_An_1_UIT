@@ -29,9 +29,9 @@ from app.models import (CostedPlaceCandidate, DestinationResult, Itinerary,
                         ValidationResult, WorkflowState)
 from app.repositories.artifacts import ArtifactRepository
 from ai.planning.constraint_planner import DeterministicConstraintPlanner, PlannerDefaults
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.graph_workflow import LangGraphOrchestrator, GraphRun
-from ai.orchestration.workflow_state import STEPS
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator, GraphRun
+from ai.workflows.planning.workflow_state import STEPS
 
 METHODS = ("parse", "select", "build", "find", "estimate", "build", "plan", "validate", "explain")
 @pytest.fixture(autouse=True)
@@ -140,10 +140,12 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
 
     from httpx import ASGITransport, AsyncClient
 
-    from ai.orchestration.progress import report_planning_stage
-    from ai.orchestration.turns import TurnResult
+    from ai.workflows.planning.progress import report_planning_stage
+    from ai.workflows.turns import TurnResult
+    from shared.contracts import TripRequest
+    from support import confirmed_trip_request
     from app.api.auth import ChatPrincipal, get_chat_principal
-    from app.db.models import ConversationRecord
+    from app.db.models import ConversationRecord, MessageRecord
     from app.db.session import get_session
     from app.services.conversations import ConversationRepository
 
@@ -152,12 +154,18 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
     user_id = uuid4()
     session = MagicMock(bind=None)
     session.get.return_value = None
+    def fill_sequences():
+        for sequence, call in enumerate(session.add.call_args_list, 1):
+            if isinstance(call.args[0], MessageRecord):
+                call.args[0].memory_seq = sequence
+    session.flush.side_effect = fill_sequences
     from app.services.workflow_factory import get_graph_orchestrator
     from types import SimpleNamespace
 
     api.dependency_overrides[get_graph_orchestrator] = lambda: SimpleNamespace()
     api.dependency_overrides[get_session] = lambda: session
-    api.dependency_overrides[get_chat_principal] = lambda: ChatPrincipal(user_id=user_id)
+    principal = ChatPrincipal(user_id=user_id)
+    api.dependency_overrides[get_chat_principal] = lambda: principal
     monkeypatch.setattr(ConversationRepository, 'create', lambda _: ConversationRecord(
         conversation_id=uuid4(), user_id=user_id, revision=0))
 
@@ -166,13 +174,21 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
             headers = {'X-Chat-Progress-ID': progress_id}
 
             async def turn(*args, **kwargs):
+                nonlocal principal
+                data = confirmed_trip_request()
+                data['budget'].update(amount=7_000_000, scope='whole_trip')
+                trip_request = TripRequest.model_validate(data)
                 for stage in ('finding_places', 'estimating_budget', 'building_itinerary'):
-                    report_planning_stage(stage)
+                    report_planning_stage(stage, trip_request)
                     response = await client.get('/api/v1/chat/progress', headers=headers)
-                    assert response.json() == {'stage': stage}
+                    assert response.json() == {'stage': stage, 'trip_request': trip_request.model_dump(mode='json')}
                     assert response.headers['Cache-Control'] == 'no-store'
                 other = await client.get('/api/v1/chat/progress', headers={'X-Chat-Progress-ID': str(uuid4())})
                 assert other.json() == {'stage': None}
+                principal = ChatPrincipal(user_id=uuid4())
+                foreign = await client.get('/api/v1/chat/progress', headers=headers)
+                assert foreign.json() == {'stage': None}
+                principal = ChatPrincipal(user_id=user_id)
                 return TurnResult(None, 'Đã xử lý')
 
             monkeypatch.setattr('app.api.chat.run_turn', turn)

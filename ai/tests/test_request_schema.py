@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from ai.agents.llm import MockLLMAdapter
-from ai.orchestration.request_schema import InvalidTripValue, request_guide, validate_model_value
-from ai.orchestration.request_updates import RequestPatch, apply_changes
+from ai.schemas.request_schema import InvalidTripValue, request_guide, validate_model_value
+from ai.workflows.request_updates import RequestPatch, apply_changes
 from orchestrator_support import change, chat, planning_call
 from shared.contracts import TripRequest
 from test_destination_resolution import request
@@ -78,6 +78,7 @@ def test_unchanged_legacy_values_survive_resume_without_repair():
     seed = TripRequest.model_validate(request('EXPLICIT'))
     seed.preferences.transport_modes = ['xe máy thuê']
     seed.preferences.pace = 'thư thả, không xếp quá dày'
+    seed = TripRequest.model_validate(seed.model_dump())
     assert apply_changes(seed, RequestPatch(changes=[]), model_patch=True) == seed
 
 

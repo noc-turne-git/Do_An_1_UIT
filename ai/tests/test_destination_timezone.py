@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from ai.orchestration.destination_timezone import apply_destination_timezone
-from ai.orchestration.request_updates import Change, RequestPatch, apply_changes
+from ai.agents.destination.timezone import apply_destination_timezone
+from ai.workflows.request_updates import Change, RequestPatch, apply_changes
 from shared.contracts import Region, TripRequest
 from shared.errors import ApplicationError
 from test_destination_resolution import request

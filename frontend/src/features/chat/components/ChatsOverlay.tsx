@@ -148,9 +148,11 @@ export function ChatsOverlay({
               {chat.title}
             </span>
 
-            <span className="mt-1 block text-xs font-normal text-neutral-500">
-              {chat.trip_title}
-            </span>
+            {chat.saved_itinerary_id && (
+              <span className="mt-1 block text-xs font-normal text-neutral-500">
+                {chat.trip_title}
+              </span>
+            )}
           </button>
           <ConversationActions conversationId={chat.conversation_id} title={chat.title}
             onDeleted={() => { if (activeConversation === chat.conversation_id) onNavigate('/chats') }} />

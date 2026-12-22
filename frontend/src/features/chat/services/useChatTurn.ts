@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { chatApi, type ChatTurn, type ChatTurnContext } from './chatApi'
+import { chatApi, type ChatTurn, type ChatTurnContext, type FavoriteAnswer } from './chatApi'
+import { refreshChatSavedPlaces } from './favoriteInteraction'
 
 type References = Omit<ChatTurnContext, 'input_id'>
 
@@ -16,13 +17,15 @@ export function useChatTurn(userId: string, conversationId?: string) {
     retry: false,
   })
 
-  function prepare(text: string, id?: string) {
-    const key = userId + '/' + (id ?? '')
+  function prepare(text: string, id?: string, favorite?: FavoriteAnswer, revision?: number) {
+    const key = JSON.stringify([userId, id, favorite, revision])
     if (retry.current?.key === key && retry.current.text === text) return retry.current.context
-    const local = contexts.current.get(key)
+    const local = contexts.current.get(userId + '/' + (id ?? ''))
     const saved = conversation.data?.conversation_id === id ? conversation.data?.turn_context : null
     const refs = (saved?.expected_revision ?? -1) >= (local?.expected_revision ?? -1) ? saved : local
-    const context = { input_id: crypto.randomUUID(), ...refs }
+    const context = favorite
+      ? { input_id: crypto.randomUUID(), favorite_answer: favorite, expected_revision: revision }
+      : { input_id: crypto.randomUUID(), ...refs }
     retry.current = { key, text, context }
     return context
   }
@@ -38,11 +41,12 @@ export function useChatTurn(userId: string, conversationId?: string) {
       expected_transitions: message.transitions ?? undefined,
     })
   }
-  async function send(text: string, id?: string) {
-    const context = prepare(text, id)
+  async function send(text: string, id?: string, favorite?: FavoriteAnswer, revision?: number) {
+    const context = prepare(text, id, favorite, revision)
     try {
       const message = await chatApi.send(text, id, context)
       accept(message)
+      refreshChatSavedPlaces(client, userId, message)
       return message
     } catch (error) {
       // A confirmed stale turn needs fresh references. Timeouts retry the original receipt.

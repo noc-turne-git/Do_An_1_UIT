@@ -5,13 +5,13 @@ from uuid import uuid4
 
 import pytest
 
-from ai.orchestration.graph_workflow import GraphRun
-from ai.orchestration.turns import StaleTurn
+from ai.workflows.planning.graph_workflow import GraphRun
+from ai.workflows.turns import StaleTurn
 from orchestrator_support import chat, change, finish, planning_call, MockLLMAdapter
 from shared.contracts import DestinationEpisode, DestinationResult, TripRequest
 from test_destination_resolution import Store, answer, request, result
 from test_graph_workflow import workflow
-from ai.orchestration.mock_workflow import fixture, mock_components
+from ai.workflows.planning.mock_workflow import fixture, mock_components
 
 
 class TurnStore(Store):

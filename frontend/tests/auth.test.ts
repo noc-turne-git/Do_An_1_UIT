@@ -1,18 +1,21 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 const mock = vi.hoisted(() => {
   const single = vi.fn()
+  const profilePatch = vi.fn()
   const eq = vi.fn()
   const select = vi.fn()
   const update = vi.fn()
   const from = vi.fn()
-  return { single, eq, select, update, from, auth: { signInWithOAuth: vi.fn(), signInWithPassword: vi.fn(), signUp: vi.fn(), resetPasswordForEmail: vi.fn(), signOut: vi.fn(), onAuthStateChange: vi.fn() } }
+  return { profilePatch, single, eq, select, update, from, auth: { getSession: vi.fn(), signInWithOAuth: vi.fn(), signInWithPassword: vi.fn(), signUp: vi.fn(), resetPasswordForEmail: vi.fn(), signOut: vi.fn(), onAuthStateChange: vi.fn() } }
 })
 vi.mock('../src/lib/supabase', () => ({ supabase: mock, requireSupabase: () => mock, requireGoogleProvider: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../src/services/api/client', () => ({ apiRequest: mock.profilePatch }))
 import { requireGoogleProvider } from '../src/lib/supabase'
 import { initializeAuth, useAuthStore } from '../src/features/auth/store/useAuthStore'
 const session = { user: { id: 'user-1', email: 'test@example.com' } }
 beforeEach(() => {
   vi.resetAllMocks()
+  mock.auth.getSession.mockResolvedValue({ data: { session: { ...session, access_token: 'token' } }, error: null })
   vi.mocked(requireGoogleProvider).mockResolvedValue(undefined)
   useAuthStore.setState({ user: null, preferences: {}, ready: false, recovery: false, profileError: '' })
   mock.from.mockReturnValue(mock); mock.select.mockReturnValue(mock); mock.eq.mockReturnValue(mock); mock.update.mockReturnValue(mock)
@@ -88,16 +91,17 @@ it('propagates invalid login instead of creating a mock user', async () => {
 })
 it('merges preferences and updates only the signed in profile', async () => {
   useAuthStore.setState({ user: { id: 'user-1', role: 'traveler', email: 'test@example.com', firstName: 'Mai', lastName: 'Tran' } })
-  mock.single.mockResolvedValueOnce({ data: { preferences: { longTermMemory: false }, first_name: 'Mai', last_name: 'Tran' }, error: null })
-    .mockResolvedValueOnce({ data: { preferences: { longTermMemory: false, city: 'HCM', onboardingComplete: true }, first_name: 'Mai', last_name: 'Tran' }, error: null })
+  mock.profilePatch.mockResolvedValueOnce({ preferences: { longTermMemory: false, city: 'HCM', onboardingComplete: true }, first_name: 'Mai', last_name: 'Tran' })
   await useAuthStore.getState().savePreferences({ city: 'HCM', onboardingComplete: true })
-  expect(mock.update).toHaveBeenCalledWith({ preferences: { longTermMemory: false, city: 'HCM', onboardingComplete: true }, first_name: 'Mai', last_name: 'Tran', full_name: 'Mai Tran' })
-  expect(mock.eq).toHaveBeenCalledWith('id', 'user-1')
+  expect(mock.profilePatch).toHaveBeenCalledWith('/api/v1/profile', {
+    method: 'PATCH', headers: { Authorization: 'Bearer token' },
+    body: JSON.stringify({ preferences_patch: { city: 'HCM', onboardingComplete: true } }),
+  })
   expect(useAuthStore.getState().preferences.city).toBe('HCM')
 })
 it('preserves existing state on database failure', async () => {
   useAuthStore.setState({ user: { id: 'user-1', role: 'traveler', email: 'test@example.com', firstName: 'Mai', lastName: 'Tran' }, preferences: { city: 'Old' } })
-  mock.single.mockResolvedValueOnce({ data: { preferences: {} }, error: null }).mockResolvedValueOnce({ data: null, error: new Error('Database unavailable') })
+  mock.profilePatch.mockRejectedValueOnce(new Error('Database unavailable'))
   await expect(useAuthStore.getState().savePreferences({ city: 'New' })).rejects.toThrow('Database unavailable')
   expect(useAuthStore.getState().preferences.city).toBe('Old')
 })
@@ -163,21 +167,26 @@ it('registration with an immediate session loads preferences without writing the
 
 it('stores names in dedicated columns and removes legacy identity preferences', async () => {
   useAuthStore.setState({ user: { id: 'user-1', role: 'traveler', email: 'test@example.com', firstName: 'Mai', lastName: 'Tran' } })
-  mock.single.mockResolvedValueOnce({ data: { preferences: { firstName: 'Legacy', lastName: 'Old', email: 'old@example.com', city: 'HCM' }, first_name: 'Mai', last_name: 'Tran' }, error: null })
-    .mockResolvedValueOnce({ data: { preferences: { city: 'HCM', personality: 'casual' }, first_name: 'An', last_name: 'Nguyen' }, error: null })
+  mock.profilePatch.mockResolvedValueOnce({ preferences: { city: 'HCM', personality: 'casual' }, first_name: 'An', last_name: 'Nguyen' })
   await useAuthStore.getState().savePreferences({ firstName: ' An ', lastName: ' Nguyen ', email: 'ignored@example.com', personality: 'casual' })
-  expect(mock.update).toHaveBeenCalledWith({ first_name: 'An', last_name: 'Nguyen', full_name: 'An Nguyen', preferences: { city: 'HCM', personality: 'casual' } })
+  expect(mock.profilePatch).toHaveBeenCalledWith('/api/v1/profile', expect.objectContaining({
+    body: JSON.stringify({ first_name: 'An', last_name: 'Nguyen', preferences_patch: { personality: 'casual' } }),
+  }))
   expect(useAuthStore.getState().user?.firstName).toBe('An')
   expect(useAuthStore.getState().preferences).toEqual({ city: 'HCM', personality: 'casual' })
 })
 
 it('uses the database response after updating account information', async () => {
   useAuthStore.setState({ user: { id: 'user-1', role: 'traveler', email: 'test@example.com', firstName: 'Mai', lastName: 'Tran' } })
-  mock.single.mockResolvedValueOnce({ data: { preferences: { longTermMemory: false }, first_name: 'Mai', last_name: 'Tran' }, error: null })
-    .mockResolvedValueOnce({ data: { preferences: { longTermMemory: false, website: 'https://example.com', city: 'Da Nang', profilePhoto: 'data:image/png;base64,photo' }, first_name: 'An', last_name: 'Nguyen' }, error: null })
+  mock.profilePatch.mockResolvedValueOnce({
+    preferences: { longTermMemory: false, website: 'https://example.com', city: 'Da Nang', profilePhoto: 'data:image/png;base64,photo' },
+    first_name: 'An', last_name: 'Nguyen',
+  })
   await useAuthStore.getState().savePreferences({ firstName: ' An ', lastName: ' Nguyen ', website: 'https://example.com', city: 'Da Nang', profilePhoto: 'data:image/png;base64,photo' })
-  expect(mock.update).toHaveBeenCalledWith({ first_name: 'An', last_name: 'Nguyen', full_name: 'An Nguyen', preferences: { longTermMemory: false, website: 'https://example.com', city: 'Da Nang', profilePhoto: 'data:image/png;base64,photo' } })
-  expect(mock.select).toHaveBeenLastCalledWith('preferences, first_name, last_name')
+  expect(mock.profilePatch).toHaveBeenCalledWith('/api/v1/profile', expect.objectContaining({
+    body: JSON.stringify({ first_name: 'An', last_name: 'Nguyen',
+      preferences_patch: { website: 'https://example.com', city: 'Da Nang', profilePhoto: 'data:image/png;base64,photo' } }),
+  }))
   expect(useAuthStore.getState().user).toMatchObject({ firstName: 'An', lastName: 'Nguyen', email: 'test@example.com' })
   expect(useAuthStore.getState().preferences.city).toBe('Da Nang')
 })

@@ -1,4 +1,5 @@
 """Normalize demand and distribute integer quotas."""
+from collections import Counter
 from math import ceil, floor
 
 from shared.contracts import clock_minutes
@@ -66,8 +67,20 @@ def allocate_demand(groups, dining, others):
             **allocate([g for g in groups if g.taxonomy not in DINING], others)}
 
 
-def select(scored, groups, quotas, limit, *, required_interests=(), reserved_ids=()):
-    ordered = sorted(scored, key=lambda p: (-p.recommendation.score.place_score, p.place_id))
+def original_key(place):
+    return -place.recommendation.score.place_score, place.place_id
+
+
+def selection_key(place, *, favorite_ids, favorite_bonus, reserved_ids):
+    score, identifier = original_key(place)
+    if identifier in favorite_ids and identifier not in reserved_ids and place.source.type != "user_requested":
+        score -= favorite_bonus
+    return score, identifier
+
+
+def select(scored, groups, quotas, limit, *, required_interests=(), reserved_ids=(),
+           favorite_ids=(), favorite_bonus=0.):
+    ordered = sorted(scored, key=original_key)
     mandatory = [p for p in ordered if p.source.type == "user_requested" or p.place_id in reserved_ids]
     selected = mandatory.copy()
     adjusted = quotas.copy()
@@ -105,7 +118,7 @@ def select(scored, groups, quotas, limit, *, required_interests=(), reserved_ids
             moved -= shift
         selected.extend(chosen)
     optional = sorted((p for p in selected[len(mandatory):] if p.place_id not in reserved_ids),
-                      key=lambda p: (-p.recommendation.score.place_score, p.place_id))
+                      key=original_key)
     for tags in required_interests:
         if len(mandatory) >= limit or any(matches_interest(p.taxonomy_tags, tags) for p in mandatory):
             continue
@@ -113,6 +126,17 @@ def select(scored, groups, quotas, limit, *, required_interests=(), reserved_ids
         if match is not None:
             mandatory.append(match)
             optional = [p for p in optional if p.place_id != match.place_id]
-    result = sorted(mandatory + optional[:max(0, limit - len(mandatory))],
-                    key=lambda p: (-p.recommendation.score.place_score, p.place_id))
+    optional = optional[:max(0, limit - len(mandatory))]
+    if favorite_ids and favorite_bonus:
+        slots = Counter(p.category for p in optional)
+        required_ids = {p.place_id for p in mandatory}
+        ranked = sorted((p for p in ordered if p.category in slots and p.place_id not in required_ids),
+                        key=lambda p: selection_key(p, favorite_ids=favorite_ids, favorite_bonus=favorite_bonus,
+                                                    reserved_ids=required_ids))
+        optional = []
+        for place in ranked:
+            if slots[place.category]:
+                optional.append(place)
+                slots[place.category] -= 1
+    result = sorted(mandatory + optional, key=original_key)
     return result, adjusted

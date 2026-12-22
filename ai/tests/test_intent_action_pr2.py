@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from ai.orchestration.graph_workflow import GraphRun
-from ai.orchestration.request_updates import empty_request
+from ai.workflows.planning.graph_workflow import GraphRun
+from ai.workflows.request_updates import empty_request
 from orchestrator_support import chat, planning_call, change, finish, MockLLMAdapter
 from shared.contracts import TripRequest
 from test_destination_resolution import request, result
@@ -24,6 +24,7 @@ def test_orchestrator_hands_recommendation_to_graph_without_inventing_selection(
     parsed = chat(graph, 'Suggest destinations', planning_call(action='destination_recommendation'),
                   seed=empty_request())
     assert parsed.planning is True
+    assert parsed.planning_turn is False
     assert parsed.request.destination.selection_intent == 'USER_UNKNOWN'
     assert parsed.request.destination.selection_authority == 'USER'
     assert parsed.request.destination.destination_source is None
@@ -37,6 +38,38 @@ def test_orchestrator_keeps_informational_advice_direct():
     assert parsed.reply == 'Here is the advice'
     assert parsed.planning is False
     assert parsed.request == previous
+
+
+def test_total_only_leaves_age_split_for_itinerary_collection():
+    graph, _, components = setup_turn()
+    components.destination_agent.select = AsyncMock(side_effect=[result(), result('selected')])
+    suggested = chat(graph, 'Suggest destinations for 2 people',
+        planning_call(action='destination_recommendation'), seed=empty_request()).run
+    option = next(o for o in suggested.pending_questions[0].options if o.option_id == 'dalat')
+    first = chat(graph, option.city, planning_call(action='destination_selection',
+        selected_option_id=option.option_id), previous=suggested)
+    assert first.tool_status == 'DESTINATION_RESOLVED'
+    assert first.request.travelers.adults is None
+    assert first.request.travelers.children is None
+    planned = chat(graph, 'Lên lịch cho 2 người', planning_call(), previous=first.run)
+    assert {'travelers.adults', 'travelers.children'} <= set(planned.request.missing_fields)
+
+
+def test_traveler_summary_is_derived_and_legacy_total_can_be_read():
+    from ai.workflows.destination.response import trip_facts
+    from ai.workflows.request_updates import apply_changes, RequestPatch, Change
+
+    changes = [Change(path='travelers.adults', value_json='2', decision='SPECIFIED'),
+               Change(path='travelers.children', value_json='1', decision='SPECIFIED')]
+    party = apply_changes(empty_request(), RequestPatch(changes=changes))
+    assert trip_facts(party)['travelers'] == '3 người (2 người lớn, 1 trẻ em)'
+    payload = party.model_dump(mode='json')
+    payload['travelers']['total'] = 3
+    payload['meta']['field_sources']['travelers.total'] = 'user'
+    assert TripRequest.model_validate(payload) == party
+    with pytest.raises(ValueError, match='Unknown request path'):
+        apply_changes(party, RequestPatch(changes=[
+            Change(path='travelers.total', value_json='2', decision='SPECIFIED')]))
 
 
 def test_recommendations_without_dates_or_travelers_offer_choice_and_resume():
@@ -65,12 +98,14 @@ def test_choice_resumes_snapshot_without_starting_itinerary():
     assert chosen.outputs['destination_agent'].selection_method == 'USER_CHOICE'
     assert chosen.outputs['request_parser'].destination.destination_source == 'user'
     assert chosen.itinerary_requested is False
+    assert choice.planning_turn is False
     assert 'constraint_planner' not in chosen.visits
     follow_up = chat(graph, 'ok', finish('destination_next_step'), previous=chosen)
     assert 'lên lịch trình' in follow_up.reply and 'điều chỉnh lựa chọn' in follow_up.reply
     assert follow_up.run == chosen and not follow_up.run.pending_questions
     planned = chat(graph, 'Lên lịch trình nhé', planning_call(), previous=chosen)
     assert planned.run.itinerary_requested and planned.run.pending_questions[0].kind == 'trip_request'
+    assert planned.planning_turn is True
     assert planned.request.destination.city == option.city
 
 

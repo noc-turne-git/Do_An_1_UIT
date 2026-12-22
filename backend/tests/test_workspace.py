@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,26 @@ from app.main import create_app
 from app.models.workspace import Idea
 from app.repositories.workspace import workspace_view
 from test_database import seed
+
+
+def test_saved_trip_list_keeps_card_metadata_and_dates_from_the_saved_itinerary():
+    user = uuid4()
+    now = datetime.now(timezone.utc)
+    trip = SimpleNamespace(trip_id=uuid4(), user_id=user, title='Saved trip', destination='Đà Lạt',
+                           start_date=None, end_date=None, budget=3_000_000, currency='VND',
+                           travelers=[], cover_url='https://example.org/cover.jpg', archived_at=None,
+                           created_at=now, updated_at=now, workspace_revision=1)
+    session = Mock()
+    session.execute.return_value = [(trip, {'days': [{'date': '2027-01-03'}, {'date': '2027-01-04'}]})]
+    app = create_app(Settings(_env_file=None))
+    app.dependency_overrides.update({get_session: lambda: session, get_current_user_id: lambda: user})
+    with TestClient(app) as client:
+        response = client.get('/api/v1/trips?saved_only=true')
+    assert response.status_code == 200, response.text
+    item, = response.json()
+    assert item['user_id'] == str(user) and item['cover_url'] == trip.cover_url
+    assert item['destination'] == trip.destination and item['budget'] == trip.budget
+    assert (item['start_date'], item['end_date']) == ('2027-01-03', '2027-01-04')
 
 
 def test_idea_photo_preserves_web_urls_and_validates_inline_uploads():
@@ -217,12 +238,19 @@ def test_catalog_saved_profile_and_rls(accounts, database):
     path = '/api/v1/saved-places'
     for _ in range(2):
         assert client.put(path + '/' + pid).status_code == 204
-    assert len(client.get(path).json()) == 1
+    saved, = client.get(path).json()
+    patch = {'note': 'Ghé buổi sáng', 'expected_revision': saved['revision']}
+    assert client.patch(path + '/' + pid, json={**patch, 'note': 'x' * 501}).status_code == 422
+    changed = client.patch(path + '/' + pid, json=patch)
+    assert changed.status_code == 200
+    assert changed.json()['note'] == patch['note']
+    assert changed.json()['saved_at'] == saved['saved_at'] and changed.json()['revision'] != saved['revision']
     profile = client.patch('/api/v1/profile', json={'first_name': 'An', 'preferences': {'lang': 'vi'}})
     assert profile.json()['full_name'] == 'An'
     assert client.get('/api/v1/profile').json()['preferences'] == {'lang': 'vi'}
     login(other)
     assert client.get(path).json() == []
+    assert client.patch(path + '/' + pid, json=patch).status_code == 404
     assert client.delete(path + '/' + pid).status_code == 204
     with database.engine.begin() as connection:
         connection.execute(text('SET LOCAL ROLE authenticated'))

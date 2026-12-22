@@ -8,9 +8,9 @@ from ai.agents.budget.contracts import BudgetDiagnostic, PriceSelection, PriceTr
 from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.prices import resolve_published_price
 from ai.agents.budget.published_conditions import REVIEWED_DATASET, monument_applicable
-from ai.orchestration.budget_interactions import apply_budget_answer, budget_questions
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
-from ai.orchestration.interaction_contracts import ConfirmedBudgetFacts, InteractionAnswer
+from ai.workflows.planning.budget_interactions import apply_budget_answer, budget_questions
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+from ai.schemas.interaction_contracts import ConfirmedBudgetFacts, InteractionAnswer
 from test_budget_acceptance import input_for, place, price_row, run
 from test_budget_agent import make_input
 from test_budget_prices import published_payload, snapshot
@@ -123,6 +123,23 @@ def test_reviewed_tariff_question_requests_ages_and_preserves_price_evidence(sna
     assert (fare.price_min, fare.booking_total_vnd, fare.confidence) == (30_000, 90_000, .7)
     assert fare.source_urls == ["https://example.com/tariff"]
     assert handoff.budget_evaluation.places[0] == fare
+
+
+@pytest.mark.parametrize('children,ages', [(None, []), (0, []), (1, [10])])
+def test_budget_does_not_ask_for_ages_without_a_known_missing_age(snapshot, children, ages):
+    restaurant = place('restaurant', 'restaurant')
+    data = input_for(restaurant, includes=('food',))
+    data.request.travelers.children = children
+    data.request.travelers.children_ages = ages
+    row = price_row(restaurant)
+    row.price['agent_c_budget'] = reviewed(requires_conditions=True)
+    evaluation, _ = run(snapshot, data, [row])
+    evaluation.diagnostics = [BudgetDiagnostic(
+        code='PRICE_UNAVAILABLE', severity='WARNING', required=False, place_ids=[restaurant.place_id],
+        facts_to_confirm=['children_ages', 'tariff_audience'],
+    )]
+
+    assert not budget_questions(uuid4(), 0, evaluation, data)
 
 
 def test_garden_does_not_request_an_index_absent_from_the_catalog(snapshot):

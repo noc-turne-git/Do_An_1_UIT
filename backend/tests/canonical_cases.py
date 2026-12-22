@@ -4,7 +4,7 @@ from uuid import uuid4
 from shared.contracts import PendingQuestion, AnswerHistory, SelectionPolicy
 from app.repositories.clarifications import ClarificationRepository
 from app.services.persistence import WorkflowPersistence
-from ai.orchestration.graph_workflow import GraphRun
+from ai.workflows.planning.graph_workflow import GraphRun
 
 
 def start(db, seed):

@@ -10,10 +10,10 @@ from ai.agents.budget.contracts import Group
 from ai.agents.budget.demand import normalize_input
 from ai.agents.llm import MockLLMAdapter
 from ai.config import AISettings
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.planning_handoff import prepare_planning_handoff
-from ai.orchestration.request_updates import Change, RequestPatch, apply_changes, empty_request
-from ai.orchestration.score_aggregation import ScoreWeights
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.planning.planning_handoff import prepare_planning_handoff
+from ai.workflows.request_updates import Change, RequestPatch, apply_changes, empty_request
+from ai.workflows.planning.score_aggregation import ScoreWeights
 from shared.contracts import Budget
 from test_budget_agent import UnitCatalog, make_input
 from test_budget_prices import published_payload, record, snapshot

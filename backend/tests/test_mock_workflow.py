@@ -9,9 +9,9 @@ from app.core.config import Settings
 from shared.errors import ApplicationError
 from app.main import create_app
 from shared.contracts import TripRequest, WorkflowState
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
-from ai.orchestration.workflow_state import STEPS
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+from ai.workflows.planning.workflow_state import STEPS
 from support import confirmed_trip_request
 
 

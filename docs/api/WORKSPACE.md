@@ -10,11 +10,12 @@ Các đường dẫn dưới đây có tiền tố `/api/v1`. Swagger ở `/docs
 |---|---|
 | GET /notifications | Trả items theo thời gian giảm dần và unread_count của tài khoản. Hỗ trợ unread=true, limit và offset. |
 | PATCH /notifications/{id}/read | Đánh dấu đã đọc, trả 204. Gọi lại giữ nguyên thời điểm đọc đầu tiên. |
-| GET, PATCH /profile | Đọc hoặc sửa first_name, last_name, full_name, avatar_url và preferences. Gửi preferences dạng object để thay toàn bộ tùy chọn. |
+| GET, PATCH /profile | Đọc hoặc sửa tên, avatar và preferences. Dùng `preferences_patch` để gộp các key cấp một trong một cập nhật DB. `longTermMemory` nhận Boolean. Client cũ vẫn có thể gửi `preferences` để thay cả object. Mỗi request chỉ gửi một trong hai trường. |
 | GET /places | Tìm theo q trong tên hoặc địa chỉ, lọc category, area_id, min_rating. Bỏ địa điểm đóng cửa vĩnh viễn và nguồn mock. |
 | GET /places/{place_id} | Đọc chi tiết, tọa độ, ảnh, giờ mở cửa và giá. |
-| GET /saved-places | Lọc q, category, area_id. Sắp xếp mới lưu trước. |
+| GET /saved-places | Lọc q, category, area_id. Sắp xếp mới lưu trước. Mỗi mục có `note`, `saved_at`, `updated_at` và `revision`. |
 | PUT, DELETE /saved-places/{place_id} | Lưu hoặc bỏ lưu. Gọi lặp lại cho cùng kết quả. |
+| PATCH /saved-places/{place_id} | Gửi `{note, expected_revision}` để đổi ghi chú. `null` xóa ghi chú. API trả mục mới, 404 nếu tài khoản không có mục, hoặc 409 nếu revision đã đổi. |
 | GET, POST /chat/conversations | Liệt kê với bộ lọc trip_id hoặc tạo chat với title và trip_id tùy chọn. Khách chỉ tạo chat độc lập. |
 | PATCH, DELETE /chat/conversations/{id} | Sửa title hoặc xóa cuộc trò chuyện và tin nhắn. Giữ lại chuyến và kết quả lập lịch. |
 | POST /chat/messages | Trả thêm trip_id khi chat liên kết với chuyến của tài khoản. Xem [hợp đồng chat](CHAT.md). |
@@ -74,6 +75,6 @@ Backend dùng `LLM_PROVIDER=openai`, `OPENAI_MODEL`, `OPENAI_API_KEY` hoặc b�
 
 1. Gọi POST `/trips/{id}/requests` rồi POST `/requests/{request_id}/run` với `trip_request` đúng contract. Với [chat tương tác](CHAT.md#planning-interaction), tiếp tục bằng tin nhắn có phiên bản hiện hành. Các bước dưới đây mô tả API có cấu trúc. GET `/requests/{request_id}/run` đọc trạng thái. Khi có câu hỏi, gửi câu trả lời gắn đúng episode_id, question_id và expected_transitions.
 2. Khi graph trả `PlanningHandoff`, xem `outputs.planning_input_builder` để kiểm tra blockers, conflicts và danh sách địa điểm. Backend giữ nguyên artifact của bước này. Cần giải quyết thiếu dữ liệu hoặc xung đột trước khi lập lịch.
-3. Gọi POST `/requests/{request_id}/solve` với `handoff_id` từ `state.artifacts.planning_input_id`, `place_ids`, `endpoints` gồm start_location_id và end_location_id cho từng ngày, `travel_time_matrix`, `travel_distance_matrix`, `travel_cost_per_km`. Hai ma trận có cùng danh sách locations theo thứ tự, mode và mảng values vuông có đường chéo bằng 0. Đơn vị lần lượt là minutes và m. Cần dữ liệu di chuyển từ phía gọi. Có thể gửi `interest_types` để ánh xạ sở thích sang loại địa điểm khi catalog chưa đủ thông tin.
+3. Gọi POST `/requests/{request_id}/solve` với `handoff_id` từ `state.artifacts.planning_input_id`, `place_ids`, `endpoints` gồm start_location_id và end_location_id cho từng ngày, `travel_time_matrix`, `travel_distance_matrix`, `travel_cost_per_km`. Hai ma trận có cùng danh sách locations theo thứ tự, mode và mảng values vuông. Đơn vị lần lượt là minutes và m. Dùng `null` ở cùng vị trí trong cả hai ma trận để chặn một chặng. Đường chéo bằng 0 cho tọa độ hợp lệ hoặc `null` cho địa điểm không có tọa độ định tuyến. Cần dữ liệu di chuyển từ phía gọi. Có thể gửi `interest_types` để ánh xạ sở thích sang loại địa điểm khi catalog chưa đủ thông tin.
 4. API dùng chung `build_planning_input` với Chat. Bộ chuyển đổi kiểm tra giá, giới hạn theo dịch vụ, yêu cầu bữa ăn và lưu trú trên handoff, sau đó giữ tập địa điểm hợp lệ đã chọn. Phải có ngân sách nhóm bằng VND và số người. Chọn tối đa 100 địa điểm và 31 ngày, số ngày nhân bình phương số điểm tối đa 100.000. CP-SAT dùng một worker, 15 giây mỗi lần, tối đa một lần thử lại. Trọng số điểm địa điểm, di chuyển, chi phí và phạt mềm lần lượt 0,55, 0,15, 0,15, 0,15.
 5. GET `/requests/{request_id}/result` trả kết quả khi trạng thái completed. GET `/requests/{request_id}/artifacts/{artifact_type}` đọc dữ liệu từng bước. Solver và validator thuộc gói AI hiện có. Backend đảm nhiệm ghép dữ liệu, kiểm tra quyền, gọi graph và lưu kết quả.

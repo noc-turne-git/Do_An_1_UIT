@@ -40,6 +40,8 @@ export type SavedItinerary = {
     days: {
       day: number
       date: string | null
+      day_total_cost?: CostRange | null
+      price_status?: ItineraryPrice['price_status']
       start_location_id?: string | null
       end_location_id?: string | null
       departure_time?: string | null
@@ -64,6 +66,14 @@ export type SavedItinerary = {
       mode: string
       total_distance_m: number
       provenance?: { method: string; source_url?: string; profile?: string; network_mode?: string; exclude?: string[] }
+      legs?: {
+        day: number
+        from_place_id: string
+        to_place_id: string
+        duration_minutes: number
+        distance_m: number
+        method: 'OSRM' | 'HAVERSINE' | 'COLOCATED'
+      }[]
     }
     budget_cost_categories?: ('food' | 'accommodation' | 'attraction_tickets' | 'local_transport')[] | null
   }

@@ -61,7 +61,7 @@ export function HomePage() {
           </div>
         ) : (
           <p className="rounded-2xl border border-dashed p-8 text-neutral-500">
-            Your planned trips will appear here.
+            Your saved trips will appear here.
           </p>
         )}
       </section>

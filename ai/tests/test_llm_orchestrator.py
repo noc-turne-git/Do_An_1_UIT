@@ -7,27 +7,28 @@ import pytest
 from ai.agents.llm import MockLLMAdapter
 from ai.agents.llm.openai import strict_schema
 from ai.config import AISettings
-from ai.orchestration.business_tools import business_tools
+from ai.tools.registry import business_tools
 from ai.orchestration.orchestrator_contracts import ComposerOutput, FinishDecision
-from ai.orchestration.graph_workflow import GraphRun
+from ai.workflows.planning.graph_workflow import GraphRun
 from orchestrator_support import change, chat, finish, planning_call
 from shared.contracts import TripRequest
 from test_destination_resolution import request
 from test_graph_workflow import workflow
 
 
-def test_provider_schemas_are_closed_and_only_one_tool_can_execute():
-    tools = business_tools(AsyncMock(), timeout=1).list()
-    assert [t.name for t in tools if hasattr(t, 'handler')] == ['plan_trip']
-    for tool in tools[1:]:
-        assert set(tool.model_dump()) == {'name', 'description', 'input_schema'}
+def test_provider_schemas_are_closed_and_place_details_is_the_only_new_executable_tool():
+    tools = business_tools(AsyncMock(), timeout=1, get_place_details=AsyncMock()).list()
+    assert [t.name for t in tools if hasattr(t, 'handler')] == ['plan_trip', 'get_place_details']
+    details = next(t for t in tools if t.name == 'get_place_details')
+    assert details.side_effects is False
+    assert {t.name for t in tools if not hasattr(t, 'handler')} == {'search_places', 'estimate_place_cost'}
     for model in [t.input_schema for t in tools] + [FinishDecision, ComposerOutput]:
         schema = strict_schema(model.model_json_schema())
         assert schema['additionalProperties'] is False
         assert set(schema['required']) == set(schema['properties'])
 
 
-@pytest.mark.parametrize('name', ['search_places', 'get_place_details', 'estimate_place_cost'])
+@pytest.mark.parametrize('name', ['search_places', 'estimate_place_cost'])
 def test_declarations_stop_immediately_and_keep_the_pending_turn(name):
     graph = workflow()
     previous = chat(graph, 'Lập lịch', planning_call()).run
@@ -37,7 +38,8 @@ def test_declarations_stop_immediately_and_keep_the_pending_turn(name):
     llm = MockLLMAdapter([dict(kind='tools', tool_calls=[dict(name=name, id='stub', arguments={})])])
     composer = MockLLMAdapter([])
     turn = chat(graph, 'Tra cứu', previous=previous, llm=llm, composer=composer)
-    assert turn.error == turn.tool_status == 'NOT_IMPLEMENTED'
+    assert turn.error == turn.tool_status == 'TOOL_NOT_ALLOWED'
+    assert name not in {spec['name'] for spec in llm.requests[0].tools}
     assert turn.run.model_dump(mode='json') == before
     graph.run_turn.assert_not_called()
     assert len(llm.requests) == 1 and not composer.requests
@@ -204,7 +206,7 @@ def test_blank_conversation_reply_gets_one_retry_and_keeps_original_output():
 def test_failure_notice_uses_latest_error_and_names_missing_input():
     from types import SimpleNamespace
     from ai.orchestration.response_router import _planning_notice
-    from ai.orchestration.orchestrator_contracts import PlanTripResult
+    from ai.schemas.trip_tools import PlanTripResult
 
     old = SimpleNamespace(message='[missing_required_fields] No authorized value/default for: preferences.pace')
     run = SimpleNamespace(errors=[old])

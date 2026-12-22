@@ -6,8 +6,8 @@ from shared import contracts
 
 
 def export():
-    from ai.orchestration.interaction_contracts import InteractionAnswer, InteractionQuestion
-    from ai.orchestration.planning_handoff import PlanningHandoff
+    from ai.schemas.interaction_contracts import InteractionAnswer, InteractionQuestion
+    from ai.workflows.planning.planning_handoff import PlanningHandoff
 
     target = Path(__file__).parent / 'schemas'
     target.mkdir(exist_ok=True)

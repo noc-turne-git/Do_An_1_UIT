@@ -11,10 +11,10 @@ from sqlalchemy import event, select, text
 
 from ai.agents.destination.agent import ExplicitDestinationAgent
 from ai.interface import run_turn
-from ai.orchestration.clarification_answers import InvalidAnswer
-from ai.orchestration.clarification_policy import ClarificationPolicy
-from ai.orchestration.mock_workflow import mock_components
-from ai.orchestration.plan_trip import PlanTripService
+from ai.workflows.clarification.clarification_answers import InvalidAnswer
+from ai.workflows.clarification.clarification_policy import ClarificationPolicy
+from ai.workflows.planning.mock_workflow import mock_components
+from ai.workflows.planning.service import PlanTripService
 from app.api.auth import get_current_user_id
 from app.core.config import Settings
 from app.db.models import (ClarificationAnswerRecord, ClarificationQuestionRecord,
@@ -54,12 +54,12 @@ def account(database, monkeypatch):
         kwargs['current_date'] = date(2026, 12, 17)
         message = kwargs['content']
         if not kwargs['previous']:
-            call = planning_call(change('destination.city', 'Nha Trang'), change('trip.duration_days', 2))
+            call = planning_call(change('destination.city', 'Nha Trang'))
         elif message == 'chưa biết':
             call = planning_call()
         else:
-            call = planning_call(change('trip.start_date', None, 'DECLINED'),
-                bindings=[dict(item_no=1, paths=['trip.start_date'], evidence=message)])
+            call = planning_call(change('trip.duration_days', None, 'DECLINED'),
+                bindings=[dict(item_no=1, paths=['trip.duration_days'], evidence=message)])
         return await run_turn(settings, llm=MockLLMAdapter([call]),
                               composer_llm=MockLLMAdapter([]), **kwargs)
 

@@ -1,7 +1,10 @@
+import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from app.api.auth import get_current_user_id
 from app.core.config import Settings
@@ -10,9 +13,9 @@ from app.db.session import get_session
 from app.main import create_app
 from app.services.workflow_factory import get_graph_orchestrator
 from shared.contracts import TripRequest
-from ai.orchestration.mock_workflow import fixture
-from ai.orchestration.request_updates import empty_request
-from ai.orchestration.turns import TurnResult
+from ai.workflows.planning.mock_workflow import fixture
+from ai.workflows.request_updates import empty_request
+from ai.workflows.turns import TurnResult
 from app.db.models import WorkflowRequestRecord, WorkflowArtifactRecord
 
 
@@ -26,10 +29,11 @@ def setup_client(settings=None):
     app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[get_graph_orchestrator] = lambda: MagicMock()
     def fill_defaults():
-        for call in session.add.call_args_list:
+        for sequence, call in enumerate(session.add.call_args_list, 1):
             row = call.args[0]
             if isinstance(row, MessageRecord):
                 row.created_at = datetime.now(timezone.utc)
+                row.memory_seq = sequence
     session.flush.side_effect = fill_defaults
     return app, session, user
 
@@ -46,10 +50,35 @@ def test_send_creates_conversation_without_trip_and_stores_unicode_message(caplo
     assert rows[1].conversation_id == rows[0].conversation_id
     assert not any(isinstance(row, TripRecord) for row in rows)
     assert data['content'] == 'Đi Đà Lạt 3 ngày' and data['role'] == 'user'
+    assert data['assistant']['planning_turn'] is False
     assert response.headers['x-request-id']
     assert response.headers['x-trace-run-id']
     assert 'chat.message_staged' in caplog.text
     assert data['content'] not in caplog.text
+
+
+def test_place_lookup_returns_the_existing_trip_as_its_baseline():
+    from ai.schemas.place_contracts import PlaceTurnState
+    from app.db.models import ConversationTurnRecord
+    from support import confirmed_trip_request
+
+    app, session, user = setup_client()
+    trip = TripRequest.model_validate(confirmed_trip_request())
+    conversation = ConversationRecord(conversation_id=uuid4(), user_id=user, revision=0,
+                                      trip_request=trip.model_dump(mode='json'))
+    session.scalar.return_value = conversation
+    reply = 'Có vé vào cửa.'
+    turn = TurnResult(trip, reply=reply, tool_status='FOUND', planning=False, place_lookup=PlaceTurnState())
+    with patch('app.api.chat.run_turn', return_value=turn), TestClient(app) as client:
+        response = client.post('/api/v1/chat/messages', json={
+            'conversation_id': str(conversation.conversation_id), 'content': 'Có vé vào cửa không?',
+        })
+    assert response.status_code == 201, response.text
+    data = response.json()
+    receipt, = [call.args[0] for call in session.add.call_args_list if isinstance(call.args[0], ConversationTurnRecord)]
+    assert data['assistant']['previous_trip_snapshot'] == data['trip_request'] == conversation.trip_request
+    assert receipt.response_payload['assistant'] == data['assistant']
+    assert data['assistant']['content'] == reply
 
 
 def test_foreign_or_missing_trip_cannot_send_or_read():
@@ -63,6 +92,112 @@ def test_foreign_or_missing_trip_cannot_send_or_read():
         assert client.post(f'/api/v1/chat/conversations/{trip}/prepare-trip',
                            json={'trip_request': fixture('trip_request')}).status_code == 404
     session.add.assert_not_called()
+
+
+@pytest.mark.parametrize('legacy_summary', [False, True])
+@pytest.mark.parametrize('latest_baseline', ['history', 'receipt', 'legacy_lookup'])
+def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_turn(legacy_summary, latest_baseline):
+    from sqlalchemy.dialects import postgresql
+    from support import confirmed_trip_request
+
+    app, session, user = setup_client()
+    conversation_id = uuid4()
+    conversation = ConversationRecord(conversation_id=conversation_id, user_id=user)
+    previous = TripRequest.model_validate(confirmed_trip_request()).model_dump(mode='json')
+    current = TripRequest.model_validate({
+        **previous, 'budget': {**previous['budget'], 'amount': 8_000_000},
+    }).model_dump(mode='json')
+    user_message, old_reply, new_reply = [
+        MessageRecord(message_id=uuid4(), conversation_id=conversation_id, role=role,
+                      content=role, created_at=datetime.now(timezone.utc))
+        for role in ('user', 'assistant', 'assistant')
+    ]
+    session.scalar.return_value = conversation
+    session.scalars.return_value = [new_reply, old_reply, user_message]
+    old_itinerary_id, new_itinerary_id = str(uuid4()), str(uuid4())
+    budget = {'currency': 'VND', 'days': [{'day': 1, 'day_total_cost': {'min': 50000, 'max': 80000},
+                                         'price_status': 'ESTIMATED'}], 'budget_cost_categories': None}
+    itinerary_display = 'Lịch trình chuyến đi\nNgày 1 · 21/12/2026'
+    old_summary = MessageRecord(message_id=uuid4(), conversation_id=conversation_id, role='assistant',
+                                content=itinerary_display, created_at=datetime.now(timezone.utc))
+    if legacy_summary:
+        session.scalars.return_value.insert(1, old_summary)
+    session.execute.return_value = [
+        SimpleNamespace(assistant_id=str(old_reply.message_id), trip_snapshot=previous,
+                        previous_trip_snapshot=previous, message_itinerary_id=None,
+                        has_message_itinerary=False, itinerary_budget_source=budget,
+                        planning_turn=None, favorite_card=None, favorite_resolution=None,
+                        turn_baseline=None, tool_status=None,
+                        itinerary_turn=1, legacy_itinerary_id=old_itinerary_id, itinerary_display=None,
+                        legacy_summary_id=str(old_summary.message_id) if legacy_summary else None,
+                        legacy_summary_content=old_summary.content if legacy_summary else None),
+        SimpleNamespace(assistant_id=str(new_reply.message_id), trip_snapshot=current,
+                        previous_trip_snapshot=previous,
+                        message_itinerary_id=None if latest_baseline == 'legacy_lookup' else new_itinerary_id,
+                        has_message_itinerary=True, itinerary_budget_source=budget,
+                        planning_turn=latest_baseline != 'legacy_lookup', favorite_card=None, favorite_resolution=None,
+                        turn_baseline=json.dumps(current) if latest_baseline == 'receipt' else None,
+                        tool_status='FOUND' if latest_baseline == 'legacy_lookup' else None,
+                        itinerary_turn=1, legacy_itinerary_id=new_itinerary_id, itinerary_display=itinerary_display,
+                        legacy_summary_id=None, legacy_summary_content=None),
+    ]
+    with TestClient(app) as client:
+        response = client.get(f'/api/v1/chat/conversations/{conversation_id}/messages?limit=4')
+    assert response.status_code == 200, response.text
+    session.execute.call_args.args[0].compile(dialect=postgresql.dialect())
+    user_view, old_view, *summaries, new_view = response.json()
+    assert user_view['trip_snapshot'] is None
+    assert old_view['trip_snapshot'] == old_view['previous_trip_snapshot'] == previous
+    assert old_view['planning_turn'] is None
+    assert new_view['trip_snapshot'] == current
+    assert new_view['planning_turn'] is (latest_baseline != 'legacy_lookup')
+    assert new_view['previous_trip_snapshot'] == (None if latest_baseline == 'history' else current)
+    assert old_view['itinerary_id'] == (None if legacy_summary else old_itinerary_id)
+    assert old_view['itinerary_display'] is None
+    assert [summary['content'] for summary in summaries] == ([itinerary_display] if legacy_summary else [])
+    if legacy_summary:
+        assert summaries[0]['itinerary_id'] == old_itinerary_id
+        assert summaries[0]['itinerary_budget'] == budget
+    if latest_baseline == 'legacy_lookup':
+        assert new_view['itinerary_id'] is new_view['itinerary_display'] is new_view['itinerary_budget'] is None
+    else:
+        assert new_view['itinerary_id'] == new_itinerary_id and new_view['itinerary_display'] == itinerary_display
+        assert new_view['itinerary_budget'] == budget
+    assert new_view['content'] == new_reply.content
+
+
+@pytest.mark.parametrize('planning', [True, False])
+def test_only_planning_turns_publish_an_accepted_itinerary_to_the_assistant_message(planning):
+    from app.db.models import ConversationTurnRecord
+    from support import confirmed_trip_request
+    from test_graph_workflow import execute, workflow
+
+    app, session, _ = setup_client()
+    run = execute(workflow(), confirmed_trip_request())
+    run.planning_outcome = 'completed'
+    assert run.final_result is not None and run.explanation == run.outputs['explainer']
+    reply = 'Mình đã lập lịch cho chuyến đi.'
+    turn = TurnResult(run.outputs['request_parser'], run=run, reply=reply, planning=planning,
+                      tool_status='COMPLETED' if planning else 'FOUND')
+
+    with patch('app.api.chat.run_turn', return_value=turn), TestClient(app) as client:
+        response = client.post('/api/v1/chat/messages', json={'content': 'Lập lịch chuyến đi'})
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    messages = [call.args[0] for call in session.add.call_args_list if isinstance(call.args[0], MessageRecord)]
+    receipt, = [call.args[0] for call in session.add.call_args_list if isinstance(call.args[0], ConversationTurnRecord)]
+    assert [message.content for message in messages if message.role == 'assistant'] == [reply]
+    assert body['trip_summary'] is None
+    assert body['itinerary_id'] == str(run.state.artifacts.itinerary_id)
+    if planning:
+        assert body['assistant']['itinerary_id'] == body['itinerary_id']
+        assert body['assistant']['itinerary_display'] == run.explanation
+        assert body['assistant']['itinerary_budget']['days'][0]['day'] == run.final_result.days[0].day
+    else:
+        assert body['assistant']['itinerary_id'] is body['assistant']['itinerary_display'] is None
+        assert body['assistant']['itinerary_budget'] is None
+    assert receipt.response_payload['assistant'] == body['assistant']
 
 
 def test_rejects_invalid_messages_and_missing_auth():
@@ -155,6 +290,9 @@ def test_guest_tool_question_restores_context_and_replays_exact_receipt():
         session.get.side_effect = lambda model, key: (guest if model is AnonymousSessionRecord else
             receipt if model is ConversationTurnRecord and key == receipt.input_id else None)
         refs = client.get('/api/v1/chat/conversations/' + first['conversation_id']).json()['turn_context']
+        checkpoint = client.get('/api/v1/chat/conversations/' + first['conversation_id'] + '/checkpoint')
+        assert checkpoint.status_code == 200
+        assert checkpoint.json()['trip_request'] == first['trip_request'] == chat.trip_request
         assert refs == dict(workflow_id=first['workflow_id'], episode_id=first['episode_id'],
             question_id=question['question_id'], expected_revision=1, expected_transitions=first['transitions'])
         assert client.post(path, json=payload).json() == first
@@ -168,7 +306,7 @@ def test_authenticated_offer_reload_and_button_use_no_workflow_or_extra_llm():
     from unittest.mock import AsyncMock
     from ai.agents.destination.agent import CatalogDestinationAgent
     from ai.interface import run_turn
-    from ai.orchestration.mock_workflow import mock_components
+    from ai.workflows.planning.mock_workflow import mock_components
     from orchestrator_support import MockLLMAdapter
     from test_graph_workflow import workflow
 
@@ -193,7 +331,9 @@ def test_authenticated_offer_reload_and_button_use_no_workflow_or_extra_llm():
         session.scalar.return_value = row
         url = '/api/v1/chat/conversations/' + first['conversation_id']
         refs = client.get(url).json()['turn_context']
-        assert client.get(url + '/checkpoint').json()['questions'] == first['questions']
+        checkpoint = client.get(url + '/checkpoint').json()
+        assert checkpoint['questions'] == first['questions']
+        assert checkpoint['trip_request'] == first['trip_request']
         assert first['workflow_id'] is None and row.trip_id is None
         payload = dict(content='Đà Lạt', conversation_id=first['conversation_id'],
                        destination_option_id='da_lat', **refs)

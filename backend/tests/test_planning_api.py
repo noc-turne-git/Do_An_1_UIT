@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from ai.agents.budget.contracts import BudgetEvaluation, TripBudget, Unit
 from ai.agents.recommendation.agent import RecommendationResult
-from ai.orchestration.mock_workflow import fixture, mock_components
+from ai.workflows.planning.mock_workflow import fixture, mock_components
 from ai.planning.engine import CPSATPlanningEngine
 from ai.planning.validator import ItineraryValidator
 from app.api.auth import get_current_user_id
@@ -72,8 +72,8 @@ def test_chat_handoff_solve_and_read_accepted_itinerary():
     import asyncio
     from datetime import date
 
-    from ai.orchestration.graph_workflow import GraphRun
-    from ai.orchestration.plan_trip import PlanTripService
+    from ai.workflows.planning.graph_workflow import GraphRun
+    from ai.workflows.planning.service import PlanTripService
     from app.services.planning import planning_input, RouteData
     from orchestrator_support import chat, finish, planning_call, MockLLMAdapter
     from shared.contracts import TripRequest

@@ -15,8 +15,8 @@ from app.db.models import WorkflowArtifactRecord, WorkflowRequestRecord
 from shared.contracts import AnswerHistory, PendingQuestion, TripRequest, WorkflowState
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
-from ai.orchestration.mock_workflow import fixture, mock_components
-from ai.orchestration.graph_workflow import LangGraphOrchestrator
+from ai.workflows.planning.mock_workflow import fixture, mock_components
+from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
 from app.services.persistence import WorkflowPersistence
 from app.services.workflow_factory import get_graph_orchestrator
 from ai.interface import build_orchestrator
@@ -36,13 +36,18 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert head.revision == '20261223_optional_dates'
-    road_access = scripts.get_revision(head.down_revision)
+    assert head.revision == '20261222_tool_merge'
+    assert set(head.down_revision) == {'20261223_optional_dates', '20261221_saved_place_notes'}
+    optional_dates = scripts.get_revision('20261223_optional_dates')
+    road_access = scripts.get_revision(optional_dates.down_revision)
     assert road_access.revision == '20261222_road_access'
     meals = scripts.get_revision(road_access.down_revision)
     assert meals.revision == '20261221_meal_services'
+    notes = scripts.get_revision('20261221_saved_place_notes')
+    memory = scripts.get_revision(notes.down_revision)
+    assert memory.revision == '20261221_chat_memory'
+    assert memory.down_revision == meals.down_revision == '20261219_trip_library'
     library = scripts.get_revision(meals.down_revision)
-    assert library.revision == '20261219_trip_library'
     title = scripts.get_revision(library.down_revision)
     assert title.revision == '20261219_conversation_title'
     joined = scripts.get_revision(title.down_revision)
@@ -65,6 +70,55 @@ def seed(db):
         trip = TripRepository(session, user).create(title='test')
         request = RequestRepository(session, user).create(trip.trip_id)
         return user, trip.trip_id, request.request_id
+
+
+@pytest.mark.postgres
+def test_saved_itinerary_round_trips_mixed_routing(database):
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from ai.planning.engine import CPSATPlanningEngine
+    from ai.planning.mock_data import load_mock
+    from ai.planning.road_routing import OSRMRoutingMatrix
+    from ai.planning.routing_matrix import with_open_endpoints
+    from ai.planning.validator import ItineraryValidator
+    from app.api.auth import get_current_user_id
+    from app.db.models import TripRecord
+    from app.db.session import get_session
+    from app.main import create_app
+    from shared.planning_endpoints import VIRTUAL_IDS
+    from test_planning_engine import problem
+
+    user, trip_id, request_id = seed(database)
+    planning = problem(load_mock(), "A B C D", target_activities_per_day=4)
+    payload = planning.model_dump()
+    ids = sorted(set(planning.travel_time_matrix.locations) - VIRTUAL_IDS)
+    locations = {pid: (11.94, 108.44 + i / 1000) for i, pid in enumerate(ids)}
+    durations = [[0 if i == j else 120 for j in range(len(ids))] for i in range(len(ids))]
+    distances = [[0 if i == j else 'unknown' if i == 0 or j == 0 else 500
+                  for j in range(len(ids))] for i in range(len(ids))]
+    mock = httpx.MockTransport(lambda _: httpx.Response(
+        200, json={'code': 'Ok', 'durations': durations, 'distances': distances}))
+    with httpx.Client(transport=mock) as client:
+        matrices = OSRMRoutingMatrix(mode=planning.travel_time_matrix.mode,
+                                     motorbike_base_url='https://routing-test.example', client=client).build(locations)
+    ends = set(planning.travel_time_matrix.locations) & VIRTUAL_IDS
+    planning = type(planning).model_validate(payload | {
+        'trip_id': trip_id, 'travel_time_matrix': with_open_endpoints(matrices.time, ends),
+        'travel_distance_matrix': with_open_endpoints(matrices.distance, ends),
+    })
+    itinerary = CPSATPlanningEngine().solve(planning).itinerary
+    assert ItineraryValidator().check(itinerary, planning).validation.is_valid
+    assert {leg.method for leg in itinerary.routing_estimate.legs} == {'OSRM', 'HAVERSINE'}
+    with database.sessions.begin() as session:
+        artifact = ArtifactRepository(session, user).add(request_id, 'itinerary', itinerary)
+        session.get(TripRecord, trip_id).saved_itinerary_id = artifact.artifact_id
+    app = create_app(Settings(_env_file=None, database_url=None))
+    app.dependency_overrides.update({get_session: database.session, get_current_user_id: lambda: user})
+    with TestClient(app) as client:
+        saved = client.get(f'/api/v1/trips/{trip_id}/itinerary', params={'include_details': True})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()['itinerary'] == itinerary.model_dump(mode='json')
 
 
 @pytest.mark.postgres
@@ -191,7 +245,7 @@ def test_canonical_migration_backfills_round_defaults_and_allows_kind_pair(datab
 
 @pytest.mark.postgres
 def test_persistence_round_kind_and_round_are_preserved(database):
-    from ai.orchestration.workflow_state import WorkflowRun
+    from ai.workflows.planning.workflow_state import WorkflowRun
     user, trip, request = seed(database)
     trip_answer = AnswerHistory(round=1, kind='trip_request', asked_fields=['trip.start_date'],
         question='Khi nào đi?', answer_raw='2026-12-01', resolved_fields=['trip.start_date'],
@@ -235,7 +289,7 @@ def test_persistence_round_kind_and_round_are_preserved(database):
 
 @pytest.mark.postgres
 def test_conversation_to_trip_with_real_persistence(database, monkeypatch):
-    from ai.orchestration.turns import TurnResult
+    from ai.workflows.turns import TurnResult
     from support import confirmed_trip_request
 
     async def chat_only(*args, **kwargs):
@@ -726,9 +780,9 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
     seed['trip'].update(start_date=None, duration_days=None)
     seed['travelers'].update(adults=None, children=None)
     llm = MockLLMAdapter([planning_call(), planning_call(
-        change('travelers.children', 0), change('trip.start_date', '2026-11-14'),
+        change('travelers.children', 0), change('trip.duration_days', 3),
         bindings=[dict(item_no=2, paths=['travelers.children'], evidence='0'),
-                  dict(item_no=1, paths=['trip.start_date'], evidence='14/11/2026')])])
+                  dict(item_no=1, paths=['trip.duration_days'], evidence='3 ngày')])])
     composer = MockLLMAdapter([])
 
     async def scripted(settings, **kwargs):
@@ -748,7 +802,7 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
         refs = client.get(url).json()['turn_context']
         assert refs['question_id'] == question['question_id']
         answer = dict(input_id=str(uuid4()), conversation_id=first['conversation_id'],
-                      content='2. 0 trẻ em, 1. 14/11/2026', **refs)
+                      content='2. 0 trẻ em, 1. 3 ngày', **refs)
         second = client.post(path, json=answer)
         assert second.status_code == 201, second.text
         assert client.post(path, json=answer).json() == second.json()
@@ -760,4 +814,4 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
         assert run.state.clarification_round == 2
         assert run.state.pending_fields == ['travelers.adults']
         assert len(run.answers_history) == 1
-        assert run.answers_history[0].resolved_fields == ['trip.start_date', 'travelers.children']
+        assert run.answers_history[0].resolved_fields == ['trip.duration_days', 'travelers.children']

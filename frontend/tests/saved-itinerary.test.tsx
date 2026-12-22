@@ -5,11 +5,15 @@ import { afterEach, expect, it, vi } from 'vitest'
 import itinerary from '../../shared/samples/itinerary.json'
 import places from '../../shared/samples/itinerary_places.json'
 import { TripPage } from '../src/pages/TripPage'
+import { SavedMap } from '../src/features/trip/components/SavedTripTabs'
+import { TripWorkspace } from '../src/features/trip/components/TripWorkspace'
+import { getTripWorkspaceView } from '../src/features/trip/services/savedTripView'
+import type { SavedItinerary } from '../src/features/itinerary/services/itineraryService'
 
-vi.mock('../src/features/auth/store/useAuthStore', () => ({
-  useAuthStore: (select: (state: { user: { id: string }; ready: boolean }) => unknown) =>
-    select({ user: { id: 'test-user' }, ready: true }),
-}))
+vi.mock('../src/features/auth/store/useAuthStore', () => {
+  const state = { user: { id: 'test-user' }, ready: true }
+  return { useAuthStore: Object.assign((select: (value: typeof state) => unknown) => select(state), { getState: () => state }) }
+})
 vi.mock('../src/lib/supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: 'test-user' }, access_token: 'test-token' } } }) } },
   requireSupabase: () => ({
@@ -20,6 +24,36 @@ vi.mock('../src/lib/supabase', () => ({
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+it('focuses a saved stop again after the embedded map has been moved', () => {
+  const saved: SavedItinerary = {
+    place_names: { lake: 'Lake', park: 'Park', museum: 'Museum' },
+    itinerary: {
+      currency: 'VND',
+      summary: { summary_message: '', price_status: 'UNKNOWN', total_cost: null },
+      days: [{ day: 1, date: '2026-12-19', activities: ['lake', 'park', 'museum'].map((place_id) => ({
+        place_id, arrival_time: '10:00', start_time: '10:00', departure_time: '11:00',
+        travel_minutes_from_previous: null, estimated_total_cost: null, price_status: 'UNKNOWN',
+      })) }],
+    },
+    details: {
+      destination: null, travelers: null, budget_total_vnd: null, interests: [], pace: null,
+      transport_modes: [], constraints: [], place_coordinates: { lake: [11.94, 108.46], park: [11.95, 108.43] },
+    },
+  }
+  render(<SavedMap {...saved} />)
+  const scrollIntoView = vi.fn()
+  screen.getByTitle('Map of Lake').parentElement!.scrollIntoView = scrollIntoView
+  const focus = screen.getByRole('button', { name: 'Focus on Park on map' })
+  fireEvent.click(focus)
+  const firstMap = screen.getByTitle('Map of Park') as HTMLIFrameElement
+  expect(new URL(firstMap.src).searchParams.get('marker')).toBe('11.95,108.43')
+  fireEvent.click(focus)
+  expect(screen.getByTitle('Map of Park')).not.toBe(firstMap)
+  expect(scrollIntoView).toHaveBeenCalledTimes(2)
+  expect((screen.getByRole('button', { name: 'Focus on Museum on map' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getAllByRole('link', { name: 'Open map' })).toHaveLength(3)
 })
 
 it('shows the same saved days, times and place names after a fresh page mount', async () => {
@@ -114,4 +148,68 @@ it('reloads an undated itinerary and shows chưa cung cấp without losing activ
     view.unmount()
     client.clear()
   }
+})
+
+it('limits the saved places and types in Ideas to the current trip destinations', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+  let savedPlaces = [
+    { place_id: 'lake', name: 'Hồ Xuân Hương', area_id: 'da_lat', category: 'attraction' },
+    { place_id: 'food', name: 'Bánh xèo Bà Dưỡng', area_id: 'da_nang', category: 'restaurant' },
+    { place_id: 'museum', name: 'Bảo tàng Bình Định', area_id: 'quy_nhon', category: 'attraction' },
+    { place_id: 'unassigned', name: 'Địa điểm chưa có khu vực', area_id: null },
+  ]
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE') {
+      savedPlaces = savedPlaces.filter((place) => place.place_id !== 'lake')
+      return new Response(null, { status: 204 })
+    }
+    return Response.json(savedPlaces)
+  })
+  vi.stubGlobal('fetch', fetch)
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } })
+  const workspace = (id: string, destination: string) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <TripWorkspace trip={{ ...getTripWorkspaceView(id, 'Saved trip', null), destination }} />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  const view = render(workspace('dalat', 'Đà Lạt, Lâm Đồng'))
+  fireEvent.click(screen.getByRole('tab', { name: 'Ideas' }))
+  expect(await screen.findByRole('heading', { name: 'Hồ Xuân Hương' })).toBeTruthy()
+  expect(screen.getByText('1 saved place in Đà Lạt')).toBeTruthy()
+  expect(screen.queryByRole('option', { name: 'Restaurants' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Bánh xèo Bà Dưỡng' })).toBeNull()
+
+  const remove = screen.getByRole('button', { name: 'Remove from saved' })
+  fireEvent.click(remove)
+  const dialog = screen.getByRole('dialog', { name: 'Remove from saved places?' })
+  expect(within(dialog).getByText('Hồ Xuân Hương')).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Keep place' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'DELETE' }))
+  expect(screen.getByText('1 saved place in Đà Lạt')).toBeTruthy()
+  fireEvent.click(remove)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove place' }))
+  expect(await screen.findByText('0 saved place in Đà Lạt')).toBeTruthy()
+  expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/saved-places/lake'), expect.objectContaining({ method: 'DELETE' }))
+
+  view.rerender(workspace('multi-city', 'Quy Nhơn · Da Nang'))
+  expect(await screen.findByRole('heading', { name: 'Bánh xèo Bà Dưỡng' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Bảo tàng Bình Định' })).toBeTruthy()
+  expect(screen.getByText('2 saved places in Quy Nhơn and Da Nang')).toBeTruthy()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter ideas by type' }), { target: { value: 'Restaurants' } })
+  expect(screen.getByText('1 saved place in Quy Nhơn and Da Nang')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Bảo tàng Bình Định' })).toBeNull()
+
+  view.rerender(workspace('hanoi', 'Hà Nội'))
+  expect(await screen.findByText(/save places from explore/i)).toBeTruthy()
+  expect(screen.getByText('0 saved place in Hà Nội')).toBeTruthy()
+
+  view.rerender(workspace('unassigned', ''))
+  expect(await screen.findByText(/save places from explore/i)).toBeTruthy()
+  expect(screen.getByText('0 saved place')).toBeTruthy()
+  view.unmount()
+  client.clear()
 })

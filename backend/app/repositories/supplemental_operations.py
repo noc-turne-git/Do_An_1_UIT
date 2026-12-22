@@ -1,9 +1,9 @@
 """Durable supplemental search claims. Caller owns each short transaction."""
 from sqlalchemy import select
 
-from ai.orchestration.dependency_invalidation import fingerprint
-from ai.orchestration.interaction_contracts import SupplementalSearchRequest, SupplementalSearchResult
-from ai.orchestration.search_quota import SearchCharge, reserve_search
+from ai.workflows.planning.dependency_invalidation import fingerprint
+from ai.schemas.interaction_contracts import SupplementalSearchRequest, SupplementalSearchResult
+from ai.workflows.planning.search_quota import SearchCharge, reserve_search
 from app.db.models import SupplementalOperationRecord
 from app.repositories.workflows import OwnedRepository
 from shared.errors import ApplicationError

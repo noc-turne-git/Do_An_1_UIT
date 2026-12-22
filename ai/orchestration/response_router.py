@@ -1,10 +1,19 @@
 """Map verified outcomes to exactly one response path."""
 import json
+import re
+from pydantic import TypeAdapter
 from ai.agents.contracts import AgentStatus
-from ai.orchestration.clarification_questions import LABELS, render_question
+from ai.workflows.clarification.clarification_questions import LABELS, render_question
 from ai.orchestration.composer import compose
-from ai.orchestration.destination_response import render_confirmation
-from ai.orchestration.turns import TurnResult
+from ai.workflows.destination.response import render_confirmation
+from ai.schemas.place_contracts import PlaceBatchResult
+from ai.schemas.favorite_places import (
+    FavoriteFailure, FavoriteList, FavoriteNeedsInput, FavoritePending, FavoriteResult,
+    FavoriteUnchanged, ListFavorites, TOOL_NAME as FAVORITES,
+)
+from ai.orchestration.place_response import memory_catalog_evidence, place_turn
+from ai.tools.places.get_place_details import TOOL_NAME
+from ai.workflows.turns import TurnResult
 from ai.logging import log_execution, trace_span
 
 DESTINATION_NEXT_STEP = ('Bạn muốn mình lên lịch trình, tìm hiểu thêm về điểm đến, '
@@ -17,6 +26,10 @@ def _route(branch, reason, **data):
 
 
 def _error_message(code):
+    if code == 'PAST_DATE':
+        return 'Ngày bạn nhập đã qua rồi. Nếu chưa chốt ngày mới, bạn có thể cho mình biết khoảng thời gian dự kiến.'
+    if code == 'INVALID_DATE':
+        return 'Ngày bạn nhập có vẻ chưa hợp lệ. Bạn có thể gửi ngày theo dạng ngày/tháng/năm hoặc cho mình biết khoảng thời gian dự kiến.'
     if code == 'place_embedding_not_configured':
         return ('Chưa thể tìm địa điểm vì dịch vụ tìm kiếm chưa được cấu hình. '
                 'Quản trị viên cần bổ sung PLACE_EMBEDDING_API_KEY và PLACE_EMBEDDING_BASE_URL. '
@@ -57,6 +70,10 @@ def _planning_notice(run, result):
     if reason in {'place_embedding_not_configured', 'place_embedding_unavailable', 'places_db_unavailable'}:
         return _error_message(reason)
     if reason == 'missing_required_fields':
+        request = getattr(run, 'outputs', {}).get('request_parser')
+        if request and request.calendar_deferred:
+            return _timing_acknowledgement(request) + (
+                ' Khi nào chốt được ngày đi, bạn có thể nhắn mình để tiếp tục xếp lịch.')
         prefix = '[missing_required_fields] No authorized value/default for: '
         paths = latest.message.removeprefix(prefix).split(', ') if latest.message.startswith(prefix) else []
         questions = [LABELS[path] for path in paths if path in LABELS]
@@ -88,10 +105,92 @@ def _planning_notice(run, result):
     return 'Không thể hoàn tất lập lịch. Bạn có thể gửi một điểm đến mới để bắt đầu lại.'
 
 
-async def route_response(settings, context, agent, tool, *, composer_llm=None):
+def _timing_acknowledgement(request):
+    if request.trip.timing_note:
+        return f'Mình đã ghi nhận thời gian dự kiến là “{request.trip.timing_note}”.'
+    return 'Mình đã ghi nhận là bạn chưa chốt ngày đi.'
+
+
+def _favorite_text(value):
+    return re.sub(r'([\\`*_{}\[\]<>#+.!|~()-])', r'\\\1', ' '.join(value.splitlines()))
+
+
+def favorite_turn(context, result):
+    turn = TurnResult(context.request, run=context.previous, consultation=context.consultation,
+                      planning=False, favorite_turn=True)
+    if result.error:
+        turn.error = turn.tool_status = result.error.code
+        turn.reply = _error_message(turn.error)
+        return turn
+    outcome = TypeAdapter(FavoriteResult).validate_python(result.output)
+    turn.tool_status = outcome.status
+    if isinstance(outcome, FavoriteList):
+        lines = [f'- {_favorite_text(item.name)}' + (f' — {_favorite_text(item.note)}' if item.note else '')
+                 for item in outcome.items]
+        if lines:
+            turn.reply = '\n'.join(lines)
+        elif outcome.filter.q or outcome.filter.area_id or outcome.filter.category:
+            turn.reply = ('Mình chưa tìm thấy địa điểm đã lưu nào phù hợp với yêu cầu của bạn. '
+                          'Bạn có thể thử đổi tiêu chí tìm hoặc xem tất cả địa điểm đã lưu nhé.')
+        else:
+            turn.reply = ('Hiện không có địa điểm đã lưu nào để hiển thị. '
+                          'Bạn có thể lưu lại những nơi bạn thích để xem sau nhé.')
+        if outcome.next_offset is not None:
+            turn.favorite_page = ListFavorites(action='list', offset=outcome.next_offset,
+                                               filter=outcome.filter, limit=outcome.limit)
+            turn.reply += '\n\nBạn có thể yêu cầu xem tiếp.'
+    elif isinstance(outcome, FavoritePending):
+        turn.favorite_proposal = outcome.proposal
+        turn.favorite_card = outcome.proposal.card
+        turn.reply = 'Bạn kiểm tra thay đổi trước khi xác nhận nhé.'
+    elif isinstance(outcome, FavoriteNeedsInput):
+        turn.favorite_choices = tuple(outcome.choices)
+        turn.favorite_choices_saved_only = outcome.saved_only
+        turn.reply = ('Bạn chọn địa điểm và nhắc lại thao tác muốn thực hiện nhé.\n\n' + '\n'.join(
+            f'{i}. {_favorite_text(item.name)}' + (f' ({_favorite_text(item.area_id)})' if item.area_id else '')
+            for i, item in enumerate(outcome.choices, 1))) if outcome.choices else 'Bạn cho mình tên và khu vực của địa điểm nhé.'
+    elif isinstance(outcome, FavoriteUnchanged):
+        name = _favorite_text(outcome.place_name)
+        turn.reply = (f'{name} đã có trong danh sách yêu thích.' if outcome.outcome == 'already_saved'
+                      else f'Ghi chú của {name} đã có nội dung này.')
+    elif isinstance(outcome, FavoriteFailure):
+        turn.error = outcome.error_code
+        turn.reply = {
+            'MEMORY_DISABLED': 'Bộ nhớ dài hạn đang tắt. Bạn vẫn có thể quản lý địa điểm trong Saved Places.',
+            'FAVORITE_NOT_FOUND': 'Mình chưa tìm thấy địa điểm phù hợp trong phạm vi thao tác này.',
+        }.get(turn.error, _error_message(turn.error))
+    return turn
+
+
+async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
+                         favorite_rejection=None):
+    terminal = agent.terminal_tool_result
+    if (terminal and terminal.tool_name == FAVORITES) or (terminal is None and favorite_rejection is not None):
+        turn = favorite_turn(context, terminal or favorite_rejection)
+        _route('favorite_places', turn.error or turn.tool_status, composer_skipped=True)
+        return turn
+    if (terminal and terminal.tool_name == TOOL_NAME) or (terminal is None and place_rejection is not None):
+        turn, details = place_turn(context, terminal or place_rejection, failure=agent.error.code if agent.error else None)
+        if context.memory is not None:
+            turn.memory_catalog_evidence = memory_catalog_evidence(details, turn.place_lookup)
+        answer_requested = (any(item.result.status == 'FOUND' for item in details.items)
+                            if isinstance(details, PlaceBatchResult)
+                            else details is not None and details.answer_focus is not None)
+        _route('catalog_place_details', turn.error or turn.tool_status, composer_skipped=not answer_requested)
+        if answer_requested:
+            answer = await compose(settings, context, purpose='place_answer', place_details=details, llm=composer_llm)
+            if answer is None:
+                turn.error = 'COMPOSER_FAILED'
+                answer = 'Mình đã lấy được thông tin địa điểm ở trên, nhưng chưa thể trả lời câu hỏi cụ thể. Bạn thử lại nhé.'
+            turn.reply += '\n\n---\n\n' + answer
+        return turn
     turn = tool.turn or TurnResult(context.request, run=context.previous, planning=False)
     result = tool.result
-    terminal = agent.terminal_tool_result
+    if turn.error in {'PAST_DATE', 'INVALID_DATE'}:
+        _route('notice', turn.error)
+        turn.tool_status = turn.error
+        turn.reply = _error_message(turn.error)
+        return turn
     if terminal and terminal.error:
         _route('notice', terminal.error.code)
         turn.error = terminal.error.code
@@ -114,10 +213,16 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None):
                       if turn.run and not turn.error and turn.run is not context.previous else None)
             if tool.needs_item_number:
                 prefix = 'Bạn ghi kèm số câu để mình biết thông tin nào còn bỏ ngỏ, ví dụ “1. chưa biết”.'
-            elif result.validation_error and question.kind == 'destination_choice':
-                prefix = 'Mình chưa xử lý được lựa chọn này. Bạn có thể trả lời lại câu hỏi bên dưới.'
+            elif result.validation_error:
+                prefix = ('Mình chưa xử lý được lựa chọn này. Bạn có thể trả lời lại câu hỏi bên dưới.'
+                          if question.kind == 'destination_choice'
+                          else 'Mình chưa xử lý được câu trả lời này. Bạn có thể thử lại theo các mục bên dưới.')
             with trace_span('question_builder.render'):
                 turn.reply = ((prefix + '\n\n') if prefix else '') + render_question(question)
+                if (not turn.error and turn.request.calendar_deferred
+                        and (not context.request.calendar_deferred
+                             or turn.request.trip.timing_note != context.request.trip.timing_note)):
+                    turn.reply = _timing_acknowledgement(turn.request) + '\n\n' + turn.reply
             log_execution(step='question_builder', event_type='question.rendered', phase='completed',
                 result={'question_id': question.question_id, 'episode_id': question.episode_id,
                         'items': question.items, 'text': turn.reply, 'composer_called': False})

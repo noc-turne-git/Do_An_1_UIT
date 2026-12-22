@@ -1,5 +1,5 @@
 import { BedDouble, CalendarDays, Flag, MapPin } from 'lucide-react'
-import { ChatMessageContent } from './ChatMessageContent'
+import { ChatMarkdown } from './ChatMarkdown'
 
 type Activity = { start: string; end: string; label: string; place: string; cost?: string }
 type Day = {
@@ -68,14 +68,20 @@ function readItinerary(content: string) {
   return { introduction, overview, days, footer }
 }
 
-export function ChatItinerary({ content }: { content: string }) {
-  const itinerary = readItinerary(content)
-  if (!itinerary) return <ChatMessageContent content={content} />
+export function ChatItinerary({ content, itineraryDisplay, allowItineraryFromContent, tripOverviewLabels }: {
+  content: string; itineraryDisplay?: string | null; allowItineraryFromContent?: boolean
+  tripOverviewLabels?: ReadonlySet<string>
+}) {
+  const contentItinerary = allowItineraryFromContent ? readItinerary(content) : null
+  const itinerary = contentItinerary ?? (itineraryDisplay ? readItinerary(itineraryDisplay) : null)
+  if (!itinerary) return <ChatMarkdown content={content} tripOverviewLabels={tripOverviewLabels} />
+  const introduction = contentItinerary || content.trim() === itineraryDisplay?.trim()
+    ? itinerary.introduction : content
 
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-      {itinerary.introduction && (
-        <ChatMessageContent content={itinerary.introduction} />
+      {introduction && (
+        <ChatMarkdown content={introduction} tripOverviewLabels={tripOverviewLabels} />
       )}
       <section aria-label={heading} className="space-y-3">
         <header className="rounded-2xl border border-[#d9e7d6] bg-[#eff6ec] px-4 py-3 text-[#23412a]">
@@ -114,7 +120,9 @@ export function ChatItinerary({ content }: { content: string }) {
                 <tbody className="divide-y divide-[#edf0eb]">
                   {day.activities.map((activity, index) => (
                     <tr key={index}>
-                      <td className="whitespace-nowrap px-3 py-2.5 align-top text-xs leading-5 font-semibold text-[#32613b] tabular-nums sm:px-4">
+                      <td className="relative whitespace-nowrap py-2.5 pr-2 pl-5 align-top text-xs leading-5 font-semibold text-[#32613b] tabular-nums sm:pl-6">
+                        <span aria-hidden="true" className="absolute top-4 left-2 h-2 w-2 rounded-full border-2 border-white bg-[#4e7956] ring-1 ring-[#a9c8ac] sm:left-2.5" />
+                        {index < day.activities.length - 1 && <span aria-hidden="true" className="absolute top-6 -bottom-4 left-[11px] w-px bg-[#c9ddcb] sm:left-[13px]" />}
                         <time dateTime={activity.start}>{activity.start}</time>–<time dateTime={activity.end}>{activity.end}</time>
                       </td>
                       <td className="py-2.5 pr-3 align-top leading-5 sm:pr-4">

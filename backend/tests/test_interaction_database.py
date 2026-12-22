@@ -9,13 +9,13 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import select, update
 
-from ai.orchestration.interaction_contracts import (
+from ai.schemas.interaction_contracts import (
     InteractionAnswer, InteractionQuestion, SearchUsage, SupplementalSearchRequest, SupplementalSearchResult,
 )
-from ai.orchestration.search_quota import SearchLimits
-from ai.orchestration.mock_workflow import fixture
+from ai.workflows.planning.search_quota import SearchLimits
+from ai.workflows.planning.mock_workflow import fixture
 from ai.planning.routing_matrix import HaversineRoutingMatrix
-from ai.orchestration.interaction_contracts import SearchPurpose
+from ai.schemas.interaction_contracts import SearchPurpose
 from app.db.models import PlaceRecord, SupplementalOperationRecord
 from app.core.config import Settings
 from app.repositories.artifacts import ArtifactRepository
@@ -37,11 +37,11 @@ from test_budget_prices import snapshot  # noqa: F401
 def script_trip_decisions(monkeypatch, decisions):
     """Stub the chat decision only. Exercise the real tool, graph and SQL transactions."""
     from ai.orchestration.context import TurnContext
-    from ai.orchestration.orchestrator_contracts import PlanTripArgs
-    from ai.orchestration.plan_trip import PlanTripService
+    from ai.schemas.trip_tools import PlanTripArgs
+    from ai.workflows.planning.service import PlanTripService
     from orchestrator_support import change
 
-    async def orchestrate(settings, graph, **kwargs):
+    async def orchestrate(settings, graph, *, place_reader=None, place_resolver=None, **kwargs):
         proposed = await decisions()
         previous = kwargs['previous']
         changes = []
@@ -426,7 +426,7 @@ def test_chat_resumes_or_deletes_interrupted_supplement(workflow_db, graph_data,
 def test_guest_cannot_delete_while_chat_turn_is_running(workflow_db, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from ai.orchestration.turns import TurnResult
+    from ai.workflows.turns import TurnResult
     from app.db.session import get_session
     from app.main import create_app
 
@@ -574,12 +574,12 @@ def test_http_planning_actions_are_revision_checked_and_idempotent(workflow_db, 
     ]),
 ])
 def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, dataset, snapshot, monkeypatch, first_turn):
-    from datetime import date, timedelta
+    from datetime import date
     from fastapi.testclient import TestClient
     from ortools.sat.python import cp_model
 
-    from ai.orchestration.graph_workflow import LangGraphOrchestrator
-    from ai.orchestration.mock_workflow import mock_components
+    from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+    from ai.workflows.planning.mock_workflow import mock_components
     from app.api.auth import get_current_user_id
     from app.db.session import get_session
     from app.main import create_app
@@ -667,7 +667,7 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
         assert response.status_code == 201, response.text
         turn = response.json()
         if first_turn == "live" and turn["planning_outcome"] != "completed":
-            from ai.orchestration.planning_handoff import PlanningHandoff
+            from ai.workflows.planning.planning_handoff import PlanningHandoff
             from ai.planning.configuration import default_optimization, default_solver_config, default_weights
             from ai.planning.handoff_adapter import build_planning_input
             from shared.errors import ApplicationError
@@ -871,8 +871,8 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
     from ai.agents.llm import MockLLMAdapter
     from ai.agents.recommendation.agent import GoogleRecommendationAgent
     from ai.agents.recommendation.contracts import QueryGroup
-    from ai.orchestration.graph_workflow import LangGraphOrchestrator
-    from ai.orchestration.mock_workflow import mock_components
+    from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
+    from ai.workflows.planning.mock_workflow import mock_components
     from ai.planning import engine
     from app.api.auth import get_current_user_id
     from app.db.session import get_session
@@ -944,80 +944,31 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
     with TestClient(app, raise_server_exceptions=False) as client:
         route = "/api/v1/chat/messages"
 
-        def answer_body(turn, question, action):
-            return {
-                "input_id": str(uuid4()), "content": "Xác nhận", "conversation_id": turn["conversation_id"],
-                "workflow_id": turn["workflow_id"], "episode_id": turn["episode_id"],
-                "question_id": question["question_id"], "expected_revision": turn["revision"],
-                "expected_input_revision": turn["input_revision"], "expected_transitions": turn["transitions"],
-                "planning_answer": {"question_id": question["question_id"],
-                                    "expected_input_revision": turn["input_revision"], "action": action},
-            }
-
         empty_chat = client.post("/api/v1/chat/conversations")
         assert empty_chat.status_code == 201
         assert client.get("/api/v1/chat/conversations").json()[0]["conversation_id"] == empty_chat.json()["conversation_id"]
         assert client.delete(f"/api/v1/chat/conversations/{empty_chat.json()['conversation_id']}").status_code == 204
 
-        first = client.post(route, json={"input_id": str(uuid4()), "content": "Tìm khách sạn Đà Lạt"})
+        first_body = {"input_id": str(uuid4()), "content": "Tìm khách sạn Đà Lạt"}
+        first = client.post(route, json=first_body)
         assert first.status_code == 201, first.text
         turn = first.json()
-        question, = turn["questions"]
-        assert question["fields"] == ["accommodation_nights"]
-        nights_body = answer_body(turn, question, {"kind": "confirm_accommodation_nights", "nights": 2})
-        save = WorkflowPersistence.save_graph
-
-        def fail_after_facts(persistence, run):
-            save(persistence, run)
-            if run.interaction and run.interaction.budget_facts.accommodation_nights is not None:
-                raise RuntimeError("fault after staging accommodation facts")
-
-        with monkeypatch.context() as fault:
-            fault.setattr(WorkflowPersistence, "save_graph", fail_after_facts)
-            assert client.post(route, json=nights_body).status_code == 500
-        with workflow_db.sessions() as session:
-            saved = WorkflowPersistence(session, user).load_graph(UUID(turn["workflow_id"]))
-            assert not saved.answers_history
-            assert saved.interaction.budget_facts.accommodation_nights is None
-            assert str(saved.pending_questions[0].question_id) == question["question_id"]
-        checkpoint = client.get(f"/api/v1/chat/conversations/{turn['conversation_id']}/checkpoint").json()
-        assert checkpoint["revision"] == turn["revision"]
-        workflow_url = f"/api/v1/requests/{turn['workflow_id']}/run"
-        from ai.orchestration.graph_workflow import GraphRun
-
-        with workflow_db.sessions() as reader:
-            persistence = WorkflowPersistence(reader, user)
-            # Reproduce the former GET's split read at READ COMMITTED. The
-            # POST commits after the snapshot query and before the episode query.
-            stale = GraphRun.model_validate(persistence.request(UUID(turn["workflow_id"])).graph_snapshot)
-            second = client.post(route, json=nights_body)
-            assert second.status_code == 201, second.text
-            with pytest.raises(ApplicationError, match="Snapshot differs from persisted"):
-                persistence._validate_canonical(stale, persistence.request(stale.state.request_id))
-            current = persistence.load_graph(stale.state.request_id, read_only=True)
-            assert current.state.status == current.state.destination_episode.status == "completed"
-            # The shared read lock also blocks the writer's workflow lock until
-            # the reader finishes; a second session cannot update mid-read.
-            from sqlalchemy.exc import OperationalError
-            from app.db.models import WorkflowRequestRecord
-            with workflow_db.sessions() as writer:
-                with pytest.raises(OperationalError) as busy:
-                    writer.execute(select(WorkflowRequestRecord).where(
-                        WorkflowRequestRecord.request_id == stale.state.request_id
-                    ).with_for_update(nowait=True))
-                assert busy.value.orig.sqlstate == "55P03"  # lock_not_available
-        response = client.get(workflow_url)
+        response = client.get(f"/api/v1/requests/{turn['workflow_id']}/run")
         assert response.status_code == 200, response.text
-        assert response.json()["final_result"] == second.json()["itinerary"]
-        assert second.status_code == 201, second.text
-        turn = second.json()
+        assert response.json()["final_result"] == turn["itinerary"]
+        # The current policy uses two nights for this three-day request.
+        assert turn["trip_request"]["trip"].get("lodging_nights") is None
         assert not turn["questions"]
-        assert client.post(route, json=nights_body).json() == turn
+        assert client.post(route, json=first_body).json() == turn
         assert turn["planning_outcome"] == turn["workflow_status"] == "completed", turn
         assert len(solves) == 1
         itinerary = turn["itinerary"]
         assert itinerary["selected_hotel_id"] == hotel_id and itinerary["hotel_nights"] == 2
-        assert {(day["start_location_id"], day["end_location_id"]) for day in itinerary["days"]} == {(hotel_id, hotel_id)}
+        from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_START
+
+        assert [(day["start_location_id"], day["end_location_id"]) for day in itinerary["days"]] == [
+            (VIRTUAL_START, hotel_id), (hotel_id, hotel_id), (hotel_id, VIRTUAL_END),
+        ]
         assert hotel["name"] in turn["assistant"]["content"]
         checkpoint_url = f"/api/v1/chat/conversations/{turn['conversation_id']}/checkpoint"
         result_url = f"/api/v1/requests/{turn['workflow_id']}/result"
@@ -1100,7 +1051,24 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         monkeypatch.setattr(engine, "extract_itinerary", lambda built, solver, _: extract(built, solver, "UNKNOWN"))
         changed = parsed.model_copy(deep=True)
         changed.budget.amount += 100_000
-        turn = edit(turn, changed)
+        from sqlalchemy.exc import OperationalError
+        from ai.workflows.planning.graph_workflow import GraphRun
+        from app.db.models import WorkflowRequestRecord
+
+        with workflow_db.sessions() as reader:
+            persistence = WorkflowPersistence(reader, user)
+            # An edit commits between the snapshot read and canonical validation.
+            stale = GraphRun.model_validate(persistence.request(UUID(turn["workflow_id"])).graph_snapshot)
+            turn = edit(turn, changed)
+            with pytest.raises(ApplicationError, match="Snapshot differs from persisted"):
+                persistence._validate_canonical(stale, persistence.request(stale.state.request_id))
+            current = persistence.load_graph(stale.state.request_id, read_only=True)
+            assert current.state.status == turn["workflow_status"]
+            with workflow_db.sessions() as writer:
+                with pytest.raises(OperationalError) as busy:
+                    writer.execute(select(WorkflowRequestRecord).where(
+                        WorkflowRequestRecord.request_id == stale.state.request_id).with_for_update(nowait=True))
+                assert busy.value.orig.sqlstate == "55P03"
         assert turn["planning_outcome"] == "timeout" and turn["itinerary"] is None
         assert turn["workflow_status"] == "awaiting_relaxation"
         assert client.get(checkpoint_url).json()["itinerary"] is None
@@ -1112,11 +1080,12 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
             assert timed_out.state.artifacts.itinerary_id != accepted_id
             assert timed_out.state.artifacts.validation_result_id is None
             assert ArtifactRepository(session, user).get(accepted_id).payload == itinerary
+            assert [attempt.random_seed for attempt in timed_out.attempts[-3:]] == [42, 43, 44]
 
         monkeypatch.setattr(engine, "extract_itinerary", extract)
         turn = edit(turn, timed_out.outputs["request_parser"])
         assert turn["planning_outcome"] == "completed"
-        assert len(solves) == 3 and client.get(trip_url).status_code == 200
+        assert len(solves) == 5 and client.get(trip_url).status_code == 200
         last_accepted = turn["itinerary"]
         assert turn["saved_itinerary_id"] == str(accepted_id)
         assert client.get(trip_url).json() == accepted_view
@@ -1125,10 +1094,15 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         assert saved.status_code == 200, saved.text
         assert saved.json()["saved_itinerary_id"] == turn["itinerary_id"]
         last_view = client.get(trip_url).json()
-        assert last_view["place_names"][hotel_id] == renamed
+        assert last_view["itinerary"] == last_accepted
+        assert last_view["place_names"][hotel_id] == hotel["name"]  # Reused handoff retains the candidate's recorded name.
 
-        # Feed a schema-valid schedule with an out-of-pool activity to the
-        # actual Validator. The rejected artifact must survive the SQL FKs.
+        # Use a catalog place outside this planning pool so the actual Validator
+        # tests pool membership and the rejected attempt still has valid SQL FKs.
+        with workflow_db.engine.begin() as connection:
+            connection.execute(text("INSERT INTO places(place_id, name) VALUES (:id, :name)"),
+                               {"id": "outside-active-pool", "name": "Outside planning fixture"})
+
         def invalid_itinerary(built, solver, status):
             itinerary, metrics = extract(built, solver, status)
             itinerary.days[0].activities[0].place_id = "outside-active-pool"
@@ -1157,7 +1131,7 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         changed.budget.amount += 100_000
         turn = edit(turn, changed)
         assert turn["planning_outcome"] == "infeasible" and turn["itinerary"] is None
-        assert len(solves) == 5
+        assert len(solves) == 7
         assert client.get(trip_url).json()["itinerary"] == last_accepted
         with workflow_db.sessions() as session:
             infeasible = WorkflowPersistence(session, user).load_graph(UUID(turn["workflow_id"]))
@@ -1185,7 +1159,7 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         assert recovered.status_code == 201, recovered.text
         assert recovered.json()["planning_outcome"] == "completed"
         assert client.post(route, json=body).json() == recovered.json()
-        assert len(solves) == 7
+        assert len(solves) == 9
         saved_before_delete = client.get(trip_url).json()
         other, _, _ = seed(workflow_db)
         app.dependency_overrides[get_current_user_id] = lambda: other
