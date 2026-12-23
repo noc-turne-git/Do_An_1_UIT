@@ -1,5 +1,6 @@
 """Build a solver scenario from an active handoff and its routing locations."""
 from math import floor
+from time import monotonic
 
 from ai.agents.budget.contracts import Group, Price, PriceStatus
 from ai.agents.destination.agent import constraint_areas
@@ -7,7 +8,7 @@ from ai.agents.destination.catalog import area_key
 from ai.agents.recommendation.agent import banned_place_types, classifier_constraints, _hotel_amenity_requirements
 from ai.agents.recommendation.features import applies, supported
 from ai.workflows.planning.planning_handoff import PlanningHandoff, shared_purchase_exclusions
-from ai.planning.constraints import DINING_TYPES, MEALS, cost_in_scope, transport_mode_allowed
+from ai.planning.constraints import DINING_TYPES, MEALS, map_only, cost_in_scope, transport_mode_allowed
 from ai.planning.endpoint_references import resolve_endpoint_days
 from ai.planning.meal_requirements import planner_meal_requirements
 from ai.planning.place_references import (
@@ -18,13 +19,13 @@ from ai.planning.requirement_intent import (
     unresolved_requirements, unresolved_room_booking,
 )
 from ai.planning.routing_matrix import Coordinates, RoutingMatrixProvider, with_open_endpoints
-from ai.planning.road_routing import OSRMRoutingMatrix
+from ai.planning.road_routing import OSRMRoutingMatrix, UnroutablePlace
 from shared.budget_scope import requests_transport_cost
 from shared.contracts import PlanningHotel, PlanningInput, PlanningPlace, PlanningRoomRate, PriceSnapshot, TravelMatrix
 from shared.errors import ApplicationError
 from shared.transport import selected_transport, transport_mode
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
-from shared.taxonomy import Taxonomy, planning_interest, place_taxonomies
+from shared.taxonomy import Taxonomy, planning_interest, place_taxonomies, planning_place_tags, matches_interest
 
 
 def _model_score(score, *, role=None, outside_budget=False):
@@ -68,6 +69,11 @@ def _routing_locations(handoff: PlanningHandoff, endpoint_ids: set[str]) -> dict
         locations[place_id] = coordinates
     if missing := sorted(endpoint_ids - locations.keys()):
         raise ApplicationError("missing_routing_coordinates", f"No handoff coordinates for {', '.join(missing)}")
+    # Validate endpoint identity against the original pin first. Only the
+    # road-network request uses the separate access point.
+    for item in handoff.budget_evaluation.places:
+        if access := item.candidate.location.road_access:
+            locations[item.place_id] = (access.latitude, access.longitude)
     return locations
 
 
@@ -215,11 +221,25 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         raise ApplicationError("lodging_unmodelable", "A required hotel has no active stay")
 
     activities = []
+    pins, omissions = [], []
+    protected = must | (selected_place_ids or set()) | {
+        item.place_id for item in [*handoff.meal_requirements, *handoff.price_limits] if item.is_hard
+    }
     required_activities = must - required_hotels
     for key, item in evaluated.items():
         if selected_place_ids is not None and key not in selected_place_ids:
             continue
         if key in avoid or item.group not in {Group.FOOD, Group.SIGHTSEEING}:
+            continue
+        # A pier enables pickup/drop-off. It cannot pay for a shared boat
+        # ticket or turn a trip to the pier into a completed island visit.
+        if map_only(item.candidate) or (key in excluded and item.candidate.location.road_access):
+            pin = item.candidate
+            if key in protected:
+                raise ApplicationError("road_route_unavailable",
+                    f"{pin.name} chỉ có thể hiển thị trên bản đồ. Bạn có muốn bỏ yêu cầu ghé điểm này không?")
+            pins.append(dict(place_id=key, name=pin.name, latitude=pin.location.latitude,
+                             longitude=pin.location.longitude))
             continue
         if key in excluded or item.price_min is None or item.price_max is None:
             continue
@@ -231,7 +251,10 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             raise ApplicationError("invalid_activity_taxonomy", f"Hotel {key} cannot enter the activity pool")
         outside_budget = not cost_in_scope(budget, category)
         meal_scores = None
-        is_meal = (item.group == Group.FOOD and
+        cafe = any(rating.role == "cafe" for rating in scores[key].ratings)
+        if cafe and "cafe" not in types:
+            types.append("cafe")
+        is_meal = (not cafe and item.group == Group.FOOD and
                    bool(DINING_TYPES.intersection([place.primary_taxonomy] if place.primary_taxonomy else types)))
         if is_meal:
             meal_scores = {
@@ -249,6 +272,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         if cost.max == 0 and status == "ESTIMATED":
             continue
         activities.append(PlanningPlace(
+            dish_types=place.dish_types,
             place_id=key, types=types, score_places=score, meal_scores=meal_scores,
             primary_taxonomy=place.primary_taxonomy, taxonomy_tags=list(tags), activity_role="meal" if is_meal else "visit",
             budget_category=category,
@@ -292,10 +316,44 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     if selected is None or handoff.request.meta.field_sources.get("preferences.transport_modes") == "default":
         raise ApplicationError("unsupported_transport_mode" if requested_modes else "missing_transport_mode",
                                "Select one supported local transport mode")
-    modeled = {item.place_id for item in [*activities, *hotels]}
+    access_points = {key: item.candidate.location.road_access for key, item in evaluated.items()
+                     if item.candidate.location.road_access is not None}
+    for pin in pins:
+        if pin["place_id"] in endpoint_ids and pin["place_id"] not in access_points:
+            raise ApplicationError("road_route_unavailable",
+                f"{pin['name']} chưa có điểm đón trả đường bộ. Bạn chọn vị trí khác nhé.")
     if travel_time_matrix is None:
         provider = OSRMRoutingMatrix(mode=selected) if routing_provider is None else routing_provider
-        matrices = provider.build(_routing_locations(handoff, endpoint_ids - VIRTUAL_IDS))
+        locations = _routing_locations(handoff, endpoint_ids - VIRTUAL_IDS)
+        protected.update(endpoint_ids)
+        active = {p.place_id for p in [*activities, *hotels]} | (endpoint_ids - VIRTUAL_IDS)
+        hard_tags = [planning_interest(pref, interest_types or {}) for pref in
+                     [*times.required_interests, *(pref for day in times.days for pref in day.preferences)]
+                     if pref.is_hard]
+        deadline = monotonic() + 40
+        while True:
+            try:
+                matrices = provider.build({key: locations[key] for key in sorted(active)})
+                break
+            except UnroutablePlace as exc:
+                key = exc.place_id
+                if key not in active or key not in evaluated or monotonic() >= deadline:
+                    raise
+                name = evaluated[key].candidate.name
+                remaining = [p for p in activities if p.place_id != key]
+                stays = [p for p in hotels if p.place_id != key]
+                if (key in protected or (hotels and not stays) or (activities and not remaining)
+                        or any(len(set(g["place_ids"]) - {key}) < g["min_count"] for g in required_groups)
+                        or any(matches_interest(planning_place_tags(p), tags)
+                               and not any(matches_interest(planning_place_tags(q), tags) for q in remaining)
+                               for p in activities if p.place_id == key for tags in hard_tags if tags)):
+                    raise ApplicationError("road_route_unavailable",
+                        f"Không tìm được đường bộ đến {name}. Bạn có thể chọn địa điểm khác không?") from exc
+                for group in required_groups:
+                    group["place_ids"] = [pid for pid in group["place_ids"] if pid != key]
+                activities, hotels = remaining, stays
+                omissions.append(name)
+                active.remove(key)
         travel_time_matrix, travel_distance_matrix = matrices.time, matrices.distance
 
     def solver_matrix(matrix):
@@ -311,6 +369,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     if (transport_mode(travel_time_matrix.mode) != selected or transport_mode(travel_distance_matrix.mode) != selected
             or any(not transport_mode_allowed(day, travel_time_matrix.mode) for day in times.days)):
         raise ApplicationError("unsupported_transport_mode", "Routing data does not cover the requested transport mode")
+    modeled = {item.place_id for item in [*activities, *hotels]}
     if selected_place_ids is not None and modeled != selected_place_ids:
         raise ApplicationError("invalid_place_selection", "Selected places must have eligible prices and scores")
     ids = endpoint_ids | modeled
@@ -343,8 +402,11 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             map_interest(pref, f"Day {day.day}")
     for pref in times.required_interests:
         map_interest(pref, "Trip")
+    # Endpoint-only stops already get their original marker from the day.
+    pins = [pin for pin in pins if pin["place_id"] not in endpoint_ids]
     return PlanningInput(
-        required_place_groups=required_groups,
+        road_access_points={key: point for key, point in access_points.items() if key in ids},
+        map_only_places=pins, routing_omissions=omissions, required_place_groups=required_groups,
         trip_id=handoff.trip_id, budget=budget, time_constraints=times,
         candidate_places=activities, must_visit_place_ids=sorted(required_activities),
         avoid_place_ids=sorted(avoid), travel_time_matrix=travel_time_matrix,

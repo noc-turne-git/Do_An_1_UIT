@@ -68,10 +68,10 @@ NonEmpty = Annotated[str, Field(min_length=1, pattern=r"\S")]
 SCHEDULING_PACES = ('relaxed', 'balanced', 'active')
 SCHEDULING_PACE_ALIASES = {'thư thả': 'relaxed', 'cân bằng': 'balanced', 'khám phá nhiều': 'active'}
 SUPPORTED_SCHEDULING_PACES = (*SCHEDULING_PACES, *SCHEDULING_PACE_ALIASES)
-TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'travelers.adults',
+TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'trip.duration_days', 'travelers.adults',
                                 'preferences.transport_modes'})
 TRIP_COLLECTION_FIELDS = (
-    'trip.start_date', 'trip.end_date', 'travelers.adults', 'travelers.children',
+    'trip.start_date', 'trip.end_date', 'trip.duration_days', 'travelers.adults', 'travelers.children',
     'budget.amount', 'budget.scope', 'preferences.interests', 'preferences.pace',
     'preferences.transport_modes',
 )
@@ -628,7 +628,8 @@ class TripRequest(Contract):
                           and self.meta.field_sources.get(path) == "default"))
                 or (path == "preferences.interests" and self.preferences.has_unmapped_required_interest)
                 or (path == "preferences.pace" and self.should_ask(path)))
-            and not (path in {"trip.start_date", "trip.end_date"} and self.calendar_deferred)
+            and not (path in {"trip.start_date", "trip.end_date"} and (duration is not None or self.calendar_deferred))
+            and not (path == "trip.duration_days" and duration is not None)
         ]
         if self.should_ask('destination.selection_mode'):
             self.missing_fields.insert(0, 'destination.selection_mode')
@@ -828,7 +829,7 @@ class InterestConstraint(Constraint[str]):
 
 class TimeDay(Model):
     day: Annotated[StrictInt, Field(ge=1)]
-    date: date
+    date: date | None
     activity_window: ActivityWindow
     target_activity_count: ActivityCount
     pace: Constraint[str]
@@ -858,12 +859,21 @@ class TimeConstraints(Contract):
         if not self.days:
             raise ValueError("at least one day required")
         for index, day in enumerate(self.days):
-            if day.day != index + 1 or day.date != self.days[0].date + timedelta(days=index):
+            first = self.days[0].date
+            expected = first + timedelta(days=index) if first is not None else None
+            if day.day != index + 1 or day.date != expected:
                 raise ValueError("days and dates must be consecutive starting at day 1")
         return self
 
 
+class RoadAccess(Model):
+    latitude: Annotated[float, Field(strict=True, ge=-90, le=90)]
+    longitude: Annotated[float, Field(strict=True, ge=-180, le=180)]
+    label: NonEmpty
+
+
 class Location(Model):
+    road_access: RoadAccess | None = Field(default=None, exclude_if=lambda value: value is None)
     latitude: Annotated[float, Field(ge=-90, le=90)]
     longitude: Annotated[float, Field(ge=-180, le=180)]
     address: str | None
@@ -993,6 +1003,8 @@ class HotelStayEvidence(Model):
 
 
 class PlaceCandidate(Contract):
+    dish_types: list[NonEmpty] | None = Field(default=None, exclude_if=lambda value: value is None)
+    supported_meals: list[MealRole] | None = Field(default=None, exclude_if=lambda value: value is None)
     place_id: str
     google_place_id: str | None
     name: str
@@ -1161,6 +1173,7 @@ class PriceSnapshot(Model):
 
 
 class PlanningPlace(Model):
+    dish_types: list[NonEmpty] | None = Field(default=None, exclude_if=lambda value: value is None)
     place_id: str
     types: list[str]
     primary_taxonomy: Taxonomy | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -1337,7 +1350,17 @@ class RequiredPlaceGroup(Model):
     min_count: PositiveInt
 
 
+class MapOnlyPlace(Model):
+    place_id: str
+    name: str
+    latitude: Annotated[float, Field(ge=-90, le=90)]
+    longitude: Annotated[float, Field(ge=-180, le=180)]
+
+
 class PlanningInput(Contract):
+    road_access_points: dict[str, RoadAccess] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    map_only_places: list[MapOnlyPlace] = Field(default_factory=list, exclude_if=lambda value: not value)
+    routing_omissions: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     required_place_groups: list[RequiredPlaceGroup] = Field(default_factory=list, exclude_if=lambda v: not v)
     trip_id: UUID
     budget: PlanningBudget
@@ -1391,6 +1414,8 @@ class PlanningInput(Contract):
             raise ValueError("matrix units must be minutes and m respectively")
         if times.locations != distances.locations or times.mode != distances.mode:
             raise ValueError("matrix locations/order and modes must agree")
+        if not self.road_access_points.keys() <= set(times.locations) - VIRTUAL_IDS:
+            raise ValueError("Road access points require real matrix locations")
         if times.provenance != distances.provenance:
             raise ValueError("matrix provenance must agree")
         if times.estimated_pairs != distances.estimated_pairs or any(
@@ -1473,7 +1498,7 @@ class DayTimeBlock(Model):
 
 class ItineraryDay(Model):
     day: int
-    date: date
+    date: date | None
     activities: list[Activity]
     day_total_cost: CostRange | None
     price_status: PriceStatus
@@ -1536,6 +1561,8 @@ class RoutingEstimate(Model):
 
 
 class Itinerary(Contract):
+    road_access_points: dict[str, RoadAccess] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    map_only_places: list[MapOnlyPlace] = Field(default_factory=list, exclude_if=lambda value: not value)
     trip_id: UUID
     status: SolverStatus
     currency: str

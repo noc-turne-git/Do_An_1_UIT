@@ -80,7 +80,7 @@ class OpenAILLMAdapter:
             payload = dict(
                 model=self.model, input=items, store=False,
                 text={'format': {'type': 'json_schema', 'name': 'agent_output',
-                                 'schema': strict_schema(request.output_schema), 'strict': True}},
+                                 'schema': strict_schema(request.output_schema, omit_titles=True), 'strict': True}},
                 max_output_tokens=request.max_output_tokens)
             # Empty tools and encrypted reasoning are optional Responses features.
             # Omitting them improves compatibility with OpenAI-compatible gateways.

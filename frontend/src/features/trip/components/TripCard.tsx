@@ -12,6 +12,7 @@ import type { Trip } from '../types'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { useDeleteTrip, useUpdateTrip } from '../hooks/useTrips'
 import { tripService } from '../services/tripService'
+import { CardCover } from './CardCover'
 
 export function TripCard({ trip }: { trip: Trip }) {
   const userId = useAuthStore(state => state.user?.id)
@@ -86,13 +87,11 @@ export function TripCard({ trip }: { trip: Trip }) {
         className="absolute inset-0"
         aria-label={`Open ${trip.name}`}
       >
-        {trip.cover ? <img
-          src={trip.cover}
-          alt=""
+        <CardCover trip={trip}
           className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.025]"
-        /> : <div className="grid h-full w-full place-items-center bg-emerald-800 text-emerald-100">
-          <MapPin size={42} aria-hidden="true" />
-        </div>}
+          fallback={<div className="grid h-full w-full place-items-center bg-emerald-800 text-emerald-100">
+            <MapPin size={42} aria-hidden="true" />
+          </div>} />
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/15" />
       </Link>

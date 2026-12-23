@@ -43,6 +43,9 @@ class PlaceView(BaseModel):
     business_status: str | None
     latitude: float | None
     longitude: float | None
+    routing_latitude: float | None = None
+    routing_longitude: float | None = None
+    routing_label: str | None = None
     opening_hours: dict | list | None
     opening_hours_verified: bool | None
     photos: dict | list | None

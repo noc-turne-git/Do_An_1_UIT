@@ -1574,8 +1574,11 @@ class LangGraphOrchestrator:
     def _collect_trip_request(self, run, request):
         """Use the same collection policy on entry, after A and on checkpoint resume."""
         sm = StateMachine(run, self.persistence)
-        required = {'trip.start_date': request.trip.start_date, 'trip.end_date': request.trip.end_date,
-                    'travelers.adults': request.travelers.adults, 'travelers.children': request.travelers.children}
+        duration = request.trip.duration_days
+        if request.trip.start_date and request.trip.end_date:
+            duration = (request.trip.end_date - request.trip.start_date).days + 1
+        required = {'trip.duration_days': duration, 'travelers.adults': request.travelers.adults,
+                    'travelers.children': request.travelers.children}
         missing = [path for path, value in required.items() if value is None]
         if not self._has_resolved_destination(run, request):
             if (run.itinerary_requested and not missing and request.destination.selection_intent == 'EXPLICIT'
@@ -1594,10 +1597,11 @@ class LangGraphOrchestrator:
 
         fields = []
         for path in dict.fromkeys([*missing, *run.trip_request_fields]):
-            if path not in request.missing_fields or path in run.destination_info_fields:
+            if path in {'trip.start_date', 'trip.end_date'}:
+                continue  # Calendar dates are optional; duration drives relative days.
+            if (path not in request.missing_fields and path != 'trip.duration_days'
+                    or path in run.destination_info_fields):
                 continue
-            if path == 'trip.end_date' and request.trip.duration_days is not None and not request.trip.start_date:
-                continue  # One calendar anchor is enough to derive the other date.
             if path in required and path not in missing:
                 continue
             if (run.state.clarification_round >= run.state.max_clarification_rounds

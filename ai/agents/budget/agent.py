@@ -11,23 +11,23 @@ from ai.agents.runtime.factory import create_agent_harness
 from ai.planning.place_references import bind_price_limits, match_place_references, resolve_budget_must_visits
 from ai.planning.meal_requirements import meal_service_fits
 from ai.planning.price_limits import check_price_limit, price_target_matches
-from shared.taxonomy import place_taxonomies
+from shared.taxonomy import ServiceTag, place_taxonomies
 
 from . import prompts
 from .allocation import allocate_groups, fallback_strategy, reference_budgets, roles_by_group, strategy_roles, valid_strategy
 from .config import BudgetConfig
 from .contracts import (
     BUDGET_GROUPS, BudgetDiagnostic, BudgetEvaluation, BudgetInput, CatalogPrice, Group, LLMAttempt, PreferenceAnalysis, Price,
-    PriceEstimates, PriceSelection, SpendingStrategy, TripBudget,
+    PriceEstimates, PriceSelection, SpendingStrategy, TripBudget, Unit,
 )
 from .coverage import coverage_diagnostics, must_visit_availability, price_diagnostic, usable_price
 from .demand import day_limits, demand_counts, fallback_preference, include_required_visit, normalize_input, preference_issue
 from .estimation import Reference, accept_estimate, can_estimate, reference_scope, sample_stats, select_samples
 from .prices import (
-    MEALS, PriceMetadata, normalize_price, profile, read_published_price, requires_shared_purchase, snapshot_matches,
+    MEALS, PriceMetadata, cafe_meal_record, normalize_price, profile, read_published_price, requires_shared_purchase, snapshot_matches,
 )
 from .hotel_prices import HOTEL_RATE_VERSION, room_occupancies
-from .scoring import evaluate_places, per_person_minimum, required_costs
+from .scoring import complete_visit_references, evaluate_places, per_person_minimum, required_costs
 
 
 class BudgetRepository(Protocol):
@@ -77,8 +77,21 @@ class BudgetAgent:
             )
         durations = {}
         meal_roles = {}
+        cafe_requested = any(ServiceTag.cafe in pref.service_tags
+                             for day in data.time_constraints.days for pref in day.preferences)
         for place in data.places:
-            group, role, _ = profiles[place.place_id]
+            key = place.place_id
+            group, role, _ = profiles[key]
+            # A single planning place has one price snapshot. Preserve the café
+            # service when requested or when a price selection is already bound.
+            if (role == "cafe" and place.supported_meals and not cafe_requested
+                    and key not in selections and key not in self.metadata.rows
+                    and not data.request.travelers.children and self._meals_for(place, data, limits)):
+                meal_record = cafe_meal_record(records.get(key))
+                if meal_record is not None:
+                    records[key] = meal_record
+                    profiles[key] = (Group.FOOD, "meal", Unit.MEAL)
+                    role = "meal"
             if group == Group.SIGHTSEEING:
                 minutes = max(1, place.visit_duration.min_minutes)
                 durations[role] = min(durations.get(role, minutes), minutes)
@@ -228,6 +241,7 @@ class BudgetAgent:
                 strategy = None
         strategy = strategy or fallback_strategy(roles)
         references = reference_budgets(context, budgets, grouped_roles, counts, strategy)
+        references = complete_visit_references(references, profiles)
         evaluated = evaluate_places(data.places, profiles, prices, references, context, must, meal_roles)
         cost = required_costs(evaluated, context, warnings, data.request.budget.max_overrun_percent, unresolved)
         diagnostics = [BudgetDiagnostic(code="UNRESOLVED_MUST_VISIT", severity="CONFLICT", required=True,
@@ -405,10 +419,13 @@ class BudgetAgent:
 
     @staticmethod
     def _meals_for(place, data, limits):
+        services = place.supported_meals if place.supported_meals is not None else MEALS
+        if place.supported_meals is None and place.data_quality.source == "places_db":
+            services = []
         if data.time_constraints.meal_requirements:
             roles = {meal.type for day in data.time_constraints.days for meal in day.meal_windows
                      if meal_service_fits(place, day, meal, place.visit_duration.typical_minutes)}
-            return [role for role in MEALS if role in roles]
+            return [role for role in MEALS if role in roles and role in services]
         hours = place.opening_hours
         roles = set()
         for day, limit in zip(data.time_constraints.days, limits):
@@ -416,11 +433,11 @@ class BudgetAgent:
                 if min(end, limit.end) - max(start, limit.start) < duration:
                     continue
                 if not (hours.weekly_schedule or hours.special_hours) or longest_overlap(
-                    hours, day.date.isoweekday(), f"{max(start, limit.start) // 60:02d}:{max(start, limit.start) % 60:02d}",
+                    hours, day.date.isoweekday() if day.date else None, f"{max(start, limit.start) // 60:02d}:{max(start, limit.start) % 60:02d}",
                     f"{min(end, limit.end) // 60:02d}:{min(end, limit.end) % 60:02d}", local_date=day.date,
                 ) >= duration:
                     roles.add(role)
-        return [role for role in MEALS if role in roles]
+        return [role for role in MEALS if role in roles and role in services]
 
 
 class ReferenceEvidence(defaultdict):

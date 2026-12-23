@@ -97,13 +97,18 @@ class ContextBuilder:
             messages[input_index] = dict(source, content={**source['content'], **fields})
             option = request.model_copy(update={'messages': messages})
             size = option.context_bytes()
-            # Keep the existing favorite reference budget when the new terminal
-            # profile tool schema itself pushes mandatory context over the soft target.
-            # The full provider request still must satisfy the byte and token limits.
+            # Keep bound favorites available when model schema definitions consume
+            # the soft target. Check the full request against the provider limits.
             profile_schema = next((tool for tool in option.tools if tool['name'] == 'manage_travel_preferences'), None)
             fits = self.fits_size(option, size)
-            if not fits and profile_schema is not None and self.fits_limits(option, size):
-                baseline = option.model_copy(update={'tools': [tool for tool in option.tools if tool is not profile_schema]})
+            if not fits and self.fits_limits(option, size):
+                baseline_messages = list(messages)
+                baseline_messages[input_index] = dict(messages[input_index], content={
+                    key: value for key, value in messages[input_index]['content'].items() if key != 'value_types'})
+                baseline = option.model_copy(update={
+                    'messages': baseline_messages,
+                    'tools': [tool for tool in option.tools if tool is not profile_schema],
+                })
                 fits = self.fits_size(baseline, baseline.context_bytes())
             return option if size - original_size <= 1536 and fits else None
 

@@ -42,15 +42,14 @@ export function catalogHours(value: unknown, verified: boolean | null): string |
   return [...schedule, ...special, ...(typeof hours.timezone === 'string' ? [hours.timezone] : []), ...(!verified ? ['Giờ chưa được xác minh'] : [])].join('\n')
 }
 
-function catalogImage(value: unknown): MapPlace['image'] {
-  if (!Array.isArray(value)) return undefined
-  for (const entry of value) {
+export function catalogImage(value: unknown): MapPlace['image'] {
+  for (const entry of Array.isArray(value) ? value : [value]) {
     const photo = object(entry)
     if (!photo || typeof photo.url !== 'string') continue
     try {
       const url = new URL(photo.url)
       // Never invoke Google Places Photo endpoints or synthesize a photo URL/key.
-      if (!['http:', 'https:'].includes(url.protocol) || /(^|\.)(googleapis\.com)$/.test(url.hostname)) continue
+      if (!['http:', 'https:'].includes(url.protocol) || /(^|\.)googleapis\.com\.?$/.test(url.hostname)) continue
       const attribution = Array.isArray(photo.attributions) ? photo.attributions.filter((item: unknown) => typeof item === 'string').join(' · ') : undefined
       return { url: url.href, attribution }
     } catch { /* Ignore a malformed optional image. */ }
@@ -64,6 +63,8 @@ export function catalogCategory(row: Pick<CatalogMapRow, 'primary_taxonomy' | 'c
 
 export function catalogToMapPlace(row: CatalogMapRow): MapPlace {
   return { id: row.place_id, name: row.name, latitude: row.latitude, longitude: row.longitude,
+    roadAccess: row.routing_latitude != null && row.routing_longitude != null && row.routing_label
+      ? { latitude: row.routing_latitude, longitude: row.routing_longitude, label: row.routing_label } : undefined,
     address: row.address, category: catalogCategory(row),
     rating: row.rating, reviewCount: row.user_rating_count, image: catalogImage(row.photos),
     cost: catalogPrice(row.price), openingHours: catalogHours(row.opening_hours, row.opening_hours_verified),

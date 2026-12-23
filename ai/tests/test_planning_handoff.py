@@ -339,6 +339,109 @@ def test_road_routing_failure_preserves_agent_artifacts_and_does_not_publish_a_p
     assert not run.attempts
 
 
+@pytest.mark.parametrize("pin_id,kind", [
+    ("island", "island"),
+    ("curated-nha_trang-02f76cb310d2", "natural_feature"),
+    ("curated-nha_trang-27ddb9849192", "natural_feature"),
+    ("curated-nha_trang-e361dbcd55ae", "natural_feature"),
+])
+def test_cafe_and_map_pins_do_not_become_meals_or_fake_road_stops(graph_data, pin_id, kind):
+    from ai.planning.configuration import default_optimization, default_solver_config, default_weights
+    from ai.planning.handoff_adapter import build_planning_input
+    from ai.planning.road_routing import UnroutablePlace
+    from ai.planning.routing_matrix import HaversineRoutingMatrix
+
+    components, agent = graph_data
+    pool = components.place_agent.find.return_value
+    cafe = candidate("required", must=True).model_copy(update={"category": "restaurant", "types": ["restaurant"]})
+    pin = candidate(pin_id).model_copy(update={"category": "nature_scenery", "types": [kind]})
+    optional = candidate("optional").model_copy(update={"category": "restaurant", "types": ["restaurant"]})
+    components.place_agent.find.return_value = RecommendationResult([cafe, pin, optional], pool.report)
+    evaluate = agent.evaluate.side_effect
+
+    async def evaluate_cafe(data):
+        output = await evaluate(data)
+        unknown = kind == "island"
+        output.places = [evaluated(cafe, {"cafe": 80}), evaluated(pin, {"nature_scenery": None if unknown else 80},
+                         group="SIGHTSEEING", unknown=unknown), evaluated(optional, {"lunch": 80})]
+        output.trip_budget.known_must_visit_min_per_person = 0
+        return output
+
+    agent.evaluate.side_effect = evaluate_cafe
+    handoff = execute(build(graph_data)).outputs["planning_input_builder"]
+    provider = Mock()
+    calls = []
+
+    def route(points):
+        calls.append(set(points))
+        if "optional" in points:
+            raise UnroutablePlace("optional")
+        return HaversineRoutingMatrix(mode="motorbike").build(points)
+
+    provider.build.side_effect = route
+    params = dict(weights=default_weights(), optimization=default_optimization(),
+                  solver_config=default_solver_config(), routing_provider=provider)
+    p = build_planning_input(handoff, **params)
+    assert calls == [{"optional", "required"}, {"required"}]
+    assert p.routing_omissions == ["optional"]
+    assert [marker.place_id for marker in p.map_only_places] == [pin_id]
+    place, = p.candidate_places
+    assert place.activity_role == "visit" and "cafe" in place.types and place.meal_scores is None
+    provider.build.side_effect = UnroutablePlace("required")
+    with pytest.raises(ApplicationError, match="required"):
+        build_planning_input(handoff, **params)
+
+
+@pytest.mark.parametrize("key,kind", [
+    ("curated-nha_trang-27ddb9849192", "natural_feature"),
+    ("seed-nha_trang-hon-mun", "island"),
+])
+def test_separate_road_access_keeps_original_pin_and_respects_shared_ticket(graph_data, key, kind):
+    from ai.planning.configuration import default_optimization, default_solver_config, default_weights
+    from ai.planning.handoff_adapter import build_planning_input
+    from ai.planning.routing_matrix import HaversineRoutingMatrix
+    from shared.contracts import RoadAccess
+
+    components, agent = graph_data
+    pool = components.place_agent.find.return_value
+    stop = candidate("required", must=True)
+    pin = candidate(key).model_copy(update={"category": "nature_scenery", "types": [kind]})
+    pin.location.road_access = RoadAccess(latitude=12.2, longitude=109.2, label="Bến thử nghiệm")
+    original = (pin.location.latitude, pin.location.longitude)
+    components.place_agent.find.return_value = RecommendationResult([stop, pin], pool.report)
+    evaluate = agent.evaluate.side_effect
+    shared = kind == "island"
+
+    async def budget(data):
+        output = await evaluate(data)
+        item = evaluated(pin, {"nature_scenery": None if shared else 85}, group="SIGHTSEEING",
+                         unknown=shared, warnings=["published_shared_purchase_required"] if shared else [])
+        output.places = [evaluated(stop, {"lunch": 80}), item]
+        output.trip_budget.known_must_visit_min_per_person = 0
+        return output
+
+    agent.evaluate.side_effect = budget
+    handoff = execute(build(graph_data)).outputs["planning_input_builder"]
+    provider = Mock(wraps=HaversineRoutingMatrix(mode="motorbike"))
+    params = dict(weights=default_weights(), optimization=default_optimization(),
+                  solver_config=default_solver_config(), routing_provider=provider)
+    if shared:
+        ordinary = build_planning_input(handoff, **params)
+        assert [p.place_id for p in ordinary.map_only_places] == [key]
+        assert key not in provider.build.call_args.args[0]
+        handoff.request.trip.departure.location = pin.location.road_access.label
+    planning = build_planning_input(handoff, **params)
+    assert provider.build.call_args.args[0][key] == (12.2, 109.2)
+    assert planning.road_access_points[key] == pin.location.road_access
+    assert not planning.map_only_places
+    visits = {p.place_id: p for p in planning.candidate_places}
+    if shared:
+        assert key not in visits
+        assert planning.time_constraints.days[-1].end_location_id == key
+    else:
+        assert (visits[key].latitude, visits[key].longitude) == original
+
+
 def test_adapter_transfers_different_final_scores_per_meal(graph_data):
     from ai.planning.configuration import default_optimization, default_solver_config, default_weights
     from ai.planning.handoff_adapter import build_planning_input
@@ -571,6 +674,20 @@ def chat_replan_request(graph_data):
     request.destination.avoid_places = []
     request.budget.includes = ["food"]
     return request
+
+
+def test_undated_handoff_displays_saved_timing_note(graph_data, chat_replan_request):
+    request = chat_replan_request
+    request.trip.start_date = request.trip.end_date = None
+    request.trip.timing_note = 'những ngày cuối năm'
+    components, _ = graph_data
+    for day in components.constraint_planner.build.return_value.days:
+        day.date = None
+    graph = build(graph_data, execute_handoff=True)
+    run = asyncio.run(graph.run_turn(request, current_date=date(2026, 11, 4))).run
+    assert run.planning_outcome == 'completed', run.explanation
+    assert 'Thời gian dự kiến · những ngày cuối năm' in run.outputs['explainer']
+    assert [day.date for day in run.final_result.days] == [None] * request.trip.duration_days
 
 
 @pytest.mark.parametrize("add_candidate", [True, False])

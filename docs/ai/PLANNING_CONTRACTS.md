@@ -27,7 +27,13 @@ LLM hoặc dịch vụ ngoài và không tối ưu lịch trình.
 tham gia tính khung giờ. ConstraintPlanningError cung cấp `code`, `issues`,
 `pending_fields` và `as_dict()` cho caller xử lý.
 
-Planner cần ngày bắt đầu và kết thúc. Chính sách defaults, nguồn dữ liệu,
+Planner cần số ngày (`duration_days` hoặc khoảng ngày bắt đầu/kết thúc). Ngày cụ thể
+là tùy chọn: khi chưa cung cấp, `TimeDay.date` và `ItineraryDay.date` giữ `null`,
+lịch vẫn có Day 1, Day 2… và UI hiện “chưa cung cấp”. Không tạo ngày mẫu.
+Giờ mở cửa khi chưa có ngày đi dùng các khung giờ tuần có thể phục vụ; Validator
+ghi lưu ý cần kiểm tra lại lịch mở cửa/ngoại lệ sau khi chốt ngày. Biểu giá có điều
+kiện ngày hiệu lực không được coi là đã thỏa mãn khi ngày còn trống.
+Chính sách defaults, nguồn dữ liệu,
 ưu tiên theo ngày và giờ đến/rời được áp dụng trước khi bàn giao cho Engine.
 Những yêu cầu bắt buộc chưa rõ phải được xác nhận trước khi lập lịch.
 

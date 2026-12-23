@@ -26,7 +26,7 @@ def test_saved_trip_list_keeps_card_metadata_and_dates_from_the_saved_itinerary(
                            travelers=[], cover_url='https://example.org/cover.jpg', archived_at=None,
                            created_at=now, updated_at=now, workspace_revision=1)
     session = Mock()
-    session.execute.return_value = [(trip, {'days': [{'date': '2027-01-03'}, {'date': '2027-01-04'}]})]
+    session.execute.side_effect = [[(trip, {'days': [{'date': '2027-01-03'}, {'date': '2027-01-04'}]})], []]
     app = create_app(Settings(_env_file=None))
     app.dependency_overrides.update({get_session: lambda: session, get_current_user_id: lambda: user})
     with TestClient(app) as client:
@@ -36,6 +36,31 @@ def test_saved_trip_list_keeps_card_metadata_and_dates_from_the_saved_itinerary(
     assert item['user_id'] == str(user) and item['cover_url'] == trip.cover_url
     assert item['destination'] == trip.destination and item['budget'] == trip.budget
     assert (item['start_date'], item['end_date']) == ('2027-01-03', '2027-01-04')
+
+
+def test_saved_trip_list_suggests_itinerary_photos_before_destination_photos():
+    user = uuid4()
+    now = datetime.now(timezone.utc)
+    trip = dict(user_id=user, title='Saved trip', destination='Đà Lạt', start_date=None, end_date=None,
+                budget=None, currency='VND', travelers=[], cover_url=None, archived_at=None,
+                created_at=now, updated_at=now, workspace_revision=0)
+    session = Mock()
+    session.execute.side_effect = [
+        [(SimpleNamespace(**trip, trip_id=uuid4()), {'days': [{'date': None, 'activities': [{'place_id': 'stop'}]}]}),
+         (SimpleNamespace(**trip, trip_id=uuid4()), {'days': [{'date': None, 'activities': [{'place_id': 'no-photo'}]}]})],
+        [SimpleNamespace(place_id='area-place', area_id='da_lat', photos={'url': 'https://example.org/city.jpg'}),
+         SimpleNamespace(place_id='stop', area_id='other-city', photos={'url': 'https://example.org/stop.jpg'}),
+         SimpleNamespace(place_id='no-photo', area_id='da_lat', photos={'url': 'https://places.googleapis.com/photo'})],
+    ]
+    app = create_app(Settings(_env_file=None))
+    app.dependency_overrides.update({get_session: lambda: session, get_current_user_id: lambda: user})
+    with TestClient(app) as client:
+        response = client.get('/api/v1/trips?saved_only=true')
+    assert response.status_code == 200, response.text
+    first, second = response.json()
+    assert first['suggested_cover_url'] == 'https://example.org/stop.jpg'
+    assert second['suggested_cover_url'] == 'https://example.org/city.jpg'
+    assert first['cover_url'] is None and second['cover_url'] is None
 
 
 def test_idea_photo_preserves_web_urls_and_validates_inline_uploads():

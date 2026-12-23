@@ -36,6 +36,11 @@ def test_rejects_invalid_offer_metadata(dataset):
 
 @pytest.mark.postgres
 def test_hotel_import_readback_and_rollback(dataset, monkeypatch):
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
+
     url = os.environ.get("HOTEL_TEST_DATABASE_URL")
     if not url:
         pytest.skip("Set HOTEL_TEST_DATABASE_URL to an empty isolated local PostgreSQL database")
@@ -63,6 +68,10 @@ def test_hotel_import_readback_and_rollback(dataset, monkeypatch):
             )
             with conn.connection.driver_connection.cursor() as cursor:
                 cursor.execute("\n".join(ddl))
+            scripts = ScriptDirectory.from_config(Config(str(ROOT / 'backend' / 'alembic.ini')))
+            with Operations.context(MigrationContext.configure(conn)):
+                for revision in ('20261221_meal_services', '20261222_road_access'):
+                    scripts.get_revision(revision).module.upgrade()
             conn.execute(text("INSERT INTO public.places(place_id, name) VALUES ('sentinel', 'Existing place')"))
             snapshot = text("SELECT to_jsonb(p) FROM public.places p WHERE place_id = 'sentinel'")
             sentinel = conn.execute(snapshot).scalar_one()

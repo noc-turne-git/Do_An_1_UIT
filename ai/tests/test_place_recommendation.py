@@ -54,6 +54,16 @@ def _place(periods=None, **fields):
     return map_place(payload | fields, "Asia/Ho_Chi_Minh")
 
 
+def test_unknown_date_uses_recurring_alternatives_without_joining_different_weekdays():
+    place = _place([
+        {"open": {"day": 1, "hour": 9}, "close": {"day": 1, "hour": 12}},
+        {"open": {"day": 2, "hour": 12}, "close": {"day": 2, "hour": 18}},
+    ])
+    assert longest_overlap(place.opening_hours, None, '09:00', '18:00') == 360
+    assert availability(place, [_day(None, '09:00', '18:00')], 360) == 1
+    assert availability(place, [_day(None, '09:00', '18:00')], 400) == 0
+
+
 def test_mapper_and_availability_intersections():
     periods = [
         {"open": {"day": 0, "hour": 23}, "close": {"day": 1, "hour": 9}},

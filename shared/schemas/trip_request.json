@@ -809,6 +809,13 @@
                 "SPECIFIED"
               ]
             },
+            "trip.duration_days": {
+              "enum": [
+                "UNASKED",
+                "DECLINED",
+                "SPECIFIED"
+              ]
+            },
             "travelers.adults": {
               "enum": [
                 "UNASKED",

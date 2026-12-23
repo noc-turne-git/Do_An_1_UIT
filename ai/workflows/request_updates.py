@@ -3,12 +3,12 @@ import json
 from copy import deepcopy
 from pydantic import ValidationError
 from shared.contracts import (DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
-                              SCHEDULING_PACES, SUPPORTED_SCHEDULING_PACES, TRIP_COLLECTION_FIELDS,
-                              TripFieldState, TripRequest)
+                              TRIP_COLLECTION_FIELDS, TripFieldState, TripRequest)
 from ai.workflows.date_normalization import DATE_PATHS, InvalidCalendarDate, normalize_trip_dates
 from ai.agents.destination.resolution import clear_region_fields
 from ai.agents.destination.catalog import area_key
 from ai.agents.destination.timezone import timezone_or_none
+from ai.orchestration.request_schema import validate_model_value
 from shared.budget_scope import ALIASES, budget_category
 
 
@@ -89,6 +89,9 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
             if value is not None:
                 raise ValueError('UNASKED cannot supply a value')
             continue
+        if (model_patch and change.path == 'trip.duration_days'
+                and decision not in {'SPECIFIED', 'DECLINED'}):
+            raise ValueError('trip.duration_days requires SPECIFIED or DECLINED; do not rewrite its decision')
         if change.path in TRIP_COLLECTION_FIELDS and decision in LEGACY_DECLINED_DECISIONS:
             decision = 'DECLINED'
         if change.path.startswith('destination.') and decision == 'DECLINED':
@@ -98,17 +101,17 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
         if decision == 'SPECIFIED' and change.path in TRIP_COLLECTION_FIELDS and (
                 value is None or isinstance(value, str) and not value.strip()):
             raise ValueError('SPECIFIED requires a valid value')
-        if (model_patch and change.path == 'preferences.pace' and value is not None
-                and value not in SUPPORTED_SCHEDULING_PACES):
-            raise ValueError(f"preferences.pace must use a scheduling profile: {', '.join(SCHEDULING_PACES)}")
         if change.path == 'trip.timezone' and value is not None and not timezone_or_none(value):
             raise ValueError('trip.timezone must be an IANA time zone')
         if change.path in {'budget.includes', 'budget.excludes'} and value is not None:
             if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
                 raise ValueError(f'{change.path} requires a list of budget category strings')
-            invalid = [item for item in value if item != 'all' and budget_category(item) is None]
+            invalid = [item for item in value if item != 'all' and (
+                item not in ALIASES if model_patch else budget_category(item) is None)]
             if invalid:
                 raise InvalidBudgetCategories(change.path, invalid)
+        if model_patch and value is not None and change.path not in DATE_PATHS:
+            validate_model_value(change.path, value)
         # Deferring a destination-selection answer is intentionally a no-op for
         # the current selection state.  In particular, do not erase an existing
         # selection_mode merely because the user wants to settle it later.

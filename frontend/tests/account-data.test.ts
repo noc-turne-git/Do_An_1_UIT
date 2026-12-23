@@ -50,10 +50,12 @@ it('requests only saved itineraries from the shared trip service', async () => {
   workspaceRequest.mockResolvedValue([{
     trip_id: 'saved-trip', user_id: 'owner', title: 'Đà Lạt', start_date: '2027-01-03', end_date: '2027-01-04',
     destination: 'Đà Lạt', budget: null, currency: 'VND', travelers: [], cover_url: null,
+    suggested_cover_url: 'https://example.org/stop.jpg',
   }])
   const signal = new AbortController().signal
   expect(await tripService.list('owner', signal)).toMatchObject([
-    { id: 'saved-trip', name: 'Đà Lạt', startDate: '2027-01-03', endDate: '2027-01-04' },
+    { id: 'saved-trip', name: 'Đà Lạt', startDate: '2027-01-03', endDate: '2027-01-04',
+      cover: '', suggestedCover: 'https://example.org/stop.jpg' },
   ])
   expect(workspaceRequest).toHaveBeenCalledWith('/trips?saved_only=true&limit=100&offset=0', { signal })
 })

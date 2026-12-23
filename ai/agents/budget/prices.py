@@ -111,6 +111,19 @@ def valid_bounds(lo, hi):
     return type(lo) is int and type(hi) is int and 0 <= lo <= hi <= 2**63 - 1
 
 
+def cafe_meal_record(record):
+    """Select a separately sourced main dish quote, never reuse a drink price."""
+    raw = (record.price or {}) if record else {}
+    quote = raw.get("meal_option")
+    if (NAMESPACE in raw or raw.get("scope") != "cafe_visit" or not isinstance(quote, dict)
+            or quote.get("scope") not in MEAL_SCOPES or quote.get("unit") != Unit.MEAL
+            or quote.get("currency") != "VND" or not valid_bounds(quote.get("min"), quote.get("max"))
+            or not quote["min"] or not isinstance(quote.get("source_urls"), list)
+            or not quote["source_urls"] or not all(isinstance(s, str) and s.strip() for s in quote["source_urls"])):
+        return None
+    return record.model_copy(update={"price": quote})
+
+
 def known_price(lo, hi, unit, status, *, sources=(), conditions=(), **details):
     if not valid_bounds(lo, hi):
         return Price(warnings=["invalid_price_range"], **details)
@@ -202,7 +215,8 @@ def normalize_legacy_price(record, metadata, role, unit, *, selection=None, chil
                 and not selection.outside_standard_scope and scope_matches(raw.get("scope"), role)):
             lo, hi = raw.get("min"), raw.get("max")
             if raw.get("unit") == unit:
-                return known_price(lo, hi, unit, PriceStatus.UNVERIFIED)
+                return known_price(lo, hi, unit, PriceStatus.UNVERIFIED,
+                                   sources=raw.get("source_urls") or ())
             rooms = selection.calculation_inputs.get("rooms")
             if (unit == Unit.NIGHT and raw.get("unit") == "VND_PER_ROOM_NIGHT" and selection.conditions_confirmed
                     and type(rooms) is int and party_size and 0 < rooms <= party_size
@@ -458,6 +472,8 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         result.warnings.append("published_single_visit_pass_estimate")
 
     if resolution.route == "MATCH_SOURCE_TARIFF" and selection.rate_index is None:
+        if not resolution.conditional_rates:
+            return unresolved("published_tariff_missing")
         counts = tariff_counts(published, place_id, selection)
         if not counts or shared_key:
             return unresolved("published_tariff_selection_required")

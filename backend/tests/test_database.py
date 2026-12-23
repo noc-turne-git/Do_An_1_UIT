@@ -1,4 +1,5 @@
 """Opt-in local integration tests. Never read DATABASE_URL or execute old Alembic."""
+import os
 from pathlib import Path
 from uuid import UUID, uuid4
 import asyncio
@@ -36,8 +37,10 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert head.revision == '20261222_trip_pref_ledger'
-    profiles = scripts.get_revision(head.down_revision)
+    assert set(scripts.get_heads()) == {'0001', '20261223_merge_memory_solver'}
+    assert head.revision == '20261223_merge_memory_solver'
+    assert set(head.down_revision) == {'20261222_trip_pref_ledger', '20261223_optional_dates'}
+    profiles = scripts.get_revision(scripts.get_revision('20261222_trip_pref_ledger').down_revision)
     assert profiles.revision == '20261222_profile_preferences'
     favorites = scripts.get_revision(profiles.down_revision)
     assert favorites.revision == '20261221_saved_place_notes'
@@ -46,6 +49,13 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
     trip_library = scripts.get_revision(memory.down_revision)
     assert trip_library.revision == '20261219_trip_library'
     title = scripts.get_revision(trip_library.down_revision)
+    road_access = scripts.get_revision(scripts.get_revision('20261223_optional_dates').down_revision)
+    assert road_access.revision == '20261222_road_access'
+    meals = scripts.get_revision(road_access.down_revision)
+    assert meals.revision == '20261221_meal_services'
+    library = scripts.get_revision(meals.down_revision)
+    assert library.revision == '20261219_trip_library'
+    assert library == trip_library
     assert title.revision == '20261219_conversation_title'
     joined = scripts.get_revision(title.down_revision)
     assert joined.revision == '20261219_merge_workspace_planner'
@@ -59,6 +69,42 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
         assert list(scripts.iterate_revisions(head.revision, previous))[0] == head
 
 
+@pytest.mark.postgres
+@pytest.mark.parametrize(('parent', 'url_variable'), [
+    ('20261222_trip_pref_ledger', 'MEMORY_MERGE_TEST_DATABASE_URL'),
+    ('20261223_optional_dates', 'SOLVER_MERGE_TEST_DATABASE_URL'),
+])
+def test_upgrade_from_either_parent_preserves_data_and_installs_both_branches(parent, url_variable):
+    from alembic import command
+    from conftest import bootstrap_database
+
+    url = os.environ.get(url_variable)
+    if not url:
+        pytest.skip(f'Set {url_variable} to an empty isolated PostgreSQL database')
+    db, config = bootstrap_database(url)
+    user, trip = uuid4(), uuid4()
+    try:
+        command.upgrade(config, parent)
+        with db.engine.begin() as connection:
+            connection.execute(text('INSERT INTO auth.users(id) VALUES (:id)'), {'id': user})
+            connection.execute(text("INSERT INTO trips(trip_id, user_id, title) VALUES (:id, :user, 'kept')"),
+                               {'id': trip, 'user': user})
+        command.upgrade(config, 'canonical@head')
+        with db.engine.begin() as connection:
+            assert connection.execute(text('SELECT version_num FROM alembic_version')).scalars().all() == [
+                '20261223_merge_memory_solver']
+            schema = inspect(connection)
+            assert 'preference_ledger' in {column['name'] for column in schema.get_columns('trips')}
+            assert 'routing_label' in {column['name'] for column in schema.get_columns('places')}
+            assert next(column for column in schema.get_columns('itinerary_days') if column['name'] == 'date')['nullable']
+            assert connection.execute(text('SELECT title FROM trips WHERE trip_id = :id'), {'id': trip}).scalar_one() == 'kept'
+            assert not connection.execute(text(
+                "SELECT has_column_privilege('authenticated', 'public.trips', 'preference_ledger', 'UPDATE')"
+            )).scalar_one()
+    finally:
+        db.dispose()
+
+
 def seed(db):
     user = uuid4()
     with db.engine.begin() as c:
@@ -70,7 +116,8 @@ def seed(db):
 
 
 @pytest.mark.postgres
-def test_saved_itinerary_round_trips_mixed_routing(database):
+@pytest.mark.parametrize('undated', [False, True], ids=['dated', 'duration-only'])
+def test_saved_itinerary_round_trips_mixed_routing(database, undated):
     import httpx
     from fastapi.testclient import TestClient
 
@@ -91,6 +138,13 @@ def test_saved_itinerary_round_trips_mixed_routing(database):
     payload = planning.model_dump()
     ids = sorted(set(planning.travel_time_matrix.locations) - VIRTUAL_IDS)
     locations = {pid: (11.94, 108.44 + i / 1000) for i, pid in enumerate(ids)}
+    access_id = planning.must_visit_place_ids[0]
+    payload['road_access_points'] = {
+        access_id: dict(latitude=locations[access_id][0], longitude=locations[access_id][1], label='Pier'),
+    }
+    if undated:
+        for day in payload['time_constraints']['days']:
+            day['date'] = None
     durations = [[0 if i == j else 120 for j in range(len(ids))] for i in range(len(ids))]
     distances = [[0 if i == j else 'unknown' if i == 0 or j == 0 else 500
                   for j in range(len(ids))] for i in range(len(ids))]
@@ -107,6 +161,8 @@ def test_saved_itinerary_round_trips_mixed_routing(database):
     itinerary = CPSATPlanningEngine().solve(planning).itinerary
     assert ItineraryValidator().check(itinerary, planning).validation.is_valid
     assert {leg.method for leg in itinerary.routing_estimate.legs} == {'OSRM', 'HAVERSINE'}
+    assert set(itinerary.road_access_points) == {access_id}
+    assert all((day.date is None) == undated for day in itinerary.days)
     with database.sessions.begin() as session:
         artifact = ArtifactRepository(session, user).add(request_id, 'itinerary', itinerary)
         session.get(TripRecord, trip_id).saved_itinerary_id = artifact.artifact_id
@@ -777,9 +833,9 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
     seed['trip'].update(start_date=None, duration_days=None)
     seed['travelers'].update(adults=None, children=None)
     llm = MockLLMAdapter([planning_call(), planning_call(
-        change('travelers.children', 0), change('trip.start_date', '2026-11-14'),
+        change('travelers.children', 0), change('trip.duration_days', 2),
         bindings=[dict(item_no=2, paths=['travelers.children'], evidence='0'),
-                  dict(item_no=1, paths=['trip.start_date'], evidence='14/11/2026')])])
+                  dict(item_no=1, paths=['trip.duration_days'], evidence='2 ngày')])])
     composer = MockLLMAdapter([])
 
     async def scripted(settings, **kwargs):
@@ -799,7 +855,7 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
         refs = client.get(url).json()['turn_context']
         assert refs['question_id'] == question['question_id']
         answer = dict(input_id=str(uuid4()), conversation_id=first['conversation_id'],
-                      content='2. 0 trẻ em, 1. 14/11/2026', **refs)
+                      content='2. 0 trẻ em, 1. 2 ngày', **refs)
         second = client.post(path, json=answer)
         assert second.status_code == 201, second.text
         assert client.post(path, json=answer).json() == second.json()
@@ -811,4 +867,4 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
         assert run.state.clarification_round == 2
         assert run.state.pending_fields == ['travelers.adults']
         assert len(run.answers_history) == 1
-        assert run.answers_history[0].resolved_fields == ['trip.start_date', 'travelers.children']
+        assert run.answers_history[0].resolved_fields == ['trip.duration_days', 'travelers.children']

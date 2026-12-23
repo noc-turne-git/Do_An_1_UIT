@@ -9,7 +9,7 @@ from app.api.auth import get_current_user_id
 from app.db.session import get_session
 from shared.contracts import TripRequest, AnswerHistory, Itinerary
 from app.db.models import PlaceRecord, ConversationRecord, TripRecord, WorkflowRequestRecord, ArtifactRecord
-from app.repositories.workspace import WorkspaceRepository
+from app.repositories.workspace import WorkspaceRepository, itinerary_cover_urls
 from app.models.workspace import TripCreate, TripView
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
@@ -72,15 +72,17 @@ def create_trip(body: TripCreate, user: UUID = Depends(get_current_user_id), ses
 
 
 def list_saved_trips(session: Session, user: UUID, *, limit: int, offset: int, archived: bool = False):
-    rows = session.execute(select(TripRecord, ArtifactRecord.payload)
+    rows = list(session.execute(select(TripRecord, ArtifactRecord.payload)
         .join(WorkflowRequestRecord, WorkflowRequestRecord.trip_id == TripRecord.trip_id)
         .join(ArtifactRecord, (ArtifactRecord.request_id == WorkflowRequestRecord.request_id)
               & (ArtifactRecord.artifact_id == TripRecord.saved_itinerary_id))
         .where(TripRecord.user_id == user, ArtifactRecord.artifact_type == 'itinerary',
                TripRecord.archived_at.is_not(None) if archived else TripRecord.archived_at.is_(None))
-        .order_by(TripRecord.created_at.desc(), TripRecord.trip_id).offset(offset).limit(limit))
+        .order_by(TripRecord.created_at.desc(), TripRecord.trip_id).offset(offset).limit(limit)))
+    covers = itinerary_cover_urls(session, rows)
     return [TripView.model_validate({
         **TripView.model_validate(trip).model_dump(),
+        'suggested_cover_url': covers.get(trip.trip_id),
         'start_date': payload['days'][0]['date'] if payload['days'] else None,
         'end_date': payload['days'][-1]['date'] if payload['days'] else None,
     }) for trip, payload in rows]

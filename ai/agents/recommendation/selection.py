@@ -15,7 +15,7 @@ def daily_demand(day):
     end = clock_minutes(day.activity_window.end.value)
     sessions = max(1, sum(max(start, a) < min(end, b)
                           for a, b in ((0, 720), (720, 1080), (1080, 1440))))
-    return {"weekday": day.date.isoweekday(), "sessions": sessions, "dining": sessions + 2,
+    return {"weekday": day.date.isoweekday() if day.date else None, "sessions": sessions, "dining": sessions + 2,
             "sightseeing": {1: 3, 2: 5, 3: 7}[sessions], "daily_target": {1: 8, 2: 11, 3: 15}[sessions]}
 
 
@@ -94,6 +94,13 @@ def select(scored, groups, quotas, limit, *, required_interests=(), reserved_ids
         deficits = {}
         for key in keys:
             candidates = [p for p in pool if p.category == key]
+            if dining:
+                # Spend the existing quota on venues with documented meal service first.
+                def service_priority(place):
+                    roles = getattr(place, "supported_meals", None)
+                    return (not roles, "breakfast" not in (roles or ()))
+
+                candidates.sort(key=service_priority)
             chosen.extend(candidates[:quotas[key]])
             remaining[key] = candidates[quotas[key]:]
             deficits[key] = max(0, quotas[key] - len(candidates))

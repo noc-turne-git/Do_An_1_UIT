@@ -76,7 +76,7 @@ def find(catalog, request, llm=None, limit=10, favorite_lookup=None):
 
 def test_model_guide_and_round_trip():
     guide = _field_guide()
-    assert "service_tags:[cafe]" in guide["preferences"] and "scope:" in guide["additional_constraints"]
+    assert "service_tags?:[cafe]" in guide["preferences"] and "scope?:" in guide["additional_constraints"]
     r = request_with(FEATURE)
     assert TripRequest.model_validate_json(r.model_dump_json()) == r
     assert r.preferences.taxonomy_interests[0].origin == "inferred"
@@ -99,7 +99,7 @@ def test_new_model_edits_must_specify_routes_but_existing_form_snapshots_remain_
     for path, value in [("preferences.interests", ["nature"]),
                         ("additional_constraints", [dict(type="custom", description="x", is_hard=True)])]:
         patch = RequestPatch(changes=[dict(path=path, decision="SPECIFIED", value_json=json.dumps(value))])
-        with pytest.raises(ValueError, match="constraint_scopes|taxonomy_interests"):
+        with pytest.raises(ValueError, match="constraint_scopes|taxonomy_interests|invalid_trip_value"):
             apply_changes(legacy, patch, model_patch=True)
 
 
@@ -140,6 +140,27 @@ def test_catalog_bonus_looks_up_eligible_optional_hotels_only():
     assert personalized.places[1].source.type == 'agent_suggested'
     assert personalized.report.quotas == baseline.report.quotas
     assert seen == [{'second', 'favorite'}]
+
+
+def test_pier_endpoint_kept_without_making_the_island_a_required_visit():
+    from shared.contracts import RoadAccess
+
+    request = request_with()
+    request.trip.departure.location = 'Bến tàu du lịch Nha Trang'
+
+    class PierCatalog(Catalog):
+        async def fetch_references(self, city, timezone, references):
+            assert request.trip.departure.location in references
+            point = RoadAccess(label='Bến tàu du lịch Nha Trang, 388 Võ Thị Sáu',
+                               latitude=12.1987645, longitude=109.2028926)
+            island = replace(_place(), name='Hòn Mun', place_id='mun', primary_type='nature_scenery',
+                             types=('island',))
+            return [replace(island, location=island.location.model_copy(update={'road_access': point}))]
+
+    result = find(PierCatalog(), request, limit=2)
+    island = next(p for p in result.places if p.place_id == 'mun')
+    assert island.source.type == 'agent_suggested'
+    assert island.location.road_access.label.startswith(request.trip.departure.location)
 
 
 def test_unverified_service_does_not_remove_hotel_or_nature():

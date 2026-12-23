@@ -100,6 +100,33 @@ it('displays English editor labels and submits the original option value', () =>
     command: { action: 'update', path, item_id: 'item', expected_revision: 'item-revision', value: 'Friends' } }, 2)
 })
 
+it('puts a saved Next trip above the other preference groups', () => {
+  const card: ManagementCard = { card_id: 'list', revision: 2, expires_at, status: 'listed', group: null,
+    next_cursor: null, command: null, before: null, after: null,
+    inventory: {
+      items: [
+        { path: 'foodPreferences.restaurants', value: 'Coffee shops', id: 'food', revision: 'item-revision' },
+        { path: 'nextTrip', value: { hasTrip: true, destination: 'Sài Gòn' }, id: 'next', revision: 'item-revision' },
+      ],
+      review_paths: [], legacy_values: {}, legacy_rows: { Interests: ['Live music'] },
+      revision: 'revision', path_revisions: {},
+      paths: {
+        'foodPreferences.restaurants': { overlay: 'Food', choices: ['Coffee shops'], multiple: true, other: null, text_limit: 0 },
+        nextTrip: { overlay: '', choices: [], multiple: false, other: null, text_limit: 0 },
+      },
+    } }
+  const props = { revision: 2, disabled: false, onAction: vi.fn(), onAnswer: vi.fn() }
+  const { rerender } = render(<TravelPreferencesManagementCard card={card} {...props} />)
+  const groups = () => within(screen.getByRole('region', { name: 'Travel preferences' }))
+    .getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)
+  expect(groups()).toEqual(['Next trip', 'Interests', 'Food'])
+
+  rerender(<TravelPreferencesManagementCard {...props} card={{
+    ...card, inventory: { ...card.inventory, items: [card.inventory.items[0]] },
+  }} />)
+  expect(groups()).toEqual(['Interests', 'Food'])
+})
+
 it('shows the upcoming trip summary and editor in English', () => {
   const card: ManagementCard = { card_id: 'list', revision: 2, expires_at, status: 'listed', group: 'nextTrip',
     next_cursor: null, command: null, before: null, after: null,

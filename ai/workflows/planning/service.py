@@ -6,12 +6,15 @@ from pydantic import ValidationError
 
 from ai.agents.destination.catalog import area_key
 from ai.logging import log_execution, trace_span
+from ai.orchestration.planning_answers import bind_planning_response
+from ai.orchestration.request_schema import InvalidTripValue
 from ai.workflows.clarification.clarification_answers import (
     InvalidAnswer, option_request, validate_bindings, proposal_decision,
 )
 from ai.workflows.date_normalization import InvalidCalendarDate
 from ai.workflows.destination.consultation import consult
 from ai.workflows.request_updates import InvalidBudgetCategories, apply_changes, recommendation_request
+from ai.workflows.turns import StaleTurn
 from ai.schemas.trip_tools import PlanTripArgs
 from shared.contracts import AnswerHistory
 
@@ -74,6 +77,13 @@ class PlanTripService:
 
     async def update(self, context, args: PlanTripArgs, *, available=None):
         base, question = context.update_base(), context.question
+        if (question and question.kind == 'planning_interaction' and context.answer is None
+                and args.planning_response is None and args.action in {'itinerary_planning', 'itinerary_modification'}):
+            raise InvalidTripOutput('Use planning_response with an issued option_id or an action template for this planning interaction')
+        try:
+            planning_answer = bind_planning_response(context, args.planning_response) if args.planning_response else None
+        except ValueError as exc:
+            raise InvalidTripOutput(str(exc)) from exc
         try:
             with trace_span('answer_binding'):
                 validate_bindings(question, args, context.content)
@@ -94,11 +104,11 @@ class PlanTripService:
             raise InvalidTripOutput(detail) from exc
         except InvalidCalendarDate:
             raise
-        except InvalidBudgetCategories as exc:
+        except (InvalidBudgetCategories, InvalidTripValue) as exc:
             raise InvalidTripOutput(str(exc)) from exc
         except (ValueError, IndexError, KeyError, TypeError) as exc:
             raise InvalidTripOutput(f'Invalid trip changes: {exc}') from exc
-        answer = _answer_for_choice(context, args, request)
+        answer = planning_answer or _answer_for_choice(context, args, request)
         request.meta.raw_prompt = context.content
         action = args.destination_action
         if args.action == 'selection_delegation':
@@ -134,9 +144,14 @@ class PlanTripService:
                 from_chat=True, requested_action=args.action, destination_action=action,
                 consultation=context.consultation, answer_raw=context.content,
                 user_changed_fields=[c.path for c in args.changes])
-        return await self.run(request, current_date=context.current_date, previous=context.previous,
-            trip_id=context.trip_id, request_id=context.request_id, workflow_id=context.workflow_id,
-            episode_id=question.episode_id if question else context.episode_id,
-            question_id=question.question_id if question else None, answer=answer, answer_raw=context.content,
-            expected_transitions=context.expected_transitions, from_chat=True, requested_action=args.action,
-            destination_action=action, user_changed_fields=[c.path for c in args.changes])
+        try:
+            return await self.run(request, current_date=context.current_date, previous=context.previous,
+                trip_id=context.trip_id, request_id=context.request_id, workflow_id=context.workflow_id,
+                episode_id=question.episode_id if question else context.episode_id,
+                question_id=question.question_id if question else None, answer=answer, answer_raw=context.content,
+                expected_transitions=context.expected_transitions, from_chat=True, requested_action=args.action,
+                destination_action=action, user_changed_fields=[c.path for c in args.changes])
+        except StaleTurn as exc:
+            if planning_answer is None:
+                raise
+            raise InvalidTripOutput(str(exc)) from exc

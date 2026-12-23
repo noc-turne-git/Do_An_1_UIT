@@ -12,6 +12,13 @@ const firstLeg = { steps: [
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
+it('routes both directions through the land access point and keeps the original pin', () => {
+  const island = { ...places[1], roadAccess: { latitude: 12.2, longitude: 109.2, label: 'Pier' } }
+  const [batch] = routeBatches([places[0], island], [day(['0', '1', '0'])])
+  expect(batch.stops).toEqual(['108.000000,16.000000', '109.200000,12.200000', '108.000000,16.000000'])
+  expect(island).toMatchObject({ latitude: 16, longitude: 108.01 })
+})
+
 it('splits at missing or repeated coordinates, preserving visit indices and a shared waypoint for long routes', () => {
   const batches = routeBatches(places, [day(['0', '1', '1', '0', 'missing', '2', '3'])])
   expect(batches.map(batch => batch.first)).toEqual([0, 2, 5])
@@ -33,7 +40,12 @@ it('uses saved road legs only and does not fill estimated transfers with road ge
     ],
   })
   const days = [day(['0', '1', '2', '1', '0'])]
-  expect(routeBatches(places, days, estimate?.roadLegKeys).map(batch => batch.first)).toEqual([0])
+  const island = { ...places[1], roadAccess: { latitude: 12.2, longitude: 109.2, label: 'Pier' } }
+  const routed = routeBatches([places[0], island, places[2]], days, estimate?.roadLegKeys)
+  expect(routed.map(batch => ({ first: batch.first, stops: batch.stops }))).toEqual([
+    { first: 0, stops: ['108.000000,16.000000', '109.200000,12.200000'] },
+  ])
+  expect(island).toMatchObject({ latitude: 16, longitude: 108.01 })
   expect(estimate?.source_url).toBe('https://motorbike.example')
   const fallback = itineraryRouting({ mode: 'public_transport', total_distance_m: 300, provenance: { method: 'HAVERSINE' } })
   expect(routeBatches(places, days, fallback?.roadLegKeys)).toEqual([])

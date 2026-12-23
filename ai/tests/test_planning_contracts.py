@@ -127,13 +127,43 @@ def test_multiday_sources_and_no_mutation(request_data,defaults):
     assert first.meal_windows and not second.meal_windows and third.meal_windows
 
 
-@pytest.mark.parametrize("field", ["start_date","end_date"])
-def test_missing_dates(request_data,defaults,field):
-    request_data["trip"][field]=None
+@pytest.mark.parametrize("fields", [("start_date",), ("end_date",), ("start_date", "end_date")])
+def test_optional_dates_keep_duration_and_request_unchanged(request_data, defaults, fields):
+    for field in fields:
+        request_data["trip"][field] = None
+    before = deepcopy(request_data)
+    result = plan(request_data, defaults)
+    assert request_data == before
+    assert len(result.days) == request_data["trip"]["duration_days"]
+    assert [day.day for day in result.days] == [1, 2, 3]
+    if len(fields) == 2:
+        assert all(day.date is None for day in result.days)
+    else:
+        assert [str(day.date) for day in result.days] == ["2026-11-14", "2026-11-15", "2026-11-16"]
+    request = TripRequest.model_validate(request_data)
+    assert not {"trip.start_date", "trip.end_date"}.intersection(request.missing_fields)
+
+
+def test_undated_trip_still_needs_duration(request_data, defaults):
+    request_data["trip"].update(start_date=None, end_date=None, duration_days=None)
     with pytest.raises(ConstraintPlanningError) as error:
-        plan(request_data,defaults)
-    assert f"trip.{field}" in error.value.pending_fields
-    assert error.value.as_dict()["issues"]
+        plan(request_data, defaults)
+    assert error.value.pending_fields == ["trip.duration_days"]
+
+
+def test_undated_time_constraints_preserve_day_identity():
+    data = payload("time_constraints")
+    for day in data["days"]:
+        day["date"] = None
+    parsed = TimeConstraints.model_validate(data)
+    assert TimeConstraints.model_validate_json(parsed.model_dump_json()) == parsed
+    data["days"][1]["date"] = "2026-11-15"
+    with pytest.raises(ValidationError):
+        TimeConstraints.model_validate(data)
+    data["days"][1]["date"] = None
+    data["days"][1]["day"] = 1
+    with pytest.raises(ValidationError):
+        TimeConstraints.model_validate(data)
 
 
 def test_date_derived_duration_and_single_day(request_data,defaults):

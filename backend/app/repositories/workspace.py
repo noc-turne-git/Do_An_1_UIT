@@ -1,12 +1,14 @@
 """Owner-only operations and the limited workspace permission for invited members."""
 from datetime import datetime, timezone
 from hashlib import sha256
+from random import Random
 from uuid import uuid5
 
 from fastapi import HTTPException
 from pydantic import HttpUrl, ValidationError
-from sqlalchemy import delete, exists, func, select
+from sqlalchemy import delete, exists, func, or_, select
 
+from ai.agents.destination.catalog import AREA_CITIES, area_key
 from app.db.models import (ConversationRecord, PlaceRecord, TripLinkRecord, TripMemberRecord,
                            TripRecord, WorkflowRequestRecord)
 from app.models.workspace import Activity, CatalogPrice, Workspace, WorkspaceView
@@ -14,6 +16,7 @@ from app.repositories.artifacts import ArtifactRepository
 from app.repositories.workflows import TripRepository, try_chat_turn_lock
 from shared.contracts import Itinerary
 from shared.errors import ApplicationError
+from shared.planning_endpoints import VIRTUAL_IDS
 
 
 def token_hash(token):
@@ -44,6 +47,37 @@ def catalog_image(photos):
         if host != 'googleapis.com' and not host.endswith('.googleapis.com'):
             return url
     return None
+
+
+def itinerary_cover_urls(session, trips):
+    candidates_by_trip = {}
+    for trip, payload in trips:
+        stops = {activity['place_id'] for day in payload['days'] for activity in day.get('activities', [])
+                 if activity.get('place_id')} - VIRTUAL_IDS
+        areas = {area_key(part) for part in (trip.destination or '').split(',')} & AREA_CITIES.keys()
+        candidates_by_trip[trip.trip_id] = (stops, areas)
+    place_ids = set().union(*(stops for stops, _ in candidates_by_trip.values()))
+    area_ids = set().union(*(areas for _, areas in candidates_by_trip.values()))
+    if not place_ids and not area_ids:
+        return {}
+    rows = session.execute(select(PlaceRecord.place_id, PlaceRecord.area_id, PlaceRecord.photos).where(
+        or_(PlaceRecord.place_id.in_(place_ids), PlaceRecord.area_id.in_(area_ids)),
+        PlaceRecord.source.is_distinct_from('mock'), PlaceRecord.place_id.not_in(VIRTUAL_IDS),
+        PlaceRecord.photos.is_not(None),
+    ))
+    photos = {}
+    area_places = {}
+    for row in rows:
+        if url := catalog_image(row.photos):
+            photos[row.place_id] = str(url)
+            area_places.setdefault(row.area_id, set()).add(row.place_id)
+    covers = {}
+    for trip_id, (stops, areas) in candidates_by_trip.items():
+        candidates = stops & photos.keys() or set().union(*(area_places.get(area, ()) for area in areas))
+        if candidates:
+            # Keep the random choice stable between fetches and independent of row order.
+            covers[trip_id] = photos[Random(trip_id.int).choice(sorted(candidates))]
+    return covers
 
 
 def fill_place_details(session, data, *, generated):

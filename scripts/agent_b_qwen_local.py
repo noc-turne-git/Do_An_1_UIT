@@ -6,6 +6,7 @@ ensure: reuse or prepare the catalog; serve: launch backend with the selected pr
 """
 import argparse
 import asyncio
+import csv
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -212,6 +213,78 @@ def migrate_empty(engine):
     command.upgrade(config, "canonical@head")
 
 
+# Local additions stay separate from the immutable remote snapshot.
+def local_places():
+    return [{
+        "place_id": "local-nha_trang-cafe-culture", "area_id": "nha_trang",
+        "name": "Café Culture", "types": ["cafe", "coffee_shop", "food"],
+        "primary_taxonomy": "restaurant", "taxonomy_tags": ["restaurant"],
+        "description": "Quán cà phê và brunch. https://cafeculturebrunchclub.com/",
+        "address": "120/25-26 Nguyễn Thiện Thuật, Nha Trang",
+        "latitude": 12.2388, "longitude": 109.1967, "business_status": "OPERATIONAL",
+        "opening_hours_verified": True, "last_verified_at": "2026-12-21T00:00:00+07:00",
+        "opening_hours": {"timezone": "Asia/Ho_Chi_Minh", "special_hours": [],
+                          "weekly_schedule": [{"weekday": i, "open": "09:00", "close": "15:30",
+                                               "is_closed": False} for i in range(2, 8)]},
+        "visit_duration": {"min_minutes": 30, "typical_minutes": 45, "max_minutes": 60,
+                           "source": "estimated", "confidence": 0.5},
+        "price": {"currency": "VND", "min": 65000, "max": 90000, "price_status": "ESTIMATED", "scope": "cafe_visit",
+                  "unit": "VND_PER_PERSON_VISIT", "source_urls": ["https://cafeculturebrunchclub.com/menu/"],
+                  "meal_option": {"currency": "VND", "min": 140000, "max": 330000,
+                                  "price_status": "ESTIMATED", "scope": "main_dish_meal",
+                                  "unit": "VND_PER_PERSON_MEAL",
+                                  "source_urls": ["https://cafeculturebrunchclub.com/menu/"]}},
+    }]
+
+
+def reviewed_locations():
+    """Apply only the two reviewed corrections to the old Nha Trang snapshot."""
+    original = {
+        # Market building, https://www.openstreetmap.org/relation/16755650
+        "curated-nha_trang-6849908705c7": (12.276, 109.213, "Đường Vĩnh Hải, Vĩnh Hải, Nha Trang, Khánh Hòa"),
+        # Visitor parking, https://www.openstreetmap.org/node/11668326621
+        "curated-nha_trang-54ce345e7e5e": (12.4235, 109.08, "Xã Ninh Sim, Ninh Hòa, Khánh Hòa"),
+    }
+    with (ROOT / "data/places_nha_trang.csv").open(encoding="utf-8-sig", newline="") as source:
+        for row in csv.DictReader(source):
+            key = row["place_id"]
+            if key in original:
+                yield key, original[key], dict(latitude=float(row["latitude"]),
+                                               longitude=float(row["longitude"]), address=row["address"])
+
+
+def add_local_places(engine):
+    guard_target(engine.url)
+    with engine.begin() as connection:
+        access = json.loads((ROOT / "data/road_access.json").read_text(encoding="utf-8"))
+        for key, point in access.items():
+            connection.execute(text("""
+                UPDATE public.places SET routing_latitude=:latitude, routing_longitude=:longitude,
+                    routing_label=:label
+                WHERE place_id=:id AND routing_latitude IS NULL AND routing_longitude IS NULL
+                    AND routing_label IS NULL
+            """), dict(point, id=key))
+        for key, (lat, lon, address), corrected in reviewed_locations():
+            # Address is part of place_text. generate() rebuilds these two vectors.
+            connection.execute(text("""
+                UPDATE public.places SET latitude=:latitude, longitude=:longitude, address=:address,
+                    embedding=NULL, embedding_model=NULL, embedding_hash=NULL, embedded_at=NULL
+                WHERE place_id=:id AND area_id='nha_trang'
+                    AND latitude=:old_lat AND longitude=:old_lon AND address=:old_address
+            """), dict(corrected, id=key, old_lat=lat, old_lon=lon, old_address=address))
+        for place in local_places():
+            columns = ", ".join(place)
+            connection.execute(text(f"INSERT INTO public.places ({columns}) SELECT {columns} "
+                                    "FROM jsonb_populate_record(NULL::public.places, CAST(:data AS jsonb)) "
+                                    "ON CONFLICT (place_id) DO NOTHING"), {"data": json.dumps(place)})
+            if "meal_option" in place["price"]:
+                # Upgrade only the local seed's original beverage quote.
+                old = {k: v for k, v in place["price"].items() if k != "meal_option"}
+                connection.execute(text("""UPDATE public.places SET price=CAST(:price AS jsonb)
+                    WHERE place_id=:id AND price=CAST(:old AS jsonb)"""),
+                    {"price": json.dumps(place["price"]), "old": json.dumps(old), "id": place["place_id"]})
+
+
 def clone_catalog(engine):
     snapshot_path = OUTPUT / "source-catalog.json"
     if snapshot_path.exists():
@@ -222,7 +295,7 @@ def clone_catalog(engine):
     with engine.begin() as connection:
         count = connection.execute(text("SELECT count(*) FROM public.places")).scalar_one()
         if count:
-            if count != len(snapshot["rows"]):
+            if not len(snapshot["rows"]) <= count <= len(snapshot["rows"]) + len(local_places()):
                 raise RuntimeError("Clone count differs from the saved snapshot; refusing to overwrite")
             return snapshot
         columns = set(connection.execute(text("SELECT column_name FROM information_schema.columns "
@@ -283,6 +356,14 @@ def verify(engine, *, allow_missing=False):
 
     snapshot = json.loads((OUTPUT / "source-catalog.json").read_text(encoding="utf-8"))
     expected = {row["place_id"]: row for row in snapshot["rows"]}
+    for key, original, corrected in reviewed_locations():
+        row = expected.get(key)
+        if row and (row["latitude"], row["longitude"], row["address"]) == original:
+            expected[key] = {**row, **corrected}
+    for place in local_places():
+        if place["place_id"] in expected:
+            raise RuntimeError("Local addition conflicts with source snapshot")
+        expected[place["place_id"]] = place
     with engine.connect() as connection:
         rows = connection.execute(text("SELECT to_jsonb(p) FROM public.places p ORDER BY place_id")).scalars().all()
     if {row["place_id"] for row in rows} != expected.keys():
@@ -320,8 +401,11 @@ async def prepare(batch_size):
             save(OUTPUT / "source-catalog.json", source_snapshot())
         migrate_empty(engine)
         snapshot = clone_catalog(engine)
-        verify(engine, allow_missing=True)
-        state.update(status="embedding", total=len(snapshot["rows"]), source_sha256=snapshot["sha256"])
+        add_local_places(engine)
+        from scripts.backfill_meal_catalog import backfill
+        backfill(engine)
+        count = verify(engine, allow_missing=True)["verified"]
+        state.update(status="embedding", total=count, source_sha256=snapshot["sha256"])
         save(STATE, state)
         await generate(engine, state, batch_size)
         state.update(verification=verify(engine), status="verifying_source")
@@ -362,7 +446,17 @@ def main():
             if args.action == "ensure" and ready:
                 engine = target_engine()
                 try:
+                    migrate_empty(engine)
+                    add_local_places(engine)
+                    from scripts.backfill_meal_catalog import backfill
+                    backfill(engine)
+                    count = verify(engine, allow_missing=True)["verified"]
+                    state = json.loads(STATE.read_text(encoding="utf-8"))
+                    state["total"] = count
+                    asyncio.run(generate(engine, state, args.batch_size))
                     verification = verify(engine)
+                    state["verification"] = verification
+                    save(STATE, state)
                     print(f"Qwen catalog ready: {verification['verified']} valid vectors.")
                 finally:
                     engine.dispose()

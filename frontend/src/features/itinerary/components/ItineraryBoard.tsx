@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BedDouble, CalendarDays, MapPin, Route, Utensils } from 'lucide-react'
 import type { ItineraryPrice, SavedItinerary, SourcePrice } from '../services/itineraryService'
+import { PlaceDetailPanel, type PlaceDetailSelection } from '../../place/components/PlaceDetailPanel'
 
 const amountFormat = new Intl.NumberFormat('vi-VN')
 
@@ -55,6 +56,7 @@ function PriceSource({ source }: { source: SourcePrice }) {
 
 export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItinerary) {
   const [showTravel, setShowTravel] = useState(true)
+  const [selectedPlace, setSelectedPlace] = useState<PlaceDetailSelection | null>(null)
   const excludesTransport = itinerary.budget_cost_categories != null
     && !itinerary.budget_cost_categories.includes('local_transport')
   const route = itinerary.routing_estimate
@@ -100,7 +102,11 @@ export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItin
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neutral-950 text-sm font-semibold text-white">{day.day}</span>
             <div>
               <h3 className="font-semibold">Day {day.day}</h3>
-              <p className="flex items-center gap-1 text-sm text-neutral-500"><CalendarDays size={14} /> <time dateTime={day.date}>{day.date}</time></p>
+              <p className="flex items-center gap-1 text-sm text-neutral-500"><CalendarDays size={14} /> <time dateTime={day.date ?? undefined}>{day.date ?? 'chưa cung cấp'}</time></p>
+              {showTravel && day.start_location_id && itinerary.road_access_points?.[day.start_location_id] &&
+                <p className="text-sm text-neutral-600">Điểm đón · {itinerary.road_access_points[day.start_location_id].label}</p>}
+              {showTravel && day.end_location_id && itinerary.road_access_points?.[day.end_location_id] &&
+                <p className="text-sm text-neutral-600">Điểm trả · {itinerary.road_access_points[day.end_location_id].label}</p>}
             </div>
           </header>
           {day.activities.length === 0 && <p className="mt-2 text-sm text-neutral-600">No activities planned.</p>}
@@ -109,15 +115,24 @@ export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItin
               const source = itinerary.price_snapshots?.[activity.place_id]
               const chargeActivity = activity.kind !== 'check_out' && activity.kind !== 'hotel_breakfast'
               const Icon = activity.kind === 'meal' ? Utensils : ['check_in', 'check_out', 'hotel_breakfast'].includes(activity.kind ?? '') ? BedDouble : MapPin
+              const openDetails = () => setSelectedPlace({
+                placeId: activity.place_id, name: placeNames[activity.place_id] ?? activity.place_id,
+                visit: [`Day ${day.day}`, day.date, `${activity.start_time} – ${activity.departure_time}`].filter(Boolean).join(' · '),
+              })
               return (
-                <li key={`${activity.place_id}-${index}`} className="relative rounded-2xl border border-neutral-200 p-4">
+                <li key={`${activity.place_id}-${index}`} onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest('button, a, details, summary')) openDetails()
+                }} className="relative cursor-pointer rounded-2xl border border-neutral-200 p-4">
                   <span className="absolute -left-[31px] top-8 h-3 w-3 rounded-full border-[3px] border-white bg-neutral-400 shadow-sm" />
                   <div className="flex gap-4">
                     <div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
                       <Icon size={25} />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <h4 className="break-words font-semibold">{placeNames[activity.place_id] ?? activity.place_id}</h4>
+                      <h4 className="break-words font-semibold"><button type="button" aria-label={`View details for ${placeNames[activity.place_id] ?? activity.place_id}`} aria-haspopup="dialog" onClick={openDetails} className="cursor-pointer text-left hover:text-[#087f8c]">{placeNames[activity.place_id] ?? activity.place_id}</button></h4>
+                      {showTravel && itinerary.road_access_points?.[activity.place_id] && (
+                        <p className="text-sm text-neutral-600">Đường bộ đến {itinerary.road_access_points[activity.place_id].label}. Chưa tính chặng đi tàu.</p>
+                      )}
                       <p className="whitespace-nowrap text-sm tabular-nums text-neutral-600">
                         <time>{activity.start_time}</time> – <time>{activity.departure_time}</time>
                       </p>
@@ -154,6 +169,7 @@ export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItin
           </ul>
         </details>
       )}
+      {selectedPlace && <PlaceDetailPanel key={`${selectedPlace.placeId}-${selectedPlace.visit}`} selection={selectedPlace} onClose={() => setSelectedPlace(null)} />}
     </section>
   )
 }

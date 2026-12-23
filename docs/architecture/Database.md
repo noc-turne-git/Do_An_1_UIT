@@ -1,5 +1,12 @@
 # Database
 
+`places.supported_meals` là mảng `breakfast/lunch/dinner`; `dish_types` là mảng
+loại món ăn. `null` nghĩa là chưa đủ thông tin, `[]` nghĩa là không có dịch vụ
+tương ứng. `meal_service_evidence` lưu nguồn và cơ sở ước lượng. Migration
+`20261221_meal_services` thêm ba cột này. Dữ liệu bổ sung từ tên catalog được
+ghi rõ là ước lượng, không được coi là menu đã xác minh. Solver dùng taxonomy
+để phạt lặp trải nghiệm và `dish_types` để phạt lặp món ở quán chuyên một món.
+
 ## Phạm vi hiện tại
 
 Đây là schema của **bản code đang phát triển, chưa được đưa lên Supabase chính**.
@@ -14,6 +21,10 @@ Migration `20261221_chat_memory` thêm `messages.memory_seq` và chỉ mục the
 `(conversation_id, memory_seq)`. `conversations.rolling_summary` (JSONB) và
 `summary_upto_seq` lưu cùng nhau; cursor bằng 0 khi chưa có summary. Receipt có thể
 giữ metadata bằng chứng catalog cho một assistant message. Xem [Short-term Memory](../ai/SHORT_TERM_MEMORY.md).
+
+Revision `20261223_merge_memory_solver` nối `20261222_trip_pref_ledger` và
+`20261223_optional_dates`. Dùng `alembic upgrade canonical@head` để áp dụng các
+migration còn thiếu trên nhánh canonical. Nhánh prototype `0001` lưu lịch sử riêng.
 
 ## Quan hệ chính
 
@@ -159,7 +170,7 @@ ghi trong savepoint; lỗi DB rollback transaction. Quy tắc hỏi lại ở
 | Bảng | Dữ liệu |
 | --- | --- |
 | `itineraries` | Kết quả theo request và attempt: status, currency, tổng chi phí min/max, price_status, tổng di chuyển/số điểm, objective_value, solver_status, optimality_proven, unsatisfied_constraints, summary_message. |
-| `itinerary_days` | Ngày thứ mấy, date, chi phí min/max và price_status theo itinerary. |
+| `itinerary_days` | Ngày thứ mấy, date (nullable khi chưa cung cấp ngày cụ thể), chi phí min/max và price_status theo itinerary. |
 | `itinerary_activities` | Thứ tự seq, place_id, arrival/start/departure, phút di chuyển từ điểm trước, chi phí và price_status theo ngày. |
 | `itinerary_dropped_places` | Điểm bị bỏ và lý do. |
 | `relaxation_suggestions` | constraint_type, description, payload và chosen_by_user; không tự áp thay đổi hard constraint. |

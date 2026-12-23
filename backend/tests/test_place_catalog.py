@@ -24,6 +24,18 @@ def test_cafe_service_search_uses_catalog_evidence_and_returns_vector_similarity
                rating=4.5, user_rating_count=15, latitude=12., longitude=108., address="Đà Lạt",
                opening_hours=None, visit_duration=None, query_distance=.18)
     assert not place_services(catalog._places([row], "Asia/Ho_Chi_Minh")[0])
+    from datetime import datetime, timezone
+    checked = datetime.now(timezone.utc)
+    verified = row | {"opening_hours_verified": True, "last_verified_at": checked,
+                      "opening_hours": {"timezone": "Asia/Ho_Chi_Minh", "special_hours": [], "weekly_schedule": [
+                          {"weekday": 1, "open": "08:00", "close": "11:00", "is_closed": False}]}}
+    known, invalid = catalog._places([verified, verified | {"opening_hours": {}}], "Asia/Ho_Chi_Minh")
+    assert known.opening_hours_verified and known.last_verified_at == checked
+    assert not invalid.opening_hours_verified
+    meal, unknown = catalog._places([row | {"supported_meals": ["lunch", "dinner"],
+                                            "dish_types": ["chicken_rice"]}, row], "Asia/Ho_Chi_Minh")
+    assert meal.supported_meals == ("lunch", "dinner") and meal.dish_types == ("chicken_rice",)
+    assert unknown.supported_meals is None and unknown.dish_types is None
 
     async def query(statement, **params):
         assert params["service_types"] == ["cafe", "coffee_shop"]

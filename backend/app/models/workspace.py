@@ -70,6 +70,7 @@ class TripView(BaseModel):
     currency: str
     travelers: list[str]
     cover_url: str | None
+    suggested_cover_url: str | None = Field(default=None, exclude_if=lambda value: value is None)
     archived_at: datetime | None
     created_at: datetime
     updated_at: datetime

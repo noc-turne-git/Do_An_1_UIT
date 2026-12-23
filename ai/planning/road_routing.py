@@ -40,6 +40,12 @@ def _wait_for_slot(base_url: str, deadline: float) -> None:
     sleep(max(0, start - monotonic()))
 
 
+class UnroutablePlace(ApplicationError):
+    def __init__(self, place_id):
+        self.place_id = place_id
+        super().__init__("road_route_unavailable", f"Không có đường bộ gần {place_id}.")
+
+
 class OSRMRoutingMatrix:
     def __init__(self, *, mode: str, base_url: str = DEFAULT_OSRM_URL,
                  walking_base_url: str = DEFAULT_WALKING_URL, bicycle_base_url: str = DEFAULT_BICYCLE_URL,
@@ -97,7 +103,7 @@ class OSRMRoutingMatrix:
                           input=request_info, output={"body": response.text} if response is not None else None,
                           error=exc)
             outage = isinstance(exc, httpx.ConnectError) or (
-                response is not None and response.status_code in (429, 503)
+                response is not None and (response.status_code == 429 or response.status_code >= 500)
             )
             code = "road_routing_failed" if outage else "road_routing_block_failed"
             raise ApplicationError(code, "Không tải được dữ liệu đường bộ.",
@@ -109,7 +115,7 @@ class OSRMRoutingMatrix:
             response.status_code in (200, 400) and code in ("NoSegment", "NoTable", "NoRoute", "TooBig")
         ):
             return key, body, code
-        error_code = "road_routing_failed" if response.status_code in (429, 503) else "road_routing_block_failed"
+        error_code = "road_routing_failed" if (response.status_code == 429 or response.status_code >= 500) else "road_routing_block_failed"
         raise ApplicationError(error_code, f"OSRM Table unavailable (HTTP {response.status_code})",
                                retryable=True)
 

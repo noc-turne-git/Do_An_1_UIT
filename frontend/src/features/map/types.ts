@@ -4,6 +4,7 @@ export type MapPlaceCategory = 'restaurant' | 'cafe' | 'hotel' | 'attraction' | 
 
 /** Callers own provenance, geocoding and itinerary decisions. */
 export interface MapPlace {
+  roadAccess?: { latitude: number; longitude: number; label: string }
   id: string
   name: string
   latitude?: number | null
@@ -46,6 +47,7 @@ export interface TripMapProps {
   /** undefined = uncontrolled; null = controlled, no selection. */
   selectedPlaceId?: string | null
   onSelectPlace?: (place: MapPlace | null) => void
+  onOpenPlaceDetails?: (place: MapPlace) => void
   /** Hide the built-in list when the caller already displays place cards. */
   showPlaceList?: boolean
   className?: string

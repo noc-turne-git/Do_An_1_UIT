@@ -3,7 +3,7 @@ from shared.contracts import Optimization, SolverConfig, Weights
 
 
 def default_weights():
-    return Weights(alpha=1.0, beta=0.3, gamma=0.2, delta=0.5, normalized=True)
+    return Weights(alpha=1.0, beta=0.4, gamma=0.2, delta=0.5, normalized=True)
 
 
 def default_solver_config():

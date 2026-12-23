@@ -77,9 +77,9 @@ def meal_service_fits(place, day, meal, duration):
     always_open = getattr(place, "always_open", False)
     if not (hours.weekly_schedule or hours.special_hours):
         return (not getattr(place, "hours_known", False) or always_open) and (
-            longest_overlap(hours, day.date.isoweekday(), meal.start, meal.end,
+            longest_overlap(hours, day.date.isoweekday() if day.date else None, meal.start, meal.end,
                             local_date=day.date, always_open=True) >= duration)
-    return longest_overlap(hours, day.date.isoweekday(), meal.start, meal.end,
+    return longest_overlap(hours, day.date.isoweekday() if day.date else None, meal.start, meal.end,
                            local_date=day.date, always_open=always_open) >= duration
 
 

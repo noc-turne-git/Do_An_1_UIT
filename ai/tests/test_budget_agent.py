@@ -30,6 +30,28 @@ def make_input(places):
                        time_constraints=fixture("time_constraints"), places=places)
 
 
+def test_budget_agent_keeps_undated_days_distinct(snapshot):
+    from ai.agents.budget.contracts import PriceTripContext
+
+    row = next(r for r in snapshot.rows.values() if r['primary_taxonomy'] == 'museum'
+               and r['agent_c_price_route'] == 'DIRECT')
+    candidate = dict(fixture('place_candidates')[0], place_id=row['place_id'], primary_taxonomy='museum',
+                     taxonomy_tags=['museum'], types=['museum'])
+    data = make_input([candidate])
+    data.request.trip.start_date = data.request.trip.end_date = None
+    for day in data.time_constraints.days:
+        day.date = None
+    data = BudgetInput.model_validate(data.model_dump())
+    before = data.model_dump()
+    agent = BudgetAgent(AISettings(), UnitCatalog([record(row)]), snapshot,
+                        llm=MockLLMAdapter([TimeoutError(), TimeoutError()]))
+    output = asyncio.run(agent.evaluate(data))
+    assert BudgetEvaluation.model_validate_json(output.model_dump_json()) == output
+    assert data.model_dump() == before
+    context = data.context_for_prices(((540, 1200),) * 3, party_size=2, nights=2)
+    assert isinstance(context, PriceTripContext) and context.dates == (None, None, None)
+
+
 @pytest.mark.parametrize("days,explicit,confirmed,required,expected", [
     (1, None, None, None, 0), (3, None, None, None, 2), (5, None, None, None, 4),
     (3, 1, None, None, 1), (3, 0, None, None, 0),
@@ -76,6 +98,53 @@ def test_score_full_partial_fixed_free_and_risk():
     assert fit_score(100, 100, 50, 1) == 30
     assert fit_score(0, 0, 0, 1) == 100
     assert fit_score(100, 100, 0, .7) == 0
+
+
+def test_meal_windows_require_compatible_service():
+    from shared.meal_services import supported_meals
+
+    data = make_input([fixture("place_candidates")[0]])
+    place = data.places[0]
+    place.opening_hours.weekly_schedule.clear()
+    place.opening_hours.special_hours.clear()
+    limits = day_limits(data)
+    for key in ("candidate-da_lat-76d333e69a46", "candidate-da_nang-c6cec497cc96"):
+        place.supported_meals = supported_meals(key, None)
+        assert BudgetAgent._meals_for(place, data, limits) == ["lunch", "dinner"]
+    place.supported_meals = supported_meals("curated-da_lat-0b979b893269", "main_dish_meal")
+    assert BudgetAgent._meals_for(place, data, limits) == ["breakfast"]
+    place.supported_meals = supported_meals("unknown", None)
+    assert not BudgetAgent._meals_for(place, data, limits)
+    assert supported_meals("other", "shared_seafood_meal") == ["lunch", "dinner"]
+
+
+@pytest.mark.parametrize('requested,with_quote,expected_min', [(False, True, 140000), (False, False, 65000), (True, True, 65000)])
+def test_brunch_service_needs_a_distinct_meal_quote(snapshot, requested, with_quote, expected_min):
+    from shared.taxonomy import ServiceTag
+    from shared.contracts import InterestConstraint
+    from ai.agents.budget.contracts import CatalogPrice, Unit
+
+    candidate = fixture('place_candidates')[0]
+    candidate.update(place_id='brunch', name='Brunch Café', category='restaurant', types=['cafe', 'food'],
+                     primary_taxonomy='restaurant', taxonomy_tags=['restaurant'], supported_meals=['breakfast'])
+    data = make_input([candidate])
+    data.request.travelers.children = 0
+    data.request.budget.includes = ['food']
+    data.places[0].opening_hours.weekly_schedule.clear()
+    data.places[0].opening_hours.special_hours.clear()
+    for day in data.time_constraints.days:
+        day.preferences = [InterestConstraint(value='cafe', service_tags=[ServiceTag.cafe], is_hard=False)] if requested else []
+    price = dict(scope='cafe_visit', currency='VND', unit=Unit.VISIT, min=65000, max=90000)
+    if with_quote:
+        price['meal_option'] = dict(scope='main_dish_meal', currency='VND', unit=Unit.MEAL,
+                                    min=140000, max=330000, source_urls=['https://example.org/menu'])
+    row = CatalogPrice(place_id='brunch', name='Brunch Café', area_id=None, category='restaurant',
+                       primary_taxonomy='restaurant', types=['cafe'], taxonomy_tags=['restaurant'], price=price)
+    agent = BudgetAgent(AISettings(), UnitCatalog([row]), snapshot, llm=MockLLMAdapter([TimeoutError(), TimeoutError()]))
+    item, = asyncio.run(agent.evaluate(data)).places
+    assert item.price_min == expected_min
+    assert item.price_unit == (Unit.MEAL if expected_min == 140000 else Unit.VISIT)
+    assert row.price['min'] == 65000
 
 
 def test_arrival_departure_clip_meals_across_days():

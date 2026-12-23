@@ -94,6 +94,22 @@ def test_explicit_early_departure_creates_a_bounded_exception_to_normal_day_hour
     assert not day.meal_windows
 
 
+def test_undated_days_keep_arrival_and_departure_clock_constraints_on_trip_boundaries():
+    r = request()
+    r.trip.arrival.datetime = datetime.fromisoformat(f'{r.trip.start_date}T12:00:00+07:00')
+    r.trip.departure.datetime = datetime.fromisoformat(f'{r.trip.end_date}T17:00:00+07:00')
+    r.trip.start_date = r.trip.end_date = None
+    r.meta.field_sources.update({'trip.arrival.datetime': 'user', 'trip.departure.datetime': 'user'})
+    before = r.model_dump_json()
+    times = DeterministicConstraintPlanner().plan(r, defaults())
+    assert r.model_dump_json() == before
+    assert all(day.date is None for day in times.days)
+    assert times.days[0].availability.start == '12:00'
+    assert times.days[1].availability.start == '08:00'
+    assert times.days[1].availability.end == '22:00'
+    assert times.days[-1].availability.end == '17:00'
+
+
 def test_unknown_pace_requires_clarification_and_preserves_agent_output():
     r=request(); r.preferences.pace='unknown_pace'
     before=r.model_dump_json()

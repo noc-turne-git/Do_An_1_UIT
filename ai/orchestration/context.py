@@ -1,7 +1,6 @@
 """A validated server turn and its bounded, read-only projection for the orchestrator."""
 from dataclasses import dataclass, field
 from datetime import date
-from functools import lru_cache
 from uuid import UUID
 
 from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
@@ -13,32 +12,12 @@ from ai.workflows.request_updates import empty_request
 from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
 from shared.contracts import (AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, SCHEDULING_PACES,
                               SUPPORTED_SCHEDULING_PACES, TripRequest)
+from ai.orchestration.request_schema import request_guide
+from ai.orchestration.planning_answers import model_question
 
 
-@lru_cache(maxsize=1)
 def _field_guide():
-    """Derive only editable names and value shapes. apply_changes validates the full contract."""
-    schema = TripRequest.model_json_schema()
-
-    def shape(node):
-        if '$ref' in node:
-            return shape(schema['$defs'][node['$ref'].split('/')[-1]])
-        if 'anyOf' in node:
-            return '|'.join(shape(v) for v in node['anyOf'])
-        if 'enum' in node:
-            return '|'.join(node['enum'])
-        if 'properties' in node:
-            return '{' + ','.join(f'{k}:{shape(v)}' for k, v in node['properties'].items()) + '}'
-        if 'items' in node:
-            return '[' + shape(node['items']) + ']'
-        if 'additionalProperties' in node and isinstance(node['additionalProperties'], dict):
-            return '{string:' + shape(node['additionalProperties']) + '}'
-        return node.get('format') or node['type']
-
-    for key in ('selection_intent', 'selection_authority', 'destination_source', 'selection_provenance'):
-        schema['$defs']['Destination']['properties'].pop(key, None)
-    return {k: shape(v) for k, v in schema['properties'].items()
-            if k not in {'schema_version', 'meta', 'missing_fields'}}
+    return request_guide()[0].copy()
 
 
 def _previous_request(base):
@@ -138,6 +117,8 @@ class TurnContext:
             active['options'].sort(key=lambda option: option.get('rank') or 0)
             if not question.items:
                 active['items'] = [dict(no=1, fields=question.fields, text=question.question)]
+            if question.kind == 'planning_interaction':
+                active['interaction'] = model_question(question)
             # The numbered text already appears in items. Keep user messages and
             # the rest of each assistant reply, including destination confirmations.
             if self.memory is None:
@@ -159,7 +140,8 @@ class TurnContext:
             destination_phase=(run.destination_conversation.phase if run else
                                self.consultation.conversation.phase if self.consultation else None),
             workflow_status=run.state.status if run else None,
-            trip_request_schema=_field_guide().copy(), constraint_scopes=CONSTRAINT_SCOPES.copy())
+            trip_request_schema=_field_guide(), value_types=request_guide()[1].copy(),
+            constraint_scopes=CONSTRAINT_SCOPES.copy())
         if self.saved_pace_requires_profile:
             projection['saved_pace_requires_profile'] = {
                 'field': 'preferences.pace',

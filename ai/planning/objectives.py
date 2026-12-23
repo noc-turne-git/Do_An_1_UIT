@@ -8,11 +8,17 @@ from ai.planning.constraints import (
     budget_limit, budget_target_twice, unlimited_cost_reference,
 )
 from ai.planning.scheduling_policy import (
-    EVENING_BONUS, EXCESS_GAP_WEIGHT, IDLE_WEIGHT, REPEAT_PENALTY, TIME_SCALE, TIME_SLOTS,
+    EVENING_BONUS, EXCESS_GAP_WEIGHT, IDLE_WEIGHT, CROSS_DAY_REPEAT_PENALTY, REPEAT_PENALTY, TIME_SCALE, TIME_SLOTS,
     evening_opportunity, full_day, gap_allowance, preferred_node_window,
-    score_denominators, visit_category, visit_mismatch, visit_preferences,
+    score_denominators, visit_category, visit_mismatch, visit_preferences, preferred_categories, PREFERRED_REPEAT_PENALTY,
+    LONG_GAP_MINUTES, LONG_GAP_WEIGHT, WITHIN_ALLOWANCE_WEIGHT,
+    CAR_DISTANCE_WEIGHT_PER_KM, EXTRA_REPEAT_STEP,
+    CAR_DAILY_SOFT_METERS, CAR_EXCESS_WEIGHT_PER_KM, IDLE_MINUTE_WEIGHT,
+    SHOPPING_REPEAT_PENALTY, DISH_FAMILY, RELATED_DISH_WEIGHT,
+    CAR_LEG_EXCESS_WEIGHT_PER_KM, visit_shortfall_weight,
 )
 from shared.taxonomy import planning_interest
+from ai.planning.scheduling_policy import type_day_allowance, dish_allowance, meal_specialty, DISH_REPEAT_WEIGHT
 
 
 def clipped(model, expression, maximum, name):
@@ -48,8 +54,11 @@ def add_objective(built):
         "P_pace": [],
         "P_time": [],
         "P_fit": [],
-        "W_idle": [(sum(built.day_waiting)-sum(built.day_rest), window_den)],
+        "W_idle": [(IDLE_MINUTE_WEIGHT*(sum(built.day_waiting)-sum(built.day_rest)), window_den)],
     }
+    category_days = defaultdict(list)
+    shortfall_weight = visit_shortfall_weight(p)
+    places = {place.place_id: place for place in p.candidate_places}
     for index, day in enumerate(p.time_constraints.days):
         counts = day.target_activity_count
         if p.target_activities_per_day is not None:
@@ -59,10 +68,21 @@ def add_objective(built):
             width = counts.max.value-counts.min.value
             components["P_soft"].append((clipped(m, deviation, width, f"P_count_numerator[{day.day}]"), width))
         target, maximum, busy_budget = visit_preferences(day, p.target_activities_per_day)
+        interests = [tags for pref in day.preferences if (tags := planning_interest(pref, p.interest_types))]
         if target is not None and p.target_activities_per_day is None:
-            excess = m.new_int_var(0, len(built.nodes[index]), f'pace_excess[{day.day}]')
-            m.add_max_equality(excess, [0, built.day_visit_counts[index]-target])
-            components['P_pace'].append((excess, max(1, target)*len(built.nodes)))
+            if target > 0 and full_day(*built.windows[index]) and p.optimization.prefer_meals:
+                empty = m.new_bool_var(f"empty_visits[{day.day}]")
+                relevant = [node.present for node in built.nodes[index] if node.kind == "visit"
+                            and not visit_mismatch(places[node.place_id], interests)]
+                m.add_max_equality(empty, [0, 1-sum(relevant)])
+                components['P_pace'].append((empty, len(built.nodes)))
+            deviation = m.new_int_var(0, max(len(built.nodes[index]), target*shortfall_weight), f'pace_deviation[{day.day}]')
+            difference = built.day_visit_counts[index]-target
+            if full_day(*built.windows[index]) and p.optimization.prefer_meals:
+                m.add_max_equality(deviation, [difference, -difference*shortfall_weight])
+            else:
+                m.add_max_equality(deviation, [0, difference])
+            components['P_pace'].append((deviation, max(1, target)*len(built.nodes)))
         if maximum is not None:
             excess = m.new_int_var(0, len(built.nodes[index]), f'pace_max_excess[{day.day}]')
             m.add_max_equality(excess, [0, built.day_visit_counts[index]-maximum])
@@ -72,14 +92,16 @@ def add_objective(built):
             m.add_max_equality(busy_excess, [0, built.day_busy[index]-busy_budget])
             components['P_pace'].append((busy_excess, busy_budget*len(built.nodes)))
         hotels = {h.place_id: h for h in p.hotel_candidates}
-        places = {place.place_id: place for place in p.candidate_places}
-        interests = [tags for pref in day.preferences if (tags := planning_interest(pref, p.interest_types))]
         categories = defaultdict(list)
-        morning_visits, gaps = [], []
+        morning_visits = []
         for node in built.nodes[index]:
             # Only charge interior gaps. A long gap matters even when the same
             # total idle minutes could be spread over several short buffers.
-            gaps.append(node.start-node.earliest_arrival-node.rest-gap_allowance(day))
+            idle = node.start-node.earliest_arrival-node.rest
+            for threshold, weight in ((gap_allowance(day), EXCESS_GAP_WEIGHT), (LONG_GAP_MINUTES, LONG_GAP_WEIGHT)):
+                gap = m.new_int_var(0, 1440, f'gap_excess[{node.key},{day.day},{threshold}]')
+                m.add_max_equality(gap, [0, idle-threshold])
+                components['W_idle'].append((weight*gap, window_den))
             if node.kind == 'visit':
                 afternoon = m.new_bool_var(f'after_noon[{node.key},{day.day}]')
                 m.add(node.start >= 720).only_enforce_if(afternoon)
@@ -122,9 +144,6 @@ def add_objective(built):
                     matches.append(flag)
                 m.add(sum(matches) <= node.present)
                 components['P_time'].append((node.present-sum(matches), len(built.nodes)))
-        longest = m.new_int_var(0, 1440, f'longest_excess[{day.day}]')
-        m.add_max_equality(longest, [0, *gaps])
-        components['W_idle'].append((EXCESS_GAP_WEIGHT*longest, window_den))
         if morning_visits and full_day(*built.windows[index]):
             # Prefer distributing existing visits. Leave sparse days flexible.
             multiple = m.new_bool_var(f'multiple_visits[{day.day}]')
@@ -134,10 +153,14 @@ def add_objective(built):
             m.add_max_equality(missed, [0, multiple-sum(morning_visits)])
             components['P_pace'].append((missed, 8*len(built.nodes)))
         for category, choices in categories.items():
+            used = m.new_bool_var(f"category_day[{category},{day.day}]")
+            m.add_max_equality(used, choices)
+            category_days[category].append(used)
             if len(choices) > 1:
                 repeats = m.new_int_var(0, len(choices), f'repeat[{category},{day.day}]')
                 m.add_max_equality(repeats, [0, sum(choices)-1])
-                components['P_fit'].append((REPEAT_PENALTY*repeats, visit_den))
+                penalty = SHOPPING_REPEAT_PENALTY if category == 'shopping_market' else REPEAT_PENALTY
+                components['P_fit'].append((penalty*repeats, visit_den))
         left, right = built.windows[index]
         early, late = [], []
         for node in built.nodes[index]:
@@ -164,18 +187,50 @@ def add_objective(built):
         excess = m.new_int_var(0, limit-p.budget.amount, "budget_excess")
         m.add_max_equality(excess, [0, built.cost_max-p.budget.amount])
         components["P_soft"].append((excess*len(built.nodes), limit-p.budget.amount))
+    preferred = preferred_categories(p)
+    for category, days in category_days.items():
+        repeated_days = m.new_int_var(0, len(days), f"category_days_repeat[{category}]")
+        m.add_max_equality(repeated_days, [0, sum(days)-type_day_allowance(len(built.nodes))])
+        if category in preferred:
+            components["P_fit"].append((PREFERRED_REPEAT_PENALTY*repeated_days, visit_den))
+            continue
+        squared = m.new_int_var(0, len(days)**2, f"category_days_squared[{category}]")
+        m.add_multiplication_equality(squared, [repeated_days, repeated_days])
+        components["P_fit"].append((CROSS_DAY_REPEAT_PENALTY*repeated_days
+                                    + EXTRA_REPEAT_STEP*(squared-repeated_days), visit_den))
     components["P_soft"] = [(expr, denominator*5*len(built.nodes)) for expr, denominator in components["P_soft"]]
     weights = {"S_places": w.alpha, "T_travel": -w.beta, "C_total": -w.gamma, "P_soft": -w.delta,
                'P_pace': -w.delta, 'P_time': -w.delta, 'P_fit': -w.delta, 'W_idle': -IDLE_WEIGHT}
     if p.optimization.prefer_meals:
+        if p.travel_distance_matrix.mode == "car":
+            components["D_road"] = [(CAR_DISTANCE_WEIGHT_PER_KM*built.distance, 1000*window_den)]
+            components["D_road"].append((CAR_LEG_EXCESS_WEIGHT_PER_KM*sum(built.long_legs), 1000*window_den))
+            # Sum actual selected edges, including real start/end legs. A long
+            # day cannot be offset by a short day elsewhere in the trip.
+            longest_leg = max(map(max, p.travel_distance_matrix.values))
+            for index, edges in enumerate(built.edge_data):
+                distance = sum(edge[1] for edge in edges.values())
+                upper = (len(built.nodes[index])+1)*longest_leg
+                over = m.new_int_var(0, upper, f"road_excess_m[{index}]")
+                m.add_max_equality(over, [0, distance-CAR_DAILY_SOFT_METERS])
+                components["D_road"].append((CAR_EXCESS_WEIGHT_PER_KM*over, 1000*window_den))
+            weights["D_road"] = -w.beta
         scheduled_meals = []
         restaurant_uses = defaultdict(list)
-        for nodes in built.nodes:
+        dish_uses = defaultdict(list)
+        dish_day_uses = defaultdict(lambda: defaultdict(list))
+        family_uses = defaultdict(list)
+        for day_index, nodes in enumerate(built.nodes):
             for node in nodes:
                 if node.kind in {"meal", "hotel_breakfast"}:
                     scheduled_meals.append(node.present)
                 if node.kind == "meal":
                     restaurant_uses[node.place_id].append(node.present)
+                    if specialty := meal_specialty(places[node.place_id]):
+                        dish_uses[specialty].append(node.present)
+                        dish_day_uses[specialty][day_index].append(node.present)
+                        if family := DISH_FAMILY.get(specialty):
+                            family_uses[family].append(node.present)
         repeats = []
         for place_id, uses in restaurant_uses.items():
             if len(uses) > 1:
@@ -186,6 +241,32 @@ def add_objective(built):
         meal_den = len(MEALS)*len(built.nodes)
         components["M_missing"] = [(slots-sum(scheduled_meals), meal_den)]
         components["M_repeat"] = [(sum(repeats), meal_den)]
+        dish_repeats = []
+        within_allowance = []
+        for dish, uses in dish_uses.items():
+            excess = m.new_int_var(0, len(uses), f"dish_repeat[{dish}]")
+            daily_excess = []
+            for day_index, day_uses in dish_day_uses[dish].items():
+                repeated = m.new_int_var(0, len(day_uses), f"dish_day_repeat[{dish},{day_index}]")
+                m.add_max_equality(repeated, [0, sum(day_uses)-1])
+                daily_excess.append(repeated)
+            m.add_max_equality(excess, [0, sum(uses)-dish_allowance(len(built.nodes)), sum(daily_excess)])
+            dish_repeats.append(excess)
+            if dish_allowance(len(built.nodes)) > 1:
+                used = m.new_bool_var(f"dish_used[{dish}]")
+                m.add_max_equality(used, uses)
+                within_allowance.append(sum(uses)-used-excess)
+        components["M_dish_repeat"] = [(sum(dish_repeats), meal_den)]
+        related = []
+        for family, uses in family_uses.items():
+            excess = m.new_int_var(0, len(uses), f'family_repeat[{family}]')
+            m.add_max_equality(excess, [0, sum(uses)-type_day_allowance(len(built.nodes))])
+            related.append(excess)
+        components["M_related"] = [(sum(related), meal_den)]
+        weights["M_related"] = -RELATED_DISH_WEIGHT
+        components["M_dish_within"] = [(sum(within_allowance), meal_den)]
+        weights['M_dish_within'] = -WITHIN_ALLOWANCE_WEIGHT
+        weights['M_dish_repeat'] = -DISH_REPEAT_WEIGHT
         weights.update(M_missing=-MISSED_MEAL_WEIGHT, M_repeat=-REPEATED_RESTAURANT_WEIGHT)
     terms = []
     for key, weight in weights.items():
@@ -199,8 +280,13 @@ def add_objective(built):
     built.utility = utility_integer
     built.utility_scale = scale
     formula = f"alpha*S_places - beta*T_travel - gamma*C_total - delta*(P_soft+P_pace+P_time+P_fit) - {IDLE_WEIGHT}*W_idle"
+    if "D_road" in components:
+        formula += " - beta*D_road"
     if p.optimization.prefer_meals:
         formula += f" - {MISSED_MEAL_WEIGHT}*M_missing - {REPEATED_RESTAURANT_WEIGHT}*M_repeat"
+        formula += f" - {DISH_REPEAT_WEIGHT}*M_dish_repeat"
+        formula += f" - {WITHIN_ALLOWANCE_WEIGHT}*M_dish_within"
+        formula += f" - {RELATED_DISH_WEIGHT}*M_related"
     built.objective_info = dict(formula=formula,
         integer_utility_scale=scale, weights=w.model_dump(), score_denominator=visit_den,
         score_denominators=dict(visits=visit_den, meals=meal_score_den, hotel=hotel_den),
@@ -212,7 +298,7 @@ def add_objective(built):
         budget_limit=limit, rounding="None: rational coefficients are multiplied by their least common denominator",
         soft_penalties=["explicit activity count", "soft day window", "allocated rest deficit", "budget overrun",
                         "soft preference coverage", "pace visit excess and busy load", "preferred service/time slots",
-                        "unmatched visits and repeated categories", "idle minutes and longest daily gap beyond pace allowance"],
+                        "unmatched visits and repeated categories", "idle minutes and each gap beyond pace allowance"],
         tie_break="None; start minutes and day length are never rewarded", tie_multiplier=1,
         score_budget="Not used, as specified by section 7.3",
         unlimited_budget="Cost denominator is a safe input-derived envelope; no hard budget is invented")

@@ -28,6 +28,7 @@ type DragState = {
   element: HTMLDivElement
   deltaX: number
   deltaY: number
+  moved: boolean
 }
 
 const HOUR_HEIGHT = 80
@@ -67,6 +68,7 @@ export function CalendarBoardRefactored({
   initialEvents = [],
   value,
   onChange,
+  onOpenEvent,
   editable = true,
   actions,
   totalDays = 4,
@@ -75,6 +77,7 @@ export function CalendarBoardRefactored({
   initialEvents?: CalendarEvent[]
   value?: CalendarEvent[]
   onChange?: (events: CalendarEvent[]) => void
+  onOpenEvent?: (event: CalendarEvent) => void
   editable?: boolean
   actions?: React.ReactNode
   totalDays?: number
@@ -139,6 +142,7 @@ export function CalendarBoardRefactored({
       element,
       deltaX: 0,
       deltaY: 0,
+      moved: false,
     }
     setDraggingId(calendarEvent.id)
   }
@@ -148,6 +152,7 @@ export function CalendarBoardRefactored({
     if (!drag || event.pointerId !== drag.pointerId) return
 
     const deltaY = event.clientY - drag.startY
+    drag.moved ||= Math.hypot(event.clientX - drag.startX, deltaY) > 4
     if (drag.mode === 'move') {
       drag.deltaX = Math.min(
         (Math.min(totalDays - 1, offset + DAY_COUNT - 1) - drag.originalDay) * drag.dayWidth,
@@ -192,7 +197,7 @@ export function CalendarBoardRefactored({
     }
     drag.element.style.transform = ''
     drag.element.style.height = `${Math.max(32, drag.originalDuration * HOUR_HEIGHT - 12)}px`
-    if (commit) {
+    if (commit && drag.moved) {
       changeEvents(events.map((item) => {
         if (item.id !== drag.id) return item
         if (drag.mode === 'move') {
@@ -212,6 +217,10 @@ export function CalendarBoardRefactored({
     setDraggingId(null)
     if (calendarRef.current?.hasPointerCapture(drag.pointerId)) {
       calendarRef.current.releasePointerCapture(drag.pointerId)
+    }
+    if (commit && !drag.moved && drag.mode === 'move') {
+      const selected = events.find((item) => item.id === drag.id)
+      if (selected) onOpenEvent?.(selected)
     }
   }
 
@@ -377,6 +386,20 @@ export function CalendarBoardRefactored({
                       key={event.id}
                       data-calendar-event={event.id}
                       title={event.title}
+                      role={onOpenEvent ? 'button' : undefined}
+                      tabIndex={onOpenEvent ? 0 : undefined}
+                      aria-label={onOpenEvent ? `View details for ${event.title}` : undefined}
+                      aria-haspopup={onOpenEvent ? 'dialog' : undefined}
+                      onClick={(click) => {
+                        // Editable pointer taps are handled on release because the grid captures the pointer.
+                        if (!editable || click.detail === 0) onOpenEvent?.(event)
+                      }}
+                      onKeyDown={(key) => {
+                        if (key.target === key.currentTarget && (key.key === 'Enter' || key.key === ' ')) {
+                          key.preventDefault()
+                          onOpenEvent?.(event)
+                        }
+                      }}
                       className={`pointer-events-auto absolute select-none ${editable ? 'touch-none' : ''}`}
                       style={{
                         top: style.top + 6,
@@ -396,7 +419,7 @@ export function CalendarBoardRefactored({
                             'move',
                           )
                         }
-                        className={`group relative h-full ${editable ? 'cursor-grab' : 'cursor-default'} overflow-hidden rounded-xl border bg-emerald-50/95 p-2.5 shadow-sm transition-[border-color,box-shadow] ${
+                        className={`group relative h-full ${editable ? 'cursor-grab' : onOpenEvent ? 'cursor-pointer' : 'cursor-default'} overflow-hidden rounded-xl border bg-emerald-50/95 p-2.5 shadow-sm transition-[border-color,box-shadow] ${
                           isDragging
                             ? 'cursor-grabbing border-emerald-300 shadow-lg'
                             : 'border-emerald-100 hover:border-emerald-200 hover:shadow-md'

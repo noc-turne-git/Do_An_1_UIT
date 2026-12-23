@@ -57,22 +57,23 @@ function safeImageUrl(value?: string) {
   } catch { return null }
 }
 
-function PlaceDetails({ place }: { place: MapPlace }) {
+function PlacePreview({ place, onOpenDetails }: { place: MapPlace; onOpenDetails?: () => void }) {
   const imageUrl = safeImageUrl(place.image?.url)
   const rating = typeof place.rating === 'number' && Number.isFinite(place.rating) && place.rating >= 0 && place.rating <= 5 ? place.rating : null
-  return <article className="trip-map-details">
+  return <article className={`trip-map-details${onOpenDetails ? ' trip-map-details--clickable' : ''}`} onClick={onOpenDetails ? (event) => {
+    if (!(event.target as Element).closest('button')) onOpenDetails()
+  } : undefined}>
     {imageUrl && <figure><img src={imageUrl} alt={place.name} onError={(event) => { event.currentTarget.hidden = true }} />
       {place.image?.attribution && <figcaption>{place.image.attribution}</figcaption>}</figure>}
     <span className="trip-map-eyebrow">{CATEGORY_META[categoryFor(place)].label}</span>
-    <h3>{place.name}</h3><p>{place.address || 'Chưa có địa chỉ'}</p>
+    <h3>{onOpenDetails ? <button type="button" aria-label={`View details for ${place.name}`} aria-haspopup="dialog" onClick={onOpenDetails}>{place.name}</button> : place.name}</h3><p className="trip-map-preview-address">{place.address || 'Chưa có địa chỉ'}</p>
     {rating !== null && <p className="trip-map-rating"><Star size={13} fill="currentColor" /> {rating.toFixed(1)} / 5{typeof place.reviewCount === 'number' && place.reviewCount >= 0 && Number.isFinite(place.reviewCount) ? ` · ${place.reviewCount.toLocaleString('vi-VN')} đánh giá` : ''}</p>}
-    <dl><dt>Chi phí</dt><dd>{place.cost ?? 'Chưa có thông tin'}</dd>
-      <dt>Giờ mở cửa</dt><dd>{place.openingHours ?? 'Chưa có thông tin'}</dd></dl>
-    {place.sourceLabel && <small>{place.sourceLabel}</small>}
+    {place.cost && <p>{place.cost}</p>}
+    {onOpenDetails && <span className="trip-map-preview-link">Xem chi tiết →</span>}
   </article>
 }
 
-export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, showPlaceList = true, className = '' }: TripMapProps) {
+export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, onOpenPlaceDetails, showPlaceList = true, className = '' }: TripMapProps) {
   const section = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -99,6 +100,8 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, rout
   const getInitialView = useEffectEvent(() => initialView)
   const getSelected = useEffectEvent(() => selected)
   const handleMarker = useEffectEvent((id: string) => { const place = model.byId.get(id); if (place) choose(place) })
+  const openDetails = useEffectEvent((place: MapPlace) => onOpenPlaceDetails?.(place))
+  const canOpenDetails = Boolean(onOpenPlaceDetails)
   function filterDay(id: string | null) {
     selectPlace(null)
     setDayId(id)
@@ -242,7 +245,7 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, rout
     if (!ready || !map || !place) return
     const content = document.createElement('div')
     const root = createRoot(content)
-    root.render(<PlaceDetails place={place} />)
+    root.render(<PlacePreview place={place} onOpenDetails={canOpenDetails ? () => openDetails(place) : undefined} />)
     const popup = new Popup({ maxWidth: '290px', anchor: 'bottom', offset: 24, closeOnClick: false })
       .setLngLat([place.longitude!, place.latitude!]).setDOMContent(content).addTo(map)
     const onClose = () => choose(null)
@@ -250,7 +253,7 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, rout
     map.easeTo({ center: [place.longitude!, place.latitude!], offset: [0, (container.current?.clientHeight ?? 0) * 0.35],
       zoom: Math.max(map.getZoom(), 16), duration: 500 })
     return () => { popup.off('close', onClose); popup.remove(); queueMicrotask(() => root.unmount()) }
-  }, [model, ready, selected])
+  }, [model, ready, selected, canOpenDetails])
 
   return <section ref={section} className={`trip-map ${className}`} aria-label={`Bản đồ ${destination}`}>
     <header className="trip-map-toolbar"><div><span className="trip-map-eyebrow">KHÁM PHÁ TRÊN BẢN ĐỒ</span>{destinationControl ?? <h2>{destination}</h2>}</div>

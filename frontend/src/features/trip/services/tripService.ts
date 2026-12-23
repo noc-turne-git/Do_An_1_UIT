@@ -6,6 +6,7 @@ import { workspaceRequest } from '../../itinerary/services/workspaceService'
 export type StoredTrip = {
   trip_id: string; user_id?: string; title: string | null; destination: string | null
   start_date: string | null; end_date: string | null; cover_url: string | null
+  suggested_cover_url?: string
   budget: number | null; currency: string; travelers: string[]
 }
 
@@ -16,6 +17,7 @@ export function toTrip(item: StoredTrip): Trip {
     startDate: item.start_date, endDate: item.end_date,
     when, duration: when, budget: item.budget == null ? '' : `${item.budget.toLocaleString()} ${item.currency}`,
     travelers: item.travelers ?? [], cover: item.cover_url ?? '', chats: [],
+    suggestedCover: item.suggested_cover_url,
   }
 }
 

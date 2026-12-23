@@ -48,6 +48,8 @@ export function TravelPreferencesManagementCard({ card, revision, disabled, onAc
     if (entry) entry.items.push(item)
     else groups.set(group, { notes: [], items: [item] })
   }
+  const orderedGroups = [...groups].sort(([first], [second]) =>
+    Number(second === 'Next trip') - Number(first === 'Next trip'))
   const operation = card.legacy_note
     ? (card.legacy_note.value === null ? 'delete' : 'update')
     : card.command?.action
@@ -83,7 +85,7 @@ export function TravelPreferencesManagementCard({ card, revision, disabled, onAc
       {stale ? <p role="status">This confirmation is no longer available. Send your request again in chat.</p> : <div className="flex gap-2"><button type="button" disabled={disabled} className="rounded-lg bg-emerald-800 px-4 py-2 text-white disabled:opacity-50" onClick={() => onAnswer({ proposal_id: card.card_id, decision: 'confirm' }, card.revision)}>Confirm</button><button type="button" disabled={disabled} className="rounded-lg border border-slate-200 bg-white px-4 py-2" onClick={() => onAnswer({ proposal_id: card.card_id, decision: 'cancel' }, card.revision)}>Cancel</button></div>}
     </> : <>
       {card.status !== 'listed' && card.status !== 'pending' && <p role="status" className="text-sm">{{ confirmed: 'Changes saved', cancelled: 'Cancelled', expired: 'Expired', conflict: 'This action is no longer available', unchanged: 'This preference is already saved' }[card.status]}</p>}
-      {Array.from(groups, ([group, { notes, items }]) => <section key={group} aria-label={nextTripOnly ? 'Saved plan' : group} className="rounded-lg border border-slate-200 bg-white p-2 text-sm">
+      {orderedGroups.map(([group, { notes, items }]) => <section key={group} aria-label={nextTripOnly ? 'Saved plan' : group} className="rounded-lg border border-slate-200 bg-white p-2 text-sm">
         <h4 className="mb-1 text-xs text-slate-500">{nextTripOnly ? 'Saved plan' : group}</h4>
         <div className="divide-y divide-slate-100">
           {notes.map((row, index) => <div key={index} className="py-2 first:pt-0 last:pb-0">

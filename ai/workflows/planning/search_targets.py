@@ -40,7 +40,7 @@ def empty_pool_target(revision, area, capabilities, *, required_count=1):
 
 def build_search_targets(evaluation, budget_input, area, revision, capabilities, *, aliases=None):
     """Keep the slot and comparison basis tied to the effective input of C."""
-    days = {day.date: day for day in budget_input.time_constraints.days}
+    days = {day.date: day for day in budget_input.time_constraints.days if day.date is not None}
     previous_ids = {place.place_id for place in budget_input.places}
     previous_ids.update(place.google_place_id for place in budget_input.places if place.google_place_id)
     previous_ids.update(aliases or {})
@@ -56,6 +56,16 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
         if diagnostic.code not in _SLOT_DIAGNOSTICS or not role:
             continue
         if diagnostic.must_visit_reference is not None:
+            continue
+        # Per-venue warnings are evidence, not a shortage. C emits a separate
+        # missing_slots diagnostic if no priced alternative covers a demand slot.
+        if (diagnostic.code == "PRICE_UNAVAILABLE" and not diagnostic.required
+                and diagnostic.missing_slots is None and diagnostic.date is None
+                and len(diagnostic.place_ids) == 1
+                and any(other.group == diagnostic.group and other.price_min is not None
+                        and other.price_max is not None and any(
+                            rating.role == role or (role == "meal" and rating.role in {"breakfast", "lunch", "dinner"})
+                            for rating in other.ratings) for other in evaluation.places)):
             continue
         purpose, reason = _SLOT_DIAGNOSTICS[diagnostic.code]
         must_price = (diagnostic.code == "PRICE_UNAVAILABLE" and diagnostic.required
@@ -80,9 +90,7 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
         window = diagnostic.window_minutes if role != "night" else None
         if date is not None and not day:
             continue
-        if window is not None:
-            if day is None:
-                continue
+        if window is not None and day is not None:
             start = max(window[0], clock_minutes(day.activity_window.start.value))
             end = min(window[1], clock_minutes(day.activity_window.end.value))
             if start >= end:

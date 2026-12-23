@@ -10,8 +10,24 @@ from shared.taxonomy import LEGACY_DINING as DINING_TYPES
 from ai.planning.meal_requirements import MEAL_POLICY
 CAFE_TYPES = frozenset({"cafe", "scenic_cafe"})
 MEALS = {role: (meal.start, meal.end, meal.duration_minutes) for role, meal in MEAL_POLICY.items()}
-MISSED_MEAL_WEIGHT = 1
-REPEATED_RESTAURANT_WEIGHT = .2
+MISSED_MEAL_WEIGHT = 2
+REPEATED_RESTAURANT_WEIGHT = .65
+
+
+def map_only(place):
+    if place.location.road_access is not None:
+        return False
+    # Some beaches on islands have no "island" tag. Don't infer this from a boat tour category alone.
+    return "island" in place.types or place.place_id in {
+        "curated-nha_trang-1aeda15f3cf6",  # Bãi Tranh
+        "curated-nha_trang-2226658bbb8d",  # Hòn Miễu
+        "curated-nha_trang-621d985e7ab0",  # Hòn Khô
+        "curated-nha_trang-b2ac695cdbef",  # Điệp Sơn
+        # Older snapshots have only the geographic marker for these bays.
+        "curated-nha_trang-02f76cb310d2",  # Vịnh Vân Phong
+        "curated-nha_trang-27ddb9849192",  # Vịnh Nha Trang
+        "curated-nha_trang-e361dbcd55ae",  # Vịnh Ninh Vân
+    }
 
 
 def is_restaurant(place):
@@ -32,7 +48,8 @@ def transport_mode_allowed(day, mode):
 
 
 def opening_windows(hours, day, *, always_open=False):
-    return opening_intervals(hours, day.isoweekday(), 0, 1440, local_date=day, always_open=always_open)
+    return opening_intervals(hours, day.isoweekday() if day else None, 0, 1440,
+                             local_date=day, always_open=always_open)
 
 
 def budget_limit(budget):

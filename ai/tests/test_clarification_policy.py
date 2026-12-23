@@ -20,7 +20,7 @@ def test_default_policy_is_incomplete_without_owner_preferences():
     assert policy.unconfigured_defaults == PREFERENCE_FIELDS
     assert policy.default_table == {'travelers.children': 0}
     assert not NEVER_DEFAULT.intersection(policy.default_table)
-    assert TRIP_NEVER_DEFAULT == {'trip.start_date', 'trip.end_date', 'travelers.adults', 'preferences.transport_modes'}
+    assert TRIP_NEVER_DEFAULT == {'trip.start_date', 'trip.end_date', 'trip.duration_days', 'travelers.adults', 'preferences.transport_modes'}
     assert DESTINATION_NEVER_DEFAULT == {'destination.city'}
 
 

@@ -62,10 +62,10 @@ def test_happy_path_order_and_real_constraints():
 
 def test_missing_stops_and_no_resume_without_answer():
     c, data = setup()
-    data["trip"]["start_date"] = None
+    data["trip"].update(start_date=None, end_date=None, duration_days=None)
     result = run(c, data)
     assert result.state.status == "clarifying"
-    assert result.state.pending_fields == ["trip.start_date"]
+    assert result.state.pending_fields == ["trip.duration_days"]
     assert result.state.clarification_round == 1
     assert 'planning_engine' not in result.visits
     again = run(c, data, previous=result)
@@ -121,15 +121,15 @@ def test_infeasible_and_partial(suggestions, expected, status):
 
 def test_resume_records_answer_and_does_not_mutate_previous():
     c, data = setup()
-    data["trip"]["start_date"] = None
+    data["travelers"]["adults"] = None
     previous = run(c, data)
-    data["trip"]["start_date"] = '2026-11-14'
-    result = run(c, data, previous=previous, answer_raw="14/11/2026")
+    data["travelers"]["adults"] = 2
+    result = run(c, data, previous=previous, answer_raw="2 người lớn")
     assert result.state.status == "completed"
     assert previous.state.status == "clarifying"
     history = result.answers_history[-1]
-    assert history.resolved_fields == ["trip.start_date"]
-    assert history.answer_raw == "14/11/2026"
+    assert history.resolved_fields == ["travelers.adults"]
+    assert history.answer_raw == "2 người lớn"
     assert not result.pending_questions
 
 

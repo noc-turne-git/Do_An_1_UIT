@@ -12,14 +12,16 @@ import {
 
 import { useExplorePlaces, useSavedPlaces, usePlaceAreas, usePlaceSearch } from '../hooks/usePlaces'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuthStore } from '../../auth/store/useAuthStore'
 import { useTrips } from '../../trip/hooks/useTrips'
 import type { Trip } from '../../trip/types'
 import { addTripIdea } from '../../itinerary/services/workspaceService'
 import { PlaceCard } from './PlaceCard'
 import { ExploreMap } from './ExploreMap'
-import { getDestinationView } from '../../map/destinationViews'
+import { getDestinationAreaIds, getDestinationView } from '../../map/destinationViews'
 import { hasCoordinates, normalizeMapSearch } from '../../map/model'
+import { PlaceDetailPanel } from './PlaceDetailPanel'
 import type { Place } from '../types'
 import './ExploreView.css'
 
@@ -42,16 +44,23 @@ export function ExploreView() {
   const [query, setQuery] = useState('')
 
   const areas = usePlaceAreas()
-  const [areaId, setAreaId] = useState(() => new URLSearchParams(window.location.search).get('area') ?? '')
-  const area = areas.data?.find((item) => item.id === areaId) ?? areas.data?.[0]
-  const location = area?.name ?? 'Explore'
+  const [params, setParams] = useSearchParams()
+  const requestedArea = params.get('area')
+  const profileCity = useAuthStore((state) => typeof state.preferences.city === 'string' ? state.preferences.city : '')
+  const profileAreaIds = getDestinationAreaIds(profileCity)
+  const profileLocation = normalizeMapSearch(profileCity.split(',')[0])
+  const area = areas.data?.find((item) => item.id === requestedArea)
+    ?? areas.data?.find((item) => normalizeMapSearch(item.name) === profileLocation)
+    ?? areas.data?.find((item) => profileAreaIds.includes(item.id))
+  const location = area?.name ?? 'Choose a location'
   const catalog = useExplorePlaces(area?.id ?? '')
   const { data = [] } = catalog
   const { isLoading, isError, error, refetch } = area ? catalog : areas
   const [showLocationPicker, setShowLocationPicker] = useState(false)
 
-  const [mobileMap, setMobileMap] = useState(() => new URLSearchParams(window.location.search).get('view') === 'map')
+  const [mobileMap, setMobileMap] = useState(() => params.get('view') === 'map')
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<Place | null>(null)
 
   const [savePlace, setSavePlace] = useState<{
     id: string
@@ -73,6 +82,7 @@ export function ExploreView() {
     )
   }, [data, query, kind])
   const activePlaceId = filtered.some((place) => place.id === selectedPlaceId) ? selectedPlaceId : null
+  const activeDetail = detail?.areaId === area?.id ? detail : null
 
   function showToast(message: string) {
     const id = ++toastId.current
@@ -93,6 +103,20 @@ export function ExploreView() {
     setSelectedPlaceId(null)
   }
 
+  function changeArea(id: string) {
+    setDetail(null)
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('area', id)
+      return next
+    }, { replace: true })
+  }
+
+  function openDetails(place: Place) {
+    setSelectedPlaceId(place.mapPlace && hasCoordinates(place.mapPlace) ? place.id : null)
+    setDetail(place)
+  }
+
   async function submitSearch() {
     const search = normalizeMapSearch(query)
     if (!search) return
@@ -105,7 +129,7 @@ export function ExploreView() {
         showToast('No matching places with coordinates')
         return
       }
-      setAreaId(match.area_id)
+      changeArea(match.area_id)
       setSelectedPlaceId(match.place_id)
       setMobileMap(true)
     } catch {
@@ -186,9 +210,7 @@ export function ExploreView() {
                 {category === 'For you' ? 'Places to explore' : category}
               </h2>
 
-              <p className="mt-1 text-sm text-neutral-500">
-                Places worth discovering in {location}
-              </p>
+              {area && <p className="mt-1 text-sm text-neutral-500">Places worth discovering in {location}</p>}
             </div>
 
           </div>
@@ -225,7 +247,7 @@ export function ExploreView() {
                       name: place.name,
                     }) : undefined
                   }
-                  onSelect={place.mapPlace && hasCoordinates(place.mapPlace) ? () => { setSelectedPlaceId(place.id); setMobileMap(true) } : undefined}
+                  onOpenDetails={() => openDetails(place)}
                   selected={activePlaceId === place.id}
                 />
               ))}
@@ -237,12 +259,12 @@ export function ExploreView() {
               </div>
 
               <p className="font-medium text-neutral-900">
-                No places found
+                {area ? 'No places found' : 'Choose a location to explore'}
               </p>
 
-              <p className="mt-1 text-sm text-neutral-500">
-                Try another search.
-              </p>
+              {area && <p className="mt-1 text-sm text-neutral-500">Try another search.</p>}
+              {!area && <button type="button" onClick={() => { setMobileMap(true); setShowLocationPicker(true) }}
+                className="mt-3 rounded-full border border-neutral-200 px-4 py-2 text-sm">Choose location</button>}
             </div>
           )}
         </div>
@@ -252,8 +274,12 @@ export function ExploreView() {
           MAP
       ========================================================== */}
 
-      {area && <ExploreMap location={location} places={filtered} selectedPlaceId={activePlaceId}
+      {areas.data && <ExploreMap location={location} places={filtered} selectedPlaceId={activePlaceId}
         onSelectPlace={setSelectedPlaceId}
+        onOpenPlaceDetails={(id) => {
+          const place = filtered.find((item) => item.id === id)
+          if (place) openDetails(place)
+        }}
         destinationControl={
           <div className="relative">
             <button
@@ -281,7 +307,7 @@ export function ExploreView() {
                 value={area?.id}
                 onSelect={(value) => {
                   changeQuery('')
-                  setAreaId(value)
+                  changeArea(value)
                   setShowLocationPicker(false)
                 }}
               />
@@ -289,6 +315,10 @@ export function ExploreView() {
                     </div>
         }
       />}
+      {activeDetail && <div className="explore-detail-slot">
+        <PlaceDetailPanel key={activeDetail.id} placement="inline"
+          selection={{ placeId: activeDetail.id, name: activeDetail.name, place: activeDetail }} onClose={() => setDetail(null)} />
+      </div>}
       <button type="button" className="explore-mobile-toggle" onClick={() => setMobileMap((value) => !value)}>
         {mobileMap ? <List size={17} /> : <Map size={17} />}{mobileMap ? 'Show places' : 'Show map'}
       </button>

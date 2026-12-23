@@ -3,9 +3,10 @@ from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
 from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION
-from ai.agents.budget.contracts import confirmed_lodging_nights
+from ai.agents.budget.contracts import Unit, confirmed_lodging_nights
 from ai.agents.budget.prices import profile, requires_shared_purchase, resolve_published_price
-from ai.agents.budget.published_conditions import uses_reviewed_child_age_tariff
+from ai.agents.budget.published_conditions import SERVICE_DETAILS_REQUIRED, UNRESOLVED_EVIDENCE, uses_reviewed_child_age_tariff
+from ai.planning.constraints import map_only
 
 from ai.workflows.planning.dependency_invalidation import fingerprint
 from ai.schemas.interaction_contracts import (
@@ -167,15 +168,31 @@ def budget_questions(workflow_id, revision, evaluation, data):
         if (place is None or place.published_price is None
                 or place.published_price.normalization_version == HOTEL_RATE_VERSION):
             continue
+        if map_only(place.candidate) or (not diagnostic.required and place.candidate.location.road_access
+                                          and requires_shared_purchase(place)):
+            continue
+        if not diagnostic.required and (place.place_id in SERVICE_DETAILS_REQUIRED | UNRESOLVED_EVIDENCE
+                                        or diagnostic.role == "meal" and place.candidate.supported_meals == []):
+            continue
         fact_keys = _PRICE_FIELDS.keys() & set(diagnostic.facts_to_confirm)
         travelers = data.request.travelers
         missing_child_ages = len(travelers.children_ages) < (travelers.children or 0)
-        if not missing_child_ages:
-            fact_keys.discard("children_ages")
+        conditional = place.published_price.resolution.conditional_rates
+        shared_option = _pass_option(place, places.values()) if 'pass_purchase' in fact_keys else None
+        # A catalog omission cannot be answered by choosing an invented tariff.
+        if 'rate_index' in fact_keys and not conditional:
+            if shared_option is None:
+                continue
+            fact_keys.discard('rate_index')
         if ("rate_index" in fact_keys and missing_child_ages
                 and uses_reviewed_child_age_tariff(place.published_price, place.place_id)):
             fact_keys = {"children_ages"}
-        shared_option = _pass_option(place, places.values()) if "pass_purchase" in fact_keys else None
+        if ('children_ages' in fact_keys and travelers.children is not None
+                and len(travelers.children_ages) == travelers.children):
+            fact_keys.discard('children_ages')
+            if diagnostic.role == 'meal' and place.published_price.default_rate.unit == Unit.MEAL:
+                # Known ages do not establish which guests use the quoted meal service.
+                fact_keys.update({'actual_attendees', 'conditions_confirmed', 'service_scope'})
         if shared_option:
             fact_keys.update({"service_scope", "conditions_confirmed"})
         else:
@@ -188,17 +205,21 @@ def budget_questions(workflow_id, revision, evaluation, data):
         tariff = fingerprint(place.published_price)
         choices = []
         if "conditions_confirmed" in fact_keys:
+            selection = {"conditions_confirmed": True,
+                         "service_scope": place.published_price.default_rate.service_scope}
+            label = "Xác nhận đáp ứng điều kiện"
+            if 'actual_attendees' in fact_keys and budget.party_size:
+                selection['calculation_inputs'] = {'actual_attendees': budget.party_size}
+                label = f"Áp dụng mức giá này cho cả {budget.party_size} khách"
             choices.append(InteractionOption(
-                option_id="confirm_conditions", label="Xác nhận đáp ứng điều kiện",
+                option_id="confirm_conditions", label=label,
                 action=ConfirmPriceFacts(place_id=place.place_id, tariff_fingerprint=tariff,
-                                         selection={"conditions_confirmed": True,
-                                                    "service_scope": place.published_price.default_rate.service_scope}),
+                                         selection=selection),
             ))
         if shared_option:
             choices.append(shared_option)
         labels = ", ".join(_PRICE_FIELDS[key] for key in sorted(fact_keys))
         conditions = place.published_price.default_rate.conditions
-        conditional = place.published_price.resolution.conditional_rates
         scopes = sorted({scope for rate in conditional if isinstance(scope := rate.get("service_scope"), str)}
                         | {place.published_price.default_rate.service_scope})
         garden_ticket = (

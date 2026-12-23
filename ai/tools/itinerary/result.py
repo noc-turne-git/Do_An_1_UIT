@@ -1,7 +1,24 @@
 """Project authoritative planning and consultation results for the model."""
+import json
+
 from ai.workflows.destination.response import trip_facts
 from ai.workflows.planning.planning_handoff import PlanningHandoff
 from ai.schemas.trip_tools import PlanTripResult
+
+
+def accepted_price_basis(itinerary, names):
+    selected = {activity.place_id for day in itinerary.days for activity in day.activities}
+    facts = []
+    for place_id in sorted(selected):
+        snapshot = itinerary.price_snapshots.get(place_id)
+        if snapshot is None or not snapshot.matches_evaluation():
+            continue
+        selection = snapshot.evidence.get('price_selection') or {}
+        calculations = selection.get('calculation_inputs') or {}
+        if calculations:
+            facts.append(dict(place=names.get(place_id, place_id), party_size=snapshot.party_size,
+                              service_scope=selection.get('service_scope'), calculation_inputs=calculations))
+    return facts
 
 
 def project_result(turn):
@@ -50,6 +67,8 @@ def project_result(turn):
             if itinerary.budget_cost_categories is not None:
                 result.facts['budget_categories'] = ', '.join(itinerary.budget_cost_categories)
             names = {place.place_id: place.name for place in outputs.get('place_agent', [])}
+            if basis := accepted_price_basis(itinerary, names):
+                result.facts['pricing_basis'] = json.dumps(basis, ensure_ascii=False, separators=(',', ':'))
             for day in itinerary.days[:7]:
                 parts = []
                 if day.departure_time:
@@ -58,7 +77,8 @@ def project_result(turn):
                              for a in day.activities)
                 if day.return_time:
                     parts.append(f'Về điểm cuối {day.return_time}')
-                result.facts[str(day.date)] = ', '.join(parts)
+                label = str(day.date) if day.date else f'Ngày {day.day} · chưa cung cấp'
+                result.facts[label] = ', '.join(parts)
             result.warnings = [w.message[:300] for w in validation.warnings[:10]]
         else:
             result.status, result.error_code = 'FAILED', 'UNVERIFIED_RESULT'

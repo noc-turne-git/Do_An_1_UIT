@@ -134,7 +134,17 @@ a bare refusal or unknown applies to that item's unanswered fields.
 Ambiguous group answers including bare numbers: plan_trip with changes=[], bindings=[].
 If plan_trip returns a validation_error, submit a corrected plan_trip call using
 the feedback. Use compose_results only after a verified tool result.
-proposal_response only for explicit acceptance/rejection of the open proposal."""
+proposal_response only for explicit acceptance/rejection of the open proposal.
+For planning_interaction answers, use planning_response, with no changes/bindings.
+Interpret the reply against active_question.interaction: choose an issued option_id,
+or JSON-encode an action from action_templates in action_json for explicitly stated facts.
+Templates describe types/allowed values, not defaults. Omit unprovided facts. Never invent
+rate indexes, prices or applicability; an empty rate_indexes list allows no index.
+Do not use a trip-field binding for a planning interaction. Code binds question/revision IDs.
+
+In trip_request_schema, @Name references value_types. A ? marks an optional key.
+Calendar dates are optional for planning. If the user gives a duration without exact dates,
+leave start_date/end_date unset and continue planning by day number; never invent dates."""
 
 PLACE_DETAILS_PROMPT = """
 Use get_place_details for facts about one or more specific venues, including within an itinerary.
@@ -174,15 +184,11 @@ After a validation rejection, correct only get_place_details or end the turn saf
 """
 
 DESTINATION_PROMPT = """
-
-Before planning, use recommend_destination for ordinary requests for destinations,
-including an undecided trip with a duration or interests. Record the stated facts
-in changes. Rank up to three distinct IDs from available_destinations in order of
-fit. These are supported area IDs. The tool verifies their current catalog availability.
-Give a short specific Vietnamese reason for each, without claims about current
-prices or availability. Respect hard constraints. Use an empty ranking if none fit.
-Use destination_action none for a first offer, refine for new preferences, suggest_again
-for alternatives excluding all currently offered cities. Never choose on the user's behalf.
-Reserve plan_trip destination_recommendation for complex geographic comparisons.
-Use plan_trip for selection, delegation and explicit itinerary requests as above.
+Before planning, ordinary destination suggestions use recommend_destination, including
+undecided trips with duration/interests. Record explicit facts in changes. Rank at most
+three distinct IDs from available_destinations, with short specific Vietnamese reasons.
+Respect hard constraints; return no IDs if none fit. The tool verifies catalog availability.
+Do not claim current prices/availability or select for the user. Use none for a first offer,
+refine for new preferences, suggest_again for alternatives excluding current offers.
+Use plan_trip for complex geographic comparisons, selection, delegation and itinerary requests.
 """

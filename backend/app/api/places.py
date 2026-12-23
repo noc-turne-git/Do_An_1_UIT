@@ -21,6 +21,7 @@ class DiscoveryPlace(BaseModel):
     latitude: float
     longitude: float
     distance_km: float | None
+    photos: dict | list | None = None
 
 
 class DiscoveryView(BaseModel):
@@ -48,7 +49,7 @@ def discover(
             id=row['place_id'], name=row['name'], city=AREA_CITIES.get(row['area_id'], row['area_id'] or ''),
             category=TERMS.get(row['primary_taxonomy'], ('', row['primary_taxonomy'] or 'Place', ()))[1],
             address=row['address'], rating=row['rating'], latitude=row['latitude'], longitude=row['longitude'],
-            distance_km=row['distance_km'],
+            distance_km=row['distance_km'], photos=row['photos'],
         )
         for row in rows
     ])

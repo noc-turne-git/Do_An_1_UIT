@@ -16,6 +16,7 @@ from ai.schemas.interaction_contracts import (
     RecommendationIssue, ReferenceEvidence, ScopeEvidence, SearchUsage,
 )
 from ai.planning.place_references import match_place_references, place_key, required_place_references, resolve_places
+from ai.planning.endpoint_references import endpoint_matches, endpoint_references
 from shared.contracts import PlaceCandidate, RecommendationReport
 from shared.errors import ApplicationError
 from shared.taxonomy import Taxonomy as CatalogTaxonomy, interest_taxonomies, matches_interest, place_taxonomies, place_services
@@ -169,10 +170,10 @@ async def structured(llm, prompt, data, schema, validate):
     for attempt in range(2):
         messages = [
             {"role": "system", "content": prompt},
-            {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+            {"role": "user", "content": json.dumps(data, ensure_ascii=False, separators=(',', ':'))},
         ]
         if error:
-            messages.append({"role": "user", "content": json.dumps(error, ensure_ascii=False)})
+            messages.append({"role": "user", "content": json.dumps(error, ensure_ascii=False, separators=(',', ':'))})
         try:
             response = await llm.respond(LLMRequest(messages=messages, tools=[],
                                                    output_schema=schema.model_json_schema()))
@@ -378,6 +379,8 @@ class GoogleRecommendationAgent:
         hotel_pool = [p for p in verified if p.category == "hotel"]
         activities = [p for p in verified if p.category != "hotel"]
         reserved = {p.place_id for p in verified if p.source.type == "user_requested"}
+        endpoint_ids = {key for ids in endpoint_matches(request, verified).values() for key in ids}
+        reserved.update(p.place_id for p in verified if p.location.road_access and p.place_id in endpoint_ids)
         for rule in request.additional_constraints:
             if rule.type == "place_feature" and rule.min_count:
                 candidates = sorted((p for p in activities if applies(rule, p) and supported(p, rule)),
@@ -393,6 +396,12 @@ class GoogleRecommendationAgent:
             reserved.add(hotel_pool[0].place_id)
         if len(reserved) > limit:
             raise ApplicationError("place_candidate_limit", "Mandatory places exceed the candidate limit")
+        for tags in interest_groups:
+            if len(reserved) >= limit:
+                break
+            pool = [p for p in activities if matches_interest((*p.taxonomy_tags, *place_services(p)), tags)]
+            if pool and not any(p.place_id in reserved for p in pool):
+                reserved.add(max(pool, key=lambda p: p.recommendation.score.place_score).place_id)
         hotel_min = sum(p.place_id in reserved for p in hotel_pool)
         bonus = self.settings.place_score_favorite_bonus
         favorite_ids = ()
@@ -429,7 +438,7 @@ class GoogleRecommendationAgent:
             warnings.append("embedding_missing")
         refs = required_place_references(request)
         avoid_refs = request.destination.avoid_places
-        places = await self.catalog.fetch_references(city, timezone, [*refs, *avoid_refs])
+        places = await self.catalog.fetch_references(city, timezone, [*refs, *avoid_refs, *endpoint_references(request)])
         hotels = await self._hotel_rows(city, request, days, excluded, semantic=True) if issues is not None else []
         places = [*places, *hotels]
         required = resolve_for_recommendation(refs, places, issues)
@@ -442,6 +451,7 @@ class GoogleRecommendationAgent:
         avoided_ids = {identifier for keys in match_place_references(avoid_refs, places).values()
                        for identifier in keys}
         keep, banned_types = place_filter(request, days, excluded | avoided_ids)
+        endpoint_ids = {key for ids in endpoint_matches(request, places).values() for key in ids}
         pool = {}
         for place in places:
             ref = mandatory.get(place.place_id)
@@ -450,6 +460,8 @@ class GoogleRecommendationAgent:
             elif ref:
                 warnings.append(f"blocked_must_visit: {ref} (candidate_filter)")
                 reference_issue(issues, RecommendationCode.BLOCKED_MUST_VISIT, ref, [place.place_id])
+            elif place.location.road_access and place.place_id in endpoint_ids and keep(place):
+                pool[place.place_id] = Match(place, Taxonomy(place.primary_type), 0)
         ambiguous_ids = {
             identifier for matches in match_place_references(refs, places).values() if len(matches) > 1
             for identifier in matches
@@ -547,8 +559,8 @@ class GoogleRecommendationAgent:
                              "reason": "Lodging Place Score"},
                 constraints={"reservation_required": place.reservation_required,
                              "accessibility_notes": list(place.accessibility_notes)},
-                cluster_id=None, data_quality={"source": "places_db", "opening_hours_verified": False,
-                                               "last_verified_at": None},
+                cluster_id=None, data_quality={"source": "places_db", "opening_hours_verified": place.opening_hours_verified,
+                                               "last_verified_at": place.last_verified_at},
                 source={"type": "user_requested" if match.must_visit else "agent_suggested",
                         "original_name": match.must_visit},
                 recommendation={"score": value, "indoor_outdoor": "unknown", "suitable_time_slots": [],
@@ -678,6 +690,8 @@ class GoogleRecommendationAgent:
         return PlaceCandidate(
             place_id=place.place_id, google_place_id=place.google_place_id if self.catalog is not None else place.place_id,
             name=place.name,
+            supported_meals=list(place.supported_meals) if place.supported_meals is not None else None,
+            dish_types=list(place.dish_types) if place.dish_types is not None else None,
             category=match.taxonomy.value, types=list(place.types), google_maps_url=None,
             primary_taxonomy=primary[0] if primary else None, taxonomy_tags=list(tags),
             rating=place.rating, user_rating_count=place.user_rating_count, business_status=place.business_status,
@@ -691,8 +705,8 @@ class GoogleRecommendationAgent:
             constraints={"reservation_required": place.reservation_required,
                          "accessibility_notes": list(place.accessibility_notes)}, cluster_id=None,
             data_quality={"source": "places_db" if self.catalog is not None else "google_places",
-                          "opening_hours_verified": place.hours_known if self.catalog is None else False,
-                          "last_verified_at": None},
+                          "opening_hours_verified": place.hours_known if self.catalog is None else place.opening_hours_verified,
+                          "last_verified_at": place.last_verified_at},
             source={"type": "user_requested" if match.must_visit else "agent_suggested",
                     "original_name": match.must_visit},
             recommendation={"score": value, "indoor_outdoor": "unknown",

@@ -311,6 +311,39 @@
       "type": "object"
     },
     "JsonValue": {},
+    "MapOnlyPlace": {
+      "additionalProperties": false,
+      "properties": {
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Longitude",
+          "type": "number"
+        }
+      },
+      "required": [
+        "place_id",
+        "name",
+        "latitude",
+        "longitude"
+      ],
+      "title": "MapOnlyPlace",
+      "type": "object"
+    },
     "MealRequirement": {
       "additionalProperties": false,
       "properties": {
@@ -1099,6 +1132,23 @@
     "PlanningPlace": {
       "additionalProperties": false,
       "properties": {
+        "dish_types": {
+          "anyOf": [
+            {
+              "items": {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dish Types"
+        },
         "place_id": {
           "title": "Place Id",
           "type": "string"
@@ -1598,6 +1648,36 @@
       "title": "RequirementProvenance",
       "type": "object"
     },
+    "RoadAccess": {
+      "additionalProperties": false,
+      "properties": {
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Longitude",
+          "type": "number"
+        },
+        "label": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude",
+        "label"
+      ],
+      "title": "RoadAccess",
+      "type": "object"
+    },
     "RoadRoutingProvenance": {
       "additionalProperties": false,
       "properties": {
@@ -1840,9 +1920,16 @@
           "type": "integer"
         },
         "date": {
-          "format": "date",
-          "title": "Date",
-          "type": "string"
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Date"
         },
         "activity_window": {
           "$ref": "#/$defs/ActivityWindow"
@@ -2177,6 +2264,27 @@
       ],
       "title": "Schema Version",
       "type": "string"
+    },
+    "road_access_points": {
+      "additionalProperties": {
+        "$ref": "#/$defs/RoadAccess"
+      },
+      "title": "Road Access Points",
+      "type": "object"
+    },
+    "map_only_places": {
+      "items": {
+        "$ref": "#/$defs/MapOnlyPlace"
+      },
+      "title": "Map Only Places",
+      "type": "array"
+    },
+    "routing_omissions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Routing Omissions",
+      "type": "array"
     },
     "required_place_groups": {
       "items": {

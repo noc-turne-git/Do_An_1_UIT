@@ -14,9 +14,15 @@ def _minutes(value, *, round_up=False):
     return value.hour * 60 + value.minute + int(round_up and bool(value.second or value.microsecond))
 
 
-def effective_minutes(day, arrival, departure):
+def effective_minutes(day, arrival, departure, *, total_days=None):
     window = day.activity_window
     start, end = clock_minutes(window.start.value), clock_minutes(window.end.value)
+    if day.date is None:
+        if arrival and day.day == 1:
+            start = max(start, _minutes(arrival, round_up=True))
+        if departure and day.day == total_days:
+            end = min(end, _minutes(departure))
+        return start, end
     if arrival:
         if day.date < arrival.date():
             start = 1440
@@ -48,16 +54,18 @@ def clip_time_constraints(request, times):
     ) if value is not None)
     issues = [PlannerIssue(code="trip_boundary_conflict", fields=[f"trip.{name}.datetime"],
                            message=f"{name} falls on a different local date")
-              for name, value, day in boundaries if value.date() != day]
+              for name, value, day in boundaries if day is not None and value.date() != day]
     if issues:
         raise ConstraintPlanningError(issues)
     projections = []
     for day in times.days:
-        start, end = effective_minutes(day, arrival, departure)
+        start, end = effective_minutes(day, arrival, departure, total_days=len(times.days))
         window = day.activity_window
-        hard_arrival = (arrival is not None and arrival.date() == day.date
+        arrival_day = arrival is not None and (arrival.date() == day.date or day.date is None and day.day == 1)
+        departure_day = departure is not None and (departure.date() == day.date or day.date is None and day.day == len(times.days))
+        hard_arrival = (arrival_day
                         and request.meta.field_sources.get("trip.arrival.datetime") == "user")
-        hard_departure = (departure is not None and departure.date() == day.date
+        hard_departure = (departure_day
                           and request.meta.field_sources.get("trip.departure.datetime") == "user")
         if hard_departure and not window.end.is_hard:
             end = _minutes(departure)
@@ -66,9 +74,9 @@ def clip_time_constraints(request, times):
             available_start = start = 0
         if hard_arrival and not window.end.is_hard and _minutes(arrival) >= available_end:
             available_end = end = 1439
-        if arrival and arrival.date() == day.date:
+        if arrival_day:
             available_start = max(available_start, _minutes(arrival, round_up=True))
-        if departure and departure.date() == day.date:
+        if departure_day:
             available_end = (_minutes(departure) if hard_departure and not window.end.is_hard
                              else min(available_end, _minutes(departure)))
         start, end = max(start, available_start), min(end, available_end)
@@ -76,7 +84,8 @@ def clip_time_constraints(request, times):
             start = available_start
         if hard_departure and not window.end.is_hard:
             end = available_end
-        fields = [f"trip.{name}.datetime" for name, value, _ in boundaries if value.date() == day.date]
+        fields = [f"trip.{name}.datetime" for name, applies in
+                  (("arrival", arrival_day), ("departure", departure_day)) if applies]
         if start >= end and fields:
             issues.append(PlannerIssue(code="trip_boundary_conflict", fields=fields, day=day.day,
                                        message="Trip boundary leaves no usable activity window"))

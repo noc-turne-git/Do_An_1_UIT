@@ -136,6 +136,15 @@ updating the workflow. Use a regular message with both revisions for an edit bey
 the question. If the response is lost, retry the identical body with the same
 `input_id`. A conflicting retry returns 409.
 
+Free-text replies to a `planning_interaction` also use the chat orchestrator. Its
+`plan_trip.planning_response` selects an issued `option_id` or supplies an
+`action_json` with explicit facts from the question's action templates. The server
+binds question/revision identities and validates the same typed action used by the
+UI before execution. It does not parse the user's words or repair model values.
+Invalid actions get at most one correction by the originating agent; rejection
+retains the saved workflow. A source-tariff route without any published tariffs
+remains a catalog gap, rather than asking the user for a nonexistent rate index.
+
 GET `/api/v1/requests/{request_id}/planning-handoff` returns the current typed
 `PlanningHandoff` for the authenticated owner. A 409 means the current workflow has
 no handoff checkpoint. The handoff remains available after planning for inspection.

@@ -12,11 +12,11 @@ type Day = {
 }
 
 const heading = 'Lịch trình chuyến đi'
-const dayPattern = /^Ngày (\d+) · (\d{2}\/\d{2}\/\d{4})$/
+const dayPattern = /^Ngày (\d+) · (\d{2}\/\d{2}\/\d{4}|chưa cung cấp)$/
 const activityPattern = /^•\s+(\d{2}:\d{2})[–-](\d{2}:\d{2}) · ([^·]+?) tại (.+?)(?: · Chi phí: (.+))?$/
 const startPattern = /^Điểm xuất phát · (.+)$/
 const endPattern = /^(?:Điểm kết thúc · .+|\d{2}:\d{2} · Đến .+)$/
-const footerPattern = /^(?:Chi phí ước tính |Di chuyển bằng |Chưa xác minh tuyến|Thời gian di chuyển qua đầu mở|Tình trạng phòng |Bữa ăn chưa xếp được )/
+const footerPattern = /^(?:Chi phí ước tính |Di chuyển bằng |Chưa xác minh tuyến|Thời gian di chuyển qua đầu mở|Tình trạng phòng |Bữa ăn chưa xếp được |Lịch chỉ tính đường bộ đến điểm tiếp cận|Một số chặng dùng ước tính từ khoảng cách đường chim bay|Tuyến và thời gian xe máy đang tham khảo)/
 
 // Saved assistant messages contain the same itinerary summary as new turns.
 function readItinerary(content: string) {

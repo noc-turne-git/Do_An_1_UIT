@@ -1,5 +1,6 @@
 """Internal data for the recommendation pipeline."""
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from typing import Literal
 
@@ -72,6 +73,11 @@ class GooglePlace:
     always_open: bool
     price_level: str | None
     taxonomy_tags: tuple[str, ...] = ()
+    supported_meals: tuple[str, ...] | None = None
+    dish_types: tuple[str, ...] | None = None
+    service_scope: str | None = None
+    opening_hours_verified: bool = False
+    last_verified_at: datetime | None = None
     visit_duration: VisitDuration | None = None
     google_place_id: str | None = None
     price_record_present: bool = False

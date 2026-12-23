@@ -67,6 +67,10 @@ def apply_trip_defaults(request, requirements, *, policy, exhausted, question_op
         value = data[parts[0]][parts[1]]
         if value is not None and value != '':
             continue  # User values, including zero and empty lists, are constraints.
+        if path in {'trip.start_date', 'trip.end_date'} and data['trip']['duration_days'] is not None:
+            continue  # Relative-day planning needs no calendar default.
+        if path == 'trip.duration_days' and data['trip']['start_date'] and data['trip']['end_date']:
+            continue  # The date range already supplies the duration.
         if path in TRIP_NEVER_DEFAULT:
             unresolved.append(path)
         elif path in {'budget.amount', 'budget.scope'}:

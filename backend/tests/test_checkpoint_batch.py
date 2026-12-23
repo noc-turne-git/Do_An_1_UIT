@@ -54,12 +54,18 @@ def account(database, monkeypatch):
         kwargs['current_date'] = date(2026, 12, 17)
         message = kwargs['content']
         if not kwargs['previous']:
-            call = planning_call(change('destination.city', 'Nha Trang'), change('trip.duration_days', 2))
+            changes = [change('destination.city', 'Nha Trang')]
+            if '2 ngày' in message:
+                changes.append(change('trip.duration_days', 2))
+            call = planning_call(*changes)
         elif message == 'chưa biết':
             call = planning_call()
+        elif message == '1. 2 ngày':
+            call = planning_call(change('trip.duration_days', 2),
+                bindings=[dict(item_no=1, paths=['trip.duration_days'], evidence='2 ngày')])
         else:
-            call = planning_call(change('trip.start_date', None, 'DECLINED'),
-                bindings=[dict(item_no=1, paths=['trip.start_date'], evidence=message)])
+            call = planning_call(change('travelers.adults', None, 'DECLINED'),
+                bindings=[dict(item_no=1, paths=['travelers.adults'], evidence=message)])
         return await run_turn(settings, llm=MockLLMAdapter([call]),
                               composer_llm=MockLLMAdapter([]), **kwargs)
 
@@ -94,8 +100,8 @@ def test_checkpoint_round_trips(database, account):
     with TestClient(app) as client:
         event.listen(database.engine, 'before_cursor_execute', record)
         try:
-            for message, revision, counter in [('tôi muốn đi nha trang chơi 2 ngày', 1, 1),
-                                               ('chưa biết', 2, 1), ('1. chưa biết', 3, 2)]:
+            for message, revision, counter in [('tôi muốn lập lịch đi Nha Trang', 1, 1),
+                                               ('chưa biết', 2, 1), ('1. 2 ngày', 3, 2)]:
                 statements.clear()
                 response = post_turn(client, message, previous)
                 assert response.status_code == 201, response.text
@@ -121,6 +127,7 @@ def test_checkpoint_round_trips(database, account):
             event.remove(database.engine, 'before_cursor_execute', record)
     assert turn['questions'][0]['fields'] == ['travelers.adults', 'travelers.children']
     assert len(run.answers_history) == 1
+    assert run.answers_history[0].resolved_fields == ['trip.duration_days']
     assert total_sql < 63 + 12 + 63  # Same three turns before batching, including savepoints.
 
 

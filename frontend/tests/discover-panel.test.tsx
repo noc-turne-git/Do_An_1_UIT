@@ -1,20 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DiscoverPanel } from '../src/features/chat/components/DiscoverPanel'
 import { discoverPlaces } from '../src/features/place/services/placeService'
 
-const fixture = vi.hoisted(() => ({ city: 'Nha Trang' }))
+const fixture = vi.hoisted(() => ({ city: 'Nha Trang', cover: '', suggestedCover: '' }))
 vi.mock('../src/features/auth/store/useAuthStore', () => ({
   useAuthStore: (select: (state: { preferences: { city: string } }) => unknown) =>
     select({ preferences: { city: fixture.city } }),
 }))
 vi.mock('../src/features/trip', () => ({
   useTrips: () => ({ data: [{ id: 'saved-trip-id', name: 'My saved trip', destination: 'Đà Lạt',
-    when: '2027-01-03 – 2027-01-05', duration: '', cover: '' }] }),
+    when: '2027-01-03 – 2027-01-05', duration: '', cover: fixture.cover, suggestedCover: fixture.suggestedCover }] }),
 }))
-vi.mock('../src/features/place/services/placeService', () => ({
+vi.mock('../src/features/place/services/placeService', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/features/place/services/placeService')>(),
   discoverPlaces: vi.fn(),
 }))
 
@@ -22,7 +23,10 @@ const geolocationDescriptor = Object.getOwnPropertyDescriptor(navigator, 'geoloc
 afterEach(() => {
   cleanup()
   vi.resetAllMocks()
+  vi.unstubAllGlobals()
   fixture.city = 'Nha Trang'
+  fixture.cover = ''
+  fixture.suggestedCover = ''
   if (geolocationDescriptor) Object.defineProperty(navigator, 'geolocation', geolocationDescriptor)
   else Reflect.deleteProperty(navigator, 'geolocation')
 })
@@ -62,5 +66,55 @@ it('uses browser coordinates only when the user requests location', async () => 
   await waitFor(() => expect(discoverPlaces).toHaveBeenCalledWith({ latitude: 11.941, longitude: 108.44 }, expect.any(AbortSignal)))
   expect(await screen.findByRole('heading', { name: 'Real coastal place' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'For you nearby' })).toBeTruthy()
+  client.clear()
+})
+
+it('uses the chosen trip cover and falls back to the itinerary or destination photo', () => {
+  fixture.city = ''
+  fixture.cover = 'https://example.test/chosen.jpg'
+  fixture.suggestedCover = 'https://example.test/stop.jpg'
+  const client = renderPanel()
+  const card = within(screen.getByRole('link', { name: /My saved trip/ }))
+  expect(card.getByRole('presentation').getAttribute('src')).toBe(fixture.cover)
+  fireEvent.error(card.getByRole('presentation'))
+  expect(card.getByRole('presentation').getAttribute('src')).toBe(fixture.suggestedCover)
+  fireEvent.error(card.getByRole('presentation'))
+  expect(card.getByRole('presentation').getAttribute('src')).toContain('da-lat-cover.jpg')
+  client.clear()
+})
+
+it('opens the shared details with the discovery catalog ID and falls back when the same photo fails', async () => {
+  const image = 'https://example.test/beach.jpg'
+  const photos = [{ url: image, attributions: ['Photo credit'] }]
+  vi.mocked(discoverPlaces).mockResolvedValue({ city: 'Nha Trang', places: [{ ...nearbyPlace, photos }] })
+  const fetchDetail = vi.fn().mockResolvedValue(Response.json({
+    place_id: nearbyPlace.id, name: nearbyPlace.name, latitude: nearbyPlace.latitude, longitude: nearbyPlace.longitude,
+    address: 'Catalog address', description: 'Catalog description', photos,
+  }))
+  vi.stubGlobal('fetch', fetchDetail)
+  const client = renderPanel()
+  const card = await screen.findByRole('button', { name: /Real coastal place/ })
+  const thumbnail = within(card).getByRole('presentation')
+  expect(thumbnail.getAttribute('src')).toBe(image)
+  card.focus()
+  fireEvent.click(card)
+  const dialog = within(screen.getByRole('dialog', { name: nearbyPlace.name }))
+  expect(await dialog.findByText('Catalog description')).toBeTruthy()
+  expect(fetchDetail).toHaveBeenCalledWith('/api/v1/places/real-place', expect.objectContaining({ signal: expect.any(AbortSignal) }))
+  expect(dialog.getByText('Catalog address')).toBeTruthy()
+  expect(dialog.getByText('Photo credit')).toBeTruthy()
+  expect(dialog.getByRole('link', { name: 'Open in Google Maps' }).getAttribute('href')).toContain('12.24%2C109.196')
+
+  const photo = dialog.getByRole('img', { name: nearbyPlace.name })
+  expect(photo.getAttribute('src')).toBe(image)
+  fireEvent.error(photo)
+  expect(dialog.getByText('No photo available')).toBeTruthy()
+  expect(dialog.queryByText('Photo credit')).toBeNull()
+  fireEvent.error(thumbnail)
+  expect(within(card).queryByRole('presentation')).toBeNull()
+  fireEvent.click(dialog.getByRole('button', { name: 'Close place details' }))
+  fireEvent.animationEnd(screen.getByRole('dialog'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(document.activeElement).toBe(card)
   client.clear()
 })

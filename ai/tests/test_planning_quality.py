@@ -23,6 +23,20 @@ def solve(p):
     return result
 
 
+def test_different_restaurants_share_a_specialty_penalty_and_validator_checks_it(trip):
+    from ai.planning.constraints import is_restaurant
+    from ai.planning.scheduling_policy import dish_allowance
+    for place in trip.candidate_places:
+        if is_restaurant(place):
+            place.dish_types = ['chicken_rice']
+    result = solve(trip)
+    meals = sum(a.kind == 'meal' for d in result.itinerary.days for a in d.activities)
+    same_day = sum(max(0,sum(a.kind == 'meal' for a in d.activities)-1) for d in result.itinerary.days)
+    expected = max(0, meals-dish_allowance(len(trip.time_constraints.days)),same_day)/(3*len(trip.time_constraints.days))
+    assert result.metrics['objective_components']['M_dish_repeat'] == expected
+    assert expected > 0
+
+
 def test_soft_preferences_cannot_create_midnight_checkout_or_predawn_visits(trip):
     result = solve(trip)
     for day in result.itinerary.days:
@@ -30,6 +44,91 @@ def test_soft_preferences_cannot_create_midnight_checkout_or_predawn_visits(trip
         assert all('08:00' <= a.start_time <= a.departure_time <= '22:00' for a in day.activities)
     checkout = next(a for d in result.itinerary.days for a in d.activities if a.kind == 'check_out')
     assert '09:00' <= checkout.start_time <= '11:30'
+
+
+def test_shortening_either_of_two_long_gaps_improves_idle_score(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.candidate_places = [p for p in trip.candidate_places if p.place_id == 'food']
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = 'hotel'
+    day.rest_minutes.value = 0
+    for meal, times in zip(day.meal_windows, [('08:10','08:55'), ('12:00','12:45'), ('18:00','18:45')], strict=True):
+        meal.required = True
+        meal.start, meal.end = times
+    original = solve(trip)
+    day.meal_windows[0].start, day.meal_windows[0].end = '09:10', '09:55'
+    shorter = solve(trip)
+    # The longer afternoon gap is unchanged. Morning loses an hour of severe waiting.
+    assert (original.metrics['objective_components']['W_idle'] - shorter.metrics['objective_components']['W_idle']
+            == pytest.approx(60 * (2+3+6) / 720))
+
+
+def test_car_prefers_a_nearby_stop_but_can_reach_a_required_remote_stop(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = 'hotel'
+    day.meal_windows = []
+    day.target_activity_count.target.value = 2
+    for bound in (day.target_activity_count.min, day.target_activity_count.max):
+        bound.value = 2
+        bound.is_hard = True
+    trip.candidate_places = [p for p in trip.candidate_places if p.place_id in {'park','walk','cafe'}]
+    trip.must_visit_place_ids = ['cafe']
+    next(p for p in trip.candidate_places if p.place_id == 'park').score_places = 100
+    matrix = trip.travel_distance_matrix
+    remote = matrix.locations.index('park')
+    for j in range(len(matrix.locations)):
+        if j != remote:
+            matrix.values[remote][j] = matrix.values[j][remote] = 17000
+    near = solve(trip)
+    assert set(near.metrics['visited_ids']) == {'walk','cafe'}
+    trip.must_visit_place_ids.append('park')
+    far = solve(trip)
+    assert 'park' in far.metrics['visited_ids']
+    assert far.metrics['distance_m'] >= 34000
+    assert far.metrics['utility'] < near.metrics['utility']
+
+
+def test_second_market_costs_more_than_a_second_park_but_remains_possible(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = 'hotel'
+    day.meal_windows = []
+    trip.must_visit_place_ids = ['park', 'walk']
+    trip.candidate_places = [p for p in trip.candidate_places if p.place_id in trip.must_visit_place_ids]
+    parks = solve(trip)
+    for place in trip.candidate_places:
+        place.types = ['shopping_market']
+    markets = solve(trip)
+    assert set(markets.metrics['visited_ids']) == set(trip.must_visit_place_ids)
+    assert markets.metrics['objective_components']['P_fit'] > parks.metrics['objective_components']['P_fit']
+
+
+def test_similar_noodle_soups_cost_more_than_a_different_specialty(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = 'hotel'
+    day.meal_windows = day.meal_windows[:2]
+    for window in day.meal_windows:
+        window.required = True
+    trip.candidate_places = [p for p in trip.candidate_places if p.place_id in {'walk','food'}]
+    for p in trip.candidate_places:
+        p.activity_role = 'meal'
+        p.dish_types = ['fish_noodle'] if p.place_id == 'food' else ['banh_canh']
+        p.meal_scores = {'breakfast' if p.place_id == 'food' else 'lunch': 85}
+    similar = solve(trip)
+    next(p for p in trip.candidate_places if p.place_id == 'walk').dish_types = ['chicken_rice']
+    varied = solve(trip)
+    assert similar.metrics['meals_scheduled'] == varied.metrics['meals_scheduled'] == 2
+    assert similar.metrics['utility'] < varied.metrics['utility']
 
 
 def test_can_visit_a_night_market_after_checkin_before_desk_closure(trip):

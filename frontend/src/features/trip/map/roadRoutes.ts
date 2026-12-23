@@ -35,7 +35,10 @@ function coordinate(place: MapPlace) {
 }
 
 export function routeBatches(places: readonly MapPlace[], days: readonly MapDay[], roadLegKeys?: ReadonlySet<string>) {
-  const byId = indexMapPlaces(places)
+  // Route a copy so markers and the original geographic bounds stay intact.
+  const byId = indexMapPlaces(places.map(place => place.roadAccess && hasCoordinates(place)
+    ? { ...place, latitude: place.roadAccess.latitude, longitude: place.roadAccess.longitude }
+    : place))
   const batches: Batch[] = []
   for (const day of days) {
     let batch: Batch | undefined

@@ -34,6 +34,18 @@ def provider(body=None, *, mode="car", handler=None, **settings):
     return OSRMRoutingMatrix(mode=mode, client=client, **settings), calls
 
 
+@pytest.mark.parametrize('reported_index,unsnapped', [(1, ['b']), (2, [])])
+def test_no_segment_identifies_only_a_valid_coordinate_in_request_order(monkeypatch, reported_index, unsnapped):
+    trace = []
+    monkeypatch.setattr(road_routing, 'log_execution', lambda **event: trace.append(event))
+    routes, _ = provider({"code": "NoSegment",
+                          "message": f"Could not find a matching segment for coordinate {reported_index}"})
+    result = routes.build(LOCATIONS)
+    assert result.time.provenance.method == 'HAVERSINE'
+    assert result.time.values[0][1] > 0
+    assert trace[-1]['output']['unsnapped_ids'] == unsnapped
+
+
 def test_road_matrices_preserve_direction_and_provider_units_and_cache_valid_results():
     routes, calls = provider(response())
     result = routes.build(LOCATIONS)
@@ -220,6 +232,8 @@ def test_solver_and_validator_use_road_values_and_keep_their_provenance():
                           'distances': distances}, mode='motorbike', motorbike_base_url='https://moto.example')
     matrices = routes.build({place_id: (11.94, 108.44 + i / 1000) for i, place_id in enumerate(ids)})
     payload.update(travel_time_matrix=matrices.time.model_dump(), travel_distance_matrix=matrices.distance.model_dump())
+    payload['road_access_points'] = {key: dict(latitude=11.94, longitude=108.44+i/1000, label='Pier')
+                                     for i, key in enumerate(ids) if not key.startswith('__VIRTUAL')}
     planning = PlanningInput.model_validate(payload)
     itinerary = CPSATPlanningEngine().solve(planning).itinerary
     validation = asyncio.run(ItineraryValidator().validate(itinerary, planning))
@@ -227,6 +241,7 @@ def test_solver_and_validator_use_road_values_and_keep_their_provenance():
     assert validation.is_valid and validation.suggested_action == 'accept'
     assert itinerary.routing_estimate.provenance == matrices.distance.provenance
     assert itinerary.routing_estimate.total_distance_m > 0
+    assert itinerary.road_access_points
     legs = itinerary.routing_estimate.legs
     assert any(leg.method == 'HAVERSINE' and required in (leg.from_place_id, leg.to_place_id) for leg in legs)
     assert sum(leg.distance_m for leg in legs) == itinerary.routing_estimate.total_distance_m

@@ -423,7 +423,7 @@ class ItineraryDayRecord(Base):
     request_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('workflow_requests.request_id', ondelete="CASCADE"), nullable=False)
     itinerary_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     day: Mapped[int] = mapped_column(sa.Integer, nullable=False)
-    date: Mapped[date] = mapped_column(sa.Date, nullable=False)
+    date: Mapped[date | None] = mapped_column(sa.Date, nullable=True)
     day_cost_min: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
     day_cost_max: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
     price_status: Mapped[str] = mapped_column(price_status_enum, nullable=False, server_default=sa.text("'UNKNOWN'"))
@@ -548,6 +548,12 @@ class ValidationIssueRecord(Base):
 
 class PlaceRecord(Base):
     __tablename__ = "places"
+    routing_latitude: Mapped[float | None] = mapped_column(sa.Double, nullable=True)
+    routing_longitude: Mapped[float | None] = mapped_column(sa.Double, nullable=True)
+    routing_label: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    supported_meals: Mapped[list[str] | None] = mapped_column(ARRAY(sa.Text), nullable=True)
+    dish_types: Mapped[list[str] | None] = mapped_column(ARRAY(sa.Text), nullable=True)
+    meal_service_evidence: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     place_id: Mapped[str] = mapped_column(sa.Text, primary_key=True, nullable=False)
     google_place_id: Mapped[str | None] = mapped_column(sa.Text, unique=True, nullable=True)
     name: Mapped[str] = mapped_column(sa.Text, nullable=False)

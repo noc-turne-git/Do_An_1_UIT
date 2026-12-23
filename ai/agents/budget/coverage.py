@@ -18,6 +18,7 @@ class DemandSlot:
     duration: int
     count: int
     required: bool
+    day: int | None = None
 
 
 def demand_slots(data, limits, preference, config):
@@ -27,17 +28,17 @@ def demand_slots(data, limits, preference, config):
         for role in MEALS:
             if role in proposal.meals or role in limit.required:
                 start, end, duration = limit.meal_windows[role]
-                yield DemandSlot(Group.FOOD, role, day.date, (start, end), duration, 1, role in limit.required)
+                yield DemandSlot(Group.FOOD, role, day.date, (start, end), duration, 1, role in limit.required, day.day)
         window = (limit.start, limit.end)
         for role, count, duration in (("snack", proposal.snack, config.snack_minutes),
                                       ("cafe", proposal.cafe, config.cafe_minutes)):
             if count:
-                yield DemandSlot(Group.FOOD, role, day.date, window, duration, count, False)
+                yield DemandSlot(Group.FOOD, role, day.date, window, duration, count, False, day.day)
         for activity in proposal.activities:
-            yield DemandSlot(Group.SIGHTSEEING, activity.role, day.date, window, 1, activity.count, False)
+            yield DemandSlot(Group.SIGHTSEEING, activity.role, day.date, window, 1, activity.count, False, day.day)
     if preference.lodging_nights == len(limits) - 1:
         for day in data.time_constraints.days[:preference.lodging_nights]:
-            yield DemandSlot(Group.ACCOMMODATION, "night", day.date, None, 0, 1, True)
+            yield DemandSlot(Group.ACCOMMODATION, "night", day.date, None, 0, 1, True, day.day)
     elif preference.lodging_nights:
         # Upstream confirmed a number of paid nights but did not specify their dates.
         yield DemandSlot(Group.ACCOMMODATION, "night", None, None, 0, preference.lodging_nights, True)
@@ -58,7 +59,8 @@ def availability(candidate, day, window, minutes):
         return "UNAVAILABLE" if candidate.hours_known else "UNCONFIRMED"
     start_clock = f"{start // 60:02d}:{start % 60:02d}"
     end_clock = f"{end // 60:02d}:{end % 60:02d}"
-    return ("AVAILABLE" if longest_overlap(hours, day.isoweekday(), start_clock, end_clock,
+    return (("AVAILABLE" if day is not None else "UNCONFIRMED")
+            if longest_overlap(hours, day.isoweekday() if day else None, start_clock, end_clock,
                                             local_date=day, always_open=candidate.always_open)
             >= minutes else "UNAVAILABLE")
 
@@ -94,7 +96,11 @@ def coverage_diagnostics(data, limits, preference, config, evaluated, profiles, 
     by_role = defaultdict(list)
     for item in evaluated:
         group, role, _ = profiles[item.place_id]
-        for name in MEALS if role == "meal" else (role,):
+        # Keep closed venues in the raw service pool so the diagnostic can
+        # distinguish a missing service from a service outside opening hours.
+        services = item.candidate.supported_meals
+        roles = services if services is not None else MEALS
+        for name in roles if role == "meal" else (role,):
             by_role[group, name].append(item)
     by_reference = {(ref.group, ref.role): ref.reference_budget for ref in references}
     slots = list(demand_slots(data, limits, preference, config))
@@ -122,9 +128,9 @@ def coverage_diagnostics(data, limits, preference, config, evaluated, profiles, 
 
     # Sightseeing demand uses distinct places across the trip. Dining and
     # lodging can reuse a venue on different days or for different service roles.
-    minima = {day.date: limit.minimum for day, limit in zip(data.time_constraints.days, limits, strict=True)}
+    minima = {day.day: limit.minimum for day, limit in zip(data.time_constraints.days, limits, strict=True)}
     indices = sorted((index for index, slot in enumerate(slots) if slot.group == Group.SIGHTSEEING),
-                     key=lambda index: not minima[slots[index].date])
+                     key=lambda index: not minima[slots[index].day])
     assigned = visit_coverage(slots, pools, indices, lambda item: True)
     priced_visits = visit_coverage(slots, pools, indices, lambda item: item.group not in groups or usable_price(item))
 
@@ -159,11 +165,11 @@ def coverage_diagnostics(data, limits, preference, config, evaluated, profiles, 
         priced = [item for item in options if slot.group not in groups or usable_price(item)]
         priced_slots = (priced_visits[index] if slot.group == Group.SIGHTSEEING else
                         slot.count if slot.role == "night" and priced else len(priced))
-        if slot.date and slot.role not in (*MEALS, "night"):
+        if slot.day is not None and slot.role not in (*MEALS, "night"):
             # A maximum trip-wide matching can leave equivalent gaps on
             # different days. Use per-day capacity for hard day minima.
-            daily_activity[slot.date] += min(slot.count, available)
-            daily_priced_activity[slot.date] += min(slot.count, len(priced))
+            daily_activity[slot.day] += min(slot.count, available)
+            daily_priced_activity[slot.day] += min(slot.count, len(priced))
             trip_activity += covered
         if slot.group not in groups:
             continue
@@ -187,15 +193,15 @@ def coverage_diagnostics(data, limits, preference, config, evaluated, profiles, 
                     place_ids=sorted(item.place_id for item in priced)))
 
     for day, limit in zip(data.time_constraints.days, limits, strict=True):
-        covered = daily_activity[day.date]
+        covered = daily_activity[day.day]
         if covered < limit.minimum:
             diagnostics.append(BudgetDiagnostic(code="INSUFFICIENT_CANDIDATE_COVERAGE", severity="BLOCKER",
                 required=True, role="activities", date=day.date, window_minutes=(limit.start, limit.end),
                 missing_slots=limit.minimum - covered))
-        elif daily_priced_activity[day.date] < limit.minimum:
+        elif daily_priced_activity[day.day] < limit.minimum:
             diagnostics.append(BudgetDiagnostic(code="PRICE_UNAVAILABLE", severity="BLOCKER",
                 required=True, role="activities", date=day.date, window_minutes=(limit.start, limit.end),
-                missing_slots=limit.minimum - daily_priced_activity[day.date], facts_to_confirm=["applicable_price"]))
+                missing_slots=limit.minimum - daily_priced_activity[day.day], facts_to_confirm=["applicable_price"]))
     required_activities = sum(minima.values())
     if trip_activity < required_activities:
         diagnostics.append(BudgetDiagnostic(code="INSUFFICIENT_CANDIDATE_COVERAGE", severity="BLOCKER",
@@ -264,7 +270,8 @@ def must_visit_availability(data, limits, item, role, nights):
     for day, limit in days:
         if role == "meal":
             states.extend(availability(item.candidate, day.date, (start, end), duration)
-                          for start, end, duration in limit.meal_windows.values())
+                          for name, (start, end, duration) in limit.meal_windows.items()
+                          if item.candidate.supported_meals is None or name in item.candidate.supported_meals)
         else:
             states.append(availability(item.candidate, day.date, None if role == "night" else (limit.start, limit.end),
                                       0 if role == "night" else max(1, item.candidate.visit_duration.min_minutes)))

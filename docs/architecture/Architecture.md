@@ -118,6 +118,13 @@ lịch thuộc workflow và episode.
 | Validator | Kiểm tra Itinerary với PlanningInput, trả accept/replan/ask_user/fail. Không gọi LLM để thay đổi kết quả kiểm tra. |
 | Explainer | Diễn đạt kết quả đã được chấp nhận. HTTP hiện dùng AcceptedSummary trả summary_message của itinerary. |
 
+Catalog lưu `supported_meals`, `dish_types` và `meal_service_evidence` trong `places`.
+B đọc các trường này, C giao bữa phục vụ với giờ mở cửa. Script
+`scripts/backfill_meal_catalog.py` bổ sung dữ liệu local có ghi nguồn và phân biệt
+ước lượng, chưa biết và thông tin đã rà soát. Script không gọi LLM.
+C có thể dùng ngân sách tham chiếu mỗi lượt của cùng nhóm tham quan cho loại
+địa điểm thay thế, giữ nguyên số lượt và phân tích sở thích do LLM trả về.
+
 Trong chat, `selected_option_id` được đối chiếu với danh sách lựa chọn đang mở.
 Khi chưa lập lịch, `conversations.trip_request` giữ dữ kiện chuyến đi và
 `guest_graph_snapshot.destination_consultation` giữ trạng thái tư vấn của cả tài khoản
@@ -278,6 +285,17 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 
 ## Ma trận định tuyến từ PlanningHandoff
 
+Catalog giữ ghim gốc trong `latitude`, `longitude` và điểm tiếp cận đường bộ
+trong `routing_latitude`, `routing_longitude`, `routing_label`. Ba trường sau
+phải có đủ hoặc cùng trống. Khi chuẩn bị DB local, `data/road_access.json` bổ sung
+các điểm đã rà soát. B truyền `location.road_access` và giữ ứng viên được xác định
+là điểm đón trả. Adapter dùng tọa độ tiếp cận cho OSRM. Một bến tàu có thể làm đầu
+chặng mà không thỏa yêu cầu tham quan đảo hay thay thế vé chung.
+
+Engine lưu `road_access_points` cho các điểm đã xếp và đầu chặng trong Itinerary.
+Validator đối chiếu với PlanningInput. Bản đồ dùng các điểm này để tải tuyến,
+vẫn vẽ ghim ở vị trí gốc. Các chặng tàu chưa được mô hình hóa.
+
 Ngân sách lập lịch mặc định tính lưu trú, ăn uống, tham quan và hoạt động. LLM Orchestrator ghi nhận yêu cầu tính cả di chuyển, còn Orchestrator sở hữu câu hỏi xác nhận chuyển phạm vi. Agent C phân bổ giữa ba nhóm đủ điều kiện theo nhu cầu và ưu tiên. Adapter chuyển phạm vi và số tiền của cả nhóm sang Engine. Engine ghi các nhóm được cộng trong `Itinerary.budget_cost_categories`, Validator đối chiếu lại từ PlanningInput và persistence giữ trường này trong artifact. API trả phạm vi từ artifact đã lưu. Lịch lịch sử có thể thiếu trường này, khi đó giao diện dùng nhãn tổng trong phạm vi chung. Ma trận tuyến đường phục vụ thời gian, khoảng cách và phương tiện.
 
 Adapter lấy một phương tiện nội vùng từ yêu cầu. Orchestrator hỏi lại khi thiếu hoặc mơ hồ. Nếu caller bỏ qua cả hai ma trận, Adapter dùng `OSRMRoutingMatrix` trong `ai/planning/road_routing.py`. Provider kiểm tra tọa độ, giữ riêng từng chiều, đổi giây sang phút và làm tròn lên theo đơn vị contract. Với `NoSegment`, provider cô lập tọa độ chưa snap được và thử lại phần còn lại. Các chặng chưa xác định do lỗi snap, lỗi dịch vụ hoặc thiếu số liệu hợp lệ có thể dùng Haversine với provenance `ESTIMATED`. Kết quả xác nhận không có tuyến và tọa độ không hợp lệ giữ ô `null`. CP-SAT chặn các cạnh đó, kể cả cạnh qua khách sạn được chọn. Validator bác lịch sử dụng cạnh bị chặn. Khi khách đổi phương tiện, graph invalidate các artifact phụ thuộc, gồm handoff, ma trận trong PlanningInput và lịch.
@@ -334,7 +352,9 @@ Frontend dùng React, TypeScript, Vite, React Router, TanStack Query và Zustand
 
 Tab Map dùng chung component MapLibre/OpenFreeMap cho kết quả thật và dữ liệu mẫu. `SavedItineraryMap` dựng điểm từ tên/tọa độ của artifact đã lưu, giữ ngày trống, điểm ghé lại, điểm thiếu tọa độ và các đầu ngày thực; không đọc thay bằng lịch chỉnh tay. `SavedTripMap` nhóm điểm theo ngày thực trong workspace cho màn hình chỉnh sửa. Truy vấn catalog và tùy chọn lịch mẫu chỉ áp dụng cho `TripMapPanel` khi thiếu dữ liệu chuyến đi. `TripMap` sở hữu tương tác bản đồ, bộ lọc và selection. Dữ liệu `trip.mapData` được caller cung cấp ưu tiên hơn catalog mặc định. Component bản đồ không gọi agent/LLM hoặc tự lập lịch.
 
-`TripMapPanel` dùng `features/trip/map/useTripRoutes.ts` để tải và lưu tạm hình học tuyến qua [OSRM Route](https://project-osrm.org/docs/v5.24.0/api/#route-service). Nếu artifact có dữ liệu theo chặng, bản đồ chỉ yêu cầu hình học cho các chặng OSRM đã lưu và dùng máy chủ, profile đã ghi trong provenance. Bản đồ vẫn hiển thị điểm ghé của chặng Haversine. Trình duyệt giới hạn khoảng một yêu cầu mỗi giây trong mỗi tab. Máy chủ OSRM cần hỗ trợ CORS và truy cập được từ trình duyệt. `VITE_OSRM_BASE_URL` ở thư mục gốc áp dụng cho bản đồ chưa có provenance, mặc định là máy chủ demo công cộng. Hình học tải lên bản đồ không ghi đè số liệu di chuyển trong lịch đã lưu.
+`TripMapPanel` dùng `features/trip/map/useTripRoutes.ts` để tải và lưu tạm hình học tuyến. `roadRoutes.ts` dùng tọa độ `roadAccess` cho yêu cầu tuyến và giữ tọa độ gốc của ghim. Nếu artifact có dữ liệu theo chặng, bản đồ chỉ tải hình học cho chặng OSRM đã lưu theo máy chủ, profile và các tùy chọn trong provenance. Các điểm ghé của chặng Haversine vẫn hiển thị. Trình duyệt giới hạn khoảng một yêu cầu mỗi giây trong mỗi tab. Máy chủ OSRM cần hỗ trợ CORS. `VITE_OSRM_BASE_URL` ở thư mục gốc áp dụng cho bản đồ chưa có provenance, mặc định là máy chủ demo công cộng. Số liệu di chuyển của lịch đã lưu lấy từ artifact. [OSRM Route](https://project-osrm.org/docs/v5.24.0/api/#route-service)
+
+`features/place/components/PlaceDetailsMap.tsx` ghép `TripMap` với `PlaceDetailPanel` trên Map của chuyến đi. `TripMap` hiển thị thẻ xem nhanh trên ghim và phát `onOpenPlaceDetails`. `ExploreView` giữ một khung chi tiết chung cho thẻ trong danh sách và thẻ xem nhanh trên ghim. Khung nằm ở cột danh sách để bản đồ bên phải giữ trạng thái khi mở hoặc đóng chi tiết. Khung chi tiết đọc catalog theo đúng ID qua `features/place/services/mapPlaceService.ts:fetchPlaceDetail`.
 
 Explore dùng cùng `public.places`, bộ đọc `features/place/services/mapPlaceService.ts`, bộ chuyển đổi `features/place/services/catalogAdapters.ts` và cache catalog theo khu vực với Map của chuyến đi. Thẻ và ghim dùng cùng `place_id`, tọa độ và phân loại; `usePlaces.ts` sở hữu truy vấn. Khung nhìn theo điểm đến dùng chung nằm trong `features/map/destinationViews.ts`. Saved places đọc và ghi qua API `/api/v1/saved-places` theo tài khoản đăng nhập.
 

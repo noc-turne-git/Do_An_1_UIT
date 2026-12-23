@@ -734,7 +734,7 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
         assert price["evaluation_artifact_id"] == saved["state"]["artifacts"]["costed_candidates_id"]
         if first_turn == "transport_revision":
             updated = trip.model_copy(deep=True)
-            updated.preferences.transport_modes = ["Xe buýt"]
+            updated.preferences.transport_modes = ["public_transport"]
             extraction.return_value = updated
             revised = client.post(route, json={
                 "conversation_id": turn["conversation_id"], "workflow_id": workflow_id,
@@ -806,7 +806,14 @@ def test_discovery_filters_catalog_by_city_and_current_location(workflow_db):
                    ('discover-da-lat', 'Da Lat discovery fixture', 'da_lat', 'nature_scenery',
                     ARRAY['nature_scenery'], 'nature_scenery', ARRAY['park'], 11.94, 108.44, 4.9, 'OPERATIONAL'),
                    ('discover-closed', 'Closed Nha Trang fixture', 'nha_trang', 'beach',
-                    ARRAY['beach'], 'beach', ARRAY['beach'], 12.241, 109.196, 5.0, 'CLOSED_PERMANENTLY')
+                    ARRAY['beach'], 'beach', ARRAY['beach'], 12.241, 109.196, 5.0, 'CLOSED_PERMANENTLY'),
+                   ('discover-mock', 'Mock Nha Trang fixture', 'nha_trang', 'beach',
+                    ARRAY['beach'], 'beach', ARRAY['beach'], 12.241, 109.196, 5.0, 'OPERATIONAL')
+        """))
+        connection.execute(text("UPDATE places SET source = 'mock' WHERE place_id = 'discover-mock'"))
+        connection.execute(text("""
+            UPDATE places SET photos = '[{"url":"https://example.test/beach.jpg"}]'::jsonb
+            WHERE place_id = 'discover-nha-trang'
         """))
     app = create_app(Settings(_env_file=None, database_url=None))
     app.dependency_overrides[get_session] = workflow_db.session
@@ -815,12 +822,17 @@ def test_discovery_filters_catalog_by_city_and_current_location(workflow_db):
         response = client.get(path, params={'city': 'Nha Trang, Khánh Hòa', 'limit': 20})
         assert response.status_code == 200, response.text
         assert response.json()['city'] == 'Nha Trang'
-        assert {place['id'] for place in response.json()['places'] if place['id'].startswith('discover-')} == {'discover-nha-trang'}
+        fixtures = [place for place in response.json()['places'] if place['id'].startswith('discover-')]
+        assert [place['id'] for place in fixtures] == ['discover-nha-trang']
+        details = client.get(f"/api/v1/places/{fixtures[0]['id']}")
+        assert details.status_code == 200, details.text
+        assert fixtures[0]['photos'] == details.json()['photos'] == [{'url': 'https://example.test/beach.jpg'}]
         response = client.get(path, params={'latitude': 11.941, 'longitude': 108.44, 'limit': 20})
         assert response.status_code == 200, response.text
         fixtures = [place for place in response.json()['places'] if place['id'].startswith('discover-')]
         assert {place['id'] for place in fixtures} == {'discover-da-lat'}
         assert fixtures[0]['distance_km'] < 1
+        assert fixtures[0]['photos'] is None
         assert client.get(path, params={'city': 'Unsupported city'}).json()['places'] == []
         assert client.get(path).status_code == 422
 

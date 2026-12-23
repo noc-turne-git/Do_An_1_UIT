@@ -6,7 +6,8 @@ import {
 } from 'lucide-react'
 import { AddPlaceModal } from './AddPlaceModal'
 import { ItineraryDay } from './ItineraryDay'
-import { initialStops, type Stop } from '../data'
+import { imageUrl, initialStops, type Stop } from '../data'
+import { PlaceDetailPanel, type PlaceDetailSelection } from '../../place/components/PlaceDetailPanel'
 import { catalogPrice } from '../../place/services/catalogAdapters'
 import type { Activity, TripIdea } from '../services/workspaceService'
 
@@ -17,7 +18,7 @@ type Props = {
   onSave?: (activities: Activity[]) => Promise<void>
   destination?: string
   dayCount?: number
-  dayDates?: Record<number, string>
+  dayDates?: Record<number, string | null>
   summary?: string
   ideas?: TripIdea[]
 }
@@ -48,6 +49,7 @@ export function LocalItineraryBoard({ duration, showSampleData = true, activitie
   const [saveError, setSaveError] = useState('')
   const savingRef = useRef(false)
   const [editing, setEditing] = useState<Stop | null>(null)
+  const [selectedPlace, setSelectedPlace] = useState<PlaceDetailSelection | null>(null)
 
   async function persist(next: Stop[], commentUpdate?: { id: string; text: string }) {
     if (savingRef.current) return false
@@ -252,7 +254,7 @@ export function LocalItineraryBoard({ duration, showSampleData = true, activitie
             day={day}
             totalDays={totalDays}
             destination={destination ?? (activities ? '' : 'Da Lat, Vietnam')}
-            date={dayDates?.[day]}
+            date={dayDates && day in dayDates ? dayDates[day] ?? 'chưa cung cấp' : undefined}
             stops={stops.filter(
               (stop) => stop.day === day,
             )}
@@ -261,6 +263,12 @@ export function LocalItineraryBoard({ duration, showSampleData = true, activitie
             activeComment={commentFor}
             comments={comments}
             commentDraft={commentDraft}
+            onOpenStop={(stop) => setSelectedPlace({
+              placeId: stop.place_id, name: stop.name,
+              image: stop.image ? imageUrl(stop.image) : undefined,
+              location: destination, details: stop.details,
+              visit: `Day ${stop.day} · ${stop.start ? `${stop.start} – ${stop.end}` : 'All day'}`,
+            })}
             onOpenAddPlace={openAddPlace}
             onToggleMenu={(stopId) =>
               setMenu(
@@ -314,6 +322,7 @@ export function LocalItineraryBoard({ duration, showSampleData = true, activitie
         </form>
       </div>}
       </fieldset>
+      {selectedPlace && <PlaceDetailPanel key={`${selectedPlace.placeId}-${selectedPlace.name}-${selectedPlace.visit}`} selection={selectedPlace} onClose={() => setSelectedPlace(null)} />}
     </section>
   )
 }

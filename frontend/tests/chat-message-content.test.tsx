@@ -4,6 +4,25 @@ import { ChatItinerary } from '../src/features/chat/components/ChatItinerary'
 
 afterEach(cleanup)
 
+it('renders undated itinerary days and activities in saved chat messages', () => {
+  const savedDisplay = [
+    'Lịch trình chuyến đi',
+    'Ngày 1 · chưa cung cấp',
+    '• 09:00–10:00 · Tham quan tại Hồ Xuân Hương · Chi phí: Miễn phí',
+    'Ngày 2 · chưa cung cấp',
+    'Không có hoạt động được xếp lịch.',
+    'Lịch chỉ tính đường bộ đến điểm tiếp cận, chưa bao gồm hành trình đi tàu.',
+    'Một số chặng dùng ước tính từ khoảng cách đường chim bay.',
+  ].join('\n')
+  render(<ChatItinerary content={savedDisplay} itineraryDisplay={savedDisplay} />)
+  expect(screen.getByRole('region', { name: 'Ngày 1 · chưa cung cấp' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'Ngày 2 · chưa cung cấp' })).toBeTruthy()
+  expect(screen.getByText('Hồ Xuân Hương')).toBeTruthy()
+  expect(screen.getAllByText('chưa cung cấp')).toHaveLength(2)
+  expect(screen.getByText(/điểm tiếp cận/)).toBeTruthy()
+  expect(screen.getByText(/khoảng cách đường chim bay/)).toBeTruthy()
+})
+
 it('formats the trip introduction and questions without rewriting the reply', () => {
   const { container } = render(<ChatItinerary content={[
     'Mình sẽ lên kế hoạch cho chuyến đi **Đà Lạt** mà bạn đã chọn nhé!',

@@ -950,8 +950,9 @@ async def test_collection_order_is_independent_of_domain_interactions(graph_data
     second = (await graph.run_turn(request, previous=first, current_date=TODAY, answer=answer)).run
     question, = second.pending_questions
     assert question.kind == 'trip_request'
-    assert question.fields[:2] == ['trip.start_date', 'trip.end_date']
-    assert 'preferences.transport_modes' not in question.fields
+    assert question.fields[0] == 'trip.duration_days'
+    assert not {'trip.start_date', 'trip.end_date'}.intersection(question.fields)
+    assert 'preferences.transport_modes' in question.fields
     assert 'constraint_planner' not in second.visits
     graph_data[0].place_agent.find.assert_not_called()
     graph_data[1].evaluate.assert_not_called()
