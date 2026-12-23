@@ -1,13 +1,27 @@
 import { create } from 'zustand'
+import type { PreferenceInventory, PreferenceCommand, PreferenceValue } from '../../preferences/travelPreferences'
 import { apiRequest } from '../../../services/api/client'
 import type { Session } from '@supabase/supabase-js'
 import { requireGoogleProvider, requireSupabase, supabase } from '../../../lib/supabase'
 
 type User = { id: string; role: 'traveler'; email: string; firstName: string; lastName: string; avatarUrl?: string }
 type Preferences = Record<string, unknown>
+type ProfileResponse = { preferences: Preferences; first_name: string | null; last_name: string | null; travel_preferences: PreferenceInventory }
+function cleanPreferences(raw: Preferences) {
+  const preferences = { ...raw }
+  delete preferences.firstName
+  delete preferences.lastName
+  delete preferences.email
+  delete preferences._travel_preferences
+  return preferences
+}
 type AuthState = {
   user: User | null
   preferences: Preferences
+  travelPreferences: PreferenceInventory | null
+  refreshProfile: () => Promise<void>
+  editTravelPreference: (command: PreferenceCommand, revision: string) => Promise<void>
+  resolvePreferenceOverlay: (group: string, selected: Record<string, PreferenceValue[]>, revision: string) => Promise<void>
   ready: boolean
   profileError: string
   recovery: boolean
@@ -15,7 +29,7 @@ type AuthState = {
   loginWithGoogle: (returnTo?: string) => Promise<void>
   register: (email: string, password: string) => Promise<boolean>
   resetPassword: (email: string) => Promise<void>
-  savePreferences: (preferences: Preferences) => Promise<void>
+  savePreferences: (preferences: Preferences, expectedRevision?: string) => Promise<void>
   logout: () => Promise<void>
 }
 function sessionUser(session: Session): User {
@@ -29,7 +43,7 @@ function sessionUser(session: Session): User {
     firstName: firstName || (lastName ? '' : fullName), lastName, avatarUrl }
 }
 export const useAuthStore = create<AuthState>((set, get) => ({
-  user: null, preferences: {}, ready: !supabase, profileError: '', recovery: false,
+  user: null, preferences: {}, travelPreferences: null, ready: !supabase, profileError: '', recovery: false,
   loginWithGoogle: async (returnTo) => {
     await requireGoogleProvider()
     sessionStorage.removeItem('travelio.authReturnTo')
@@ -62,7 +76,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { error } = await requireSupabase().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: window.location.origin + '/reset-password' })
     if (error) throw error
   },
-  savePreferences: async (changes) => {
+  refreshProfile: async () => {
+    const { data, error } = await requireSupabase().auth.getSession()
+    if (error) throw error
+    await loadProfile(data.session)
+  },
+  editTravelPreference: async (command, revision) => {
+    await changeTravelPreferences('/api/v1/profile/travel-preferences', { command, inventory_revision: revision })
+  },
+  resolvePreferenceOverlay: async (group, selected, revision) => {
+    await changeTravelPreferences('/api/v1/profile/travel-preferences/resolve-overlay', { group, selected, expected_revision: revision })
+  },
+  savePreferences: async (changes, expectedRevision) => {
     const user = get().user
     if (!user) throw new Error('Vui lòng đăng nhập trước khi lưu sở thích.')
     const { data, error } = await requireSupabase().auth.getSession()
@@ -75,11 +100,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       ...(typeof lastName === 'string' ? { last_name: lastName.trim() || null } : {}),
     }
     if (!Object.keys(preferences_patch).length && !Object.keys(names).length) return
-    let saved: { preferences: Preferences; first_name: string | null; last_name: string | null }
+    let saved: ProfileResponse
     try {
       saved = await apiRequest('/api/v1/profile', {
         method: 'PATCH', headers: { Authorization: 'Bearer ' + data.session.access_token },
-        body: JSON.stringify({ ...names, ...(Object.keys(preferences_patch).length ? { preferences_patch } : {}) }),
+        body: JSON.stringify({ ...names, ...(Object.keys(preferences_patch).length ? { preferences_patch, expected_preferences_revision: expectedRevision ?? get().travelPreferences?.revision } : {}) }),
       })
     } catch (cause) {
       throw new Error(cause instanceof Error || (cause && typeof cause === 'object' && 'message' in cause)
@@ -89,35 +114,49 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     delete savedPreferences.firstName
     delete savedPreferences.lastName
     delete savedPreferences.email
-    if (get().user?.id === user.id) set({ preferences: savedPreferences, user: { ...user, firstName: saved.first_name ?? (typeof firstName === 'string' ? '' : user.firstName), lastName: saved.last_name ?? (typeof lastName === 'string' ? '' : user.lastName) }, profileError: '' })
+    if (get().user?.id === user.id) set({ preferences: savedPreferences, travelPreferences: saved.travel_preferences ?? null, user: { ...user, firstName: saved.first_name ?? (typeof firstName === 'string' ? '' : user.firstName), lastName: saved.last_name ?? (typeof lastName === 'string' ? '' : user.lastName) }, profileError: '' })
   },
   logout: async () => {
     const { error } = await requireSupabase().auth.signOut()
     if (error) throw error
-    set({ user: null, preferences: {}, recovery: false, profileError: '' })
+    set({ user: null, preferences: {}, travelPreferences: null, recovery: false, profileError: '' })
   },
 }))
 let profileRequest = 0
 async function loadProfile(session: Session | null) {
   const request = ++profileRequest
   if (!session) {
-    useAuthStore.setState({ user: null, preferences: {}, ready: true, recovery: false, profileError: '' })
+    useAuthStore.setState({ user: null, preferences: {}, travelPreferences: null, ready: true, recovery: false, profileError: '' })
     return
   }
-  if (useAuthStore.getState().user?.id !== session.user.id) useAuthStore.setState({ user: sessionUser(session), preferences: {}, ready: false })
-  const { data, error } = await requireSupabase().from('profiles').select('preferences, first_name, last_name').eq('id', session.user.id).single()
+  if (useAuthStore.getState().user?.id !== session.user.id) useAuthStore.setState({ user: sessionUser(session), preferences: {}, travelPreferences: null, ready: false })
+  let data: ProfileResponse | undefined
+  let error = false
+  try { data = await apiRequest<ProfileResponse>('/api/v1/profile', { headers: { Authorization: 'Bearer ' + session.access_token } }) } catch { error = true }
+  if (!data) {
+    // Keep authentication and existing profile settings available during an API outage.
+    // Typed preference changes still need the server-projected inventory.
+    const fallback = await requireSupabase().from('profiles').select('preferences, first_name, last_name').eq('id', session.user.id).single()
+    if (fallback.data) data = { ...fallback.data, travel_preferences: null } as unknown as ProfileResponse
+    error = Boolean(fallback.error)
+  }
   if (request !== profileRequest || useAuthStore.getState().user?.id !== session.user.id) return
-  const preferences: Preferences = data?.preferences ?? {}
-  delete preferences.firstName
-  delete preferences.lastName
-  delete preferences.email
+  const preferences = cleanPreferences(data?.preferences ?? {})
   const user = sessionUser(session)
   // Saved profile names take priority; older Google profiles may have empty name columns.
   const hasSavedName = Boolean(data?.first_name?.trim() || data?.last_name?.trim())
   useAuthStore.setState({
     user: hasSavedName ? { ...user, firstName: data?.first_name ?? '', lastName: data?.last_name ?? '' } : user,
-    preferences, ready: true, profileError: error ? 'Could not load your profile. Please sign in again to retry.' : '',
+    preferences, travelPreferences: data?.travel_preferences ?? null, ready: true, profileError: error ? 'Could not load your profile. Please sign in again to retry.' : '',
   })
+}
+async function changeTravelPreferences(path: string, body: unknown) {
+  const userId = useAuthStore.getState().user?.id
+  const { data, error } = await requireSupabase().auth.getSession()
+  if (error) throw error
+  if (!userId || data.session?.user.id !== userId) throw new Error('Please sign in again.')
+  const saved = await apiRequest<ProfileResponse>(path, { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify(body) })
+  if (useAuthStore.getState().user?.id === userId) useAuthStore.setState({ preferences: cleanPreferences(saved.preferences), travelPreferences: saved.travel_preferences ?? null })
 }
 export function initializeAuth() {
   localStorage.removeItem('travel-mock-auth')

@@ -7,6 +7,7 @@ from ai.workflows.clarification.clarification_questions import LABELS, render_qu
 from ai.orchestration.composer import compose
 from ai.workflows.destination.response import render_confirmation
 from ai.schemas.place_contracts import PlaceBatchResult
+from ai.schemas.travel_preferences import ManagementResult, TOOL_NAME as PREFERENCES
 from ai.schemas.favorite_places import (
     FavoriteFailure, FavoriteList, FavoriteNeedsInput, FavoritePending, FavoriteResult,
     FavoriteUnchanged, ListFavorites, TOOL_NAME as FAVORITES,
@@ -162,9 +163,37 @@ def favorite_turn(context, result):
     return turn
 
 
+def preference_turn(request, previous, consultation, outcome):
+    turn = TurnResult(request, run=previous, consultation=consultation, planning=False,
+                      travel_preferences_turn=True, error=outcome.error_code, tool_status=outcome.status,
+                      travel_preferences_card=outcome.card)
+    if outcome.status == 'LISTED' and outcome.card and outcome.card.group == 'nextTrip':
+        turn.reply = 'Đây là mục chuyến đi dự kiến của bạn.'
+        return turn
+    turn.reply = {
+        'LISTED': 'Đây là sở thích du lịch của bạn.',
+        'NEEDS_CONFIRMATION': 'Bạn kiểm tra thay đổi trước khi xác nhận nhé.',
+        'UNCHANGED': 'Sở thích này đã được lưu.',
+    }.get(outcome.status, {
+        'MEMORY_DISABLED': 'Bộ nhớ dài hạn đang tắt hoặc chưa khả dụng cho tài khoản này.',
+        'LEGACY_REVIEW_REQUIRED': (
+            'Mình chưa lưu được thay đổi này vì có một nhóm sở thích cũ cần bạn xem lại. '
+            'Bạn vào Account → Personalization, chọn những mục muốn giữ rồi xác nhận nhé.'
+        ),
+        'PREFERENCE_CONFLICT': 'Thay đổi này không còn áp dụng được. Bạn có thể nhắn “Xem sở thích của tôi” để mở danh sách mới.',
+        'PREFERENCE_NOT_FOUND': 'Mình chưa tìm thấy sở thích đó. Bạn có thể xem danh sách và chọn mục cần sửa.',
+    }.get(outcome.error_code, 'Mình chưa thể thực hiện thao tác với sở thích du lịch.'))
+    return turn
+
+
 async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
-                         favorite_rejection=None):
+                         favorite_rejection=None, preference_rejection=None):
     terminal = agent.terminal_tool_result
+    if (terminal and terminal.tool_name == PREFERENCES) or (terminal is None and preference_rejection is not None):
+        result = terminal or preference_rejection
+        outcome = (ManagementResult(status='FAILED', error_code=result.error.code) if result.error
+                   else ManagementResult.model_validate(result.output))
+        return preference_turn(context.request, context.previous, context.consultation, outcome)
     if (terminal and terminal.tool_name == FAVORITES) or (terminal is None and favorite_rejection is not None):
         turn = favorite_turn(context, terminal or favorite_rejection)
         _route('favorite_places', turn.error or turn.tool_status, composer_skipped=True)
@@ -205,6 +234,8 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         if budget_notice:
             _route('notice', 'invalid_budget_categories')
             turn.reply = budget_notice
+            return turn
+        if result.status in {'PREFERENCE_SUGGESTIONS', 'NEXT_TRIP_OFFER'}:
             return turn
         if result.status == 'NEEDS_INPUT':
             _route('question_builder', 'pending_question', composer_skipped=True)

@@ -55,3 +55,20 @@ const labels: Record<string, string> = {
 }
 
 export function preferenceLabel(value: string) { return labels[value] ?? value }
+
+const pathLabels: Record<string, string> = {
+  'travelStyle.companions': 'Travel party',
+  'travelStyle.budget': 'Budget level',
+  'travelStyle.splurges': 'Splurge categories',
+  'accommodation.styles': 'Accommodation type',
+  'accommodation.loyaltyPrograms': 'Loyalty programs',
+  'foodPreferences.restaurants': 'Dining style',
+  'foodPreferences.dietaryRestrictions': 'Dietary restrictions',
+  'wrappingUp.activities': 'Favorite activities',
+  'wrappingUp.notes': 'Notes',
+  nextTrip: 'Next trip',
+}
+
+export function preferencePathLabel(path: string) {
+  return Object.hasOwn(pathLabels, path) ? pathLabels[path] : path
+}

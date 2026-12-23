@@ -1,8 +1,20 @@
 import { useAuthStore } from '../store/useAuthStore'
 import { useEffect, useRef, useState } from 'react'
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { BedDouble, MapPin, Pencil, Plus, Sparkles, Trash2, UsersRound, Utensils, Wallet, X } from 'lucide-react'
+import { TravelPreferenceEditor } from '../../preferences/components/TravelPreferenceEditor'
+import { preferenceText, type PreferenceCommand, type PreferenceItem, type PreferenceValue } from '../../preferences/travelPreferences'
 
 type Profile = Record<string, unknown>
+const preferenceGroups = [
+  { title: 'Travel party', Icon: UsersRound },
+  { title: 'Accommodation', Icon: BedDouble },
+  { title: 'Budget', Icon: Wallet },
+  { title: 'Food', Icon: Utensils },
+  { title: 'Interests', Icon: Sparkles },
+  { title: 'Next trip', Icon: MapPin },
+]
+const rowAction = 'grid size-8 shrink-0 place-items-center rounded-lg text-neutral-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40'
+
 function readProfile(): Record<string, unknown> {
   const { user, preferences } = useAuthStore.getState()
   return { ...preferences, firstName: user?.firstName ?? '', lastName: user?.lastName ?? '' }
@@ -16,21 +28,19 @@ export function PersonalizationModal({ onClose }: { onClose: () => void }) {
   const [profile, setProfile] = useState(readProfile)
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
-  const [editing, setEditing] = useState<{ group: string; index: number } | null>(null)
-  const [draft, setDraft] = useState('')
-  const travel = object(profile.travelStyle)
-  const accommodation = object(profile.accommodation)
-  const food = object(profile.foodPreferences)
-  const wrapping = object(profile.wrappingUp)
+  const inventory = useAuthStore(state => state.travelPreferences)
+  const [editing, setEditing] = useState<{ group: string; item?: PreferenceItem } | null>(null)
+  const [reviewEditor, setReviewEditor] = useState<string | null>(null)
+  const [reviewSelection, setReviewSelection] = useState<Record<string, PreferenceValue[]>>({})
   const memory = !Object.hasOwn(profile, 'longTermMemory') || profile.longTermMemory === true
   const personality = ['neutral', 'casual', 'professional'].includes(text(profile.personality)) ? text(profile.personality) : 'neutral'
-  const groups = [
-    { title: 'Travel party', icon: '👥', rows: list(travel.companions).map((item) => `Travel party: ${item === 'Solo' ? 'Usually travels solo.' : item === 'Couple' ? 'Usually travels with partner.' : item === 'Family' ? 'Usually travels as a family.' : `Usually travels with ${item.toLowerCase()}.`}`) },
-    { title: 'Accommodation', icon: '🧳', rows: [list(accommodation.styles).length && `Type: ${list(accommodation.styles).join('; ')}`, text(accommodation.styleOther), list(accommodation.loyaltyPrograms).length && `Loyalty programs: ${list(accommodation.loyaltyPrograms).join('; ')}`, text(accommodation.loyaltyOther)] },
-    { title: 'Budget', icon: '💜', rows: [text(travel.budget) && `Budget philosophy: ${text(travel.budget)}${list(travel.splurges).length ? ` · Sometimes splurges on: ${list(travel.splurges).join(', ')}` : ''}`, text(travel.other)] },
-    { title: 'Food', icon: '🍴', rows: [list(food.restaurants).length && `Dining style: ${list(food.restaurants).join('; ')}`, text(food.restaurantOther), list(food.dietaryRestrictions).length && `Dietary restrictions: ${list(food.dietaryRestrictions).join('; ')}`, text(food.dietaryOther)] },
-    { title: 'Interests', icon: '✨', rows: [list(wrapping.activities).length && `Weekend activities: ${list(wrapping.activities).join('; ')}`, text(wrapping.other), text(wrapping.notes), text(profile.assistantNotes)] },
-  ]
+
+  useEffect(() => {
+    const refresh = () => { void useAuthStore.getState().refreshProfile().then(() => setProfile(readProfile())) }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -59,18 +69,24 @@ export function PersonalizationModal({ onClose }: { onClose: () => void }) {
     finally { setSaving(false) }
   }
 
-  async function saveEntries(group: string, entries: string[]) {
-    const savedMemories = object(readProfile().personalizationMemories)
-    if (await save({ personalizationMemories: { ...savedMemories, [group]: entries } })) {
-      setEditing(null)
-      setDraft('')
-    }
+  async function submit(command: PreferenceCommand, revision: string) {
+    if (saving) return
+    setSaving(true)
+    try {
+      await useAuthStore.getState().editTravelPreference(command, revision)
+      setProfile(readProfile()); setEditing(null); setNotice('Personalization updated successfully.')
+    } catch { setNotice('Your settings could not be saved. Refresh your profile and try again.') }
+    finally { setSaving(false) }
   }
 
-  function startEditing(group: string, index: number, value = '') {
-    setEditing({ group, index })
-    setDraft(value)
-    setNotice('')
+  async function resolve(group: string) {
+    if (!inventory || saving) return
+    setSaving(true)
+    try {
+      await useAuthStore.getState().resolvePreferenceOverlay(group, Object.fromEntries(Object.entries(reviewSelection).filter(([path]) => (inventory.paths[path]?.overlay || 'Next trip') === group)), inventory.revision)
+      setProfile(readProfile()); setReviewSelection({}); setReviewEditor(null); setEditing(null); setNotice('Personalization updated successfully.')
+    } catch { setNotice('Your settings could not be saved. Refresh your profile and try again.') }
+    finally { setSaving(false) }
   }
 
   return <dialog ref={dialogRef} aria-labelledby="personalization-title" onCancel={onClose} className="fixed inset-0 m-auto max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-[590px] overflow-y-auto rounded-[22px] border border-[#282828] bg-[#111] p-6 text-neutral-200 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm sm:p-8">
@@ -81,33 +97,46 @@ export function PersonalizationModal({ onClose }: { onClose: () => void }) {
       <button type="button" aria-label="Dismiss notification" onClick={() => setNotice('')} className="cursor-pointer rounded px-2 py-1 hover:bg-black/5">×</button>
     </div>}
     <section className="border-b border-neutral-800 py-6"><label htmlFor="communication-style" className="text-sm font-semibold">Communication style</label><p className="mb-3 mt-1 text-xs text-neutral-400">Choose how you would like Travelio to communicate with you</p><select disabled={saving} id="communication-style" value={personality} onChange={(event) => save({ personality: event.target.value })} className="h-9 w-52 max-w-full rounded-full border border-neutral-700 bg-[#111] px-3 text-xs outline-none focus:border-white cursor-pointer"><option value="neutral">Neutral</option><option value="casual">Casual</option><option value="professional">Professional</option></select></section>
-    <section className="pt-6"><div className="flex items-start justify-between gap-5"><div><h2 id="memory-label" className="text-sm font-semibold">Long-term memory</h2><p id="memory-description" className="mt-1 max-w-[390px] text-xs leading-relaxed text-neutral-400">Allow Travelio to manage your saved places in chat and use them when suggesting places for a trip.</p></div><button type="button" disabled={saving} role="switch" aria-checked={memory} aria-labelledby="memory-label" aria-describedby="memory-description" onClick={() => save({ longTermMemory: !memory })} className={`mt-1 flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-full p-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${memory ? 'justify-end bg-white' : 'justify-start bg-neutral-600'}`}><span className="h-4 w-4 rounded-full bg-[#111]" /></button></div>
-      <div className="mt-6 space-y-5">{groups.map(({ title, icon, rows }) => {
-        const savedRows = object(profile.personalizationMemories)[title]
-        const entries = Array.isArray(savedRows) ? list(savedRows) : rows.filter((row): row is string => typeof row === 'string' && Boolean(row))
-        const editor = (index: number) => <form className="mt-3 border-t border-neutral-700 pt-3" onSubmit={(event) => {
-          event.preventDefault()
-          if (!draft.trim()) return
-          const next = [...entries]
-          if (index === -1) next.push(draft.trim())
-          else next[index] = draft.trim()
-          saveEntries(title, next)
-        }}>
-          <label htmlFor="memory-edit" className="mb-2 block text-xs">{index === -1 ? 'Tell Travelio what you would like it to remember:' : 'Tell Travelio how to update this memory:'}</label>
-          <textarea id="memory-edit" autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={'e.g. “Actually I live in Dallas now”'} maxLength={2000} className="block min-h-28 w-full resize-y rounded-[20px] border border-neutral-300 bg-[#111] px-4 py-3 text-sm text-neutral-200 outline-none placeholder:text-neutral-500 focus:ring-2 focus:ring-white/20" />
-          <div className="mt-3 flex items-center gap-4">
-            <button type="submit" disabled={saving || !draft.trim()} className="h-9 rounded-full bg-white px-6 text-sm text-black enabled:cursor-pointer enabled:hover:bg-neutral-200 disabled:cursor-not-allowed disabled:bg-[#595959] focus-visible:outline-2 focus-visible:outline-white">Save</button>
-            <button type="button" onClick={() => { setEditing(null); setDraft('') }} className="cursor-pointer rounded px-2 py-2 text-sm font-semibold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">Cancel</button>
-            {index !== -1 && <button type="button" aria-label={`Delete memory: ${entries[index]}`} onClick={() => saveEntries(title, entries.filter((_, rowIndex) => rowIndex !== index))} className="ml-auto grid h-9 w-9 cursor-pointer place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"><Trash2 size={16} /></button>}
-          </div>
-        </form>
+    <section className="pt-6"><div className="flex items-start justify-between gap-5"><div><h2 id="memory-label" className="text-sm font-semibold">Long-term memory</h2><p id="memory-description" className="mt-1 max-w-[390px] text-xs leading-relaxed text-neutral-400">Allow Travelio to manage your saved places and travel preferences in chat and suggest them for a trip.</p></div><button type="button" disabled={saving} role="switch" aria-checked={memory} aria-labelledby="memory-label" aria-describedby="memory-description" onClick={() => save({ longTermMemory: !memory })} className={`mt-1 flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-full p-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${memory ? 'justify-end bg-white' : 'justify-start bg-neutral-600'}`}><span className="h-4 w-4 rounded-full bg-[#111]" /></button></div>
+      <div className="mt-6 space-y-5">{preferenceGroups.map(({ title, Icon }) => {
+        const paths = Object.keys(inventory?.paths ?? {}).filter(path => (inventory?.paths[path].overlay || 'Next trip') === title)
+        const entries = inventory?.items.filter(item => paths.includes(item.path)) ?? []
+        const legacy = object(profile.personalizationMemories)[title]
+        const reviewPaths = paths.filter(path => inventory?.review_paths.includes(path))
+        const needsReview = reviewPaths.length > 0
         return <section key={title}>
-          <div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-semibold">{title}</h3><button type="button" aria-label={`Add ${title.toLowerCase()} memory`} onClick={() => startEditing(title, -1)} className="flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs text-neutral-400 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white"><Plus size={13} />Add</button></div>
-          {entries.length ? <div className="space-y-1.5">{entries.map((row, index) => <div key={index} className="group rounded-xl border border-neutral-800 bg-[#1a1a1a] px-3 py-2 text-xs leading-relaxed hover:border-neutral-500">
-            <div className="flex items-center gap-2"><span aria-hidden="true">{icon}</span><p className="min-w-0 break-words">{row}</p><button type="button" aria-label={`Edit memory: ${row}`} aria-expanded={editing?.group === title && editing.index === index} onClick={() => startEditing(title, index, row)} className="ml-auto grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded opacity-100 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"><Pencil size={14} /></button></div>
-            {editing?.group === title && editing.index === index && editor(index)}
-          </div>)}</div> : <p className="text-xs text-neutral-500">No preferences saved yet.</p>}
-          {editing?.group === title && editing.index === -1 && <div className="mt-2 rounded-xl border border-neutral-800 bg-[#1a1a1a] px-3 pb-3">{editor(-1)}</div>}
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><Icon size={15} aria-hidden="true" className="text-neutral-400" />{title}</h3>
+            <button type="button" disabled={!inventory || needsReview || saving} aria-label={`Add ${title.toLowerCase()} memory`} onClick={() => setEditing({ group: title })} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-neutral-400 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"><Plus size={14} />Add</button>
+          </div>
+          {needsReview && <div className="space-y-2 rounded-xl border border-neutral-700 p-3 text-xs">
+            <p>Review your previous memories. Confirm the typed preferences you want to keep. Unselected values will be removed from this group.</p>
+            {list(legacy).map((row, index) => <p key={index}>{row}</p>)}
+            {reviewPaths.flatMap(path => (inventory?.legacy_values[path] ?? []).map((value, index) => <label key={`${path}-${index}`} className="flex items-center gap-2"><input type="checkbox" checked={reviewSelection[path]?.includes(value) ?? false} onChange={event => setReviewSelection(old => ({ ...old, [path]: event.target.checked ? [...(old[path] ?? []), value] : (old[path] ?? []).filter(item => item !== value) }))} />{preferenceText(value)}</label>))}
+            {inventory && <><button type="button" disabled={saving} className="rounded-full border px-3 py-1" onClick={() => setReviewEditor(title)}>Add a typed preference</button>
+              {reviewEditor === title && <TravelPreferenceEditor appearance="personalization" inventory={inventory} paths={reviewPaths} disabled={saving} onCancel={() => setReviewEditor(null)} onSubmit={command => {
+                if (command.action !== 'add') return
+                setReviewSelection(old => ({ ...old, [command.path]: inventory.paths[command.path].multiple ? [...(old[command.path] ?? []).filter(value => JSON.stringify(value) !== JSON.stringify(command.value)), command.value] : [command.value] }))
+                setReviewEditor(null)
+              }} />}
+              {reviewPaths.flatMap(path => (reviewSelection[path] ?? []).filter(value => !(inventory.legacy_values[path] ?? []).includes(value)).map((value, index) => <label key={`${path}-added-${index}`} className="flex items-center gap-2"><input type="checkbox" checked onChange={() => setReviewSelection(old => ({ ...old, [path]: old[path].filter(row => row !== value) }))} />{preferenceText(value)}</label>))}</>}
+            <button disabled={saving || !inventory} type="button" className="rounded-full border px-3 py-1" onClick={() => resolve(title)}>Confirm selected preferences</button>
+          </div>}
+          {inventory && entries.length > 0 ? <div className="space-y-2">{entries.map(item => {
+            const label = preferenceText(item.value)
+            const editedItem = editing?.group === title && editing.item?.id === item.id ? editing.item : null
+            const locked = saving || reviewPaths.includes(item.path)
+            return <div key={item.id} className={`rounded-xl border bg-neutral-900 px-3 text-sm ${editedItem ? 'border-neutral-600 py-3' : 'border-neutral-800 py-1.5'}`}>
+              {editedItem
+                ? <TravelPreferenceEditor appearance="personalization" inventory={inventory} paths={paths} item={editedItem} disabled={locked} onSubmit={submit} onCancel={() => setEditing(null)} />
+                : <div className="flex items-center gap-2">
+                  <p className="min-w-0 flex-1 break-words">{label}</p>
+                  <button type="button" disabled={locked} aria-label={`Edit memory: ${label}`} onClick={() => setEditing({ group: title, item })} className={`${rowAction} hover:bg-white/10 hover:text-white`}><Pencil size={15} /></button>
+                  <button type="button" disabled={locked} aria-label={`Delete memory: ${label}`} onClick={() => submit({ action: 'delete', path: item.path, item_id: item.id, expected_revision: item.revision }, inventory.revision)} className={`${rowAction} hover:bg-red-500/10 hover:text-red-300`}><Trash2 size={15} /></button>
+                </div>}
+            </div>
+          })}</div> : !needsReview && <p className="text-xs text-neutral-500">{inventory ? 'No preferences saved yet.' : 'Preferences are unavailable.'}</p>}
+          {editing?.group === title && !editing.item && inventory && <div className="mt-2 rounded-xl border border-neutral-600 bg-neutral-900 p-3"><TravelPreferenceEditor key={title} appearance="personalization" inventory={inventory} paths={paths} disabled={saving} onSubmit={submit} onCancel={() => setEditing(null)} /></div>}
         </section>
       })}</div>
     </section>

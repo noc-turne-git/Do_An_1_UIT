@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { useChatTurn } from '../../chat/services/useChatTurn'
+import { useChatTurn, type PreferenceInteraction } from '../../chat/services/useChatTurn'
 import { chatApi, type ChatMessage, type ConversationSummary, type FavoriteAnswer, type FavoriteCard } from '../../chat/services/chatApi'
 import { favoriteLabels } from '../../chat/services/favoriteInteraction'
 import { useAuthStore } from '../../auth/store/useAuthStore'
@@ -13,6 +13,7 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
   const [draftValue, setDraft] = useState('')
   const draft = typeof draftValue === 'string' ? draftValue : ''
   const [error, setError] = useState('')
+  const [preferenceRetry, setPreferenceRetry] = useState<{ interaction: PreferenceInteraction; revision: number; chatId: string } | null>(null)
   const [sending, setSending] = useState(false)
   const [pendingMessage, setPendingMessage] = useState<ChatMessage | null>(null)
   const sendingRef = useRef(false)
@@ -56,6 +57,7 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
     selectChat(id)
     setDraft('')
     setError('')
+    setPreferenceRetry(null)
   }
   const change = useMutation({
     mutationFn: ({ id, title }: { id: string; title?: string }) =>
@@ -80,9 +82,14 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
     await sendMessage(decision === 'cancel' ? 'Hủy thao tác' : favoriteLabels[card.action],
       { confirmation_id: card.confirmation_id, decision }, card.revision)
   }
-  async function sendMessage(text: string, favorite?: FavoriteAnswer, revision?: number) {
+  async function answerPreference(interaction: PreferenceInteraction, revision: number) {
+    if (!enabled || !chatId || sendingRef.current || useAuthStore.getState().user?.id !== userId) return
+    await sendMessage('Travel preferences', undefined, revision, interaction)
+  }
+  async function sendMessage(text: string, favorite?: FavoriteAnswer, revision?: number, preference?: PreferenceInteraction) {
+    const preferenceCardInput = Boolean(preference?.travel_preference_action || preference?.travel_preference_answer)
     sendingRef.current = true
-    if (!favorite) setDraft('')
+    if (!favorite && !preference) setDraft('')
     setSending(true)
     setError('')
     let id = chatId
@@ -95,17 +102,20 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
         client.setQueryData<ConversationSummary[]>([...key, tripId], (rows = []) => [row, ...rows.filter(existing => existing.conversation_id !== row.conversation_id)])
         selectChat(id)
       }
-      setPendingMessage({
-        message_id: `pending-${crypto.randomUUID()}`,
-        conversation_id: id,
-        role: 'user',
-        content: text,
-        created_at: new Date().toISOString(),
-      })
-      const message = await send(text, id, favorite, revision)
+      if (!preferenceCardInput) {
+        setPendingMessage({
+          message_id: `pending-${crypto.randomUUID()}`,
+          conversation_id: id,
+          role: 'user',
+          content: text,
+          created_at: new Date().toISOString(),
+        })
+      }
+      const message = await send(text, id, favorite, revision, preference)
+      setPreferenceRetry(null)
       const messagesKey = ['chat', 'messages', userId, id]
       await client.cancelQueries({ queryKey: messagesKey, exact: true })
-      const turn = [message, message.assistant, ...(message.trip_summary ? [message.trip_summary] : [])]
+      const turn = [...(preferenceCardInput ? [] : [message]), message.assistant, ...(message.trip_summary ? [message.trip_summary] : [])]
       client.setQueryData<ChatMessage[]>(messagesKey, (current = []) => {
         const knownIds = new Set(current.map((item) => item.message_id))
         return [...current, ...turn.filter((item) => !knownIds.has(item.message_id))]
@@ -114,7 +124,10 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
       void client.invalidateQueries({ queryKey: ['trip-workspace', tripId, userId] })
       void client.invalidateQueries({ queryKey: ['saved-trip', tripId, userId] })
     } catch (cause) {
-      if (!favorite) setDraft((current) => typeof current === 'string' && current ? current : text)
+      if (!favorite && !preference) setDraft((current) => typeof current === 'string' && current ? current : text)
+      if (preference && revision !== undefined && id && (!(cause instanceof Error && 'status' in cause) || typeof cause.status !== 'number' || cause.status >= 500)) {
+        setPreferenceRetry({ interaction: preference, revision, chatId: id })
+      }
       setError(cause instanceof Error ? cause.message : 'Could not send your message. Try again.')
     } finally {
       sendingRef.current = false
@@ -124,7 +137,8 @@ export function useTripConversations(tripId: string, userId: string, enabled: bo
     }
   }
   const pending = pendingMessage && pendingMessage.conversation_id === chatId ? pendingMessage : null
-  return { chats, setMainChat, selected, chatId, messages: history.data, pending, draft, setDraft, openChat, submit, answerFavorite, canSubmit, change, sending,
-    loading,
+  const retryPreference = preferenceRetry?.chatId === chatId && preferenceRetry ? () => answerPreference(preferenceRetry.interaction, preferenceRetry.revision) : undefined
+  return { chats, setMainChat, selected, chatId, messages: history.data, pending, draft, setDraft, openChat, submit, answerFavorite, answerPreference, retryPreference, canSubmit, change, sending,
+    loading, revision: conversation.data?.turn_context?.expected_revision,
     error: error || (list.isError || history.isError || conversation.isError ? 'Could not load chats.' : change.isError ? 'Could not update chat.' : '') }
 }

@@ -23,6 +23,14 @@ from ai.workflows.planning.graph_workflow import PlanningOutcome
 from ai.logging import log_execution, update_diagnostic_identity
 from app.services.workflow_factory import get_graph_orchestrator
 from ai.workflows.turns import TurnResult, check_reference
+from ai.workflows.planning.travel_preference_suggestions import SuggestionAnswer, SuggestionCardView
+from app.services.chat_preference_suggestions import ChatPreferenceSuggestions
+from ai.workflows.destination.next_trip import NextTripOffer, NextTripAnswer
+from app.repositories.profile_preferences import ProfilePreferences
+from app.services.chat_next_trip import ChatNextTrip, OFFER as NEXT_TRIP_PROPOSAL, RESOLUTION as NEXT_TRIP_RESOLUTION
+from ai.schemas.travel_preferences import ManagementAction, ManagementAnswer, ManagementCard
+from ai.orchestration.response_router import preference_turn
+from app.services.chat_travel_preferences import ChatTravelPreferences, CARD as PREF_CARD, RESOLUTION as PREF_RESOLUTION, PRIVATE_TURN as PREF_PRIVATE
 from ai.schemas.favorite_places import FavoriteAnswer, FavoriteCard, ListFavorites
 from ai.schemas.interaction_contracts import InteractionAnswer, InteractionQuestion
 from ai.workflows.planning.planning_handoff import PlanningHandoff
@@ -54,6 +62,10 @@ class SendMessage(BaseModel):
     destination_option_id: str | None = Field(default=None, min_length=1)
     planning_answer: InteractionAnswer | None = None
     favorite_answer: FavoriteAnswer | None = None
+    travel_preference_action: ManagementAction | None = None
+    travel_preference_answer: ManagementAnswer | None = None
+    trip_preference_suggestion_answer: SuggestionAnswer | None = None
+    next_trip_answer: NextTripAnswer | None = None
     expected_revision: int | None = Field(default=None, ge=0)
     expected_transitions: int | None = Field(default=None, ge=0)
     expected_input_revision: int | None = Field(default=None, ge=0)
@@ -65,6 +77,35 @@ class SendMessage(BaseModel):
                     (self.workflow_id, self.episode_id, self.question_id, self.answer, self.destination_option_id,
                      self.planning_answer, self.expected_transitions, self.expected_input_revision))):
             raise ValueError('Favorite confirmation requires its conversation and revision only')
+        return self
+
+    @model_validator(mode='after')
+    def preference_binding(self):
+        if self.travel_preference_action is not None or self.travel_preference_answer is not None:
+            if (self.conversation_id is None or self.expected_revision is None
+                or sum(value is not None for value in (self.travel_preference_action, self.travel_preference_answer)) != 1
+                or any(value is not None for value in (self.workflow_id, self.episode_id, self.question_id, self.answer,
+                    self.destination_option_id, self.planning_answer, self.favorite_answer, self.expected_transitions,
+                    self.expected_input_revision))):
+                raise ValueError('Preference interactions require their own conversation and revision')
+        return self
+
+    @model_validator(mode='after')
+    def suggestion_binding(self):
+        if self.trip_preference_suggestion_answer is not None and (self.conversation_id is None or self.expected_revision is None
+                or any(value is not None for value in (self.favorite_answer, self.travel_preference_action, self.travel_preference_answer,
+                    self.workflow_id, self.episode_id, self.question_id, self.answer, self.destination_option_id,
+                    self.planning_answer, self.expected_transitions, self.expected_input_revision))):
+            raise ValueError('Suggestion answer requires its conversation and revision')
+        return self
+
+    @model_validator(mode='after')
+    def next_trip_binding(self):
+        if self.next_trip_answer is not None and (self.conversation_id is None or self.expected_revision is None
+            or any(value is not None for value in (self.favorite_answer, self.travel_preference_action, self.travel_preference_answer,
+                self.trip_preference_suggestion_answer, self.workflow_id, self.episode_id, self.question_id, self.answer,
+                self.destination_option_id, self.planning_answer, self.expected_transitions, self.expected_input_revision))):
+            raise ValueError('Next trip answer requires its conversation and revision')
         return self
 
     @field_validator('content')
@@ -100,6 +141,9 @@ class ItineraryBudgetView(BaseModel):
 
 class ChatAssistantView(MessageView):
     favorite_card: FavoriteCard | None = None
+    travel_preferences_card: ManagementCard | None = None
+    trip_preference_suggestion_card: SuggestionCardView | None = None
+    next_trip_offer: NextTripOffer | None = None
     itinerary_id: UUID | None = None
     itinerary_display: str | None = None
     itinerary_budget: ItineraryBudgetView | None = None
@@ -113,6 +157,7 @@ class HistoryMessageView(ChatAssistantView):
 
 class ChatTurnView(MessageView):
     saved_places_changed: bool = False
+    travel_preferences_changed: bool = False
     assistant: ChatAssistantView
     trip_request: TripRequest | None = None
     trip_id: UUID | None = None
@@ -202,7 +247,11 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                  place_reader=Depends(get_catalog_place_reader),
                  x_chat_progress_id: UUID4 | None = Header(default=None)):
     from zoneinfo import ZoneInfo
-    if body.favorite_answer is None and isinstance(graph, partial):
+    preference_interaction = body.travel_preference_action is not None or body.travel_preference_answer is not None
+    next_trip_interaction = body.next_trip_answer is not None
+    suggestion_interaction = body.trip_preference_suggestion_answer is not None
+    management_interaction = body.favorite_answer is not None or preference_interaction
+    if not management_interaction and isinstance(graph, partial):
         graph = graph()
     # Bind an existing conversation before its first database lookup so the
     # SQL-level trace includes the read/lock that loads it.
@@ -227,16 +276,24 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
             raise StaleTurn('This input is still being processed. Retry after the turn finishes')
     receipt = session.get(ConversationTurnRecord, body.input_id)
     resuming = receipt is not None
-    optional_refs = ('planning_answer', 'expected_input_revision', 'destination_option_id', 'favorite_answer')
+    optional_refs = ('planning_answer', 'expected_input_revision', 'destination_option_id', 'favorite_answer', 'travel_preference_action', 'travel_preference_answer', 'trip_preference_suggestion_answer', 'next_trip_answer')
     payload = body.model_dump(mode='json', exclude={name for name in optional_refs if getattr(body, name) is None})
     if resuming:
         conversation = await lock_conversation(receipt.conversation_id)
         if postgres:
             session.refresh(receipt)
-        if receipt.input_payload != payload:
+        stored_input = {key: value for key, value in receipt.input_payload.items() if key != '_next_trip_resume'}
+        if stored_input != payload:
             raise StaleTurn('Input identity was already used with different content')
         if receipt.response_payload is not None:
-            return ChatTurnView.model_validate(receipt.response_payload)
+            replay = ChatTurnView.model_validate(receipt.response_payload)
+            if (replay.assistant.travel_preferences_card or replay.assistant.trip_preference_suggestion_card or replay.assistant.next_trip_offer):
+                if (not request.app.state.settings.chat_long_term_memory_enabled or not principal.is_authenticated
+                        or ProfilePreferences(session, principal.user_id).read_subset(()) is None):
+                    replay.assistant.travel_preferences_card = None
+                    replay.assistant.trip_preference_suggestion_card = None
+                    replay.assistant.next_trip_offer = None
+            return replay
         if not (principal.is_authenticated and receipt.request_id == conversation.request_id and receipt.message_id):
             raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
     else:
@@ -267,7 +324,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
             'trip_request': conversation.trip_request}}, result={'input_id': body.input_id, 'conversation_revision': conversation.revision,
                 'previous_workflow_id': conversation.request_id, 'previous_trip_id': conversation.trip_id,
                 'user_input': body.content, 'is_authenticated': principal.is_authenticated})
-    if (not resuming and body.favorite_answer is None and body.expected_revision is not None
+    if (not resuming and not management_interaction and not suggestion_interaction and not next_trip_interaction and body.expected_revision is not None
             and body.expected_revision != (conversation.revision or 0)):
         raise StaleTurn('Conversation changed; reload before submitting')
     pending = (session.scalar(select(ConversationTurnRecord).where(
@@ -298,22 +355,22 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     # On resume the graph can already include changes from this same turn.
     before_turn = previous.model_copy(deep=True) if not resuming else None
     previous_itinerary_id = previous_run.state.artifacts.itinerary_id if previous_run else None
-    if resuming and (previous_run is None or previous_run.interaction is None):
+    if resuming and not suggestion_interaction and not next_trip_interaction and (previous_run is None or previous_run.interaction is None):
         raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
-    if resuming and (batch := previous_run.interaction.pending_search) is not None:
+    if resuming and previous_run and previous_run.interaction and (batch := previous_run.interaction.pending_search) is not None:
         status = session.scalar(select(SupplementalOperationRecord.status).where(
             SupplementalOperationRecord.request_id == conversation.request_id,
             SupplementalOperationRecord.operation_id == batch.operation_id,
         ))
         if status != 'reserved':
             raise StaleTurn('Turn checkpoint is pending reconciliation; reload the conversation')
-    if not resuming and body.favorite_answer is None and previous_run and previous_run.interaction:
+    if not resuming and not management_interaction and not suggestion_interaction and not next_trip_interaction and previous_run and previous_run.interaction:
         if body.expected_revision is None or (
             body.planning_answer is None and body.expected_input_revision != previous_run.interaction.input_revision
         ):
             raise StaleTurn("Planning workflow has changed; reload its current revisions")
     accepted_answer = None
-    if not resuming and body.favorite_answer is None:
+    if not resuming and not management_interaction and not suggestion_interaction and not next_trip_interaction:
         active_question = check_reference(previous_run, consultation=consultation,
             workflow_id=body.workflow_id, episode_id=body.episode_id,
             question_id=body.question_id, answer=body.answer, expected_transitions=body.expected_transitions)
@@ -356,8 +413,15 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     settings = request.app.state.settings
     favorites = ChatFavorites(session, principal.user_id, conversation,
                               enabled=settings.chat_long_term_memory_enabled)
-    if body.favorite_answer is None:
+    preferences = ChatTravelPreferences(session, principal.user_id, conversation, enabled=settings.chat_long_term_memory_enabled)
+    suggestions = ChatPreferenceSuggestions(session, principal.user_id, conversation, enabled=settings.chat_long_term_memory_enabled,
+        place_agent=getattr(getattr(graph, 'components', None), 'place_agent', None))
+    next_trip = ChatNextTrip(session, principal.user_id, conversation, enabled=settings.chat_long_term_memory_enabled)
+    next_trip_card = None
+    suggestion_card = None
+    if not management_interaction:
         graph.persistence = persistence
+        graph.preference_offer = suggestions.offer if suggestions.enabled else None
         place_agent = getattr(getattr(graph, 'components', None), 'place_agent', None)
         if hasattr(place_agent, 'favorite_lookup'):
             place_agent.favorite_lookup = favorites.matching_ids if favorites.enabled else None
@@ -387,6 +451,84 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                 turn = TurnResult(previous, reply=reply, error=error, run=previous_run, planning=False,
                                   consultation=consultation, tool_status=card.status.upper(), favorite_turn=True,
                                   favorite_card=card, saved_places_changed=changed)
+            elif body.travel_preference_action is not None:
+                outcome = preferences.action(body.travel_preference_action, body.expected_revision)
+                turn = preference_turn(previous, previous_run, consultation, outcome)
+            elif body.travel_preference_answer is not None:
+                card, changed, error = preferences.answer(body.travel_preference_answer, body.expected_revision)
+                turn = TurnResult(previous, run=previous_run, consultation=consultation, planning=False,
+                    tool_status=card.status.upper(), error=error, travel_preferences_card=card,
+                    travel_preferences_turn=True, travel_preferences_changed=changed,
+                    reply={'confirmed': 'Đã lưu thay đổi sở thích.', 'cancelled': 'Đã hủy thao tác.',
+                           'expired': 'Yêu cầu xác nhận đã hết hạn.', 'conflict': 'Sở thích đã thay đổi hoặc bộ nhớ đang tắt.',
+                           'unchanged': 'Sở thích này đã được lưu.'}.get(card.status, 'Bạn có thể nhắn “Xem sở thích của tôi” để mở danh sách mới.'))
+            elif next_trip_interaction:
+                from ai.orchestration.context import TurnContext
+                from ai.workflows.destination.consultation import consult
+                from ai.agents.destination.agent import CatalogDestinationAgent, AreaRanking
+                from ai.schemas.trip_tools import RecommendDestinationArgs
+                from ai.workflows.request_updates import recommendation_request
+                if resuming:
+                    marker = receipt.input_payload.get('_next_trip_resume') or (conversation.guest_graph_snapshot or {}).get('next_trip_resume')
+                    if marker is None or marker['input_id'] != str(body.input_id):
+                        raise StaleTurn('Next trip checkpoint is not resumable')
+                    next_trip_card = NextTripOffer.model_validate(marker['card'])
+                    action, args = marker['action'], marker['args']
+                else:
+                    catalog = graph.components.destination_agent
+                    available = await catalog.available_areas() if body.next_trip_answer.decision == 'continue' and isinstance(catalog, CatalogDestinationAgent) else None
+                    previous, consultation, next_trip_card, action, args = next_trip.answer(previous, consultation,
+                        body.next_trip_answer, body.expected_revision, datetime.now(timezone_info).date(), available=available)
+                    conversation.trip_request = previous.model_dump(mode='json')
+                    marker = {'input_id': str(body.input_id), 'card': next_trip_card.model_dump(mode='json'),
+                              'action': action, 'args': args}
+                    receipt.input_payload = {**receipt.input_payload, '_next_trip_resume': marker}
+                    conversation.guest_graph_snapshot = {'destination_consultation': consultation.model_dump(mode='json'),
+                                                         'next_trip_resume': marker}
+                    session.commit()
+                catalog = graph.components.destination_agent
+                if resuming and previous_run is not None:
+                    turn = await graph.run_turn(previous, previous=previous_run, current_date=datetime.now(timezone_info).date(),
+                        workflow_id=previous_run.state.request_id)
+                elif action == 'destination_recommendation' and isinstance(catalog, CatalogDestinationAgent):
+                    context = TurnContext(content=body.content, history=[], correlation_id=request.state.request_id, seed=previous, consultation=consultation,
+                        current_date=datetime.now(timezone_info).date(), conversation_id=str(conversation.conversation_id))
+                    ranking = None
+                    if next_trip_card.status != 'continued':
+                        ranking = AreaRanking(ranked_areas=RecommendDestinationArgs.model_validate(args).ranked_areas) if 'ranked_areas' in args else None
+                    turn = await consult(context, previous, 'none', catalog, await catalog.available_areas(), ranking=ranking)
+                else:
+                    if not previous.destination.city:
+                        previous = recommendation_request(previous, current_date=datetime.now(timezone_info).date())
+                    turn = await graph.run_turn(previous, current_date=datetime.now(timezone_info).date(),
+                        consultation=consultation, trip_id=conversation.trip_id, request_id=conversation.request_id,
+                        from_chat=True, requested_action=action, answer_raw=body.content)
+                turn.planning_turn = bool(turn.run and turn.run.itinerary_requested)
+            elif suggestion_interaction:
+                if resuming:
+                    suggestion_card = suggestions.resume(previous_run, body.input_id)
+                    if suggestion_card is None:
+                        raise StaleTurn('Suggestion checkpoint is not resumable')
+                else:
+                    updated, suggestion_card = suggestions.answer(previous_run, previous, body.trip_preference_suggestion_answer,
+                        body.expected_revision, body.input_id, datetime.now(timezone_info).date())
+                    staged = previous_run.model_copy(deep=True)
+                    if updated != previous:
+                        if staged.interaction:
+                            graph._apply_request_edit(staged, updated)
+                        else:
+                            graph._invalidate(staged, 'constraint_planner')
+                            graph._save(staged, 'request_parser', updated)
+                    persistence.finish_graph(staged)
+                    # Profile confirmation and request patch precede downstream work.
+                    session.commit()
+                    previous_run, previous = staged, staged.outputs['request_parser']
+                turn = await graph.run_turn(previous, previous=previous_run,
+                    current_date=datetime.now(timezone_info).date(), from_chat=True,
+                    answer_raw='Travel preference confirmation' if previous_run.preference_offer_id is not None else None,
+                    requested_action='itinerary_planning')
+                turn.planning_turn = True
+                suggestions.finish(turn.run, body.input_id)
             elif resuming or (accepted_answer and accepted_answer.interaction):
                 turn = await graph.run_turn(previous, previous=previous_run,
                     current_date=datetime.now(timezone_info).date(),
@@ -408,7 +550,15 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                 favorite_context = {}
                 if favorites.enabled:
                     favorite_context['favorite_adapter'] = favorites
-                if favorites.enabled and not active_question:
+                if preferences.enabled:
+                    favorite_context['preference_adapter'] = preferences
+                    if not active_question:
+                        reference = preferences.reference_context(before=message.memory_seq)
+                        if reference:
+                            favorite_context['preference_reference'] = reference
+                if next_trip.enabled:
+                    favorite_context['next_trip_adapter'] = next_trip
+                if favorites.enabled and not active_question and message.memory_seq is not None:
                     favorite_receipt = latest_favorite_context(session, conversation, before=message.memory_seq)
                     favorite_context['favorite_places'] = favorites.choice_context(favorite_receipt)
                     if PAGE in favorite_receipt and favorites.repo.allowed():
@@ -472,6 +622,9 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     assistant_view.previous_trip_snapshot = before_turn
     assistant_view.planning_turn = turn.planning_turn
     assistant_view.favorite_card = turn.favorite_card
+    assistant_view.travel_preferences_card = turn.travel_preferences_card if turn.error != 'MEMORY_DISABLED' else None
+    assistant_view.trip_preference_suggestion_card = SuggestionCardView.from_card(suggestion_card or suggestions.card) if suggestion_card or suggestions.card else None
+    assistant_view.next_trip_offer = next_trip_card or turn.next_trip_offer
     if turn.planning and run is not None and run.planning_outcome == "completed" and run.final_result is not None:
         itinerary_id = run.state.artifacts.itinerary_id
         if itinerary_id is not None and itinerary_id != previous_itinerary_id:
@@ -479,7 +632,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
             assistant_view.itinerary_display = _itinerary_display(run)
             assistant_view.itinerary_budget = ItineraryBudgetView.model_validate(run.final_result)
     response = ChatTurnView(**MessageView.model_validate(message).model_dump(),
-        assistant=assistant_view, saved_places_changed=turn.saved_places_changed, parser_status=parsed.meta.parser_status or 'clarifying',
+        assistant=assistant_view, saved_places_changed=turn.saved_places_changed, travel_preferences_changed=turn.travel_preferences_changed, parser_status=parsed.meta.parser_status or 'clarifying',
         trip_request=parsed,
         missing_fields=parsed.missing_fields, error_code=error, input_id=body.input_id,
         tool_status=turn.tool_status, handoff_id=turn.handoff_id if principal.is_authenticated else None,
@@ -504,6 +657,14 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
         if turn.favorite_page:
             favorite_payload[PAGE] = turn.favorite_page.model_dump(mode='json')
         receipt.response_payload = dict(receipt.response_payload, **favorite_payload)
+    if next_trip.proposal:
+        receipt.response_payload = {**receipt.response_payload, NEXT_TRIP_PROPOSAL: next_trip.proposal}
+    if next_trip_interaction and '_next_trip_resume' in receipt.input_payload:
+        receipt.input_payload = {key: value for key, value in receipt.input_payload.items() if key != '_next_trip_resume'}
+    if turn.travel_preferences_turn:
+        receipt.response_payload = {**receipt.response_payload, PREF_PRIVATE: True}
+        if turn.travel_preferences_card:
+            receipt.response_payload = {**receipt.response_payload, PREF_CARD: turn.travel_preferences_card.model_dump(mode='json')}
     session.flush()
     if turn.memory_update is not None:
         stage_chat_memory(session, conversation, turn.memory_update)
@@ -519,6 +680,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     message_id=message.message_id, trip_request=parsed, error_code=error, trip_id=conversation.trip_id,
                     run_id=getattr(turn, 'diagnostic_run_id', None),
                     workflow_id=turn.run.state.request_id if turn.run else None)
+    if preference_interaction or turn.travel_preferences_changed:
+        session.commit()
     if body.favorite_answer is not None:
         session.commit()
         log_execution(step='chat.favorites', event_type='favorite.answer', phase='committed',
@@ -540,7 +703,17 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
                   offset: int = Query(default=0, ge=0),
                   principal: ChatPrincipal = Depends(get_chat_principal), session: Session = Depends(get_session)):
     conversation = ConversationRepository(session, principal).get(conversation_id)
-    rows = list(session.scalars(select(MessageRecord).where(MessageRecord.conversation_id == conversation_id)
+    # Card actions use a message for the turn receipt, but are not user-authored chat text.
+    preference_card_input = select(ConversationTurnRecord.input_id).where(
+        ConversationTurnRecord.conversation_id == conversation_id,
+        ConversationTurnRecord.message_id == MessageRecord.message_id,
+        or_(ConversationTurnRecord.input_payload['travel_preference_action'].astext.is_not(None),
+            ConversationTurnRecord.input_payload['travel_preference_answer'].astext.is_not(None)),
+    ).exists()
+    rows = list(session.scalars(select(MessageRecord).where(
+        MessageRecord.conversation_id == conversation_id,
+        or_(MessageRecord.role != 'user', ~preference_card_input),
+    )
         .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).offset(offset).limit(limit)))
     assistant_ids = [str(row.message_id) for row in rows if row.role == 'assistant']
     snapshots = {}
@@ -567,6 +740,12 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
             assistant['planning_turn'].as_boolean().label('planning_turn'),
             assistant['favorite_card'].label('favorite_card'),
             payload[RESOLUTION].label('favorite_resolution'),
+            payload[PREF_CARD].label('preference_card'),
+            payload[PREF_RESOLUTION].label('preference_resolution'),
+            assistant['trip_preference_suggestion_card'].label('suggestion_card'),
+            payload['_trip_preference_suggestion_resolution'].label('suggestion_resolution'),
+            assistant['next_trip_offer'].label('next_trip_offer'),
+            payload[NEXT_TRIP_RESOLUTION].label('next_trip_resolution'),
             payload['tool_status'].astext.label('tool_status'),
             legacy_summary_id.label('legacy_summary_id'),
             payload['trip_summary']['content'].astext.label('legacy_summary_content'),
@@ -587,6 +766,8 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
                 legacy_summaries[turn.legacy_summary_id] = turn
     messages = []
     first_snapshot = True
+    preferences = ChatTravelPreferences(session, principal.user_id, conversation, enabled=True)
+    preference_allowed = None
     for row in reversed(rows):
         turn = snapshots.get(str(row.message_id))
         message = HistoryMessageView.model_validate(row)
@@ -608,6 +789,34 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
                     elif card.revision != conversation.revision:
                         card.status = 'conflict'
                 message.favorite_card = card
+            if turn.preference_card is not None:
+                if preference_allowed is None:
+                    preference_allowed = preferences.row() is not None
+                if preference_allowed:
+                    card = ManagementCard.model_validate(turn.preference_resolution or turn.preference_card)
+                    if card.status == 'pending' and card.expires_at <= datetime.now(timezone.utc):
+                        card.status = 'expired'
+                    elif card.status == 'pending' and card.revision != conversation.revision:
+                        card.status = 'conflict'
+                    message.travel_preferences_card = card
+            if turn.suggestion_card is not None and preference_allowed is None:
+                preference_allowed = preferences.row() is not None
+            if turn.suggestion_card is not None and preference_allowed:
+                card = SuggestionCardView.model_validate(turn.suggestion_resolution or turn.suggestion_card)
+                if card.status == 'pending' and card.expires_at <= datetime.now(timezone.utc):
+                    card.status = 'expired'
+                elif card.status == 'pending' and card.revision != conversation.revision:
+                    card.status = 'stale'
+                message.trip_preference_suggestion_card = card
+            if turn.next_trip_offer is not None and preference_allowed is None:
+                preference_allowed = preferences.row() is not None
+            if turn.next_trip_offer is not None and preference_allowed:
+                card = NextTripOffer.model_validate(turn.next_trip_resolution or turn.next_trip_offer)
+                if card.status == 'pending' and card.expires_at <= datetime.now(timezone.utc):
+                    card.status = 'expired'
+                elif card.status == 'pending' and card.revision != conversation.revision:
+                    card.status = 'stale'
+                message.next_trip_offer = card
             itinerary_id = turn.message_itinerary_id
             legacy_summary_has_itinerary = turn.legacy_summary_id and (
                 turn.itinerary_display is None or turn.itinerary_display == turn.legacy_summary_content)
@@ -919,6 +1128,15 @@ def delete_conversation(conversation_id: UUID, principal: ChatPrincipal = Depend
     if (session.bind is not None and session.bind.dialect.name == 'postgresql'
             and not try_chat_turn_lock(session, conversation_id)):
         raise StaleTurn('A turn is still being processed')
+    if row.trip_id is not None and principal.is_authenticated:
+        trip = session.scalar(select(TripRecord).where(TripRecord.trip_id == row.trip_id,
+            TripRecord.user_id == principal.user_id).with_for_update())
+        if trip is not None and trip.preference_ledger:
+            ledger = dict(trip.preference_ledger)
+            for key in ('active', 'resume'):
+                if ledger.get(key, {}).get('conversation_id') == str(conversation_id):
+                    ledger.pop(key)
+            trip.preference_ledger = ledger
     session.delete(row)
     session.flush()
 

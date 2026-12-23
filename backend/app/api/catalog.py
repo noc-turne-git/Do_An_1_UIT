@@ -5,17 +5,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, HttpUrl
-from sqlalchemy import case, func, literal, update
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user_id
-from app.db.models import PlaceRecord, ProfileRecord
+from app.db.models import PlaceRecord
 from app.db.session import get_session
 from app.models.workspace import Input, Label
 from app.repositories.place_catalog import get_public_place
 from app.repositories.saved_places import SavedPlaces, filtered_places
 from ai.schemas.favorite_places import Note
+from app.repositories.profile_preferences import ProfilePreferences
+from app.services.travel_preferences import METADATA, PreferenceConflict, inventory, patch_profile, execute_mutation, resolve_overlay
+from shared.travel_preferences import Mutation, PATHS, object_value
+from dataclasses import asdict
 
 router = APIRouter(prefix='/api/v1', tags=['Catalog and profile'])
 User = Annotated[UUID, Depends(get_current_user_id)]
@@ -126,6 +128,15 @@ class ProfileView(BaseModel):
     full_name: str | None
     avatar_url: str | None
     preferences: dict
+    travel_preferences: dict
+
+    @classmethod
+    def from_row(cls, row):
+        raw = object_value(row.preferences)
+        return cls(id=row.id, first_name=row.first_name, last_name=row.last_name,
+                   full_name=row.full_name, avatar_url=row.avatar_url,
+                   preferences={key: val for key, val in raw.items() if key != METADATA},
+                   travel_preferences={**inventory(raw), 'paths': {key: asdict(spec) for key, spec in PATHS.items()}})
 
 
 class ProfilePatch(Input):
@@ -135,40 +146,88 @@ class ProfilePatch(Input):
     avatar_url: HttpUrl | None = None
     preferences: dict | None = None
     preferences_patch: dict | None = None
+    expected_preferences_revision: str | None = None
 
 
 @router.get('/profile', response_model=ProfileView)
 def profile(user: User, session: DB):
-    row = session.get(ProfileRecord, user)
+    row = ProfilePreferences(session, user).get()
     if row is None:
         raise HTTPException(404, 'Profile not found')
-    return row
+    return ProfileView.from_row(row)
 
 
 @router.patch('/profile', response_model=ProfileView)
 def update_profile(body: ProfilePatch, user: User, session: DB):
-    row = profile(user, session)
+    row = ProfilePreferences(session, user).get(lock=True)
+    if row is None:
+        raise HTTPException(404, 'Profile not found')
     changes = body.model_dump(exclude_unset=True, mode='json')
     patch = changes.pop('preferences_patch', None)
+    revision = changes.pop('expected_preferences_revision', None)
     if (not changes and not patch) or ('preferences' in changes and (
             changes['preferences'] is None or 'preferences_patch' in body.model_fields_set)):
         raise HTTPException(422, 'Invalid profile update')
-    for preferences in (changes.get('preferences'), patch):
-        if preferences and 'longTermMemory' in preferences and type(preferences['longTermMemory']) is not bool:
-            raise HTTPException(422, 'longTermMemory must be a boolean')
-    if patch:
-        # PostgreSQL combines concurrent top-level patch keys on the locked row.
-        stored = case((func.jsonb_typeof(ProfileRecord.preferences) == 'object', ProfileRecord.preferences),
-                      else_=literal({}, type_=JSONB))
-        session.execute(update(ProfileRecord).where(ProfileRecord.id == user)
-                        .values(preferences=stored.op('||')(literal(patch, type_=JSONB)))
-                        .execution_options(synchronize_session=False))
-        session.refresh(row)
+    replacement = 'preferences' in changes
+    preferences = changes.pop('preferences', None) if replacement else patch
+    if preferences is not None:
+        try:
+            row.preferences = patch_profile(row.preferences, preferences,
+                                            expected_revision=revision, replacement=replacement)
+        except PreferenceConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     for field, value in changes.items():
         setattr(row, field, value)
     if 'full_name' not in changes and {'first_name', 'last_name'} & changes.keys():
         row.full_name = ' '.join(filter(None, (row.first_name, row.last_name))) or None
     session.flush()
-    view = ProfileView.model_validate(row)
+    view = ProfileView.from_row(row)
     session.commit()
     return view
+
+
+class PreferenceEdit(Input):
+    command: Mutation
+    inventory_revision: str | None = None
+
+
+@router.post('/profile/travel-preferences', response_model=ProfileView)
+def edit_travel_preferences(body: PreferenceEdit, user: User, session: DB):
+    row = ProfilePreferences(session, user).get(lock=True)
+    if row is None:
+        raise HTTPException(404, 'Profile not found')
+    try:
+        row.preferences, _ = execute_mutation(row.preferences, body.command, inventory_version=body.inventory_revision)
+    except PreferenceConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    session.flush()
+    result = ProfileView.from_row(row)
+    session.commit()
+    return result
+
+
+class OverlayResolution(Input):
+    group: str
+    selected: dict[str, list]
+    expected_revision: str
+
+
+@router.post('/profile/travel-preferences/resolve-overlay', response_model=ProfileView)
+def resolve_legacy_preferences(body: OverlayResolution, user: User, session: DB):
+    row = ProfilePreferences(session, user).get(lock=True)
+    if row is None:
+        raise HTTPException(404, 'Profile not found')
+    try:
+        row.preferences = resolve_overlay(row.preferences, **body.model_dump())
+    except PreferenceConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    session.flush()
+    result = ProfileView.from_row(row)
+    session.commit()
+    return result

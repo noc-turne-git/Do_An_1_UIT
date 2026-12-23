@@ -7,6 +7,8 @@ from ai.schemas.trip_tools import PlanTripResult
 def project_result(turn):
     """Project trusted facts, never the raw graph or the solver's unaccepted attempt."""
     run = turn.run
+    if turn.next_trip_offer is not None:
+        return PlanTripResult(status='NEXT_TRIP_OFFER')
     if turn.consultation and not turn.error:
         return PlanTripResult(status='NEEDS_INPUT' if turn.consultation.question else 'DESTINATION_RESOLVED',
                               missing_fields=turn.request.missing_fields, facts=trip_facts(turn.request))
@@ -18,7 +20,9 @@ def project_result(turn):
         pending_fields=state.pending_fields, missing_fields=request.missing_fields if request else [],
         facts=trip_facts(request) if request else {}, error_code=turn.error)
     handoff = outputs.get('planning_input_builder')
-    if run.pending_questions:
+    if run.preference_offer_id is not None:
+        result.status = 'PREFERENCE_SUGGESTIONS'
+    elif run.pending_questions:
         result.status = 'NEEDS_INPUT'
     elif turn.error:
         result.status = 'BLOCKED'

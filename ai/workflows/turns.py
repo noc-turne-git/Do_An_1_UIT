@@ -5,6 +5,8 @@ from uuid import UUID, uuid4
 from pydantic import Field
 from ai.schemas.chat_memory import ReceiptEvidence, SummaryUpdate
 from ai.schemas.place_contracts import PlaceTurnState
+from ai.workflows.destination.next_trip import NextTripOffer
+from ai.schemas.travel_preferences import ManagementCard
 from ai.schemas.favorite_places import FavoriteCard, FavoriteChoice, FavoriteProposal, ListFavorites
 from shared.contracts import (TripRequest, Destination, DestinationConversation, DestinationResult,
                               Model, PendingQuestion)
@@ -22,6 +24,7 @@ class DestinationConsultation(Model):
     conversation: DestinationConversation = Field(default_factory=DestinationConversation)
     question: PendingQuestion | None = None
     resolved: DestinationResult | None = None
+    next_trip_disposition: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 @dataclass
@@ -46,6 +49,10 @@ class TurnResult:
     favorite_choices_saved_only: bool = True
     favorite_page: ListFavorites | None = None
     saved_places_changed: bool = False
+    travel_preferences_turn: bool = False
+    travel_preferences_card: ManagementCard | None = None
+    travel_preferences_changed: bool = False
+    next_trip_offer: NextTripOffer | None = None
 
 
 def check_reference(previous, *, consultation=None, workflow_id=None, episode_id=None, question_id=None,

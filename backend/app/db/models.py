@@ -41,6 +41,7 @@ class ProfileRecord(Base):
 
 class TripRecord(Base):
     __tablename__ = "trips"
+    preference_ledger: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     trip_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, nullable=False, server_default=sa.text('gen_random_uuid()'))
     user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), sa.ForeignKey('profiles.id', ondelete="CASCADE"), nullable=False)
     title: Mapped[str | None] = mapped_column(sa.Text, nullable=True)

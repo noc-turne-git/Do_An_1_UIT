@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
-from sqlalchemy import String, select
+from sqlalchemy import String, select, or_
 from sqlalchemy.exc import SQLAlchemyError
 
 from ai.logging import log_execution
@@ -39,7 +39,7 @@ def chat_history_rows(session, conversation, limit=12):
     turn = ConversationTurnRecord
     payload = turn.response_payload
     private = select(turn.input_id).where(
-        turn.conversation_id == conversation.conversation_id, payload[PRIVATE_TURN].as_boolean().is_(True),
+        turn.conversation_id == conversation.conversation_id, or_(payload[PRIVATE_TURN].as_boolean().is_(True), payload['_travel_preferences_turn'].as_boolean().is_(True)),
         (turn.message_id == MessageRecord.message_id)
         | (payload['assistant']['message_id'].astext == MessageRecord.message_id.cast(String)))
     return list(session.scalars(select(MessageRecord).where(

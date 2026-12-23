@@ -41,7 +41,9 @@ def script_trip_decisions(monkeypatch, decisions):
     from ai.workflows.planning.service import PlanTripService
     from orchestrator_support import change
 
-    async def orchestrate(settings, graph, *, place_reader=None, place_resolver=None, **kwargs):
+    async def orchestrate(settings, graph, *, place_reader=None, place_resolver=None,
+                          favorite_adapter=None, preference_adapter=None, next_trip_adapter=None,
+                          preference_reference=None, **kwargs):
         proposed = await decisions()
         previous = kwargs['previous']
         changes = []
@@ -55,7 +57,7 @@ def script_trip_decisions(monkeypatch, decisions):
                     changes.append(change(f'{group}.{name}', value))
         context = TurnContext(**kwargs)
         args = PlanTripArgs(action='itinerary_modification' if changes else 'itinerary_planning', changes=changes)
-        return await PlanTripService(graph).update(context, args)
+        return await PlanTripService(graph, next_trip=next_trip_adapter).update(context, args)
 
     monkeypatch.setattr('ai.orchestration.llm_orchestrator.orchestrate', orchestrate)
 
@@ -974,6 +976,13 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         result_url = f"/api/v1/requests/{turn['workflow_id']}/result"
         assert client.get(checkpoint_url).json()["itinerary"] == itinerary
         assert client.get(result_url).json() == itinerary
+        # Updating the account's long-term preferences must leave an accepted trip intact.
+        updated_profile = client.patch('/api/v1/profile', json={'preferences_patch': {
+            'wrappingUp': {'activities': ['Shopping'], 'notes': 'A different preference for future trips'}}})
+        assert updated_profile.status_code == 200, updated_profile.text
+        assert client.get(checkpoint_url).json()["itinerary"] == itinerary
+        assert client.get(result_url).json() == itinerary
+        assert len(solves) == 1
         response = client.get(f"/api/v1/requests/{turn['workflow_id']}/planning-handoff")
         assert response.status_code == 200, response.text
         handoff = response.json()

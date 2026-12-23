@@ -41,7 +41,7 @@ class PlanTripArgs(RequestPatch):
 
 class PlanTripResult(Model):
     status: Literal['NEEDS_INPUT', 'HANDOFF_READY', 'BLOCKED', 'AWAITING_RELAXATION',
-                    'DESTINATION_RESOLVED', 'COMPLETED', 'FAILED', 'CHECKPOINT']
+                    'DESTINATION_RESOLVED', 'COMPLETED', 'FAILED', 'CHECKPOINT', 'PREFERENCE_SUGGESTIONS', 'NEXT_TRIP_OFFER']
     workflow_status: str | None = None
     missing_fields: list[str] = Field(default_factory=list)
     pending_fields: list[str] = Field(default_factory=list)

@@ -34,6 +34,15 @@ xác nhận thao tác bằng receipt hiện hành và commit cùng tin phản h�
 Manager truy xuất favorite theo tài khoản khi cần và Agent B chỉ dùng tín hiệu
 trong khâu chọn ứng viên. Xem [Long-term Memory](../ai/LONG_TERM_MEMORY.md).
 
+Repository `ProfilePreferences` và service `travel_preferences` quản lý các path typed
+trong `profiles.preferences` cho onboarding, HTTP hồ sơ và `manage_travel_preferences`.
+`ChatTravelPreferences` chuẩn bị thao tác, khóa hồ sơ và commit cùng receipt.
+`ChatPreferenceSuggestions` truy xuất các nhóm có mapping ở biên collection của
+LangGraph, dừng bằng ID offer và tiếp tục sau khi TripRequest được xác nhận.
+`trips.preference_ledger` giữ quyết định theo trip qua nhiều hội thoại. `ChatNextTrip`
+đọc `nextTrip` trong lượt tư vấn mới và lưu bước xác nhận trong draft/receipt.
+Xem [Travel Preferences Memory](../ai/TRAVEL_PREFERENCES_MEMORY.md).
+
 ```mermaid
 flowchart TD
     Chat[Chat API] --> Context[Context Manager]
@@ -207,8 +216,8 @@ nhưng cách chuẩn bị input và hai phase lưu trú thuộc CLI, không suy 
 các khả năng đó. Xem [PLANNING_ENGINE.md](../ai/PLANNING_ENGINE.md).
 
 API `/solve` nhận ma trận di chuyển từ caller; bộ ghép giá có giới hạn nêu trong
-[WORKSPACE.md](../api/WORKSPACE.md). Chat chưa tự dùng profiles.preferences để điền
-TripRequest. HTTP chưa streaming; graph chưa dùng native checkpointer, chưa có
+[WORKSPACE.md](../api/WORKSPACE.md). Chat cập nhật TripRequest từ sở thích hồ sơ
+qua xác nhận Suggestion Card hoặc tiếp tục nextTrip. HTTP chưa streaming; graph chưa dùng native checkpointer, chưa có
 automatic provider retry/reconciliation và không bảo đảm external exactly-once.
 
 ## Entry point và luồng chính

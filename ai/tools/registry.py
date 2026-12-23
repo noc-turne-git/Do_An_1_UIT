@@ -2,13 +2,15 @@
 from ai.agents.tools import ToolDefinition, ToolRegistry, ToolSpec
 from ai.schemas.place_contracts import BATCH_LIMIT, PlaceDetailsArgs, PlaceLookupResult
 from ai.schemas.trip_tools import PlanTripArgs, PlanTripResult, RecommendDestinationArgs
+from shared.travel_preferences import PATHS
+from ai.schemas.travel_preferences import TravelPreferenceArgs, ManagementResult, TOOL_NAME as PREFERENCES
 from ai.schemas.favorite_places import FavoriteArgs, FavoriteResult, TOOL_NAME as FAVORITES
 from ai.tools.budget.contracts import PlaceCost
 from ai.tools.places.get_place_details import TOOL_NAME, TOOL_TIMEOUT_SECONDS
 from ai.tools.places.search_contracts import SearchPlaces
 
 
-def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, manage_favorite_places=None):
+def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, manage_favorite_places=None, manage_travel_preferences=None):
     tools = ToolRegistry()
     tools.register(ToolDefinition(name='plan_trip',
         description='Xử lý yêu cầu lập lịch, sửa hoặc tiếp tục lịch, đọc kết quả đã lưu '
@@ -32,6 +34,12 @@ def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_
             description='Lưu, xem, sửa ghi chú hoặc gỡ địa điểm yêu thích của tài khoản. '
                         'Thao tác thay đổi tạo thẻ xác nhận cho người dùng.',
             handler=manage_favorite_places, timeout=10, side_effects=False))
+    if manage_travel_preferences is not None:
+        tools.register(ToolDefinition(name=PREFERENCES, input_schema=TravelPreferenceArgs, output_schema=ManagementResult,
+            description=('Manage long-term travel preferences explicitly requested by the user. Includes nextTrip; excludes trip-only preferences and saved places. '
+                'Use these exact onboarding choices; Other requires {option: Other, text: ...}. '
+                + ' | '.join(f'{path}: {", ".join(spec.choices)}' for path, spec in PATHS.items() if spec.choices)),
+            handler=manage_travel_preferences, timeout=10, side_effects=False))
     tools.register(ToolSpec(name='estimate_place_cost', input_schema=PlaceCost,
         description='Ước lượng chi phí riêng cho các địa điểm đã chọn.'))
     return tools

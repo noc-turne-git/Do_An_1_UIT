@@ -85,14 +85,16 @@ Trigger tạo profile và hỗ trợ điền tên/ảnh từ metadata tài kho�
 ```
 
 Nhãn giao diện được Việt hóa; khóa và giá trị JSON giữ tương thích dữ liệu cũ.
-`useAuthStore.savePreferences` đọc hồ sơ, gộp rồi ghi Supabase khi lưu ở bước cuối.
-Đổi bước chỉ cập nhật bộ nhớ; đóng trước khi lưu sẽ mất bản nhập. Backend cũng có
-GET/PATCH `/profile`; gửi `preferences` qua API là thay toàn bộ object.
+`useAuthStore.savePreferences` gửi PATCH `/api/v1/profile`, giữ revision hồ sơ khi
+lưu onboarding. HTTP profile và Chat dùng chung service typed, khóa hàng profile
+khi ghi và giữ sibling keys. `GET /profile` trả inventory với ID và revision từng
+mục. Full replacement chỉ tương thích khi các nhóm được quản lý giữ nguyên.
 
-Đây là sở thích chung của tài khoản. `nextTrip` chưa tạo dòng `trips`; Family chưa
-thêm `trip_members`; wishlist dạng tên chưa tạo `saved_places`. Không tự đổi nhãn
-Upscale thành `trips.budget`. Chat hiện chưa tự đọc profile để điền TripRequest hoặc
-đổi phong cách trả lời. Có dữ liệu đã lưu không có nghĩa AI đã sử dụng nó.
+Metadata server `_travel_preferences` trong JSONB giữ identity, revision, version
+và bản ghi các nhóm legacy đã rà soát. Migration `20261222_profile_preferences`
+thu hẹp quyền UPDATE của role authenticated xuống các cột định danh hồ sơ.
+`places` phục vụ onboarding, và `nextTrip` được đọc theo luồng xác nhận riêng.
+Sở thích chuyến chỉ được cập nhật sau khi xác nhận dữ liệu phù hợp.
 
 ## Chuyến đi và cộng tác
 
@@ -100,6 +102,7 @@ Upscale thành `trips.budget`. Chat hiện chưa tự đọc profile để đi�
 | --- | --- |
 | `trips` | UUID `trip_id`, chủ sở hữu `user_id`, title, destination, start_date/end_date, budget BIGINT không âm, currency mặc định VND, travelers TEXT[], cover_url, archived_at, created_at/updated_at, `is_chat_draft` đánh dấu bản nháp do Chat tạo, `saved_itinerary_id` trỏ đến lịch đã lưu. Ngày có thể thiếu khi đang lên kế hoạch; end_date không trước start_date. |
 | `trips.workspace` | JSONB chứa ideas, notes, preferences, activities do người dùng chỉnh tay; `workspace_revision` là số phiên bản để tránh ghi đè đồng thời. |
+| `trips.preference_ledger` | JSONB nullable do backend quản lý, chứa offer đang chờ, disposition theo mã mapping và marker resume. Migration `20261222_trip_pref_ledger` hạn chế INSERT/UPDATE trực tiếp cột này. |
 | `saved_places` | PK ghép user_id/place_id. `saved_at` ghi ngày lưu, `note` có thể null, `updated_at` và `revision` hỗ trợ cập nhật cạnh tranh. `place_id` phải tồn tại trong catalog. |
 | `trip_members` | PK ghép trip_id/user_id và joined_at; thành viên có thể sửa workspace theo quyền API. |
 | `notifications` | Mỗi thông báo thuộc một tài khoản và một chuyến. Backend ghi sự kiện mời và thay đổi thành viên, lưu thời điểm đọc vào read_at. Xóa chuyến sẽ xóa thông báo liên quan. |

@@ -84,7 +84,8 @@ class ConversationMemoryRepository:
             ConversationTurnRecord.conversation_id == user.conversation_id,
             ConversationTurnRecord.message_id == user.message_id,
             response['assistant']['message_id'].astext == cast(assistant.message_id, String),
-            response['_favorite_turn'].as_boolean().is_(True)).exists()
+            or_(response['_favorite_turn'].as_boolean().is_(True),
+                response['_travel_preferences_turn'].as_boolean().is_(True))).exists()
         query = query.where(~favorite)
         if references_only:
             receipt = ConversationTurnRecord

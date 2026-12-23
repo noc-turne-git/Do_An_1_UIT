@@ -55,8 +55,9 @@ def _answer_for_choice(context, args, request):
 
 
 class PlanTripService:
-    def __init__(self, graph):
+    def __init__(self, graph, *, next_trip=None):
         self.graph = graph
+        self.next_trip = next_trip
 
     async def run(self, request, **kwargs):
         return await self.graph.run_turn(request, **kwargs)
@@ -115,6 +116,10 @@ class PlanTripService:
                 raise InvalidAnswer('No answer to the pending question')
         if context.consultation and answer and answer.selected_option_id:
             request = option_request(request, question, answer.selected_option_id)
+        if self.next_trip is not None:
+            offer = self.next_trip.prepare(context, request, action=args.action, args=args)
+            if offer is not None:
+                return offer
         if available is not None and args.action in {
                 'destination_selection', 'destination_recommendation', 'selection_delegation'}:
             available = await self.graph.components.destination_agent.available_areas()

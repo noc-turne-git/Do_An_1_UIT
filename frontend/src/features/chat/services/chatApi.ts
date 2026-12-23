@@ -1,3 +1,4 @@
+import type { PreferenceInventory, PreferenceCommand, PreferenceValue } from '../../preferences/travelPreferences'
 import { supabase } from '../../../lib/supabase'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 
@@ -24,7 +25,26 @@ export type FavoriteCard = {
   status: 'pending' | 'confirmed' | 'cancelled' | 'expired' | 'conflict'
 }
 
+export type ManagementAnswer = { proposal_id: string; decision: 'confirm' | 'cancel' }
+export type LegacyResolution = { group: string; selected: Record<string, PreferenceValue[]> }
+type LegacyNoteChange = { group: string; index: number; value: string | null }
+export type ManagementAction = { legacy_resolution?: LegacyResolution; legacy_note?: LegacyNoteChange; card_id: string; command?: PreferenceCommand; refresh?: boolean; cursor?: string }
+export type ManagementCard = { card_id: string; revision: number; expires_at: string; inventory: PreferenceInventory;
+  group: string | null; legacy_resolution?: LegacyResolution | null; legacy_note?: LegacyNoteChange | null; next_cursor: string | null; command: PreferenceCommand | null; before: PreferenceValue | null;
+  after: PreferenceValue | null; status: 'listed' | 'pending' | 'confirmed' | 'cancelled' | 'expired' | 'conflict' | 'unchanged' }
+export type SuggestionCard = { offer_id: string; revision: number; expires_at: string; trip_id: string; workflow_id: string; episode_id: string;
+  items: { option_id: string; label: string; group: string; target_scope: 'food' | 'activity' | 'lodging'; status?: 'pending' | 'accepted' | 'declined' | 'stale' }[];
+  status: 'pending' | 'applied' | 'partially_applied' | 'skipped' | 'stale' | 'expired' }
+export type SuggestionAnswer = { offer_id: string; decision: 'apply' | 'skip'; option_ids: string[] }
+export type NextTripOffer = { offer_id: string; revision: number; expires_at: string; destinations: string[]; description: string;
+  start_date: string | null; end_date: string | null; duration_days: number | null; months: string[];
+  adults: number | null; children: number | null; infants: number | null; pets: number | null;
+  status: 'pending' | 'continued' | 'declined' | 'stale' | 'expired' }
+export type NextTripAnswer = { offer_id: string; decision: 'continue' | 'decline' }
 export type ChatMessage = {
+  trip_preference_suggestion_card?: SuggestionCard | null
+  next_trip_offer?: NextTripOffer | null
+  travel_preferences_card?: ManagementCard | null
   favorite_card?: FavoriteCard | null
   message_id: string
   conversation_id: string
@@ -123,6 +143,7 @@ export type ConversationListItem = {
 
 export type ChatTurn = ChatMessage & ChatCheckpoint & {
   assistant: ChatMessage
+  travel_preferences_changed?: boolean
   saved_places_changed?: boolean
   trip_summary: ChatMessage | null
   parser_status: 'clarifying' | 'ready' | 'error'
@@ -146,6 +167,10 @@ export type ChatTurnContext = {
   expected_transitions?: number
   expected_input_revision?: number
   planning_answer?: PlanningAnswer
+  trip_preference_suggestion_answer?: SuggestionAnswer
+  next_trip_answer?: NextTripAnswer
+  travel_preference_action?: ManagementAction
+  travel_preference_answer?: ManagementAnswer
   favorite_answer?: FavoriteAnswer
 }
 
@@ -281,6 +306,10 @@ export const chatApi = {
     expected_input_revision: context?.expected_input_revision,
     planning_answer: context?.planning_answer,
     favorite_answer: context?.favorite_answer,
+    travel_preference_action: context?.travel_preference_action,
+    trip_preference_suggestion_answer: context?.trip_preference_suggestion_answer,
+    next_trip_answer: context?.next_trip_answer,
+    travel_preference_answer: context?.travel_preference_answer,
   }, onProgress),
   history: (conversationId: string) => request<ChatMessage[]>(`/conversations/${encodeURIComponent(conversationId)}/messages`),
   checkpoint: (conversationId: string) => request<ChatCheckpoint>(

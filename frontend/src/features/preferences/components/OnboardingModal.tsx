@@ -21,6 +21,7 @@ import { useAuthStore } from '../../auth/store/useAuthStore'
 export function OnboardingModal({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const navigate = useNavigate()
+  const [initialRevision] = useState(() => useAuthStore.getState().travelPreferences?.revision)
   const [saving, setSaving] = useState(false)
   const [allSet, setAllSet] = useState(false)
   const [firstName, setFirstName] = useState('')
@@ -128,7 +129,7 @@ export function OnboardingModal({ onClose }: { onClose: () => void }) {
               dialogRef.current?.scrollTo(0, 0)
             } else {
               setSaving(true)
-              await useAuthStore.getState().savePreferences({ firstName: firstName.trim(), lastName: lastName.trim(), city: city.trim(), personality, places, onboardingComplete: step === 'wrapping', wrappingUp: { ...wrappingUp, other: wrappingUp.activities.includes('Other') ? wrappingUp.other.trim() : '', notes: wrappingUp.notes.trim() }, foodPreferences: { ...foodPreferences, restaurantOther: foodPreferences.restaurants.includes('Other') ? foodPreferences.restaurantOther.trim() : '', dietaryOther: foodPreferences.dietaryRestrictions.includes('Other') ? foodPreferences.dietaryOther.trim() : '' }, accommodation: { ...accommodation, styleOther: accommodation.styles.includes('Other') ? accommodation.styleOther.trim() : '', loyaltyOther: accommodation.loyaltyPrograms.includes('Other') ? accommodation.loyaltyOther.trim() : '' }, travelStyle: { ...travelStyle, other: travelStyle.splurges.includes('Other') ? travelStyle.other.trim() : '' }, nextTrip: nextTrip.hasTrip === true ? nextTrip : { hasTrip: nextTrip.hasTrip } })
+              await useAuthStore.getState().savePreferences({ firstName: firstName.trim(), lastName: lastName.trim(), city: city.trim(), personality, places, onboardingComplete: step === 'wrapping', wrappingUp: { ...wrappingUp, other: wrappingUp.activities.includes('Other') ? wrappingUp.other.trim() : '', notes: wrappingUp.notes.trim() }, foodPreferences: { ...foodPreferences, restaurantOther: foodPreferences.restaurants.includes('Other') ? foodPreferences.restaurantOther.trim() : '', dietaryOther: foodPreferences.dietaryRestrictions.includes('Other') ? foodPreferences.dietaryOther.trim() : '' }, accommodation: { ...accommodation, styleOther: accommodation.styles.includes('Other') ? accommodation.styleOther.trim() : '', loyaltyOther: accommodation.loyaltyPrograms.includes('Other') ? accommodation.loyaltyOther.trim() : '' }, travelStyle: { ...travelStyle, other: travelStyle.splurges.includes('Other') ? travelStyle.other.trim() : '' }, nextTrip: nextTrip.hasTrip === true ? nextTrip : { hasTrip: nextTrip.hasTrip } }, ...(initialRevision === undefined ? [] : [initialRevision]) as [string?])
               setAllSet(true)
               dialogRef.current?.scrollTo(0, 0)
             }

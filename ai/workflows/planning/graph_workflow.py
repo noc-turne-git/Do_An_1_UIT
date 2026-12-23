@@ -10,7 +10,7 @@ from copy import deepcopy
 from datetime import date
 from math import ceil, isfinite
 from typing import Literal, TypedDict
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from langgraph.errors import NodeCancelledError
 from langgraph.graph import END, START, StateGraph
@@ -132,6 +132,7 @@ class GraphRun(WorkflowRun):
     interaction: InteractionState | None = None
     solver_input: PlanningInput | None = None
     planning_outcome: PlanningOutcome | None = None
+    preference_offer_id: UUID | None = None
 
     @field_validator("outputs", mode="before")
     @classmethod
@@ -142,6 +143,8 @@ class GraphRun(WorkflowRun):
     @model_serializer(mode="wrap")
     def serialize_interaction(self, handler):
         data = handler(self)
+        if self.preference_offer_id is None:
+            data.pop("preference_offer_id", None)
         if self.interaction is None:
             data.pop("interaction", None)
         if self.solver_input is None:
@@ -251,6 +254,7 @@ class LangGraphOrchestrator:
                  interactions_account_only=False, search_limits=None, execute_handoff=False,
                  handoff_timeout_seconds=60, routing_provider_factory=None):
         self.persistence = persistence
+        self.preference_offer = None
         self.require_destination_timezone = require_destination_timezone
         if stop_after is not None and stop_after not in STEPS:
             raise ValueError('Unknown workflow checkpoint')
@@ -312,6 +316,13 @@ class LangGraphOrchestrator:
                         'planning_status': r.outputs['planning_engine'].status if 'planning_engine' in r.outputs else None,
                         'validator_action': r.outputs['validator'].suggested_action if 'validator' in r.outputs else None}})
             return target
+        if r.preference_offer_id is not None:
+            return route(END, 'travel_preference_confirmation')
+        if (self.preference_offer is not None and state.get('answer_raw') is None and state.get('previous_request') is not None
+                and r.route_provider != 'request_parser' and r.state.status == 'planning'
+                and not state.get('resume_pending') and not r.pending_questions
+                and self._maybe_offer_preferences(r, r.outputs.get('request_parser') or state['request'])):
+            return route(END, 'travel_preference_confirmation')
         if r.awaiting_final_resolve:
             if r.interaction:
                 r.interaction.phase = "WAITING_RECONCILIATION"
@@ -1545,6 +1556,21 @@ class LangGraphOrchestrator:
                 r.destination_info_fields = list(dict.fromkeys([*r.destination_info_fields, *spec.fields]))
         StateMachine(r, self.persistence).issue_question(spec, request=request)
 
+    def _maybe_offer_preferences(self, run, request):
+        if (self.preference_offer is None or not run.itinerary_requested or run.pending_questions
+                or not self._has_resolved_destination(run, request) or request.calendar_deferred
+                or unresolved_room_booking(request) or not request.trip.start_date or not request.trip.end_date
+                or request.travelers.adults is None or request.travelers.children is None
+                or request.travelers.adults + request.travelers.children < 1
+                or 'constraint_planner' in run.outputs or run.state.status in {'completed', 'failed'}):
+            return False
+        offer_id = self.preference_offer(run, request)
+        if offer_id is None:
+            return False
+        run.preference_offer_id = offer_id
+        StateMachine(run).update(status='clarifying', pending_questions=[], pending_fields=[])
+        return True
+
     def _collect_trip_request(self, run, request):
         """Use the same collection policy on entry, after A and on checkpoint resume."""
         sm = StateMachine(run, self.persistence)
@@ -1581,6 +1607,8 @@ class LangGraphOrchestrator:
                     == self.clarification_policy.default_table[path]):
                 continue
             fields.append(path)
+        if not missing and not fields and self._maybe_offer_preferences(run, request):
+            return
         if self.execute_handoff and not request.calendar_deferred:
             transport = 'preferences.transport_modes'
             if (selected_transport(request.preferences.transport_modes) is None
@@ -1859,6 +1887,7 @@ class LangGraphOrchestrator:
             if ((previous.interaction or previous.planning_outcome) and not (pending_plan or pending_constraints)
                 and old is not None and destination_action == 'none'
                 and (previous.itinerary_requested or requested_action not in {'itinerary_planning', 'itinerary_modification'})
+                and previous.preference_offer_id is None
                 and semantic_request(old, request) is old):
                 retained = previous.model_copy(deep=True)
                 message = '\n\n'.join(item.question for item in retained.pending_questions)
@@ -1912,7 +1941,9 @@ class LangGraphOrchestrator:
             destination_action=destination_action,
             user_changed_fields=user_changed_fields)
         value = run.outputs.get('request_parser', request)
-        if run.pending_questions:
+        if run.preference_offer_id is not None:
+            reply = "Bạn muốn sử dụng những sở thích nào cho chuyến đi này?"
+        elif run.pending_questions:
             messages = []
             for q in run.pending_questions:
                 options = '\n'.join(f'{o.rank}. **{o.city}** — {o.reason}'
@@ -2098,6 +2129,8 @@ class LangGraphOrchestrator:
                     'parsed_input': parsed_input, 'canonical': canonical})
         old = r.outputs.get("request_parser")
         if previous:
+            if answer_raw is not None:
+                r.preference_offer_id = None
             if self.budget_agent is not None and answer_raw is None:
                 if old is not None and request != old:
                     from ai.workflows.turns import StaleTurn

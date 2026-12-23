@@ -8,13 +8,17 @@ from ai.tools.itinerary.result import project_result
 from shared.errors import ApplicationError
 
 
-async def recommend_destination(context, catalog, args: RecommendDestinationArgs) -> tuple[TurnResult, PlanTripResult]:
+async def recommend_destination(context, catalog, args: RecommendDestinationArgs, *, next_trip=None) -> tuple[TurnResult, PlanTripResult]:
     try:
         request = apply_changes(context.update_base(), args, current_date=context.current_date, model_patch=True)
         request = recommendation_request(request, current_date=context.current_date)
         request.meta.raw_prompt = context.content
         if any(c.path == 'destination.city' and c.decision == 'SPECIFIED' for c in args.changes):
             raise ValueError('Use destination_selection for an explicit city')
+        if next_trip is not None:
+            offer = next_trip.prepare(context, request, action='destination_recommendation', args=args)
+            if offer is not None:
+                return offer, project_result(offer)
         turn = await consult(context, request, args.destination_action,
             catalog, await catalog.available_areas(),
             ranking=AreaRanking(ranked_areas=args.ranked_areas))

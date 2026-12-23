@@ -845,6 +845,88 @@
   overflow-wrap: anywhere;
 }
 
+.next-trip-inline-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.next-trip-inline-question h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  outline: none;
+}
+
+.next-trip-inline .next-trip-choices {
+  margin: 0;
+  gap: 6px;
+}
+
+.next-trip-inline .next-trip-choices button,
+.next-trip-inline .next-trip-where-trigger,
+.next-trip-inline .next-trip-details textarea {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e293b;
+}
+
+.next-trip-inline .next-trip-choices button {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.next-trip-inline .next-trip-choices button:hover,
+.next-trip-inline .next-trip-where-trigger:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.next-trip-inline .next-trip-choices button[aria-pressed="true"] {
+  border-color: #059669;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.next-trip-inline .next-trip-choices button:focus-visible,
+.next-trip-inline .next-trip-where-trigger:focus-visible,
+.next-trip-inline .next-trip-details textarea:focus-visible {
+  outline: 2px solid #059669;
+  outline-offset: 2px;
+}
+
+.next-trip-inline .next-trip-details {
+  margin-top: 12px;
+}
+
+.next-trip-inline .next-trip-details textarea {
+  min-height: 72px;
+  padding: 9px 12px;
+}
+
+.next-trip-inline .next-trip-count {
+  margin: 4px 0 8px;
+  color: #475569;
+}
+
+.next-trip-inline .next-trip-where-trigger {
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.next-trip-inline .next-trip-where-trigger span {
+  color: #475569;
+}
+
+.next-trip-inline .next-trip-where-trigger:last-child {
+  margin-bottom: 0;
+}
+
 .where-add {
   display: inline-flex;
   align-items: center;

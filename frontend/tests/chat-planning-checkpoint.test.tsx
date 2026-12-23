@@ -6,13 +6,15 @@ import { ChatsHome } from '../src/features/chat/components/ChatsHome'
 import { ChatBudgetChart } from '../src/features/chat/components/ChatRichCards'
 import { ConversationActions } from '../src/features/chat/components/ConversationActions'
 import { ChatsOverlay } from '../src/features/chat/components/ChatsOverlay'
-import { chatApi, type ChatCheckpoint, type ChatTurn } from '../src/features/chat/services/chatApi'
+import { chatApi, type ChatCheckpoint, type ChatTurn, type ManagementCard } from '../src/features/chat/services/chatApi'
 import { getSavedTrip, type SavedItinerary } from '../src/features/itinerary/services/itineraryService'
 
-const auth = vi.hoisted(() => ({ ready: false }))
+const auth = vi.hoisted(() => ({
+  ready: false,
+  user: { id: 'test-user', firstName: 'An', lastName: '' },
+}))
 vi.mock('../src/features/auth/store/useAuthStore', () => ({
-  useAuthStore: (select: (state: { user: { id: string; firstName: string; lastName: string }; ready: boolean }) => unknown) =>
-    select({ user: { id: 'test-user', firstName: 'An', lastName: '' }, ready: auth.ready }),
+  useAuthStore: Object.assign((select: (state: typeof auth) => unknown) => select(auth), { getState: () => auth }),
 }))
 vi.mock('../src/features/itinerary/services/itineraryService', () => ({ getSavedTrip: vi.fn() }))
 vi.mock('../src/features/chat/services/chatApi', () => ({
@@ -34,6 +36,48 @@ afterEach(() => {
   auth.ready = false
   vi.resetAllMocks()
   vi.unstubAllGlobals()
+})
+
+it('opens a preference deletion proposal without adding a synthetic user message', async () => {
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  const path = 'travelStyle.companions'
+  const item = { path, id: 'solo', value: 'Solo', revision: 'item-revision' }
+  const card: ManagementCard = { card_id: 'list', revision: 1, status: 'listed', group: null,
+    expires_at: new Date(Date.now() + 60000).toISOString(), next_cursor: null, before: null, after: null, command: null,
+    inventory: { items: [item], review_paths: [], legacy_values: {}, revision: 'inventory-revision',
+      path_revisions: { [path]: 'path-revision' },
+      paths: { [path]: { overlay: 'Travel party', choices: ['Solo'], multiple: true, other: null, text_limit: 0 } } } }
+  const checkpoint: ChatCheckpoint = { revision: 1, questions: [], trip_request: null, workflow_id: null, episode_id: null, transitions: null }
+  const saved = { conversation_id: 'conversation', created_at: '' }
+  vi.mocked(chatApi.list).mockResolvedValue([])
+  vi.mocked(chatApi.checkpoint).mockResolvedValue(checkpoint)
+  vi.mocked(chatApi.history).mockResolvedValueOnce([
+    { ...saved, message_id: 'list-input', role: 'user', content: 'Show my saved preferences' },
+    { ...saved, message_id: 'list-reply', role: 'assistant', content: 'Here are your preferences.', travel_preferences_card: card },
+  ]).mockImplementation(() => new Promise(() => {}))
+  let completeTurn!: (turn: ChatTurn) => void
+  vi.mocked(chatApi.send).mockImplementation(() => new Promise(resolve => { completeTurn = resolve }))
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  render(<QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={['/chats?conversation_id=conversation']}><ChatsHome /></MemoryRouter>
+  </QueryClientProvider>)
+
+  const command = { action: 'delete', path, item_id: item.id, expected_revision: item.revision } as const
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Solo' }))
+  expect(chatApi.send).toHaveBeenCalledWith('Travel preferences', 'conversation', expect.objectContaining({
+    travel_preference_action: { card_id: 'list', command }, expected_revision: 1,
+  }), expect.any(Function))
+  expect(screen.getAllByRole('article', { name: 'Tin nhắn của bạn' })).toHaveLength(1)
+
+  await act(async () => completeTurn({
+    ...checkpoint, ...saved, revision: 2, message_id: 'card-input', role: 'user', content: 'Travel preferences',
+    assistant: { ...saved, message_id: 'delete-reply', role: 'assistant', content: 'Review the change.',
+      travel_preferences_card: { ...card, card_id: 'proposal', command, status: 'pending', revision: 2, before: 'Solo' } },
+    trip_summary: null, parser_status: 'clarifying', missing_fields: [], input_id: 'input', error_code: null, workflow_status: null,
+    clarification_round: 0, destination_round: 0, remaining_destination_rounds: 0, selection_policy: null,
+  }))
+  expect(await screen.findByRole('heading', { name: 'Delete preference' })).toBeTruthy()
+  expect(screen.getAllByRole('article', { name: 'Tin nhắn của bạn' })).toHaveLength(1)
 })
 
 it('keeps trip cards at their original turns and restores them from message history', async () => {

@@ -30,7 +30,7 @@ class PlanTripTool:
         # Both planning and destination tools retain the latest authoritative
         # turn in this per-turn binding for the response router and read_result.
         self.turn, self.result = await recommend_destination(
-            self.context, self.service.graph.components.destination_agent, args)
+            self.context, self.service.graph.components.destination_agent, args, next_trip=self.service.next_trip)
         return self.result
 
     async def execute(self, args: PlanTripArgs) -> PlanTripResult:

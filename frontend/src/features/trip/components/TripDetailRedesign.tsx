@@ -12,6 +12,11 @@ import { EditableTripWorkspace as TripWorkspace } from './TripWorkspace'
 import { TripFieldModals } from './TripFieldModals'
 import type { TripField } from './tripFieldModalTypes'
 import type { ChatMessage, FavoriteAnswer, FavoriteCard } from '../../chat/services/chatApi'
+import { useAuthStore } from '../../auth/store/useAuthStore'
+import { travelPreferenceCards } from '../../chat/services/travelPreferenceInteraction'
+import { TravelPreferencesManagementCard } from '../../chat/components/TravelPreferencesManagementCard'
+import { TripPreferenceSuggestionCard, NextTripOfferCard } from '../../chat/components/TripPreferenceCards'
+import type { PreferenceInteraction } from '../../chat/services/useChatTurn'
 import { FavoriteConfirmationCard } from '../../chat/components/FavoriteConfirmationCard'
 import { favoriteCardsByMessage } from '../../chat/services/favoriteInteraction'
 
@@ -19,16 +24,20 @@ type Props = { trip: SavedTrip; tripId: string; userId: string; workspace: Works
 
 const TripWorkspacePanel = memo(TripWorkspace)
 
-const TripChatMessages = memo(function TripChatMessages({ chatId, messages, pending, sending, answerFavorite }: {
+const TripChatMessages = memo(function TripChatMessages({ chatId, messages, pending, sending, answerFavorite, answerPreference, revision }: {
   chatId: string
   messages?: ChatMessage[]
   pending: ChatMessage | null
   sending: boolean
+  revision?: number
+  answerPreference: (interaction: PreferenceInteraction, revision: number) => void
   answerFavorite: (card: FavoriteCard, decision: FavoriteAnswer['decision']) => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   const lastMessageId = pending?.message_id ?? messages?.at(-1)?.message_id
   const favoriteCards = favoriteCardsByMessage(messages ?? [])
+  const preferenceCards = travelPreferenceCards(messages ?? [])
+  const travelMemoryEnabled = useAuthStore(state => !Object.hasOwn(state.preferences ?? {}, 'longTermMemory') || state.preferences?.longTermMemory === true)
 
   useLayoutEffect(() => {
     const list = listRef.current
@@ -39,11 +48,20 @@ const TripChatMessages = memo(function TripChatMessages({ chatId, messages, pend
     <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
       {[...(messages ?? []), ...(pending ? [pending] : [])].map((message) => {
         const favoriteCard = favoriteCards.get(message.message_id)
+        const managementCard = preferenceCards.management.get(message.message_id)
+        const suggestionCard = preferenceCards.suggestions.get(message.message_id)
+        const nextTripCard = preferenceCards.nextTrip.get(message.message_id)
         return (
           <div key={message.message_id} className={`max-w-[92%] rounded-2xl p-3 text-sm ${
             message.role === 'user' ? 'ml-auto bg-slate-900 text-white' : 'bg-slate-100 text-slate-800'
           }`}>
             {message.content}
+            {travelMemoryEnabled && managementCard && <TravelPreferencesManagementCard card={managementCard} revision={revision} disabled={sending}
+              onAction={(action, rev) => answerPreference({ travel_preference_action: action }, rev)} onAnswer={(answer, rev) => answerPreference({ travel_preference_answer: answer }, rev)} />}
+            {travelMemoryEnabled && suggestionCard && <TripPreferenceSuggestionCard card={suggestionCard} revision={revision} disabled={sending}
+              onAnswer={(answer, rev) => answerPreference({ trip_preference_suggestion_answer: answer }, rev)} />}
+            {travelMemoryEnabled && nextTripCard && <NextTripOfferCard card={nextTripCard} revision={revision} disabled={sending}
+              onAnswer={(answer, rev) => answerPreference({ next_trip_answer: answer }, rev)} />}
             {favoriteCard && <FavoriteConfirmationCard card={favoriteCard}
               disabled={sending} onAnswer={answerFavorite} />}
           </div>
@@ -61,7 +79,7 @@ export function TripDetailRedesign({ trip: record, tripId, userId, workspace }: 
   const { sidebar, separator, resizing } = useTripResize()
   const [editing, setEditing] = useState<TripField | null>(null)
   const [openChatMenu, setOpenChatMenu] = useState<string | null>(null)
-  const { chats, setMainChat, selected, chatId, messages, pending, draft, setDraft, openChat, submit, answerFavorite, canSubmit, change, sending, loading, error } =
+  const { chats, setMainChat, selected, chatId, messages, pending, draft, setDraft, openChat, submit, answerFavorite, answerPreference, retryPreference, revision, canSubmit, change, sending, loading, error } =
     useTripConversations(tripId, userId, canManage)
   const back = () => {
     if (chatId) openChat()
@@ -246,6 +264,7 @@ export function TripDetailRedesign({ trip: record, tripId, userId, workspace }: 
 
           {(updateTrip.isError || preference.isError) && <p role="alert">Could not update this trip.</p>}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {retryPreference && <button type="button" disabled={sending} onClick={() => void retryPreference()} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">Thử lại thao tác</button>}
           {canManage && loading && <p role="status" className="text-xs text-slate-500">Loading chats…</p>}
           {sending && <p role="status" className="text-xs text-slate-500">Sending…</p>}
           {!chatId ? (
@@ -669,7 +688,7 @@ export function TripDetailRedesign({ trip: record, tripId, userId, workspace }: 
 
               {/* Messages */}
 
-              <TripChatMessages chatId={chatId} messages={messages} pending={pending} sending={sending} answerFavorite={answerFavorite} />
+              <TripChatMessages chatId={chatId} messages={messages} pending={pending} sending={sending} answerFavorite={answerFavorite} answerPreference={answerPreference} revision={revision} />
 
               {/* Chat input */}
 
