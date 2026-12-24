@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 
 from langgraph.errors import NodeCancelledError
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator, model_serializer, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, TypeAdapter, ValidationError, field_validator, model_serializer, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 from ai.logging import (current_diagnostic_identity, diagnostic_scope, log_execution,
                         update_diagnostic_identity, traced, log_transformation, trace_span)
@@ -30,12 +30,12 @@ from shared.contracts import (AnswerHistory, Attempt, Model, TripRequest, Workfl
                               DestinationResult, DestinationEpisode, SelectionPolicy, PendingQuestion,
                               RecommendationReport, CandidateRegion,
                               DestinationConversation, Itinerary, PlanningInput, ValidationResult,
-                              TRIP_COLLECTION_FIELDS, ConstraintProposal)
+                              CHILD_AGES_FIELD, TRIP_COLLECTION_FIELDS, ConstraintProposal)
 from ai.planning.constraint_planner import (
     ConstraintPlanningError, PlannerDefaults, actionable_time_fields, missing_planner_preferences,
 )
 from ai.planning.time_boundaries import clip_time_constraints
-from ai.planning.place_references import resolve_places
+from ai.planning.place_references import required_place_references, resolve_places
 from ai.planning.requirement_intent import (
     ROOM_CLARIFICATION, unresolved_requirements, unresolved_room_booking,
 )
@@ -50,26 +50,32 @@ from ai.workflows.clarification.clarification_answers import accept_answer, opti
 from ai.agents.destination.catalog import area_key
 from ai.agents.destination.timezone import apply_destination_timezone
 from ai.agents.budget.contracts import BudgetEvaluation, BudgetInput
+from ai.agents.budget.coverage import unpriced_meal_provider
 from ai.agents.budget.prices import requires_shared_purchase
 from ai.workflows.planning.planning_handoff import PlanningHandoff, prepare_planning_handoff
 from ai.workflows.planning.planning_handoff import HandoffLineage
 from ai.workflows.planning.score_aggregation import ScoreWeights
 from ai.workflows.planning.budget_interactions import (
-    CHILD_AGES_FIELD, CHILD_AGES_PENDING_REPLY, apply_budget_answer, discard_stale_price_facts, effective_budget_facts,
+    CHILD_AGES_PENDING_REPLY, apply_budget_answer, discard_stale_price_facts, effective_budget_facts,
 )
 from ai.workflows.planning.candidate_pool import merge_candidates
 from ai.workflows.planning.dependency_invalidation import (
     budget_projection, destination_projection, fingerprint, handoff_projection,
-    planner_projection, recommendation_projection, semantic_request,
+    missing_visit_targets, planner_projection, recommendation_projection, semantic_request,
 )
 from ai.schemas.interaction_contracts import (
     ApproveScope, InitialRecommendationResult, InteractionQuestion, RecommendationCode, RecommendationIssue, ReferenceEvidence,
     RouteAction, RouteDecision, RouteReason, ScopeEvidence, SearchPurpose,
     SupplementalSearchRequest, SupplementalSearchResult,
 )
+from ai.workflows.planning.itinerary_edit import (
+    EditFailure, ItineraryEdit, apply_baseline, bind_instructions, conflict_explanation, is_accepted,
+    restore_accepted, snapshot_accepted, with_accepted_places,
+)
 from ai.workflows.planning.interaction_runtime import collect_interactions
 from ai.workflows.planning.interaction_policy import confirmed_overrun
 from ai.workflows.planning.search_quota import SearchLimits, reserve_search
+from ai.workflows.planning.search_targets import missing_meal_slots
 from ai.workflows.planning.search_progress import assess_progress, target_metrics
 from ai.workflows.planning.progress import report_planning_stage
 from ai.workflows.planning.workflow_state import ArtifactLineage, PendingProgress
@@ -137,6 +143,9 @@ class GraphRun(WorkflowRun):
     planning_outcome: PlanningOutcome | None = None
     planning_failure_code: str | None = Field(default=None, exclude_if=lambda value: value is None)
     preference_offer_id: UUID | None = None
+    edit: ItineraryEdit | None = Field(default=None, exclude_if=lambda value: value is None)
+    highest_revision: int = Field(default=0, exclude_if=lambda value: not value)
+    _edit_failure: EditFailure | None = PrivateAttr(default=None)
 
     @field_validator("outputs", mode="before")
     @classmethod
@@ -715,6 +724,13 @@ class LangGraphOrchestrator:
             data = self._budget_input(run, outputs)
             facts = data.model_dump(include={"must_visit_place_ids", "must_visit_resolutions",
                                              "accommodation_nights", "price_selections"}, mode="json")
+            visit_only = (set(required_place_references(request))
+                          - set(required_place_references(request, visits=False)))
+            if visit_only and facts["must_visit_resolutions"] is not None:
+                facts["must_visit_resolutions"] = {ref: key for ref, key in facts["must_visit_resolutions"].items()
+                                                   if ref not in visit_only}
+                facts["must_visit_place_ids"] = sorted({
+                    key for key in facts["must_visit_resolutions"].values() if key})
             return budget_projection(request, destination, times, places, facts)
         return handoff_projection(request, destination, times, places, outputs["budget_module"],
                                   self._score_weights(request), self.place_score_ceiling)
@@ -798,6 +814,12 @@ class LangGraphOrchestrator:
                 self._ask_about_missing_meals(run, handoff.request, missing)
                 return
         explanation = PLANNING_FAILURE_MESSAGES.get(code, PLANNING_MESSAGES[outcome])
+        itinerary = run.outputs.get("planning_engine")
+        if code == "meal_provider_missing" and isinstance(handoff, PlanningHandoff) and itinerary:
+            days = {day.day: day for day in handoff.time_constraints.days}
+            if any(unpriced_meal_provider(handoff.budget_evaluation, days[day], role, set(handoff.avoid_place_ids))
+                   for day, role in missing_meal_slots(itinerary.diagnostics.unsatisfied_constraints)):
+                explanation = PLANNING_FAILURE_MESSAGES["meal_price_missing"]
         run.planning_failure_code = code or {
             "blocked": "planning_input_blocked", "timeout": "planning_deadline",
             "infeasible": "solver_infeasible", "validation_failed": "validation_rejected",
@@ -815,7 +837,11 @@ class LangGraphOrchestrator:
                 elif codes & {"no_candidates", "no_modelable_hotel", "missing_candidates_for_role"}:
                     run.planning_failure_code = "candidate_shortage"
                     explanation = "Danh mục chưa có đủ địa điểm phù hợp với các yêu cầu của chuyến đi."
-        run.explanation = explanation
+                if unresolved := handoff.unresolved_must_visit:
+                    explanation = f"Chưa xác định được địa điểm trong danh mục: {', '.join(unresolved)}."
+        names = ({item.place_id: item.candidate.name for item in handoff.budget_evaluation.places}
+                 if isinstance(handoff, PlanningHandoff) else {})
+        run.explanation = conflict_explanation(run.solver_input, itinerary, names) or explanation
         StateMachine(run).update(status="awaiting_relaxation")
         if (outcome not in {"blocked", "infeasible"} or not isinstance(handoff, PlanningHandoff)
                 or run.state.destination_episode is None
@@ -837,13 +863,24 @@ class LangGraphOrchestrator:
 
     def _ask_about_missing_meals(self, run, request, missing):
         labels = {"breakfast": "bữa sáng", "lunch": "bữa trưa", "dinner": "bữa tối"}
-        reasons = {"no_eligible_provider": "thiếu quán có giá và khung giờ phù hợp",
+        reasons = {"no_eligible_provider": "không có quán phù hợp khung giờ này",
+                   "price_missing": "có quán phù hợp khung giờ nhưng thiếu giá",
                    "combination_not_found": "chưa ghép được với tuyến, thời gian và ngân sách"}
-        slots = "; ".join(f"{labels[item.actual]} ngày {item.day} ({reasons[item.expected]})" for item in missing)
+        handoff = run.outputs.get("planning_input_builder")
+        evaluation = handoff.budget_evaluation if isinstance(handoff, PlanningHandoff) else None
+        days = {day.day: day for day in handoff.time_constraints.days} if evaluation else {}
+
+        def reason(item):
+            if (item.expected == "no_eligible_provider" and item.day in days
+                    and unpriced_meal_provider(evaluation, days[item.day], item.actual, set(handoff.avoid_place_ids))):
+                return reasons["price_missing"]
+            return reasons[item.expected]
+
+        slots = "; ".join(f"{labels[item.actual]} ngày {item.day} ({reason(item)})" for item in missing)
         run.planning_failure_code = "meal_coverage_incomplete"
         run.planning_outcome = "blocked"
-        run.explanation = (f"Chưa xếp được {slots}. "
-                           "Bạn có đồng ý lập lịch bỏ qua các bữa này không?")
+        run.explanation = f"Chưa xếp được {slots}." + (
+            "" if run.edit else " Bạn có đồng ý lập lịch bỏ qua các bữa này không?")
         StateMachine(run).update(status="awaiting_relaxation")
         if run.state.clarification_round < run.state.max_clarification_rounds:
             current = request.model_dump(mode="json").get("omitted_meals")
@@ -978,6 +1015,8 @@ class LangGraphOrchestrator:
                         solver_config=config, evaluation_artifact_id=run.state.artifacts.costed_candidates_id,
                         routing_provider=provider,
                     )
+                if run.edit is not None:
+                    solver_input = apply_baseline(run, solver_input, handoff)
         except TimeoutError:
             return stop("timeout", code="adaptation_deadline")
         except Exception as exc:
@@ -992,7 +1031,8 @@ class LangGraphOrchestrator:
                     return stop("blocked", "place_agent", exc.code, code=exc.code)
                 stop("shared_purchase_unsupported" if exc.code == "shared_purchase_unsupported" else "blocked",
                      code=exc.code)
-                if exc.code.startswith("road_rout") or exc.code == "required_routing_coordinates_unavailable":
+                if (exc.code.startswith("road_rout")
+                        or exc.code in {"required_routing_coordinates_unavailable", "kept_part_unavailable"}):
                     run.explanation = exc.message
                 if exc.code == ROOM_CLARIFICATION:
                     run.explanation = ROOM_BOOKING_QUESTION
@@ -1270,6 +1310,8 @@ class LangGraphOrchestrator:
                         log_execution(step=step, event_type="workflow.replan", phase="completed", result=event)
                         self._stop_chat_planning(unchanged, replan_outcome, state.get("replan_failure_code"))
                         return {"run": unchanged}
+                elif step == "place_agent" and r.edit is not None:
+                    value = with_accepted_places(r, value, max_pool=self.limits.max_candidates)
                 if step == "budget_module" and r.interaction:
                     facts = r.interaction.budget_facts
                     active = self._budget_input(r, r.outputs).price_selections
@@ -1398,9 +1440,17 @@ class LangGraphOrchestrator:
         lineage = run.interaction.lineage.get(time_ref)
         if lineage and lineage.dependency_signature != fingerprint(self._stage_projection(run, "constraint_planner")):
             return "constraint_planner"
-        if recommendation_projection(prior, destination, times) != recommendation_projection(request, destination, times):
-            return "place_agent"
         pool = outputs.get("place_agent")
+        # Newly avoided venues only leave the pool, so the search results stay usable.
+        searched = prior
+        if (run.edit is not None and pool is not None
+                and set(prior.destination.avoid_places) < set(request.destination.avoid_places)):
+            searched = prior.model_copy(update={"destination": prior.destination.model_copy(
+                update={"avoid_places": request.destination.avoid_places})})
+        if recommendation_projection(searched, destination, times) != recommendation_projection(request, destination, times):
+            return "place_agent"
+        if pool is not None and request.visit_requirements and missing_visit_targets(request, pool):
+            return "place_agent"
         facts = run.interaction.budget_facts
         if budget_projection(prior, destination, times, pool, facts) != budget_projection(request, destination, times, pool, facts):
             return "budget_module"
@@ -1412,8 +1462,14 @@ class LangGraphOrchestrator:
         if prior == request:
             return
         invalidate = self._edit_dependency(run, request)
+        if invalidate == "budget_module" and prior.visit_requirements != request.visit_requirements:
+            # Visit times never reach the budget agent. Keep the prompt it was given.
+            unchanged = request.model_copy(update={"meta": request.meta.model_copy(
+                update={"raw_prompt": prior.meta.raw_prompt})})
+            if self._edit_dependency(run, unchanged) == "planning_input_builder":
+                request, invalidate = unchanged, "planning_input_builder"
         interaction = run.interaction
-        interaction.input_revision += 1
+        interaction.input_revision = max(interaction.input_revision, run.highest_revision) + 1
         interaction.decision = None
         interaction.search_stop = None
         interaction.pending_search = None
@@ -1733,6 +1789,9 @@ class LangGraphOrchestrator:
                     == self.clarification_policy.default_table[path]):
                 continue
             fields.append(path)
+        if (request.should_ask(CHILD_AGES_FIELD)
+                and run.state.clarification_round < run.state.max_clarification_rounds):
+            fields.insert(0, CHILD_AGES_FIELD)
         if not missing and not fields and self._maybe_offer_preferences(run, request):
             return
         if self.execute_handoff and not request.calendar_deferred:
@@ -1787,7 +1846,7 @@ class LangGraphOrchestrator:
         policy = ("Ngân sách lập lịch có thể tính lưu trú, ăn uống, tham quan và hoạt động. "
                   "Chi phí di chuyển nằm ngoài phạm vi.")
         sm = StateMachine(run, self.persistence)
-        if run.state.clarification_round >= run.state.max_clarification_rounds:
+        if run.edit or run.state.clarification_round >= run.state.max_clarification_rounds:
             run.explanation = policy
             sm.update(status='awaiting_relaxation')
             return
@@ -1807,6 +1866,8 @@ class LangGraphOrchestrator:
         self._issue_constraint_proposal(run, request, current, proposed, "transport_budget_out_of_scope", wording)
 
     def _issue_constraint_proposal(self, run, request, current, proposed, reason, wording):
+        if run.edit is not None:
+            return  # A failed edit returns to the accepted itinerary instead of relaxing its conditions.
         sm = StateMachine(run, self.persistence)
         fields = tuple(path for path in current if current[path] != proposed[path])
         proposal = ConstraintProposal(proposal_id=str(uuid4()), fields=list(fields),
@@ -1927,8 +1988,9 @@ class LangGraphOrchestrator:
                        requested_action='itinerary_planning', destination_action='none',
                        user_changed_fields=(), from_chat=False, workflow_id=None, episode_id=None,
                        question_id=None, expected_transitions=None, answer=None,
-                       answer_raw=None, trip_id=None, request_id=None, legacy=False, consultation=None):
-        params = dict(current_date=current_date, previous=previous,
+                       answer_raw=None, trip_id=None, request_id=None, legacy=False, consultation=None,
+                       edit_instructions=None):
+        params = dict(edit_instructions=edit_instructions, current_date=current_date, previous=previous,
             requested_action=requested_action, destination_action=destination_action,
             user_changed_fields=user_changed_fields, from_chat=from_chat, workflow_id=workflow_id,
             episode_id=episode_id, question_id=question_id, expected_transitions=expected_transitions,
@@ -1961,7 +2023,8 @@ class LangGraphOrchestrator:
 
     async def _run_turn(self, request, *, current_date, previous, requested_action, destination_action,
                         user_changed_fields, from_chat, workflow_id, episode_id, question_id,
-                        expected_transitions, answer, answer_raw, trip_id, request_id, legacy, consultation=None):
+                        expected_transitions, answer, answer_raw, trip_id, request_id, legacy, consultation=None,
+                        edit_instructions=None):
         from ai.workflows.turns import check_reference, TurnResult, StaleTurn, seed_after_failed
         question = check_reference(previous, workflow_id=workflow_id, episode_id=episode_id,
             question_id=question_id, answer=answer, expected_transitions=expected_transitions)
@@ -2031,6 +2094,7 @@ class LangGraphOrchestrator:
                 and old is not None and destination_action == 'none'
                 and (previous.itinerary_requested or requested_action not in {'itinerary_planning', 'itinerary_modification'})
                 and previous.preference_offer_id is None
+                and not (edit_instructions and edit_instructions.replace)
                 and semantic_request(old, request) is old):
                 retained = previous.model_copy(deep=True)
                 message = '\n\n'.join(
@@ -2048,6 +2112,8 @@ class LangGraphOrchestrator:
         # but a referenced response was already checked above and cannot escape it.
         if previous and not legacy and question is None and answer_raw is not None:
             previous = previous.model_copy(deep=True)
+            if requested_action == 'itinerary_modification' and self.execute_handoff and self.stop_after is None:
+                self._start_edit(previous, edit_instructions)
             if previous.pending_questions:
                 if any(q.status == 'legacy' for q in previous.pending_questions):
                     raise StaleTurn('Legacy questions are read-only; start a new workflow')
@@ -2088,6 +2154,8 @@ class LangGraphOrchestrator:
             requested_action=requested_action,
             destination_action=destination_action,
             user_changed_fields=user_changed_fields)
+        # The reason belongs to this turn only, not to the restored run.
+        failure, run._edit_failure = run._edit_failure, None
         value = run.outputs.get('request_parser', request)
         if run.preference_offer_id is not None:
             reply = "Bạn muốn sử dụng những sở thích nào cho chuyến đi này?"
@@ -2098,6 +2166,8 @@ class LangGraphOrchestrator:
                     for o in sorted(q.options, key=lambda o: o.rank or 0))
                 messages.append((options + '\n\n' if options else '') + q.question)
             reply = '\n\n'.join(messages)
+        elif failure is not None:
+            reply = failure.explanation
         elif run.planning_outcome:
             reply = run.explanation
         elif run.state.status == "awaiting_relaxation" and unresolved_room_booking(value):
@@ -2126,7 +2196,47 @@ class LangGraphOrchestrator:
         return TurnResult(value, reply,
             'INVALID_ANSWER' if run.state.status == 'clarifying' and run.explanation
             and run.planning_outcome is None else None,
-            run=run)
+            run=run, edit_failure=failure)
+
+    def _start_edit(self, run, instructions):
+        """Save the accepted itinerary before the first change of an edit."""
+        plan = bind_instructions(run, instructions) if instructions else None
+        if is_accepted(run):
+            run.edit = ItineraryEdit(accepted=snapshot_accepted(run))
+        if run.edit is None:
+            return
+        if plan is not None:
+            run.edit.plan = plan
+        if plan is not None and plan.replacements and run.interaction and "planning_input_builder" in run.outputs:
+            # A swap can leave the request unchanged and must still be solved again.
+            interaction = run.interaction
+            interaction.input_revision = max(interaction.input_revision, run.highest_revision) + 1
+            interaction.decision = None
+            interaction.search_stop = None
+            interaction.phase = "RUNNING"
+            self._invalidate(run, "planning_input_builder")
+
+    def _finish_edit(self, run):
+        """Accept the edited itinerary, wait for an answer, or return to the previous itinerary."""
+        if run.state.status == "completed" and run.planning_outcome == "completed":
+            run.edit = None
+            return run
+        if (run.pending_questions or run.awaiting_final_resolve or run.preference_offer_id is not None
+                or (run.interaction and run.interaction.pending_search)):
+            return run
+        failure = EditFailure(
+            code=run.planning_failure_code or (run.errors[-1].code if run.state.status == "failed" and run.errors
+                                               else "planning_input_blocked"),
+            explanation=run.explanation or "Chưa thể áp dụng thay đổi này vì thiếu dữ liệu hoặc có lỗi khi xử lý.")
+        restored = restore_accepted(run)
+        restored.history.append(dict(event="edit_rolled_back", code=failure.code, explanation=failure.explanation,
+                                     abandoned_revision=run.interaction.input_revision if run.interaction else None))
+        log_execution(run_id=run.state.request_id, trip_id=run.state.trip_id, step="itinerary_edit",
+                      event_type="workflow.edit", phase="rolled_back",
+                      result={"code": failure.code, "explanation": failure.explanation,
+                              "restored_itinerary_id": restored.state.artifacts.itinerary_id})
+        restored._edit_failure = failure
+        return restored
 
     def _rebind_planning_question(self, run, request, question):
         from ai.workflows.turns import TurnResult
@@ -2396,6 +2506,8 @@ class LangGraphOrchestrator:
             and isinstance(handoff, PlanningHandoff) and result.planning_outcome is not None):
             # Parser normalization can turn an apparent edit into a no-op.
             StateMachine(result).update(current_step=previous.state.current_step, status=previous.state.status)
+        if result.edit is not None:
+            result = self._finish_edit(result)
         if self.persistence:
             self.persistence.finish_graph(result)
         log_execution(run_id=result.state.request_id, trip_id=result.state.trip_id,

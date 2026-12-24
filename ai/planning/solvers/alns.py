@@ -44,9 +44,9 @@ QUALITY_GUARD = 20.
 
 
 def supported(p):
-    """Leave price-per-kilometre inputs and exact revisit counts to the full model."""
+    """Leave price-per-kilometre inputs, exact revisit counts and itinerary edits to the full model."""
     return (p.optimization.prefer_meals and legacy_transport_rate(p) is None
-            and not p.revisit_counts and p.optimization.allow_optional_places_to_be_skipped)
+            and not p.revisit_counts and not p.visit_requirements and p.baseline is None and p.optimization.allow_optional_places_to_be_skipped)
 
 
 class RouteSearch:

@@ -23,6 +23,13 @@ _SLOT_DIAGNOSTICS = {
 }
 
 
+_MEAL_SHORTAGE = re.compile(r"meal_provider_missing: day (\d+) has no usable (breakfast|lunch|dinner) provider")
+
+
+def missing_meal_slots(details):
+    return [(int(match[1]), match[2]) for detail in details if (match := _MEAL_SHORTAGE.fullmatch(detail))]
+
+
 def work_key(revision, purpose, group, role, day, window, area, required_ref):
     scope = (area.area_id, area.region, area.timezone, sorted(area.approved_subarea_ids))
     return fingerprint((revision, purpose, group, role, day, window, scope, required_ref))
@@ -53,7 +60,7 @@ def solver_search_targets(itinerary, times, places, area, revision, capabilities
     for detail in [*itinerary.diagnostics.unsatisfied_constraints, *missing_details]:
         day = None
         window = None
-        if match := re.fullmatch(r"meal_provider_missing: day (\d+) has no usable (breakfast|lunch|dinner) provider", detail):
+        if match := _MEAL_SHORTAGE.fullmatch(detail):
             day = days.get(int(match[1]))
             if day is None:
                 continue

@@ -15,7 +15,11 @@ from ai.workflows.date_normalization import InvalidCalendarDate
 from ai.workflows.destination.consultation import consult
 from ai.workflows.request_updates import InvalidBudgetCategories, apply_changes, recommendation_request
 from ai.workflows.turns import StaleTurn
+from ai.schemas.itinerary_edits import EditInstructions
 from ai.schemas.trip_tools import PlanTripArgs
+from ai.workflows.planning.itinerary_edit import (
+    bind_instructions, edit_patch, reference_conflicts, replacement_changes,
+)
 from ai.schemas.request_schema import InvalidTripValue
 from ai.workflows.planning.answers import bind_planning_response
 from ai.workflows.turns import StaleTurn
@@ -80,6 +84,11 @@ class PlanTripService:
 
     async def update(self, context, args: PlanTripArgs, *, available=None):
         base, question = context.update_base(), context.question
+        instructions = EditInstructions(keep=args.keep, replace=args.replace) if args.keep or args.replace else None
+        editing = args.action == 'itinerary_modification' and bool(args.changes or instructions)
+        if question and question.kind == 'planning_interaction' and context.answer is None and editing:
+            # An explicit edit replaces the open question, as an unreferenced input does.
+            question = None
         if (question and question.kind == 'planning_interaction' and context.answer is None
                 and args.planning_response is None and args.action in {'itinerary_planning', 'itinerary_modification'}):
             raise InvalidTripOutput('Use planning_response with an issued option_id or an action template for this planning interaction')
@@ -97,10 +106,18 @@ class PlanTripService:
         log_execution(step='answer_binding', event_type='answer.binding', phase='validated',
             result={'question_id': question.question_id if question else None,
                     'bindings': args.bindings, 'changes': args.changes})
+        changed_paths = [c.path for c in args.changes]
         try:
             request = apply_changes(base, args, current_date=context.current_date, model_patch=True)
             if args.action == 'destination_recommendation':
                 request = recommendation_request(request, current_date=context.current_date)
+            plan = bind_instructions(context.previous, instructions) if instructions else None
+            if plan is not None and plan.replacements:
+                updates = replacement_changes(context.previous, request, plan)
+                request = apply_changes(request, edit_patch(updates), current_date=context.current_date)
+                changed_paths.extend(updates)
+            if args.action == 'itinerary_modification' and (conflicts := reference_conflicts(request)):
+                raise ValueError(f"required and avoided at the same time: {', '.join(conflicts)}")
         except ValidationError as exc:
             issues = exc.errors(include_url=False, include_context=False, include_input=False)
             detail = ' | '.join(f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}" for issue in issues)
@@ -125,7 +142,7 @@ class PlanTripService:
             decided = any(request.meta.field_decisions.get(path) not in (None, 'UNASKED')
                           and request.meta.field_decisions.get(path) != base.meta.field_decisions.get(path)
                           for path in question.fields)
-            if not decided and request.model_dump(exclude={'meta'}) == base.model_dump(exclude={'meta'}):
+            if not decided and not instructions and request.model_dump(exclude={'meta'}) == base.model_dump(exclude={'meta'}):
                 raise InvalidAnswer('No answer to the pending question')
         if context.consultation and answer and answer.selected_option_id:
             request = option_request(request, question, answer.selected_option_id)
@@ -153,7 +170,8 @@ class PlanTripService:
                 episode_id=question.episode_id if question else context.episode_id,
                 question_id=question.question_id if question else None, answer=answer, answer_raw=context.content,
                 expected_transitions=context.expected_transitions, from_chat=True, requested_action=args.action,
-                destination_action=action, user_changed_fields=[c.path for c in args.changes])
+                destination_action=action, user_changed_fields=changed_paths,
+                **({'edit_instructions': instructions} if instructions else {}))
         except StaleTurn as exc:
             if planning_answer is None:
                 raise

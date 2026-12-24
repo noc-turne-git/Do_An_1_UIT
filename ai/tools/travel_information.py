@@ -1,7 +1,10 @@
 """Free public forecast and basic search. No paid endpoint or provider fallback."""
 import asyncio
+import logging
 import math
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from time import monotonic
 from urllib.parse import urlparse
 
 import httpx
@@ -10,10 +13,23 @@ from ai.schemas.place_contracts import PlaceDetailsArgs, PlaceDetailField
 from ai.schemas.travel_information import TravelInformationArgs, TravelInformationResult
 from ai.tools.places.get_place_details import PlaceDetailsTool
 
+logger = logging.getLogger(__name__)
+
 TOOL_NAME = 'get_travel_information'
 FORECAST = 'https://api.open-meteo.com/v1/forecast'
 GEOCODE = 'https://geocoding-api.open-meteo.com/v1/search'
 SEARCH = 'https://api.tavily.com/search'
+
+
+@contextmanager
+def log_duration(step):
+    # Logged on failure and cancellation too, so a timeout shows which request was slow.
+    started, outcome = monotonic(), 'failed'
+    try:
+        yield
+        outcome = 'completed'
+    finally:
+        logger.info('travel_information.%s outcome=%s duration_ms=%d', step, outcome, (monotonic() - started) * 1000)
 
 
 def failure(code, message, status='FAILED'):
@@ -107,8 +123,9 @@ class TravelInformationTool:
             country = args.country_code or ('VN' if key in AREA_CITIES else None)
             if country:
                 params['countryCode'] = country
-            response = await client.get(GEOCODE, params=params)
-            response.raise_for_status()
+            with log_duration('geocoding'):
+                response = await client.get(GEOCODE, params=params)
+                response.raise_for_status()
             rows = response.json().get('results', [])
             # Only exact normalized names qualify; never choose the first fuzzy match.
             rows = [row for row in rows if area_key(row['name']) == area_key(name)
@@ -121,10 +138,11 @@ class TravelInformationTool:
         variables = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max']
         if any(type(value) not in {int, float} or not math.isfinite(value) for value in (lat, lon)) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
             return failure('INVALID_PROVIDER_DATA', 'Nguồn địa điểm chưa trả về tọa độ hợp lệ.')
-        response = await client.get(FORECAST, params={'latitude': lat, 'longitude': lon,
-            'start_date': args.start_date.isoformat(), 'end_date': args.end_date.isoformat(),
-            'daily': ','.join(variables), 'timezone': 'auto'})
-        response.raise_for_status()
+        with log_duration('forecast'):
+            response = await client.get(FORECAST, params={'latitude': lat, 'longitude': lon,
+                'start_date': args.start_date.isoformat(), 'end_date': args.end_date.isoformat(),
+                'daily': ','.join(variables), 'timezone': 'auto'})
+            response.raise_for_status()
         data = response.json()
         daily = data.get('daily', {})
         dates = daily.get('time', [])

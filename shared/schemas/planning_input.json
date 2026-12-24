@@ -38,6 +38,146 @@
       "title": "ActivityWindow",
       "type": "object"
     },
+    "BaselineActivity": {
+      "additionalProperties": false,
+      "description": "One visit or meal of the accepted itinerary that an edit starts from.",
+      "properties": {
+        "day": {
+          "exclusiveMinimum": 0,
+          "title": "Day",
+          "type": "integer"
+        },
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "visit",
+            "meal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "meal_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Meal Type"
+        },
+        "start_time": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Start Time",
+          "type": "string"
+        },
+        "keep": {
+          "anyOf": [
+            {
+              "enum": [
+                "day",
+                "time"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Keep"
+        }
+      },
+      "required": [
+        "day",
+        "place_id",
+        "kind",
+        "start_time"
+      ],
+      "title": "BaselineActivity",
+      "type": "object"
+    },
+    "BaselineReplacement": {
+      "additionalProperties": false,
+      "description": "Swap one accepted activity for a named venue or any other matching one.",
+      "properties": {
+        "day": {
+          "exclusiveMinimum": 0,
+          "title": "Day",
+          "type": "integer"
+        },
+        "place_id": {
+          "title": "Place Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "visit",
+            "meal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "meal_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Meal Type"
+        },
+        "with_place_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "With Place Id"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "service_tag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServiceTag"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "day",
+        "place_id",
+        "kind"
+      ],
+      "title": "BaselineReplacement",
+      "type": "object"
+    },
     "BudgetGuidance": {
       "additionalProperties": false,
       "properties": {
@@ -426,6 +566,62 @@
         "is_hard"
       ],
       "title": "InterestConstraint",
+      "type": "object"
+    },
+    "ItineraryBaseline": {
+      "additionalProperties": false,
+      "properties": {
+        "activities": {
+          "items": {
+            "$ref": "#/$defs/BaselineActivity"
+          },
+          "title": "Activities",
+          "type": "array"
+        },
+        "replacements": {
+          "items": {
+            "$ref": "#/$defs/BaselineReplacement"
+          },
+          "title": "Replacements",
+          "type": "array"
+        },
+        "fixed_days": {
+          "description": "Days that accept no new activity.",
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Fixed Days",
+          "type": "array"
+        },
+        "adaptable_days": {
+          "description": "Days whose own settings changed, where keeping old stops matters less.",
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Adaptable Days",
+          "type": "array"
+        },
+        "hotel_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hotel Id"
+        },
+        "keep_hotel": {
+          "default": false,
+          "title": "Keep Hotel",
+          "type": "boolean"
+        }
+      },
+      "title": "ItineraryBaseline",
       "type": "object"
     },
     "JsonValue": {},
@@ -1002,6 +1198,162 @@
         "provenance"
       ],
       "title": "PlacePriceLimit",
+      "type": "object"
+    },
+    "PlaceVisitRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "place_reference": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "service_tag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServiceTag"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "day": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Day"
+        },
+        "time_slot": {
+          "anyOf": [
+            {
+              "enum": [
+                "morning",
+                "afternoon",
+                "evening"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time Slot"
+        },
+        "earliest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start"
+        },
+        "latest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Start"
+        },
+        "latest_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest End"
+        },
+        "duration_minutes": {
+          "anyOf": [
+            {
+              "maximum": 1080,
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Minutes"
+        },
+        "minimum_count": {
+          "default": 1,
+          "maximum": 14,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        },
+        "place_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Id"
+        }
+      },
+      "required": [
+        "is_hard",
+        "provenance"
+      ],
+      "title": "PlaceVisitRequirement",
       "type": "object"
     },
     "PlanningBudget": {
@@ -2597,6 +2949,24 @@
       },
       "title": "Revisit Counts",
       "type": "object"
+    },
+    "visit_requirements": {
+      "items": {
+        "$ref": "#/$defs/PlaceVisitRequirement"
+      },
+      "title": "Visit Requirements",
+      "type": "array"
+    },
+    "baseline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ItineraryBaseline"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

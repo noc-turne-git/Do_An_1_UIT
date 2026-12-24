@@ -54,7 +54,8 @@ PROVINCES = {
 
 
 def area_key(value):
-    key = re.sub(r"[^a-z0-9]+", "_", place_key(value)).strip("_")
+    # Some providers spell Đ/đ with the look-alike Ð/ð (eth); place_key only folds the former.
+    key = re.sub(r"[^a-z0-9]+", "_", place_key(value).replace("ð", "d")).strip("_")
     bare = re.sub(r"^(?:thanh_pho|tp|tinh)_", "", key)
     return ALIASES.get(key, ALIASES.get(bare, bare))
 

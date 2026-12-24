@@ -13,6 +13,12 @@ trữ nằm ở [Database](../architecture/Database.md).
 - [planning_handoff.json](../../shared/schemas/planning_handoff.json) mô tả
   dữ liệu bàn giao. Chat dựng PlanningInput sau khi có dữ liệu định tuyến;
   Engine trả kết quả để Validator kiểm trước khi công bố.
+- `TripRequest.visit_requirements` đặt ngày, buổi, giờ và thời lượng cho một điểm, hoặc số
+  lượt ghé một loại điểm. `is_hard` phân biệt điều kiện bắt buộc với ưu tiên.
+- `PlanningInput.baseline` mô tả lịch đã chấp nhận khi sửa lịch: hoạt động cũ, phần phải giữ,
+  phần được thay và khách sạn. Lập lịch mới không có trường này.
+- `must_do` là dữ liệu cũ. Mục chưa có trường tương ứng không chặn lập lịch, và kết quả nêu rõ mục
+  chưa được áp dụng. Orchestrator không ghi thêm mục mới.
 - Lỗi schema do Pydantic báo; lỗi ứng dụng dùng ApplicationError. Quy tắc hỏi lại
   và quyền chọn điểm đến nằm ở [Clarification policy](CLARIFICATION_POLICY.md).
 

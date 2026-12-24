@@ -47,6 +47,8 @@ class ModelRequest(TripRequest):
     preferences: RequestPreferences
     daily_preferences: list[RequestDay]
     additional_constraints: list[RequestConstraint]
+    # Free text cannot be scheduled. Old values stay stored; a new edit can only clear them.
+    must_do: Annotated[list[str], Field(max_length=0)]
 
 
 class InvalidTripValue(ValueError):

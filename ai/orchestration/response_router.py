@@ -25,6 +25,9 @@ DESTINATION_NEXT_STEP = ('Bạn muốn mình lên lịch trình, tìm hiểu th�
                          'điều chỉnh lựa chọn hay giúp việc khác?')
 
 
+EDIT_KEPT_NOTICE = 'Mình chưa áp dụng thay đổi. Lịch trình và yêu cầu trước đó vẫn được giữ nguyên.'
+
+
 def _route(branch, reason, **data):
     log_execution(step='response_router', event_type='response.route', phase='selected',
                   result={'branch': branch, 'reason_code': reason, **data})
@@ -302,7 +305,7 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
                           if question.kind == 'destination_choice'
                           else 'Mình chưa xử lý được câu trả lời này. Bạn có thể thử lại theo các mục bên dưới.')
             with trace_span('question_builder.render'):
-                already_asked_for_ages = CHILD_AGES_FIELD in question.fields and context.previous and any(
+                already_asked_for_ages = question.kind == 'planning_interaction' and CHILD_AGES_FIELD in question.fields and context.previous and any(
                     pending.question_id == question.question_id for pending in context.previous.pending_questions
                 )
                 wording = CHILD_AGES_PENDING_REPLY if already_asked_for_ages else render_question(question)
@@ -314,6 +317,10 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
             log_execution(step='question_builder', event_type='question.rendered', phase='completed',
                 result={'question_id': question.question_id, 'episode_id': question.episode_id,
                         'items': question.items, 'text': turn.reply, 'composer_called': False})
+            return turn
+        if turn.edit_failure is not None:
+            _route('notice', turn.edit_failure.code, composer_skipped=True)
+            turn.reply = f'{turn.edit_failure.explanation}\n\n{EDIT_KEPT_NOTICE}'
             return turn
         if turn.error:
             _route('notice', turn.error)

@@ -43,7 +43,7 @@ def resolve(payload, *, place="fixture", role="museum", unit=Unit.VISIT, context
     )
 
 
-@pytest.mark.parametrize("children,usable", [(0, True), (1, False), (None, False)])
+@pytest.mark.parametrize("children,usable", [(0, True), (1, True), (None, False)])
 def test_adult_budget_estimate_requires_known_audience(children, usable):
     payload = reviewed(requires_conditions=True)
     price = resolve(payload, role="meal", unit=Unit.MEAL, context=trip(children=children))
@@ -187,7 +187,7 @@ def test_garden_does_not_request_an_index_absent_from_the_catalog(snapshot):
     assert budget_questions(uuid4(), 0, evaluation, data) == []
 
 
-def test_known_child_age_asks_for_meal_applicability_instead_of_repeating_age(snapshot):
+def test_known_child_age_prices_the_meal_without_another_question(snapshot):
     meal = place('family-meal', category='local_food')
     data = input_for(meal, adults=2, amount=500_000, nights=0, includes=('food',))
     data.request.travelers.children = 1
@@ -195,17 +195,8 @@ def test_known_child_age_asks_for_meal_applicability_instead_of_repeating_age(sn
     row = price_row(meal)
     row.price['agent_c_budget'] = reviewed(unit=Unit.MEAL, service_scope='main_dish_meal', requires_conditions=True)
     evaluation, _ = run(snapshot, data, [row])
-    draft, = [q for q in budget_questions(uuid4(), 0, evaluation, data) if q.question.issue == 'PRICE_FACTS']
-    assert 'travelers.children_ages' not in draft.question.fields
-    assert set(draft.question.fields) == {'actual_attendees', 'conditions_confirmed', 'service_scope'}
-    option = next(o for o in draft.question.options if o.option_id == 'confirm_conditions')
-    assert option.action.selection.calculation_inputs == {'actual_attendees': 3}
-    assert '3' in option.label
-    action = option.action.model_dump()
-    action['selection']['calculation_inputs']['actual_attendees'] = 2
-    answer = InteractionAnswer(question_id=draft.question.question_id, expected_input_revision=0, action=action)
-    _, facts = apply_budget_answer(answer, draft.question, data, evaluation, ConfirmedBudgetFacts(), uuid4())
-    assert facts.price_selections[meal.place_id].calculation_inputs == {'actual_attendees': 2}
+    assert evaluation.places[0].price_min == 40_000
+    assert not [q for q in budget_questions(uuid4(), 0, evaluation, data) if q.question.issue == 'PRICE_FACTS']
     assert data.request.travelers.children_ages == [8]
 
 

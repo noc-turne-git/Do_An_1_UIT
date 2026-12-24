@@ -328,6 +328,8 @@ class GoogleRecommendationAgent:
         hard_groups.extend([limit.taxonomy] for limit in request.price_limits
                            if limit.is_hard and limit.quantifier == "at_least" and limit.taxonomy)
         hard_groups.extend([meal.taxonomy] for meal in request.meal_requirements if meal.is_hard and meal.taxonomy)
+        hard_groups.extend([item.taxonomy or item.service_tag] for item in request.visit_requirements
+                           if item.is_hard and item.place_reference is None)
         quotas = allocate_demand(plan, dining, others)
         groups = sorted((g for g in plan if quotas[g.taxonomy]), key=priority_order)
         warnings = []

@@ -22,9 +22,13 @@ from ai.planning.scheduling_policy import (
     check_in_rest_target, day_bounds, full_day, meal_specialty, preferred_node_window, road_policy,
     visit_category, visit_preferences,
 )
+from ai.planning.itinerary_edits import (
+    baseline_meals, fills_replacement, matches_target, replacement_groups, slot_key,
+)
 from ai.planning.neighborhoods import replace_poor_value, search_routes, spending_ceiling
 from ai.planning.solvers.alns import supported as route_search_supported
-from ai.planning.solvers.cp_sat import build_model
+from ai.planning.solvers.cp_sat import build_model, explain_conflict
+from shared.contracts import clock_minutes
 from shared.taxonomy import matches_interest, planning_interest, planning_place_tags
 
 
@@ -36,6 +40,8 @@ SPENDING_CEILING_SECONDS = .15
 VALUE_CEILING_SECONDS = .3
 VALUE_CHECK_SECONDS = .5
 MIN_VALUE_RESERVE_SECONDS = 8.  # Shorter windows only use time the other phases leave.
+EDIT_SEED_SHARE = .4
+CONFLICT_SECONDS = 5.
 # Reasons backed by a bound. Every other shortfall reports an unfinished search.
 PROVEN_BUDGET_REASONS = {
     "candidate_cost_envelope_below_target": "hard_budget",
@@ -487,6 +493,55 @@ def guard_budget_quality(model, built, incumbent, *, require_quality_gain=False)
             model.add(busy <= max(busy_limit, value(busy)))
 
 
+def solve_edit(built, solver, started, deadline, callback):
+    """Change an accepted itinerary: try a small neighbourhood first, then the full model."""
+    model, p = built.model, built.input
+    baseline = p.baseline
+    accepted = {slot_key(item): item for item in baseline.activities}
+    tags = {place.place_id: planning_place_tags(place) for place in p.candidate_places}
+    meals = baseline_meals(baseline)
+    requested = {*p.must_visit_place_ids, *p.revisit_counts}
+    requested.update(item.with_place_id for item in baseline.replacements)
+    requested.update(item.place_id for item in [*p.meal_requirements, *p.price_limits] if item.place_id)
+    requested.update(place.place_id for place in p.candidate_places for item in p.visit_requirements
+                     if matches_target(item, place.place_id, tags[place.place_id]))
+    groups = replacement_groups(baseline)
+    model.maximize(built.utility)
+    seed = model.clone()
+    for day, nodes in zip(p.time_constraints.days, built.nodes):
+        for node in nodes:
+            if node.kind not in {"visit", "meal"}:
+                continue
+            key = day.day, node.place_id, node.kind, node.meal
+            item = accepted.get(key)
+            for target in (model, seed):
+                target.add_hint(node.present, item is not None)
+                if item is not None:
+                    target.add_hint(node.start, clock_minutes(item.start_time))
+            open_meal = node.kind == "meal" and (day.day, node.meal) not in meals
+            if (item is None and node.place_id not in requested and not open_meal
+                    and day.day not in baseline.adaptable_days
+                    and not any(fills_replacement(baseline, group, *key, tags[node.place_id]) for group in groups)):
+                seed.add(node.present == 0)
+    seed_solver = cp_model.CpSolver()
+    seed_solver.parameters.copy_from(solver.parameters)
+    # repair_hint stays off: with several workers OR-Tools 9.15 can abort the process.
+    incumbent = None
+    seed_deadline = started + (deadline - started) * EDIT_SEED_SHARE
+    if callback.set_phase_limit(seed_solver, started, seed_deadline):
+        if seed_solver.solve(seed, callback) in SOLUTION_STATUSES:
+            incumbent = seed_solver
+            model.clear_hints()
+            hint_solution(model, incumbent)
+    status = cp_model.UNKNOWN
+    if callback.set_phase_limit(solver, started, deadline):
+        status = solver.solve(model, callback)
+    if incumbent is not None and (status not in SOLUTION_STATUSES
+                                  or incumbent.value(built.utility) > solver.value(built.utility)):
+        return incumbent, cp_model.FEASIBLE, "edit_seed"
+    return solver, status, "edit" if status in SOLUTION_STATUSES else None
+
+
 class CPSATPlanningEngine:
     async def plan(self, planning_input, *, search_deadline=None):
         result = await asyncio.to_thread(self.solve, planning_input, search_deadline=search_deadline)
@@ -603,6 +658,7 @@ class CPSATPlanningEngine:
             if search_deadline is not None:
                 deadline = min(deadline, search_deadline)
             search_budget = max(0., deadline - search_started)
+            editing = planning_input.baseline is not None
             meal_incumbent = None
             meal_stage = None
             misses = [miss for day in built.preference_misses for pref, miss in day if not pref.is_hard]
@@ -618,7 +674,10 @@ class CPSATPlanningEngine:
             final_deadline = deadline
             if value_check and timed_route is None and deadline - time.monotonic() >= MIN_VALUE_RESERVE_SECONDS:
                 deadline -= VALUE_CHECK_SECONDS  # Taken from the phases below, not added to the limit.
-            if timed_route is not None:
+            if editing:
+                solver, status, incumbent_stage = solve_edit(built, solver, search_started, deadline, callback)
+                global_solver, main_ran, quality_status = solver, True, status
+            elif timed_route is not None:
                 solved, solver = timed_route.built, timed_route.solver
                 status, incumbent_stage = cp_model.FEASIBLE, "route_search"
                 if solved.meal_priority is not None:
@@ -806,6 +865,12 @@ class CPSATPlanningEngine:
         native_status = solver.status_name(status)
         extraction_started = time.monotonic()
         itinerary, metrics = extract_itinerary(solved, solver, native_status)
+        if native_status == "INFEASIBLE" and (editing or planning_input.visit_requirements):
+            seconds = CONFLICT_SECONDS if search_deadline is None else min(
+                CONFLICT_SECONDS, search_deadline - time.monotonic())
+            if seconds > 0:
+                itinerary.diagnostics.unsatisfied_constraints.extend(
+                    f"edit_conflict: {key}" for key in explain_conflict(planning_input, seconds))
         budget_optimization = None
         floor = budget_floor_twice(built.input)
         if metrics is not None and floor is not None:

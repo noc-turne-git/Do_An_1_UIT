@@ -839,7 +839,9 @@ async def test_child_age_question_is_not_reissued_after_decline_or_input_edit(gr
         return output
 
     budget.evaluate.side_effect = evaluate
-    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
+    # The ticket question is the fallback once trip collection has no rounds left.
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True,
+                  clarification_policy=ClarificationPolicy(max_clarification_rounds=0))
     request = TripRequest.model_validate(fixture("trip_request"))
     request.travelers.children = 1
     waiting = (await graph.run_turn(request, current_date=TODAY)).run

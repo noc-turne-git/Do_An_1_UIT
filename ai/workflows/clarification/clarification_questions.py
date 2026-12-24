@@ -100,6 +100,7 @@ LABELS = {
     'trip.duration_days': 'Chuyến đi kéo dài bao nhiêu ngày?',
     'travelers.adults': 'Có bao nhiêu người lớn đi cùng, tính cả bạn?',
     'travelers.children': 'Có bao nhiêu trẻ em đi cùng (nếu không có, bạn có thể trả lời 0)?',
+    'travelers.children_ages': 'Từng trẻ em trong đoàn bao nhiêu tuổi (ví dụ: 4, 7)?',
     'budget.amount': 'Bạn dự kiến chi bao nhiêu cho chuyến đi?',
     'budget.scope': 'Ngân sách này dành cho cả nhóm hay mỗi người?',
     'preferences.interests': 'Bạn thích những hoạt động nào?',

@@ -37,6 +37,9 @@ def build_groups(request, dining, others, min_avg, *, google_city=None):
     for item in [*request.meal_requirements, *request.price_limits]:
         if item.taxonomy:
             add(item.taxonomy, origin="explicit", required=item.is_hard)
+    for item in request.visit_requirements:
+        if tag := item.taxonomy or item.service_tag:
+            add(tag, origin="explicit", required=item.is_hard)
     for item in request.additional_constraints:
         if item.type == "place_feature":
             for tag in item.service_tags:

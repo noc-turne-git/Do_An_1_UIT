@@ -2,6 +2,7 @@
 from typing import Literal
 from pydantic import Field, StrictBool, StrictInt, model_validator
 
+from ai.schemas.itinerary_edits import KeptPart, ReplacedPlace
 from ai.workflows.request_updates import RequestPatch
 from ai.agents.destination.agent import RankedArea
 from shared.contracts import DestinationAction, Model, NonEmpty
@@ -42,6 +43,16 @@ class PlanTripArgs(RequestPatch):
     selected_option_id: NonEmpty | None = None
     proposal_response: ProposalResponse | None = None
     planning_response: PlanningResponse | None = None
+    keep: list[KeptPart] = Field(default_factory=list, max_length=20)
+    replace: list[ReplacedPlace] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode='after')
+    def edits_need_modification(self):
+        if (self.keep or self.replace) and self.action != 'itinerary_modification':
+            raise ValueError('keep and replace require action itinerary_modification')
+        if (self.keep or self.replace) and self.planning_response is not None:
+            raise ValueError('A planning_response cannot be mixed with keep or replace')
+        return self
 
     @model_validator(mode='after')
     def read_only(self):

@@ -290,6 +290,21 @@ def usable_price(item):
             and item.price_max is not None and item.price_unit is not None)
 
 
+def unpriced_meal_provider(evaluation, day, role, avoid):
+    """A venue can serve this meal in time and only its price is missing."""
+    meal = next((meal for meal in day.meal_windows if meal.type == role), None)
+    if meal is None:
+        return False
+    first, last = day_bounds(day)
+    window = max(first, clock_minutes(meal.start)), min(last, clock_minutes(meal.end))
+    return any(
+        item.group == Group.FOOD and not usable_price(item) and item.place_id not in avoid
+        and any(rating.role == role for rating in item.ratings)
+        and availability(item.candidate, day.date, window, max(
+            meal.duration_minutes, item.candidate.visit_duration.typical_minutes)) != "UNAVAILABLE"
+        for item in evaluation.places)
+
+
 PRICE_FACTS = {
     "published_audience_details_required": ("tariff_audience",),
     "published_child_ages_required": ("children_ages",),

@@ -352,6 +352,8 @@ class Price(Model):
     shared_cost_key: str | None = None
     booking_total_vnd: int | None = None
     booking_max_total_vnd: int | None = None
+    # Undiscounted fare per eater when young children lower the party average.
+    per_diner_max_vnd: int | float | None = Field(default=None, exclude_if=lambda value: value is None)
     room_occupancies: tuple[PositiveCount, ...] = ()
     price_estimation_evidence: PriceEstimate | None = None
     published_price: PublishedPrice | None = None

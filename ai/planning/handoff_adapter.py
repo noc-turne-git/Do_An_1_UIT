@@ -13,7 +13,8 @@ from ai.planning.constraints import DINING_TYPES, MEALS, map_only, cost_in_scope
 from ai.planning.endpoint_references import resolve_endpoint_days
 from ai.planning.meal_requirements import planner_meal_requirements
 from ai.planning.place_references import (
-    bind_meal_requirements, bind_price_limits, match_place_references, place_key, required_place_references,
+    bind_meal_requirements, bind_price_limits, bind_visit_requirements, match_place_references, place_key,
+    required_place_references, untyped_must_do,
 )
 from ai.planning.requirement_intent import (
     ROOM_CLARIFICATION, normalize_requirement_intent, room_booking_clauses,
@@ -79,16 +80,12 @@ def _routing_locations(handoff: PlanningHandoff, endpoint_ids: set[str]) -> dict
 
 
 def _check_hard_intent(handoff, request, candidates):
-    typed_targets = {place_key(text) for text in (
-        *request.destination.must_visit,
-        *(item.place_reference for item in request.revisits),
-        *(item.text for item in request.preferences.taxonomy_interests if item.is_hard),
-        *(item.place_reference for item in [*request.meal_requirements, *request.price_limits]
-          if item.is_hard and item.place_reference),
-    )}
-    if (classifier_constraints(request) or
-            any(place_key(text) not in typed_targets for text in request.must_do)):
+    if classifier_constraints(request):
         raise ApplicationError("hard_requirement_unsupported", "Clarify mandatory activities or conditions before planning")
+    if skipped := untyped_must_do(request):
+        # Older requests stored free text here. The itinerary text names it as not applied.
+        log_execution(step="planning_input_builder", event_type="planning.legacy_must_do", phase="skipped",
+                      result={"must_do": skipped})
     region = handoff.destination.selected_region
     selected_area = area_key(region.city or "") if region else None
     for constraint in request.additional_constraints:
@@ -185,6 +182,12 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     nights = stay.nights if stay is not None else 0
     hotels, service_lengths = [], set()
     required_hotels = {key for key in must if evaluated[key].group == Group.ACCOMMODATION}
+    visit_requirements = bind_visit_requirements(request, candidates, handoff.must_visit_resolutions)
+    durations = {item.place_id: item.duration_minutes for item in visit_requirements
+                 if item.place_id is not None and item.duration_minutes is not None}
+    if any(durations.get(item.place_id, item.duration_minutes) != item.duration_minutes
+           for item in visit_requirements if item.duration_minutes is not None):
+        raise ApplicationError("planning_input_inconsistent", "Two references give one venue different durations")
     if nights:
         if not stay.options or len(required_hotels) > 1:
             raise ApplicationError("lodging_unmodelable", "The active stay requires a single hotel with dated room costs")
@@ -292,7 +295,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             place_id=key, types=types, score_places=score, meal_scores=meal_scores,
             primary_taxonomy=place.primary_taxonomy, taxonomy_tags=list(tags), activity_role="meal" if is_meal else "visit",
             budget_category=category,
-            visit_duration_typical=place.visit_duration.typical_minutes,
+            visit_duration_typical=durations.get(key, place.visit_duration.typical_minutes),
             estimated_total_cost={**cost.model_dump(), "currency": budget.currency},
             price_status=status, price_confidence_score=item.confidence, latitude=place.location.latitude,
             longitude=place.location.longitude, cluster_id=place.cluster_id, opening_hours=place.opening_hours,
@@ -449,4 +452,5 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         hotel_service_minutes=next(iter(service_lengths)) if len(service_lengths) == 1 else 15,
         interest_types=mapped_interests, price_snapshots=snapshots,
         price_limits=handoff.price_limits, meal_requirements=handoff.meal_requirements, revisit_counts=revisit_counts,
+        visit_requirements=visit_requirements,
     )

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+from ai.agents.destination.catalog import area_key
 from ai.config import AISettings
 from ai.agents.llm import MockLLMAdapter
 from ai.schemas.travel_information import TravelInformationArgs
@@ -41,6 +42,48 @@ def test_weather_sources_and_exact_dates():
     assert result.facts['daily'][0]['temperature_2m_max'] == 24
     assert len(result.facts['sources']) == 2
     assert 'start_date=2026-11-04' in result.facts['sources'][-1]['url']
+
+
+@pytest.mark.parametrize('letter', ['\u0110', '\u0111', '\u00d0', '\u00f0'])
+def test_area_key_folds_every_d_variant(letter):
+    assert area_key(f'{letter}à Lạt') == 'da_lat'
+    assert area_key(f'Thành phố {letter}à Nẵng') == 'da_nang'
+    assert area_key(f'Lâm {letter}ồng') == 'lam_dong'
+
+
+def eth_forecast(request):
+    if str(request.url).startswith(GEOCODE):
+        return httpx.Response(200, json={'results': [
+            dict(name='\u00d0à Lạt', country_code='VN', latitude=11.94, longitude=108.44)]})
+    return forecast(request)
+
+
+def test_chat_weather_accepts_eth_spelling_from_geocoder(monkeypatch):
+    import ai.orchestration.llm_orchestrator as module
+    monkeypatch.setattr(module, 'TravelInformationTool', lambda context, settings, *a:
+        TravelInformationTool(context, settings, transport=httpx.MockTransport(eth_forecast)))
+    call = dict(kind='tools', tool_calls=[dict(id='weather', name='get_travel_information',
+                arguments=weather(response_mode='brief_weather').model_dump(mode='json'))])
+    turn = chat(workflow(), 'Thời tiết Đà Lạt hôm nay?', call, composer=MockLLMAdapter([]))
+    assert turn.error is None and turn.tool_status == 'COMPLETED'
+    assert '**Cao nhất:** 24°C' in turn.reply
+
+
+def test_geocoding_and_forecast_durations_are_logged_separately(caplog):
+    caplog.set_level('INFO', logger='ai.tools.travel_information')
+    steps = lambda: [record.args[:2] for record in caplog.records if record.name == 'ai.tools.travel_information']
+    asyncio.run(tool(forecast).execute(weather()))
+    assert steps() == [('geocoding', 'completed'), ('forecast', 'completed')]
+
+    caplog.clear()
+    async def slow_forecast(request):
+        if str(request.url).startswith(FORECAST):
+            await asyncio.sleep(5)
+        return forecast(request)
+    result = asyncio.run(tool(slow_forecast, travel_information_timeout_seconds=.2).execute(weather()))
+    assert result.error_code == 'TRAVEL_INFORMATION_TIMEOUT'
+    assert steps() == [('geocoding', 'completed'), ('forecast', 'failed')]
+    assert AISettings.model_fields['travel_information_timeout_seconds'].default == 12
 
 
 @pytest.mark.parametrize('status,code', [(429, 'QUOTA_EXCEEDED'), (432, 'QUOTA_EXCEEDED'), (503, 'PROVIDER_UNAVAILABLE')])

@@ -99,6 +99,11 @@ Các cột final_resolve_status/id/result và API persistence claim/result còn 
 và xử lý dữ liệu tương thích. Runtime tư vấn hiện tại không dùng exhaustion/final
 resolve để cấp quyền chọn. Không dùng claim lịch sử làm căn cứ chọn tự động.
 
+Có trẻ em mà chưa đủ tuổi thì `travelers.children_ages` được hỏi một lần cho mọi trẻ
+trong lượt thu thập TripRequest, trước khi gọi các agent. Đủ tuổi hoặc khách trả lời chưa biết
+thì không hỏi lại, kể cả khi lập lại lịch. Trẻ chưa rõ tuổi được tính suất ăn như người lớn.
+Hết lượt hỏi thì câu hỏi tuổi về vé tham quan bắt buộc vẫn là đường dự phòng.
+
 TripRequest hết lượt chỉ áp defaults đã cấu hình: children=0, preferences theo
 config. Ngân sách chưa chốt hoặc hết lượt hỏi dùng mặc định 1.000.000 VND/người/ngày
 khi đã biết ngày và số người. Quy đổi đúng scope hiện có, hoặc whole_trip nếu

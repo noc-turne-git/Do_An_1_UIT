@@ -112,6 +112,17 @@ muốn. Pace dùng các target/max/busy mềm theo từng ngày và không ép �
 Các hệ số hữu tỷ được nhân LCM thành số nguyên chính xác; không còn phá hòa
 bằng tổng start hoặc thưởng kết thúc muộn. Không có solver/heuristic thứ hai.
 
+## Sửa lịch đã chấp nhận
+
+Khi có `PlanningInput.baseline`, Engine tìm quanh lịch cũ trước, rồi giải mô hình đầy đủ với gợi ý
+từ kết quả đó. Utility trừ thêm `P_change`: bỏ hoặc thêm một điểm tính 1, dời giờ tính 1/600 mỗi
+phút, đổi khách sạn tính 2, mất một bữa đã có tính 10. Ngày có thiết lập mới chỉ tính 1/50 cho mỗi
+điểm bị bỏ. Yêu cầu ghé dạng ưu tiên không đạt tính 3. Validator tính lại `P_change` từ lịch kết quả.
+
+Phần giữ nguyên, phần thay và `visit_requirements` bắt buộc là ràng buộc cứng. Khi mô hình vô nghiệm,
+`explain_conflict` tìm nhóm yêu cầu không thể cùng đáp ứng, trước hết trên mô hình bỏ di chuyển. Kết
+quả nằm trong `diagnostics.unsatisfied_constraints` với tiền tố `edit_conflict`.
+
 ## Log được sinh tự động
 
 ```text

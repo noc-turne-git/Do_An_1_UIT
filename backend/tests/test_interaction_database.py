@@ -1157,21 +1157,23 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
                     writer.execute(select(WorkflowRequestRecord).where(
                         WorkflowRequestRecord.request_id == stale.state.request_id).with_for_update(nowait=True))
                 assert busy.value.orig.sqlstate == "55P03"
-        assert turn["planning_outcome"] == "timeout" and turn["itinerary"] is None
-        assert turn["workflow_status"] == "awaiting_relaxation"
-        assert client.get(checkpoint_url).json()["itinerary"] is None
+        # A failed edit leaves the accepted request and itinerary active.
+        assert turn["planning_outcome"] == "completed" and turn["itinerary"] == itinerary
+        assert turn["workflow_status"] == "completed"
+        assert turn["trip_request"]["budget"]["amount"] == parsed.budget.amount
+        assert client.get(checkpoint_url).json()["itinerary"] == itinerary
         assert client.get(trip_url).json() == accepted_view
         assert client.get(trip_url, params={"include_details": True}).json() == detailed_view
-        assert client.get(result_url).status_code == 409
+        assert client.get(result_url).json() == itinerary
         with workflow_db.sessions() as session:
             timed_out = WorkflowPersistence(session, user).load_graph(UUID(turn["workflow_id"]))
-            assert timed_out.state.artifacts.itinerary_id != accepted_id
-            assert timed_out.state.artifacts.validation_result_id is None
+            assert timed_out.state.artifacts == loaded.state.artifacts and timed_out.edit is None
+            assert timed_out.history[-1]["event"] == "edit_rolled_back"
             assert ArtifactRepository(session, user).get(accepted_id).payload == itinerary
             assert [attempt.random_seed for attempt in timed_out.attempts[-3:]] == [42, 43, 44]
 
         monkeypatch.setattr(engine, "extract_itinerary", extract)
-        turn = edit(turn, timed_out.outputs["request_parser"])
+        turn = edit(turn, changed)
         assert turn["planning_outcome"] == "completed"
         assert len(solves) == 5 and client.get(trip_url).status_code == 200
         last_accepted = turn["itinerary"]
@@ -1199,15 +1201,16 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         monkeypatch.setattr(engine, "extract_itinerary", invalid_itinerary)
         changed.budget.amount += 100_000
         turn = edit(turn, changed)
-        assert turn["planning_outcome"] == "validation_failed" and turn["itinerary"] is None
+        assert turn["planning_outcome"] == "completed" and turn["itinerary"] == last_accepted
         assert client.get(trip_url).json() == last_view
         with workflow_db.sessions() as session:
             rejected = WorkflowPersistence(session, user).load_graph(UUID(turn["workflow_id"]))
             assert rejected.attempts[-1].result == "hard_violation"
-            assert not rejected.outputs["validator"].is_valid
-            assert rejected.outputs["planning_engine"].days[0].activities[0].place_id == "outside-active-pool"
+            attempted = rejected.attempts[-1].itinerary_id
+            assert rejected.outputs["validator"].is_valid and attempted != rejected.state.artifacts.itinerary_id
+            assert rejected.artifacts[attempted]["days"][0]["activities"][0]["place_id"] == "outside-active-pool"
             assert session.scalar(select(ItineraryDayRecord.id).where(
-                ItineraryDayRecord.itinerary_id == rejected.state.artifacts.itinerary_id)) is None
+                ItineraryDayRecord.itinerary_id == attempted)) is None
 
         monkeypatch.setattr(engine, "extract_itinerary", extract)
         build_model = engine.build_model
@@ -1220,14 +1223,14 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         monkeypatch.setattr(engine, "build_model", infeasible_model)
         changed.budget.amount += 100_000
         turn = edit(turn, changed)
-        assert turn["planning_outcome"] == "infeasible" and turn["itinerary"] is None
+        assert turn["planning_outcome"] == "completed" and turn["itinerary"] == last_accepted
         assert len(solves) == 7
         assert client.get(trip_url).json()["itinerary"] == last_accepted
         with workflow_db.sessions() as session:
             infeasible = WorkflowPersistence(session, user).load_graph(UUID(turn["workflow_id"]))
             assert infeasible.attempts[-1].result == "infeasible"
-            assert infeasible.outputs["planning_engine"].diagnostics.native_solver_status == "INFEASIBLE"
-            assert "validator" not in infeasible.outputs
+            attempted = infeasible.artifacts[infeasible.attempts[-1].itinerary_id]
+            assert attempted["diagnostics"]["native_solver_status"] == "INFEASIBLE"
 
         monkeypatch.setattr(engine, "build_model", build_model)
         finish_graph = WorkflowPersistence.finish_graph
@@ -1242,7 +1245,7 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         body = edit_body(turn, changed)
         assert client.post(route, json=body).status_code == 500
         checkpoint = client.get(checkpoint_url).json()
-        assert checkpoint["revision"] == turn["revision"] and checkpoint["planning_outcome"] == "infeasible"
+        assert checkpoint["revision"] == turn["revision"] and checkpoint["itinerary"] == last_accepted
         assert client.get(trip_url).json()["itinerary"] == last_accepted
         monkeypatch.setattr(WorkflowPersistence, "finish_graph", finish_graph)
         recovered = client.post(route, json=body)
@@ -1257,11 +1260,11 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         changed.budget.amount += 100_000
         failed = edit(displayed, changed)
         monkeypatch.setattr(engine, "build_model", build_model)
-        assert failed["planning_outcome"] == "infeasible"
-        assert failed["trip_request"]["budget"]["amount"] == displayed_budget + 100_000
+        assert failed["planning_outcome"] == "completed"
+        assert failed["trip_request"]["budget"]["amount"] == displayed_budget
         checkpoint = client.get(checkpoint_url).json()
-        assert checkpoint["itinerary"] is None
-        assert checkpoint["latest_itinerary"]["itinerary_id"] == displayed["itinerary_id"]
+        assert checkpoint["itinerary"] == displayed["itinerary"]
+        assert checkpoint["itinerary_id"] == displayed["itinerary_id"]
         displayed_body = {"itinerary_id": displayed["itinerary_id"], "expected_revision": failed["revision"]}
         for stale in ({"itinerary_id": turn["saved_itinerary_id"]}, {"itinerary_id": str(accepted_id)},
                       {"expected_revision": displayed["revision"]}):

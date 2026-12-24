@@ -6,8 +6,10 @@ from pydantic import BaseModel, TypeAdapter
 
 from ai.agents.destination.agent import excluded_areas
 from ai.agents.destination.catalog import AREA_CITIES, area_key
+from ai.planning.place_references import match_place_references
 from ai.planning.requirement_intent import unresolved_requirements
 from shared.contracts import DestinationResult, TripRequest
+from shared.taxonomy import planning_place_tags
 
 
 def _json_value(value):
@@ -85,8 +87,24 @@ def recommendation_projection(request, destination, time_constraints, scope=None
     return (*projection, lodging) if lodging else projection
 
 
+def missing_visit_targets(request, pool):
+    """Mandatory visit targets that the active pool cannot serve yet."""
+    required = [item for item in request.visit_requirements if item.is_hard]
+    matches = match_place_references([item.place_reference for item in required if item.place_reference], pool)
+    missing = [reference for reference, found in matches.items() if len(found) != 1]
+    for item in required:
+        if item.place_reference is None:
+            found = sum((item.taxonomy or item.service_tag) in planning_place_tags(place) for place in pool)
+            if found < item.minimum_count:
+                missing.append(str(item.taxonomy or item.service_tag))
+    return missing
+
+
 def budget_projection(request, destination, time_constraints, pool, facts):
-    return (_request_payload(request), " ".join(request.meta.raw_prompt.split()),
+    # Visit times do not change prices. New venues enter through the pool.
+    payload = _request_payload(request)
+    payload.pop("visit_requirements", None)
+    return (payload, " ".join(request.meta.raw_prompt.split()),
             destination, time_constraints, pool, facts)
 
 

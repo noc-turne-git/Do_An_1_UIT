@@ -68,6 +68,8 @@ NonEmpty = Annotated[str, Field(min_length=1, pattern=r"\S")]
 SCHEDULING_PACES = ('relaxed', 'balanced', 'active')
 SCHEDULING_PACE_ALIASES = {'thư thả': 'relaxed', 'cân bằng': 'balanced', 'khám phá nhiều': 'active'}
 SUPPORTED_SCHEDULING_PACES = (*SCHEDULING_PACES, *SCHEDULING_PACE_ALIASES)
+CHILD_AGES_FIELD = 'travelers.children_ages'
+FREE_MEAL_BELOW_AGE = 5
 TRIP_NEVER_DEFAULT = frozenset({'trip.start_date', 'trip.end_date', 'trip.duration_days', 'travelers.adults',
                                 'preferences.transport_modes'})
 TRIP_COLLECTION_FIELDS = (
@@ -223,6 +225,17 @@ class Travelers(Model):
         if self.children is not None and len(self.children_ages) > self.children:
             raise ValueError("Child ages exceed the confirmed number of children")
         return self
+
+    @property
+    def missing_child_ages(self) -> bool:
+        return len(self.children_ages) < (self.children or 0)
+
+    @property
+    def meal_payers(self) -> int | None:
+        """Guests charged for food. A child whose age is unknown is charged as an adult."""
+        if self.adults is None or self.children is None:
+            return None
+        return self.adults + self.children - sum(age < FREE_MEAL_BELOW_AGE for age in self.children_ages)
 
 
 class Budget(Model):
@@ -421,6 +434,52 @@ class MealRequirement(Model):
         return "meal:" + sha256(intent.encode()).hexdigest()
 
 
+TimeSlot = Literal["morning", "afternoon", "evening"]
+
+
+class VisitRequirement(Model):
+    """When a venue, or a kind of venue, is visited and for how long."""
+    place_reference: NonEmpty | None = None
+    taxonomy: Taxonomy | None = None
+    service_tag: ServiceTag | None = None
+    day: PositiveInt | None = None
+    time_slot: TimeSlot | None = None
+    earliest_start: Clock | None = None
+    latest_start: Clock | None = None
+    latest_end: Clock | None = None
+    duration_minutes: Annotated[StrictInt, Field(ge=5, le=1080)] | None = None
+    minimum_count: Annotated[StrictInt, Field(ge=1, le=14)] = 1
+    is_hard: StrictBool
+    provenance: RequirementProvenance
+
+    @model_validator(mode="after")
+    def consistent_target(self):
+        targets = (self.place_reference, self.taxonomy, self.service_tag)
+        if sum(value is not None for value in targets) != 1:
+            raise ValueError("A visit requirement needs exactly one of place_reference, taxonomy and service_tag")
+        if self.taxonomy == Taxonomy.hotel:
+            raise ValueError("Lodging uses the trip lodging fields, not visit requirements")
+        if self.place_reference is None and self.duration_minutes is not None:
+            raise ValueError("A visit duration requires a place_reference")
+        if self.place_reference is not None and self.minimum_count != 1:
+            raise ValueError("Repeated visits to one place use revisits")
+        start, end = self.earliest_start, self.latest_end
+        if start and self.latest_start and self.latest_start < start:
+            raise ValueError("latest_start must not precede earliest_start")
+        if end and any(value and value >= end for value in (start, self.latest_start)):
+            raise ValueError("latest_end must follow the requested start")
+        return self
+
+    @property
+    def requirement_id(self) -> str:
+        intent = self.model_dump_json(exclude={"place_id", "provenance"})
+        return "visit:" + sha256(intent.encode()).hexdigest()
+
+
+class PlaceVisitRequirement(VisitRequirement):
+    place_id: str | None = None
+
+
 class PlacePriceLimit(PriceLimit):
     place_id: str | None = None
 
@@ -449,9 +508,10 @@ class RequestMeta(Model):
             return value
         decisions = dict(value)
         for path, decision in decisions.items():
-            if path in TRIP_COLLECTION_FIELDS and decision in LEGACY_DECLINED_DECISIONS:
+            collected = path in TRIP_COLLECTION_FIELDS or path == CHILD_AGES_FIELD
+            if collected and decision in LEGACY_DECLINED_DECISIONS:
                 decisions[path] = 'DECLINED'
-            elif path not in TRIP_COLLECTION_FIELDS and decision in {'UNASKED', 'DECLINED'}:
+            elif not collected and decision in {'UNASKED', 'DECLINED'}:
                 raise ValueError(f'Trip collection state is not applicable to {path}')
         return decisions
 
@@ -496,6 +556,7 @@ class TripRequest(Contract):
     meal_requirements: list[MealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
     omitted_meals: list[OmittedMeal] = Field(default_factory=list, exclude_if=lambda value: not value)
     revisits: list[PlaceRevisit] = Field(default_factory=list, exclude_if=lambda value: not value)
+    visit_requirements: list[VisitRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
     meta: RequestMeta
     missing_fields: list[str]
 
@@ -503,6 +564,11 @@ class TripRequest(Contract):
     def unique_price_limits(self):
         if len({limit.id for limit in self.price_limits}) != len(self.price_limits):
             raise ValueError("Price limits require unique IDs")
+        durations = {}
+        for item in self.visit_requirements:
+            if item.duration_minutes is not None and durations.setdefault(
+                    item.place_reference, item.duration_minutes) != item.duration_minutes:
+                raise ValueError(f"visit_requirements give two durations for {item.place_reference}")
         return self
 
     @model_validator(mode='before')
@@ -545,6 +611,10 @@ class TripRequest(Contract):
         if (path == "travelers.children" and self.travelers.children == 0
                 and self.meta.field_sources.get(path) == 'default'):
             return False
+        if path == CHILD_AGES_FIELD:
+            # A partial list stays open; an explicit "unknown" closes the question.
+            return (self.travelers.missing_child_ages
+                    and self.meta.field_decisions.get(path) in {None, 'UNASKED', 'SPECIFIED'})
         if path == "preferences.interests" and self.preferences.has_unmapped_required_interest:
             return True
         if (path == 'preferences.pace' and self.preferences.pace is not None
@@ -593,6 +663,14 @@ class TripRequest(Contract):
                 data['meta'][key].update({path: decision for path, decision in old['meta'].get(key, {}).items()
                                           if path.startswith('destination.')})
             restored = True
+        if (CHILD_AGES_FIELD not in self.meta.field_decisions and not self.travelers.children_ages
+                and data['travelers']['children'] and data['travelers']['children'] == old['travelers']['children']
+                and (old['travelers']['children_ages'] or CHILD_AGES_FIELD in old['meta'].get('field_decisions', {}))):
+            data['travelers']['children_ages'] = old['travelers']['children_ages']
+            for key in ('field_decisions', 'field_sources', 'field_confidences'):
+                if CHILD_AGES_FIELD in old['meta'].get(key, {}):
+                    data['meta'][key][CHILD_AGES_FIELD] = old['meta'][key][CHILD_AGES_FIELD]
+            restored = True
         if restored:
             start, end = data['trip']['start_date'], data['trip']['end_date']
             duration_changed = (data['trip']['duration_days'] != old['trip']['duration_days']
@@ -619,6 +697,8 @@ class TripRequest(Contract):
             duration = (self.trip.end_date - self.trip.start_date).days + 1
         if duration is not None and any(day > duration for day in days):
             raise ValueError("daily_preferences day outside trip")
+        if duration is not None and any(item.day and item.day > duration for item in self.visit_requirements):
+            raise ValueError("visit_requirements day outside trip")
         # Migrate legacy records from confirmed user values only. Technical
         # defaults and guesses do not constitute a user answer.
         for path in TRIP_COLLECTION_FIELDS:
@@ -1396,6 +1476,48 @@ class BudgetGuidance(Model):
     roles: list[BudgetRoleGuidance] = Field(default_factory=list)
 
 
+class BaselineActivity(Model):
+    """One visit or meal of the accepted itinerary that an edit starts from."""
+    day: PositiveInt
+    place_id: str
+    kind: Literal["visit", "meal"]
+    meal_type: str | None = None
+    start_time: Clock
+    keep: Literal["day", "time"] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class BaselineReplacement(Model):
+    """Swap one accepted activity for a named venue or any other matching one."""
+    day: PositiveInt
+    place_id: str
+    kind: Literal["visit", "meal"]
+    meal_type: str | None = None
+    with_place_id: str | None = None
+    taxonomy: Taxonomy | None = None
+    service_tag: ServiceTag | None = None
+
+
+class ItineraryBaseline(Model):
+    activities: list[BaselineActivity] = Field(default_factory=list)
+    replacements: list[BaselineReplacement] = Field(default_factory=list)
+    fixed_days: list[PositiveInt] = Field(default_factory=list, description="Days that accept no new activity.")
+    adaptable_days: list[PositiveInt] = Field(
+        default_factory=list, description="Days whose own settings changed, where keeping old stops matters less.")
+    hotel_id: str | None = None
+    keep_hotel: StrictBool = False
+
+    @model_validator(mode="after")
+    def consistent_keeps(self):
+        if self.keep_hotel and self.hotel_id is None:
+            raise ValueError("Keeping the hotel requires an accepted hotel")
+        slots = {(item.day, item.place_id, item.kind, item.meal_type) for item in self.activities}
+        if len(slots) != len(self.activities):
+            raise ValueError("Baseline activities must be distinct")
+        if any((item.day, item.place_id, item.kind, item.meal_type) in slots for item in self.replacements):
+            raise ValueError("A replaced activity cannot stay in the baseline")
+        return self
+
+
 class PlanningInput(Contract):
     budget_guidance: BudgetGuidance | None = Field(default=None, exclude_if=lambda value: value is None)
     road_access_points: dict[str, RoadAccess] = Field(default_factory=dict, exclude_if=lambda value: not value)
@@ -1424,6 +1546,8 @@ class PlanningInput(Contract):
     meal_requirements: list[PlaceMealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
     revisit_counts: dict[str, Annotated[StrictInt, Field(ge=2, le=14)]] = Field(
         default_factory=dict, exclude_if=lambda value: not value)
+    visit_requirements: list[PlaceVisitRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
+    baseline: ItineraryBaseline | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator("interest_types")
     @classmethod
@@ -1444,7 +1568,7 @@ class PlanningInput(Contract):
                 raise ValueError("Planning meal requirements differ from TimeConstraints")
         if len({cap.id for cap in self.price_limits}) != len(self.price_limits):
             raise ValueError("Planning price limit IDs must be unique")
-        for requirement in [*self.meal_requirements, *self.price_limits]:
+        for requirement in [*self.meal_requirements, *self.price_limits, *self.visit_requirements]:
             if requirement.place_id is not None and not requirement.place_reference:
                 raise ValueError("Planning requirement has an invalid place binding")
 
@@ -1469,6 +1593,24 @@ class PlanningInput(Contract):
         ids = [place.place_id for place in self.candidate_places]
         if not self.revisit_counts.keys() <= set(ids):
             raise ValueError("Revisit requirements must bind to candidate IDs")
+        durations = {place.place_id: place.visit_duration_typical for place in self.candidate_places}
+        for item in self.visit_requirements:
+            if item.place_reference and item.is_hard and item.place_id not in durations:
+                raise ValueError("Mandatory visit requirements must bind to candidate IDs")
+            if item.duration_minutes is not None and item.place_id in durations and (
+                    durations[item.place_id] != item.duration_minutes):
+                raise ValueError("Candidate duration differs from the requested visit duration")
+        if self.baseline is not None:
+            days = {day.day for day in self.time_constraints.days}
+            used = {item.place_id for item in self.baseline.activities}
+            used.update(item.with_place_id for item in self.baseline.replacements if item.with_place_id)
+            if not used <= durations.keys():
+                raise ValueError("Baseline activities must be candidates")
+            if not {item.day for item in [*self.baseline.activities, *self.baseline.replacements]} | {
+                    *self.baseline.fixed_days, *self.baseline.adaptable_days} <= days:
+                raise ValueError("Baseline days must belong to the trip")
+            if self.baseline.hotel_id and self.baseline.hotel_id not in {h.place_id for h in self.hotel_candidates}:
+                raise ValueError("Baseline hotel must be a candidate")
         for group in self.required_place_groups:
             if (not set(group.place_ids) <= set(ids) or len(set(group.place_ids)) != len(group.place_ids)
                     or len(group.place_ids) < group.min_count):
@@ -1672,7 +1814,7 @@ class ValidationResult(Contract):
     def covers_required_conditions(self, planning_input):
         return (
             all(self.requirement_results.get(item.requirement_id) == "satisfied"
-                for item in planning_input.meal_requirements if item.is_hard)
+                for item in [*planning_input.meal_requirements, *planning_input.visit_requirements] if item.is_hard)
             and all(self.requirement_results.get(f"price:{item.id}") == "satisfied"
                     or (item.quantifier == "all" and not item.place_reference and
                         self.requirement_results.get(f"price:{item.id}") == "not_applicable")

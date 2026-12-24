@@ -324,6 +324,19 @@ Agent C lưu kết quả đánh giá và dữ kiện dùng để chọn giá. Ad
 
 Với `TripRequest.meal_requirements`, Constraint Planner chiếu nhu cầu sang các cửa sổ bữa ăn theo ngày và giới hạn chuyến đi. Agent B và C dùng cửa sổ này để kiểm giờ phục vụ. Handoff giữ ID quán đã phân giải và Adapter chuyển điều kiện quán, bữa và ngày cho Solver và Validator.
 
+### Sửa lịch trình đã chấp nhận
+
+Mọi yêu cầu sửa đi qua `plan_trip` với action `itinerary_modification` và chạy cùng graph với lập lịch mới. Điều kiện lâu dài nằm trong TripRequest, gồm `visit_requirements` cho ngày, buổi, giờ và thời lượng của một điểm. Phần giữ nguyên và phần thay chỉ có hiệu lực trong lượt sửa, thuộc `keep` và `replace` của [PlanTripArgs](../../ai/schemas/trip_tools.py).
+
+| Việc cần xem | Điểm vào |
+|---|---|
+| Đối chiếu `keep`, `replace` với lịch cũ, lưu và khôi phục lịch cũ, câu nêu nguyên nhân | [itinerary_edit.py](../../ai/workflows/planning/itinerary_edit.py) |
+| Bắt đầu và kết thúc lượt sửa, chọn bước phải chạy lại | `_start_edit`, `_finish_edit`, `_edit_dependency` trong [graph_workflow.py](../../ai/workflows/planning/graph_workflow.py) |
+| Quy tắc dùng chung cho Solver và Validator | [itinerary_edits.py](../../ai/planning/itinerary_edits.py) |
+| Ràng buộc và chẩn đoán xung đột | `add_edit_constraints`, `explain_conflict` trong [cp_sat.py](../../ai/planning/solvers/cp_sat.py) |
+
+Graph lưu bản chụp của lịch đã chấp nhận trong `GraphRun.edit` trước thay đổi đầu tiên. Nếu lượt sửa không cho ra lịch hợp lệ, graph trả lại bản chụp rồi mới ghi checkpoint, nên TripRequest và lịch cũ vẫn có hiệu lực. `TurnResult.edit_failure` mang nguyên nhân cho Response Router. Nếu lượt sửa cần hỏi người dùng, bản chụp được giữ đến khi có kết quả.
+
 ### Ý định tìm kiếm và phạm vi điều kiện
 
 Orchestrator gửi `preferences.taxonomy_interests` cùng sở thích khi gọi `recommend_destination` hoặc `plan_trip`. Mỗi mục giữ văn bản, mã taxonomy, dịch vụ, truy vấn, nguồn và mức bắt buộc. `TurnContext` sinh danh sách mã từ schema. `ServiceTag.cafe` khớp loại `cafe`, `coffee_shop` hoặc nhãn mở đầu “Quán cà phê ” trong mô tả của catalog. Thứ hạng embedding chỉ phục vụ tìm kiếm. Với checkpoint cũ thiếu ánh xạ, B dùng sở thích mềm làm truy vấn cùng nhóm mặc định.

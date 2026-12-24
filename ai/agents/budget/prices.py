@@ -3,6 +3,7 @@ import csv
 import json
 from collections import defaultdict
 from functools import lru_cache
+from math import ceil, floor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -327,6 +328,24 @@ def read_published_price(record):
     return None, "published_price_missing"
 
 
+def tariff_children(role, children):
+    """Children only affect which tariff applies outside food, where they pay the adult price."""
+    return 0 if children is not None and (role == "meal" or role in FOOD_ROLES) else children
+
+
+def charge_meal_payers(price, payers, party_size):
+    """Average a per-guest food price over the whole party, charging only its payers."""
+    if (price.price_min is None or price.booking_total_vnd is not None
+            or not payers or not party_size or payers >= party_size):
+        return price
+    low, high = price.price_min * payers, price.price_max * payers
+    return price.model_copy(update={
+        "price_min": low / party_size, "price_max": high / party_size,
+        "booking_total_vnd": floor(low), "booking_max_total_vnd": ceil(high),
+        "per_diner_max_vnd": price.price_max, "warnings": [*price.warnings, "young_children_eat_free"],
+    })
+
+
 SHARED_PURCHASE_WARNINGS = frozenset({
     "published_shared_purchase_required", "shared_tariff_confirmation_required",
 })
@@ -340,6 +359,7 @@ def requires_shared_purchase(price):
 def normalize_price(record, metadata, role, unit, *, selection=None, children=None, party_size=None,
                     shared_scope_in_area=False, published_record=None, required=False, document_charge=False):
     published, reason = published_record if published_record is not None else read_published_price(record)
+    children = tariff_children(role, children)
     if reason in {"published_tariff_invalid", "published_calculation_invalid", "hotel_price_invalid"}:
         return Price(warnings=[reason])
     if published:

@@ -125,7 +125,7 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     from test_openai_infrastructure import FakeClient, response
 
     arguments = dict(action='itinerary_planning', changes=[], bindings=[], destination_action='none',
-                     selected_option_id=None, proposal_response=None, planning_response=None)
+                     selected_option_id=None, proposal_response=None, planning_response=None, keep=[], replace=[])
     client = FakeClient([response([dict(type='function_call', id='fc_plan', call_id='plan',
         name='plan_trip', arguments=json.dumps(arguments), status='completed')])])
     llm = OpenAILLMAdapter(model='test-model', client=client)

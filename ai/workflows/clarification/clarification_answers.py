@@ -3,7 +3,7 @@ from copy import deepcopy
 from uuid import uuid4
 import re
 
-from shared.contracts import AnswerHistory, TRIP_COLLECTION_FIELDS, TripRequest
+from shared.contracts import AnswerHistory, CHILD_AGES_FIELD, TRIP_COLLECTION_FIELDS, TripRequest
 from ai.logging import log_execution
 
 
@@ -25,6 +25,7 @@ def ambiguous_unknown(question, raw):
 
 
 _MARKER = re.compile(r'(?:^|[,;\n]\s*|\s+)(?:câu\s+)?(\d+)(?:\.\s+|\)\s*|:(?!\d{2}\b)\s*)', re.I)
+_AGE_LIST = re.compile(r'\d{1,2}(?:\s*tuổi)?(?:\s*(?:,|và)\s*\d{1,2}(?:\s*tuổi)?)*', re.I)
 _COUNT_LABELS = {'travelers.adults': 'người lớn', 'travelers.children': 'trẻ em'}
 
 
@@ -67,7 +68,7 @@ def exact_trip_answer(context):
     seen = set()
     for no, body in parts:
         path = items.get(no)
-        if path not in TRIP_COLLECTION_FIELDS or path in seen:
+        if path not in (*TRIP_COLLECTION_FIELDS, CHILD_AGES_FIELD) or path in seen:
             return None
         seen.add(path)
         if is_unknown_reply(body):
@@ -77,6 +78,11 @@ def exact_trip_answer(context):
             if not count:
                 return None
             value, decision = count[1], 'SPECIFIED'
+        elif path == CHILD_AGES_FIELD:
+            ages = [int(age) for age in re.findall(r'\d+', body)] if _AGE_LIST.fullmatch(body) else []
+            if len(ages) != context.request.travelers.children or any(age > 17 for age in ages):
+                return None
+            value, decision = str(ages), 'SPECIFIED'
         else:
             return None
         changes.append(dict(path=path, value_json=value, decision=decision))
@@ -134,6 +140,8 @@ def validate_bindings(question, args, raw):
             fields.add('destination.city')
         if 'preferences.interests' in fields:
             fields.add('preferences.taxonomy_interests')
+        if 'travelers.children' in fields:
+            fields.add(CHILD_AGES_FIELD)
         if question.kind == 'trip_request' and 'budget.amount' in fields:
             fields.add('budget.currency')
         return fields
@@ -145,7 +153,7 @@ def validate_bindings(question, args, raw):
         no = binding.item_no
         fields = item_fields.get(no, set())
         anchors = (fields - {'trip.timing_note', 'trip.lodging_nights', 'budget.currency',
-                             'preferences.taxonomy_interests'}) | items.get(no, set())
+                             'preferences.taxonomy_interests', CHILD_AGES_FIELD}) | items.get(no, set())
         source, body = numbered.get(no, ('', '') if numbered else (raw, raw))
         # A verbatim quote may include the item number and stop before an
         # additional preference in the same item. The number alone is not evidence.
@@ -309,6 +317,9 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
                 data['meta']['field_decisions'][path] = 'DECLINED'
                 data['meta']['field_sources'][path] = 'user'
                 data['meta']['field_confidences'].pop(path, None)
+            elif path == CHILD_AGES_FIELD:
+                data['meta']['field_decisions'][path] = 'DECLINED'
+                data['meta']['field_sources'][path] = 'user'
     protected = ['trip.start_date', 'trip.end_date', 'trip.duration_days', 'trip.arrival',
         'trip.departure', 'travelers.adults', 'travelers.children', 'destination.must_visit',
         'destination.avoid_places', 'must_do', 'additional_constraints', 'daily_preferences',
@@ -347,6 +358,11 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
                     path != 'preferences.pace' or not parsed.should_ask(path)):
                 resolved.append(path)
             elif parsed.meta.field_decisions[path] == 'DECLINED':
+                unknown.append(path)
+        elif path == CHILD_AGES_FIELD:
+            if not parsed.travelers.missing_child_ages:
+                resolved.append(path)
+            elif not parsed.should_ask(path):
                 unknown.append(path)
         elif value is not None and value != '':
             resolved.append(path)

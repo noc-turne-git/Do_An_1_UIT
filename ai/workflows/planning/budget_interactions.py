@@ -16,7 +16,7 @@ from ai.schemas.interaction_contracts import (
 )
 from ai.workflows.planning.interaction_policy import QuestionOpportunity, confirmed_overrun
 from ai.planning.place_references import match_place_references, place_key, required_place_references
-from shared.contracts import RoomRequirement, TripRequest
+from shared.contracts import CHILD_AGES_FIELD, RoomRequirement, TripRequest
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,6 @@ _PRICE_FIELDS = {
     "pier": "bến",
 }
 _BUDGET_FIELDS = ["budget.amount", "budget.max_overrun_percent"]
-CHILD_AGES_FIELD = "travelers.children_ages"
 CHILD_AGES_PENDING_REPLY = "Mình đang chờ bạn xác nhận ở câu hỏi về vé đã gửi."
 _ROOM_FIELD = "trip.room_requirement"
 _COUNTS = {"actual_attendees", "actual_riders", "actual_riders_on_boat", "boat_capacity",
@@ -187,7 +186,7 @@ def budget_questions(workflow_id, revision, evaluation, data, *, child_ages_aske
         shared_option = _pass_option(place, places.values()) if 'pass_purchase' in fact_keys else None
         age_required = "children_ages" in fact_keys and "published_child_ages_required" in place.warnings
         ask_age = (age_required and not child_ages_asked and place.place_id in required_price_ids
-                   and len(travelers.children_ages) < (travelers.children or 0)
+                   and data.request.should_ask(CHILD_AGES_FIELD)
                    and not (shared_purchase_limit and requires_shared_purchase(place)))
         if ask_age:
             fact_keys = {"children_ages"}
@@ -222,8 +221,10 @@ def budget_questions(workflow_id, revision, evaluation, data, *, child_ages_aske
                          "service_scope": place.published_price.default_rate.service_scope}
             label = "Xác nhận đáp ứng điều kiện"
             if 'actual_attendees' in fact_keys and budget.party_size:
-                selection['calculation_inputs'] = {'actual_attendees': budget.party_size}
-                label = f"Áp dụng mức giá này cho cả {budget.party_size} khách"
+                payers = travelers.meal_payers if diagnostic.role == 'meal' else budget.party_size
+                selection['calculation_inputs'] = {'actual_attendees': payers}
+                label = (f"Áp dụng mức giá này cho cả {payers} khách" if payers == budget.party_size
+                         else f"Áp dụng mức giá này cho {payers} khách tính suất ăn")
             choices.append(InteractionOption(
                 option_id="confirm_conditions", label=label,
                 action=ConfirmPriceFacts(place_id=place.place_id, tariff_fingerprint=tariff,

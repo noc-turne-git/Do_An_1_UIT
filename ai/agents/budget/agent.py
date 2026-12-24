@@ -31,7 +31,8 @@ from .demand import (
 )
 from .estimation import Reference, accept_estimate, can_estimate, reference_scope, sample_stats, select_samples
 from .prices import (
-    MEALS, PriceMetadata, cafe_meal_record, normalize_price, profile, read_published_price, requires_shared_purchase, snapshot_matches,
+    MEALS, PriceMetadata, cafe_meal_record, charge_meal_payers, normalize_price, profile, read_published_price, requires_shared_purchase, snapshot_matches,
+    tariff_children,
 )
 from .hotel_prices import HOTEL_RATE_VERSION, room_occupancies
 from .guidance import build_guidance, demand_costs, role_supply
@@ -94,7 +95,7 @@ class BudgetAgent:
             # service when requested or when a price selection is already bound.
             if (role == "cafe" and place.supported_meals and not cafe_requested
                     and key not in selections and key not in self.metadata.rows
-                    and not data.request.travelers.children and self._meals_for(place, data, limits)):
+                    and self._meals_for(place, data, limits)):
                 meal_record = cafe_meal_record(records.get(key))
                 if meal_record is not None:
                     records[key] = meal_record
@@ -182,6 +183,8 @@ class BudgetAgent:
             "room_requirement": room_requirement, "room_allocation_unclear": room_allocation_unclear,
         })
 
+        confirmed_attendance = {key for key, selection in selections.items()
+                                if "actual_attendees" in selection.calculation_inputs}
         prices = {}
         for key, (group, role, unit) in profiles.items():
             published_record = published_records[key]
@@ -210,6 +213,8 @@ class BudgetAgent:
                 published_record=published_record, required=key in must,
                 document_charge=key in limits_by_place,
             )
+            if key not in confirmed_attendance:
+                prices[key] = self._charge_food(group, prices[key], data)
             if prices[key].price_source == "LEGACY" and prices[key].shared_cost_key:
                 prices[key].shared_product_key = selection.service_scope
 
@@ -411,7 +416,7 @@ class BudgetAgent:
             # A stale snapshot can still signal a protected conditional route, but its
             # former service and price are never used as evidence for the changed price.
             selection = selections.get(key)
-            if not can_estimate(metadata, selection, data.request.travelers.children):
+            if not can_estimate(metadata, selection, tariff_children(role, data.request.travelers.children)):
                 continue
             scope_metadata = metadata if record and metadata and snapshot_matches(record.price or {}, metadata) else None
             scope = reference_scope(role, scope_metadata, selection)
@@ -447,9 +452,16 @@ class BudgetAgent:
                     estimate.published_price = prices[key].published_price
                     estimate.price_fallback_reason = prices[key].price_fallback_reason
                     estimate.price_source = "LLM"
-                    prices[key] = estimate
+                    prices[key] = self._charge_food(profiles[key][0], estimate, data)
             if result is not None and attempts:
                 attempts[-1].output_accepted = valid_outputs > 0
+
+    @staticmethod
+    def _charge_food(group, price, data):
+        travelers = data.request.travelers
+        if group != Group.FOOD or travelers.meal_payers is None:
+            return price
+        return charge_meal_payers(price, travelers.meal_payers, travelers.adults + travelers.children)
 
     @staticmethod
     def _meals_for(place, data, limits):

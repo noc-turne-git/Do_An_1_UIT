@@ -1,5 +1,6 @@
 """One CP-SAT model for activities, meals, accommodation and both planning phases."""
 from dataclasses import dataclass, field
+import time
 
 from ortools.sat.python import cp_model
 
@@ -10,6 +11,9 @@ from ai.planning.constraints import (budget_floor_twice, budget_limit, cost_grou
 from ai.planning.objectives import add_objective
 from ai.planning.preflight import infeasibility_details
 from shared.taxonomy import Taxonomy, matches_interest, planning_interest, planning_place_tags
+from ai.planning.itinerary_edits import (
+    fills_replacement, is_replaced, matches_visit, replacement_groups, requested_duration, start_bounds,
+)
 from ai.planning.meal_requirements import meal_matches, same_day_meal_limit
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
 from ai.planning.utils.travel_matrix import edge_cost
@@ -76,6 +80,15 @@ class BuiltModel:
     cost_max: object = 0
     cost_midpoint_twice: object = 0
     cost_upper_bound: int = 0
+    assumptions: dict | None = None  # Requirement key to its literal in a conflict diagnosis.
+    visit_matches: list = field(default_factory=list)
+
+    def require(self, constraint, key):
+        """Attribute a hard constraint to the request that caused it."""
+        if self.assumptions is not None:
+            if key not in self.assumptions:
+                self.assumptions[key] = self.model.new_bool_var(f"assume[{key}]")
+            constraint.only_enforce_if(self.assumptions[key])
 
     def summary(self):
         names = [v.name for v in self.model.proto.variables]
@@ -97,6 +110,8 @@ def exclude_dominated_hotels(built, unavailable, indices):
         return
     named = {key for day in p.time_constraints.days for key in (day.start_location_id, day.end_location_id)}
     named.update(p.must_visit_place_ids)
+    if p.baseline is not None:
+        named.add(p.baseline.hotel_id)
     cheaper_by_service = {}
     for hotel in sorted(p.hotel_candidates, key=lambda item: (item.nightly_cost, item.place_id)):
         key = hotel.place_id
@@ -120,12 +135,134 @@ def exclude_dominated_hotels(built, unavailable, indices):
             cheaper_by_service[signature].append(hotel)
 
 
-def build_model(planning_input, *, log_edges=False, pool=None, hotels=None):
+def visit_match_literals(b, requirement, place_tags):
+    """One exact indicator per activity that serves this requirement."""
+    m, matches = b.model, []
+    for day, nodes in zip(b.input.time_constraints.days, b.nodes):
+        for node in nodes:
+            if node.kind not in {"visit", "meal"} or not matches_visit(
+                    requirement, day.day, node.place_id, place_tags.get(node.place_id, ())):
+                continue
+            low, high = start_bounds(requirement, node.duration)
+            if low > high:
+                continue
+            if (low, high) == (0, 1439):
+                matches.append(node.present)
+                continue
+            name = f"{requirement.requirement_id[:14]},{node.key},{day.day}"
+            match, before, after = (m.new_bool_var(f"{prefix}[{name}]") for prefix in
+                                    ("visit_match", "visit_before", "visit_after"))
+            m.add(match <= node.present)
+            m.add_linear_constraint(node.start, low, high).only_enforce_if(match)
+            m.add(node.start < low).only_enforce_if(before)
+            m.add(node.start > high).only_enforce_if(after)
+            m.add_bool_or([node.present.Not(), before, after, match])
+            matches.append(match)
+    return matches
+
+
+def add_edit_constraints(b, place_tags):
+    """Enforce typed visit requirements and the protected parts of the accepted itinerary."""
+    m, p = b.model, b.input
+    for requirement in p.visit_requirements:
+        matches = visit_match_literals(b, requirement, place_tags)
+        b.visit_matches.append((requirement, matches))
+        if requirement.is_hard:
+            b.require(m.add(sum(matches) >= requirement.minimum_count), requirement.requirement_id)
+            if requirement.place_reference is None:
+                b.coverage_requirements.append((
+                    "interest_provider_missing", f"{requirement.taxonomy or requirement.service_tag} visits",
+                    requirement.minimum_count,
+                    [[node.present] for day, items in zip(p.time_constraints.days, b.nodes) for node in items
+                     if node.kind in {"visit", "meal"} and matches_visit(
+                         requirement, day.day, node.place_id, place_tags.get(node.place_id, ()))]))
+    baseline = p.baseline
+    if baseline is None:
+        return
+    nodes = [(day.day, node) for day, items in zip(p.time_constraints.days, b.nodes) for node in items
+             if node.kind in {"visit", "meal"}]
+    kept = {}
+    for item in baseline.activities:
+        if item.keep is None:
+            continue
+        key = f"keep_day:{item.day}" if item.day in baseline.fixed_days else f"keep:{item.day}:{item.place_id}"
+        kept[item.day, item.place_id, item.kind, item.meal_type] = key
+        choices = [node for day, node in nodes
+                   if (day, node.place_id, node.kind, node.meal) == (item.day, item.place_id, item.kind, item.meal_type)]
+        b.require(m.add(sum(node.present for node in choices) == 1), key)
+        if item.keep == "time":
+            for node in choices:
+                b.require(m.add(node.start == clock_minutes(item.start_time)), key)
+    for day, node in nodes:
+        slot = day, node.place_id, node.kind, node.meal
+        if day in baseline.fixed_days and slot not in kept:
+            b.require(m.add(node.present == 0), f"keep_day:{day}")
+        if is_replaced(baseline, *slot):
+            m.add(node.present == 0)
+    if baseline.keep_hotel:
+        choices = [b.hotel_vars[baseline.hotel_id]] if baseline.hotel_id in b.hotel_vars else []
+        b.require(m.add(sum(choices) == 1), "keep_hotel")
+    for item in baseline.replacements:
+        if item.with_place_id is not None:
+            choices = [node.present for day, node in nodes if day == item.day and node.place_id == item.with_place_id]
+            b.require(m.add(sum(choices) >= 1), f"replace:{item.day}:{item.place_id}")
+    for group, items in replacement_groups(baseline).items():
+        choices = [node.present for day, node in nodes if fills_replacement(
+            baseline, group, day, node.place_id, node.kind, node.meal, place_tags.get(node.place_id, ()))]
+        b.coverage_requirements.append((
+            "candidate_shortage", f"replacements on day {group[0]}", len(items), [[choice] for choice in choices]))
+        for item in items:
+            b.require(m.add(sum(choices) >= len(items)), f"replace:{item.day}:{item.place_id}")
+
+
+def explain_conflict(planning_input, seconds):
+    """Name the requests that cannot hold together. An empty list means no attributable conflict."""
+    deadline = time.monotonic() + seconds
+    # Most conflicts come from hours, fixed days or budget and need no route search.
+    return (_find_conflict(planning_input, "schedule", deadline)
+            or _find_conflict(planning_input, "full", deadline))
+
+
+def _find_conflict(planning_input, mode, deadline):
+    if time.monotonic() >= deadline:
+        return []
+    built = build_model(planning_input, diagnose=mode)
+    if not built.assumptions:
+        return []
+
+    def conflict(keys):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        built.model.clear_assumptions()
+        built.model.add_assumptions([built.assumptions[key] for key in keys])
+        solver = cp_model.CpSolver()
+        solver.parameters.max_time_in_seconds = remaining
+        solver.parameters.num_search_workers = 1
+        solver.parameters.cp_model_probing_level = 0
+        solver.parameters.random_seed = planning_input.solver_config.random_seed
+        if solver.solve(built.model) != cp_model.INFEASIBLE:
+            return None
+        core = set(solver.sufficient_assumptions_for_infeasibility())
+        return [key for key in keys if built.assumptions[key].index in core]
+
+    core = conflict(list(built.assumptions))
+    # The first set is sufficient but can hold requests that play no part.
+    for key in list(core or ()):
+        if key in core and len(core) > 1:
+            smaller = conflict([item for item in core if item != key])
+            core = core if smaller is None else smaller
+    return core or []
+
+
+def build_model(planning_input, *, log_edges=False, pool=None, hotels=None, diagnose=None):
     """Build the trip model.
 
     `pool` (one set of node keys per day) and `hotels` build a smaller copy for
     a neighborhood of an input that already passed the full build. Objective
     denominators come from the input, so utilities stay on the same scale.
+    `diagnose` leaves out the objective and guards each request with a literal. "schedule"
+    also leaves out travel, "full" keeps it.
     """
     if pool is None:
         planning_input.check_execution_contract()
@@ -133,7 +270,7 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None):
     else:
         p = planning_input
     transport_rate = legacy_transport_rate(p)
-    b = BuiltModel(p)
+    b = BuiltModel(p, assumptions={} if diagnose else None)
     m = b.model
     ids = {pid: index for index, pid in enumerate(p.travel_time_matrix.locations)}
     times = p.travel_time_matrix.values
@@ -188,7 +325,8 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None):
                         continue
                     candidates = [(max(a, clock_minutes(meal.start)), min(z, clock_minutes(meal.end))) for a, z in windows]
                     duration = (max(place.visit_duration_typical, meal.duration_minutes)
-                                if p.meal_requirements or p.optimization.prefer_meals else place.visit_duration_typical)
+                                if (p.meal_requirements or p.optimization.prefer_meals)
+                                and requested_duration(p, place.place_id) is None else place.visit_duration_typical)
                     nodes.append(Node(f"{place.place_id}:{meal.type}", place.place_id, "meal", duration,
                         low, high, score, place.types, candidates, meal.type))
             else:
@@ -311,6 +449,12 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None):
 
         # Nodes 0 and 1 are mathematical start/end; only END -> START closes the circuit.
         numbered = {i+2: node for i, node in enumerate(nodes)}
+        if diagnose == "schedule":
+            # Drop travel but keep the visits apart. A conflict found here also holds with travel.
+            m.add_no_overlap([m.new_optional_interval_var(
+                node.start, node.duration, node.start + node.duration, node.present, f"visit_interval[{node.key},{day.day}]")
+                for node in nodes])
+            continue
         arcs, circuit, data = {}, [(1, 0, m.new_constant(1))], {}
         rest_allocations = {i: node.rest for i, node in numbered.items()}
         rest_origins = {i: [] for i in numbered} if day.rest_minutes.value else {}
@@ -506,7 +650,7 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None):
                 m.add(node.start >= clock_minutes(meal.earliest_start)).only_enforce_if(node.present)
                 if meal.latest_end is not None:
                     m.add(node.start+node.duration <= clock_minutes(meal.latest_end)).only_enforce_if(node.present)
-        m.add(sum(node.present for node in matching) >= meal.minimum_count)
+        b.require(m.add(sum(node.present for node in matching) >= meal.minimum_count), meal.requirement_id)
         b.coverage_requirements.append(("meal_provider_missing", f"meal requirement {meal.requirement_id}",
                                         meal.minimum_count, [[node.present] for node in matching]))
     for cap in p.price_limits:
@@ -536,19 +680,24 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None):
     for pid, visits in selections.items():
         required = pid in required_ids or not p.optimization.allow_optional_places_to_be_skipped
         if pid in p.revisit_counts:
-            m.add(sum(visits) == p.revisit_counts[pid])
+            b.require(m.add(sum(visits) == p.revisit_counts[pid]), f"must_visit:{pid}")
         elif pid in restaurants:
-            m.add(sum(visits) >= 1)
+            b.require(m.add(sum(visits) >= 1), f"must_visit:{pid}")
             b.constraint_details.append(f"Mandatory meals at {pid}: at least one configured meal slot")
         else:
-            m.add(sum(visits) == 1 if required else sum(visits) <= 1)
+            choice = m.add(sum(visits) == 1 if required else sum(visits) <= 1)
+            if required:
+                b.require(choice, f"must_visit:{pid}")
             b.constraint_details.append(f"{'Mandatory' if required else 'Optional'} visits {pid}: sum(visit across days) {'=' if required else '<='} 1")
+    add_edit_constraints(b, place_tags)
     b.score, b.travel, b.distance = sum(score_terms), sum(travel_terms), sum(distance_terms)
     b.cost_min, b.cost_max, b.cost_midpoint_twice = sum(low_terms), sum(high_terms), sum(mid_terms)
     limit = budget_limit(p.budget)
     if limit is not None:
-        m.add(b.cost_max <= limit)
+        b.require(m.add(b.cost_max <= limit), "budget")
     b.constraint_details.append(f"Hard budget: max cost <= {limit}; includes={p.budget.includes}; excludes={p.budget.excludes}")
+    if diagnose:
+        return b
     # On dense scenarios the native model remains authoritative. Avoid an
     # extra graph traversal on the critical path when it would be expensive.
     if pool is None and sum(len(edges) for edges in b.edge_data) <= 30_000:

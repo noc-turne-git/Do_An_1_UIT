@@ -3,6 +3,9 @@ from collections import defaultdict
 from fractions import Fraction
 from math import lcm
 
+from ai.planning.itinerary_edits import (
+    HOTEL_CHANGE, LOST_MEAL, TIME_SHIFT_PER_MINUTE, UNMET_PREFERRED_VISIT, baseline_meals, change_weight, slot_key,
+)
 from ai.planning.constraints import (
     MEALS, MISSED_MEAL_WEIGHT, REPEATED_RESTAURANT_WEIGHT,
     budget_floor_twice, budget_limit, budget_target_twice, cost_group, cost_in_scope, legacy_transport_rate,
@@ -18,6 +21,7 @@ from ai.planning.scheduling_policy import (
     SHOPPING_REPEAT_PENALTY, DISH_FAMILY, RELATED_DISH_WEIGHT,
     day_bounds, eligible_visit_count, road_policy, visit_shortfall_weight,
 )
+from shared.contracts import clock_minutes
 from shared.taxonomy import planning_interest
 from ai.planning.scheduling_policy import type_day_allowance, dish_allowance, meal_specialty, DISH_REPEAT_WEIGHT
 
@@ -191,6 +195,51 @@ def budget_pool_cost_upper_bound(built):
     fixed_and_meals = lodging + meals
     upper = min(limit, fixed_and_meals + visit_cost)
     return upper, min(upper, fixed_and_meals + visit_daily)
+
+
+def change_terms(built):
+    """Exact penalties for unmet visit preferences and needless changes to the accepted itinerary."""
+    m, p = built.model, built.input
+    terms = []
+
+    def penalize(expression, weight):
+        terms.append((expression * weight.numerator, weight.denominator))
+
+    for requirement, matches in built.visit_matches:
+        if not requirement.is_hard:
+            missing = m.new_int_var(0, requirement.minimum_count, f"visit_missing[{requirement.requirement_id[:14]}]")
+            m.add_max_equality(missing, [0, requirement.minimum_count - sum(matches)])
+            penalize(missing, UNMET_PREFERRED_VISIT)
+    baseline = p.baseline
+    if baseline is None:
+        return terms
+    accepted = {slot_key(item): item for item in baseline.activities}
+    found = set()
+    meals = baseline_meals(baseline)
+    for day, nodes in zip(p.time_constraints.days, built.nodes):
+        adaptable = day.day in baseline.adaptable_days
+        for node in nodes:
+            if node.kind not in {"visit", "meal"}:
+                continue
+            key = day.day, node.place_id, node.kind, node.meal
+            if item := accepted.get(key):
+                found.add(key)
+                penalize(1 - node.present, change_weight(baseline, day.day))
+                if not adaptable:
+                    shift = m.new_int_var(0, 1439, f"moved_minutes[{node.key},{day.day}]")
+                    m.add_abs_equality(shift, node.start - clock_minutes(item.start_time) * node.present)
+                    penalize(shift, TIME_SHIFT_PER_MINUTE)
+            elif node.kind == "visit" and not adaptable:
+                penalize(node.present + 0, change_weight(baseline, day.day))
+        for meal in day.meal_windows:
+            if (day.day, meal.type) in meals:
+                served = sum(node.present for node in nodes if node.meal == meal.type)
+                penalize(1 - served, LOST_MEAL)
+    for key in accepted.keys() - found:
+        penalize(m.new_constant(1) + 0, change_weight(baseline, key[0]))
+    if baseline.hotel_id is not None:
+        penalize(1 - built.hotel_vars.get(baseline.hotel_id, m.new_constant(0)), HOTEL_CHANGE)
+    return terms
 
 
 def add_objective(built):
@@ -450,6 +499,9 @@ def add_objective(built):
         weights['M_dish_within'] = -WITHIN_ALLOWANCE_WEIGHT
         weights['M_dish_repeat'] = -DISH_REPEAT_WEIGHT
         weights.update(M_missing=-MISSED_MEAL_WEIGHT, M_repeat=-REPEATED_RESTAURANT_WEIGHT)
+    if changes := change_terms(built):
+        components["P_change"] = changes
+        weights["P_change"] = -1
     if target_twice is None and p.optimization.budget_profile in {"utilization", "no_target"}:
         weights["C_total"] = 0
     if budget_floor is not None:
@@ -474,6 +526,8 @@ def add_objective(built):
         formula += f" - {DISH_REPEAT_WEIGHT}*M_dish_repeat"
         formula += f" - {WITHIN_ALLOWANCE_WEIGHT}*M_dish_within"
         formula += f" - {RELATED_DISH_WEIGHT}*M_related"
+    if "P_change" in components:
+        formula += " - P_change"
     built.objective_info = dict(formula=formula,
         integer_utility_scale=scale, weights=w.model_dump(), score_denominator=visit_den,
         score_denominators=dict(visits=visit_den, meals=meal_score_den, hotel=hotel_den),

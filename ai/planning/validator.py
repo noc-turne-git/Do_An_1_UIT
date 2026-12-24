@@ -7,6 +7,10 @@ import json
 from shared.contracts import Finding, ValidationResult, clock_minutes
 from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
 from shared.taxonomy import Taxonomy, matches_interest, planning_interest, planning_place_tags
+from ai.planning.itinerary_edits import (
+    HOTEL_CHANGE, LOST_MEAL, TIME_SHIFT_PER_MINUTE, UNMET_PREFERRED_VISIT, baseline_meals, change_weight,
+    fills_replacement, is_replaced, matches_visit, replacement_groups, requested_duration, slot_key, start_bounds,
+)
 from ai.planning.meal_requirements import meal_matches, same_day_meal_limit
 from ai.planning.scheduling_policy import type_day_allowance, dish_allowance, meal_specialty, DISH_REPEAT_WEIGHT
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
@@ -30,7 +34,8 @@ from ai.planning.constraints import clock
 
 RULES = ["input_integrity", "price_integrity", "travel_time", "overlap", "opening_hours", "visit_duration",
          "day_start_window", "day_end_window", "meal_window", "activity_count", "rest_time", "must_visit",
-         "budget", "summary_consistency", "candidate_scope", "route", "hotel", "score", "distance", "waiting", "meal_repeat"]
+         "budget", "summary_consistency", "candidate_scope", "route", "hotel", "score", "distance", "waiting", "meal_repeat",
+         "visit_requirement", "keep_itinerary"]
 
 
 @dataclass
@@ -52,7 +57,12 @@ class ItineraryValidator:
         violations, warnings = [], []
         requirement_results = {requirement.requirement_id: "unknown" for requirement in p.meal_requirements}
         requirement_results.update({f"price:{cap.id}": "unknown" for cap in p.price_limits})
+        requirement_results.update({item.requirement_id: "unknown" for item in p.visit_requirements})
         groups = {rule: "PASS" for rule in RULES}
+        if not p.visit_requirements:
+            groups["visit_requirement"] = "N/A"
+        if p.baseline is None:
+            groups["keep_itinerary"] = "N/A"
         if not any(d.meal_windows for d in p.time_constraints.days):
             groups["meal_window"] = "N/A"
         if not p.hotel_candidates:
@@ -255,7 +265,8 @@ class ItineraryValidator:
                         fail("meal_window", "Activity kind differs from source restaurant taxonomy", num, pid, actual=kind, expected="meal" if is_restaurant(place) else "visit")
                     low, high = place.estimated_total_cost.min, place.estimated_total_cost.max
                     expected_duration = place.visit_duration_typical
-                    if kind == "meal" and (p.meal_requirements or p.optimization.prefer_meals):
+                    if (kind == "meal" and (p.meal_requirements or p.optimization.prefer_meals)
+                            and requested_duration(p, pid) is None):
                         expected_duration = max(expected_duration, *(m.duration_minutes for m in source_day.meal_windows
                                                                      if m.type == activity.meal_type), 0)
                     score = meal_score(place, activity.meal_type) if kind == "meal" else place.score_places
@@ -630,6 +641,66 @@ class ItineraryValidator:
                          actual=count, expected=requirement.minimum_count)
                 else:
                     warn("meal_window", message, pid=requirement.place_id)
+        performed = {(day.day, a.place_id, a.kind or "visit", a.meal_type): a
+                     for day in itinerary.days for a in day.activities if (a.kind or "visit") in {"visit", "meal"}}
+        change_penalty = 0
+        for requirement in p.visit_requirements:
+            count = 0
+            for (day, pid, _, _), activity in performed.items():
+                if matches_visit(requirement, day, pid, place_tags.get(pid, ())):
+                    start = clock_minutes(activity.start_time)
+                    low, high = start_bounds(requirement, clock_minutes(activity.departure_time) - start)
+                    count += low <= start <= high
+            met = count >= requirement.minimum_count
+            requirement_results[requirement.requirement_id] = "satisfied" if met else "violated"
+            if not met:
+                target = requirement.place_reference or requirement.service_tag or requirement.taxonomy
+                message = f"Requested visit time for {target} is not met"
+                if requirement.is_hard:
+                    fail("visit_requirement", message, requirement.day, requirement.place_id,
+                         actual=count, expected=requirement.minimum_count)
+                else:
+                    warn("visit_requirement", message, requirement.day, requirement.place_id)
+                    change_penalty += float(UNMET_PREFERRED_VISIT) * (requirement.minimum_count - count)
+        if baseline := p.baseline:
+            accepted = {slot_key(item): item for item in baseline.activities}
+            for key, item in accepted.items():
+                activity = performed.get(key)
+                if item.keep and (activity is None or item.keep == "time" and activity.start_time != item.start_time):
+                    fail("keep_itinerary", "A kept activity was removed or moved", item.day, item.place_id,
+                         actual=activity.start_time if activity else "Không có", expected=item.start_time)
+                if activity is None:
+                    change_penalty += float(change_weight(baseline, item.day))
+                elif item.day not in baseline.adaptable_days:
+                    change_penalty += float(TIME_SHIFT_PER_MINUTE) * abs(
+                        clock_minutes(activity.start_time) - clock_minutes(item.start_time))
+            for key in performed.keys() - accepted.keys():
+                day, pid, kind, _ = key
+                if day in baseline.fixed_days:
+                    fail("keep_itinerary", "A kept day received a new activity", day, pid)
+                if is_replaced(baseline, *key):
+                    fail("keep_itinerary", "A replaced activity is still scheduled", day, pid)
+                if kind == "visit" and day not in baseline.adaptable_days:
+                    change_penalty += float(change_weight(baseline, day))
+            for item in baseline.replacements:
+                if item.with_place_id is not None and not any(
+                        (day, pid) == (item.day, item.with_place_id) for day, pid, _, _ in performed):
+                    fail("keep_itinerary", "The named replacement is missing", item.day, item.with_place_id)
+            for group, items in replacement_groups(baseline).items():
+                count = sum(fills_replacement(baseline, group, *key, place_tags.get(key[1], ())) for key in performed)
+                if count < len(items):
+                    fail("keep_itinerary", "A replaced activity has no replacement", group[0],
+                         actual=count, expected=len(items))
+            served = {(day, meal) for day, _, kind, meal in performed if kind == "meal"}
+            served.update((day.day, "breakfast") for day in itinerary.days for a in day.activities
+                          if a.kind == "hotel_breakfast")
+            offered = {(day.day, meal.type) for day in p.time_constraints.days for meal in day.meal_windows}
+            change_penalty += float(LOST_MEAL) * len((baseline_meals(baseline) & offered) - served)
+            if baseline.hotel_id is not None and itinerary.selected_hotel_id != baseline.hotel_id:
+                change_penalty += float(HOTEL_CHANGE)
+                if baseline.keep_hotel:
+                    fail("keep_itinerary", "The kept hotel was changed", pid=baseline.hotel_id,
+                         actual=itinerary.selected_hotel_id or "Không có", expected=baseline.hotel_id)
         for cap in p.price_limits:
             targets = {key for key in scheduled if price_target_matches(
                 cap, key, place_tags.get(key, (Taxonomy.hotel,) if key in hotels else ()))}
@@ -695,6 +766,9 @@ class ItineraryValidator:
         cost_weight = 0 if target_twice is None and p.optimization.budget_profile in {"utilization", "no_target"} else w.gamma
         utility = (w.alpha*components["S_places"]-w.beta*components["T_travel"]-cost_weight*components["C_total"]
                    -w.delta*(components['P_soft']+pace_penalty+time_penalty+fit_penalty)-IDLE_WEIGHT*components['W_idle'])
+        if p.baseline is not None or any(not item.is_hard for item in p.visit_requirements):
+            components["P_change"] = change_penalty
+            utility -= change_penalty
         if p.optimization.prefer_meals:
             if road:
                 components["D_road"] = (road.distance_weight_per_km*distance

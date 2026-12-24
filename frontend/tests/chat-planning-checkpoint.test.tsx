@@ -936,7 +936,6 @@ it('keeps the last completed itinerary and open tab until a newer itinerary comp
   for (const [text, changes] of [
     ['failed plan', { planning_outcome: 'infeasible', itinerary: null, itinerary_id: null }],
     ['missing data', { planning_outcome: null }],
-    ['route', { assistant: routeMessage('conversation') }],
   ] as [string, Partial<ChatTurn>][]) {
     await reply(text, changes)
     expect(place('First place')).toBeTruthy()
@@ -947,6 +946,68 @@ it('keeps the last completed itinerary and open tab until a newer itinerary comp
   expect(place('Second place')).toBeTruthy()
   expect(place('First place')).toBeNull()
   expect(screen.getByRole('tab', { name: 'Calendar', selected: true })).toBeTruthy()
+  client.clear()
+})
+
+it('switches between the route map and the itinerary without losing the itinerary or its open tab', async () => {
+  vi.mocked(chatApi.history).mockResolvedValue([])
+  vi.mocked(chatApi.checkpoint).mockResolvedValue({ ...panelBase, planning_outcome: 'completed', ...panelItinerary('first', 'First place') })
+  const { client } = openPanel('conversation')
+  expect(await screen.findByRole('heading', { name: 'First place' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
+
+  let revision = 1
+  const reply = async (changes: Partial<ChatTurn>) => {
+    revision += 1
+    const message = { conversation_id: 'conversation', created_at: '' }
+    vi.mocked(chatApi.send).mockResolvedValueOnce({ ...panelBase, ...message, message_id: `u${revision}`, role: 'user',
+      content: 'Next', revision, trip_summary: null,
+      assistant: { ...message, message_id: `a${revision}`, role: 'assistant', content: 'Reply' }, ...changes } as ChatTurn)
+    const input = screen.getByRole('textbox', { name: 'Ask anything else' })
+    fireEvent.change(input, { target: { value: 'Next' } })
+    await act(async () => { fireEvent.submit(input.closest('form')!) })
+  }
+  const route = (id: string, stop: string, status = 'COMPLETED') => {
+    const message = routeMessage('conversation')
+    const result = message.route_result!
+    return { assistant: { ...message, message_id: id, route_result: { ...result, status,
+      stops: [result.stops[0], { ...result.stops[1], name: stop }] } } } as Partial<ChatTurn>
+  }
+  const expectRoute = (stop: string) => {
+    expect(screen.getByRole('heading', { name: 'Ước tính tuyến đường' })).toBeTruthy()
+    expect(screen.getByText(`A → ${stop}`)).toBeTruthy()
+    expect(screen.queryByRole('tab')).toBeNull()
+  }
+  const expectItinerary = (name: string) => {
+    expect(screen.queryByText('Ước tính tuyến đường')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Back to itinerary' })).toBeNull()
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Itinerary', 'Ideas', 'Trip preferences', 'Calendar', 'Map'])
+    expect(screen.getByRole('tab', { name: 'Calendar', selected: true })).toBeTruthy()
+    expect(screen.getByRole('button', { name: `View details for ${name}` })).toBeTruthy()
+  }
+  const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back to itinerary' }))
+
+  await reply(route('failed-route', 'X', 'FAILED'))
+  expectItinerary('First place')
+  await reply(route('route-1', 'B'))
+  expectRoute('B')
+  await reply(route('route-2', 'C'))
+  expectRoute('C')
+  back()
+  expectItinerary('First place')
+
+  await reply({})
+  expectItinerary('First place')
+  await reply(route('route-3', 'D'))
+  expectRoute('D')
+  await reply({ planning_outcome: 'infeasible', itinerary: null, itinerary_id: null })
+  back()
+  expectItinerary('First place')
+
+  await reply(route('route-4', 'E'))
+  expectRoute('E')
+  await reply({ planning_outcome: 'completed', ...panelItinerary('second', 'Second place') })
+  expectItinerary('Second place')
   client.clear()
 })
 
@@ -961,6 +1022,7 @@ it('restores the last completed itinerary on reload and never shares it with ano
   const other = openPanel('other')
   expect(await screen.findByText('Ước tính tuyến đường')).toBeTruthy()
   expect(screen.queryByText('First place')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Back to itinerary' })).toBeNull()
   other.client.clear(); planned.client.clear()
 })
 

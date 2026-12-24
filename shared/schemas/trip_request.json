@@ -1372,6 +1372,151 @@
       ],
       "title": "Unit",
       "type": "string"
+    },
+    "VisitRequirement": {
+      "additionalProperties": false,
+      "description": "When a venue, or a kind of venue, is visited and for how long.",
+      "properties": {
+        "place_reference": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place Reference"
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Taxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "service_tag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServiceTag"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "day": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Day"
+        },
+        "time_slot": {
+          "anyOf": [
+            {
+              "enum": [
+                "morning",
+                "afternoon",
+                "evening"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time Slot"
+        },
+        "earliest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start"
+        },
+        "latest_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Start"
+        },
+        "latest_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest End"
+        },
+        "duration_minutes": {
+          "anyOf": [
+            {
+              "maximum": 1080,
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Minutes"
+        },
+        "minimum_count": {
+          "default": 1,
+          "maximum": 14,
+          "minimum": 1,
+          "title": "Minimum Count",
+          "type": "integer"
+        },
+        "is_hard": {
+          "title": "Is Hard",
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RequirementProvenance"
+        }
+      },
+      "required": [
+        "is_hard",
+        "provenance"
+      ],
+      "title": "VisitRequirement",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -1447,6 +1592,13 @@
         "$ref": "#/$defs/PlaceRevisit"
       },
       "title": "Revisits",
+      "type": "array"
+    },
+    "visit_requirements": {
+      "items": {
+        "$ref": "#/$defs/VisitRequirement"
+      },
+      "title": "Visit Requirements",
       "type": "array"
     },
     "meta": {

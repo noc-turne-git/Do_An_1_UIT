@@ -144,7 +144,7 @@ def extract_itinerary(built, solver, native_status):
         scheduled = {a.place_id for day in days for a in day.activities}
         total_cost = metrics["total_cost"]
         status = "feasible"
-        message = f"Lịch trình {len(days)} ngày"
+        message = f"Itinerary: {len(days)} days"
     else:
         days, metrics, scheduled, total_cost = [], None, set(), None
         status = "infeasible" if native_status == "INFEASIBLE" else "error"

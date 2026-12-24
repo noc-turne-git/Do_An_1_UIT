@@ -1,7 +1,7 @@
 """Resolve requested references consistently across recommendation and planning."""
 import unicodedata
 
-from shared.contracts import PlaceMealRequirement, PlacePriceLimit
+from shared.contracts import PlaceMealRequirement, PlacePriceLimit, PlaceVisitRequirement
 
 
 def place_key(value):
@@ -47,7 +47,8 @@ def resolve_budget_must_visits(data):
     if data.must_visit_resolutions is not None:
         resolved.update(data.must_visit_resolutions)
     explicit_intent = any(data.request.meta.field_sources.get(path) == "user"
-                          for path in ("destination.must_visit", "meal_requirements", "price_limits", "revisits"))
+                          for path in ("destination.must_visit", "meal_requirements", "price_limits", "revisits",
+                                       "visit_requirements"))
     for place in data.places:
         if (not data.must_visit_resolutions and not explicit_intent and place.source.type == "user_requested"
                 and place.source.original_name is None):
@@ -57,13 +58,24 @@ def resolve_budget_must_visits(data):
     return resolved
 
 
-def required_place_references(request):
+def untyped_must_do(request):
+    """Legacy mandatory activities that no typed field covers. The solver cannot enforce them."""
+    typed = {place_key(text) for text in (
+        *required_place_references(request),
+        *(item.text for item in request.preferences.taxonomy_interests if item.is_hard),
+    )}
+    return [text for text in request.must_do if place_key(text) not in typed]
+
+
+def required_place_references(request, *, visits=True):
     return list(dict.fromkeys([
         *request.destination.must_visit,
         *(item.place_reference for item in getattr(request, "revisits", ())),
         *(item.place_reference for item in [*getattr(request, "meal_requirements", ()),
                                            *getattr(request, "price_limits", ())]
           if item.is_hard and item.place_reference),
+        *(item.place_reference for item in getattr(request, "visit_requirements", ())
+          if visits and item.is_hard and item.place_reference),
     ]))
 
 
@@ -81,6 +93,10 @@ def bind_requirements(requirements, places, resolutions, model):
 
 def bind_price_limits(request, places, resolutions):
     return bind_requirements(request.price_limits, places, resolutions, PlacePriceLimit)
+
+
+def bind_visit_requirements(request, places, resolutions):
+    return bind_requirements(request.visit_requirements, places, resolutions, PlaceVisitRequirement)
 
 
 def bind_meal_requirements(times, places, resolutions):

@@ -3,6 +3,7 @@
 from shared.planning_endpoints import VIRTUAL_IDS
 from shared.contracts import CostRange
 from ai.planning.cost_projection import project_itinerary_costs
+from ai.planning.place_references import untyped_must_do
 
 
 PLANNING_MESSAGES = {
@@ -30,10 +31,14 @@ PLANNING_FAILURE_MESSAGES = {
     "routing_unavailable": "Không có đường đi qua các điểm cần thiết trong ma trận và khung giờ hiện tại.",
     "hotel_unavailable": "Chưa có khách sạn đáp ứng cả khung nhận phòng, trả phòng và tuyến đi.",
     "meal_provider_missing": "Chưa có đủ địa điểm phục vụ các bữa bắt buộc trong khung giờ và tuyến đi hiện tại.",
+    "meal_price_missing": "Có quán phù hợp khung giờ của bữa bắt buộc nhưng chưa có giá để tính vào ngân sách.",
     "interest_provider_missing": "Chưa có đủ địa điểm có thể xếp lịch cho sở thích bắt buộc.",
     "feature_provider_missing": "Chưa có đủ địa điểm có thể xếp lịch với đặc tính bắt buộc.",
     "price_provider_missing": "Chưa có đủ địa điểm có thể xếp lịch và có giá đáp ứng giới hạn.",
     "candidate_shortage": "Danh mục chưa có đủ địa điểm có thể xếp lịch cho yêu cầu của chuyến đi.",
+    "required_place_unmodelable": "Có địa điểm bắt buộc chưa đủ dữ liệu giá hoặc điểm đánh giá để xếp lịch.",
+    "required_place_unresolved": "Chưa xác định được một địa điểm bắt buộc trong danh mục.",
+    "hard_requirement_unsupported": "Có điều kiện bắt buộc mà bước xếp lịch chưa kiểm tra được.",
     "adaptation_deadline": "Đã hết thời gian chuẩn bị dữ liệu cho lịch trình.",
     "solver_deadline": "Đã hết thời gian dành cho bước lập lịch.",
     "validator_deadline": "Đã hết thời gian dành cho bước kiểm tra lịch trình.",
@@ -119,6 +124,8 @@ def render_itinerary(handoff, planning_input, itinerary):
             lines.append("Một số chặng dùng ước tính từ khoảng cách đường chim bay.")
         if route.mode == "motorbike" and getattr(route.provenance, "network_mode", None) == "car":
             lines.append("Tuyến và thời gian xe máy đang tham khảo mạng đường ô tô; chưa xác minh hạn chế dành riêng cho xe máy.")
+    if skipped := untyped_must_do(handoff.request):
+        lines.append(f"Chưa áp dụng yêu cầu cũ chưa được mô tả đủ cụ thể: {'; '.join(skipped)}.")
     if any(key in VIRTUAL_IDS for day in itinerary.days for key in (day.start_location_id, day.end_location_id)):
         lines.append("Thời gian di chuyển qua đầu mở chưa được xác định.")
     if itinerary.selected_hotel_id:

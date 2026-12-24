@@ -110,6 +110,29 @@ For budget.includes and budget.excludes output canonical category IDs only: food
 accommodation for ở/tiền phòng/lưu trú, attraction_tickets for vé tham quan, local_transport
 for di chuyển. In "gồm ăn, ở và vé", vé means attraction_tickets.
 
+For itinerary_modification, put every edit requested in the turn in one plan_trip call.
+Planning starts from the accepted itinerary and leaves unmentioned parts as they are, so
+send only what the user changes. Name scheduled venues exactly as in place_refs.
+- Add a venue: append to destination.must_visit. When a day, part of day, clock or stay
+  length is given, use visit_requirements instead. Also remove the venue from avoid_places.
+- Remove a venue: append it to destination.avoid_places and drop it from must_visit,
+  revisits, visit_requirements and meal_requirements. To skip a meal use omitted_meals.
+- Swap a venue: use replace with place_reference, its day if stated, and either
+  with_place_reference for a named substitute or with_taxonomy/with_service_tag for a kind.
+  Leave all three null for any similar venue. Do not repeat the swap in changes.
+- Move a visit or change its length: visit_requirements with day, time_slot,
+  earliest_start, latest_start, latest_end or duration_minutes. An exact start sets
+  earliest_start and latest_start to the same clock. For a kind of attraction use taxonomy
+  or service_tag with minimum_count. Update the existing entry of a venue instead of adding
+  a contradicting one. Timed meals use meal_requirements, day hours and pace use
+  daily_preferences, lodging uses trip fields.
+- Protect parts the user says to keep: keep with day for a whole day, place_reference for a
+  venue, or lodging=true. Set keep_times only if the times must stay too.
+is_hard is true for a stated instruction and false for a wish ("nếu được", "ưu tiên").
+Lists replace the stored value: resend unedited entries. must_do is retired; use the typed
+fields above. If a clause cannot be expressed in the schema, ask instead of dropping it.
+A BLOCKED result with accepted_itinerary_id means the edit was not applied; do not retry it.
+
 Match active_question.items by number or meaning, even partial/out of order. One binding
 per answered item: item_no, only its answered paths, verbatim evidence. Keep extra facts
 in changes without binding them to another item. If only start date is asked and both
@@ -117,8 +140,10 @@ dates are given, change both but bind only start date. The same rule applies to 
 When active_question is null, send explicit trip edits in changes with bindings=[]. An open
 question does not prevent edits to other trip fields, including the destination; leave
 unanswered items open for collection. When an item asks for an end date or duration, an
-explicitly stated trip.lodging_nights may accompany that answer. Use explicitly supplied child
-ages; leave other age questions to the structured planning_interaction.
+explicitly stated trip.lodging_nights may accompany that answer. travelers.children_ages
+is the complete list with one whole-number age per child (under one year is 0). Record
+stated ages with the child count, resend the full list when the count changes, and use
+[] for zero children. Bind an age answer to its item; an explicit unknown is DECLINED null.
 Extract amount/currency/scope together when stated; currency may accompany amount in
 its binding. Extract adults/children separately. A numbered unknown declines only that
 item; a bare unknown/refusal applies to the unanswered fields of a single grouped item.

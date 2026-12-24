@@ -57,3 +57,10 @@ Gọi `U` là utility hiện có tính từ điểm địa điểm, thời gian 
 Cân bằng linh hoạt dùng cùng trọng số cơ hội và loại giá phòng, khoản đã bind bắt buộc và chi phí di chuyển legacy khỏi phép cân. Thống kê pha ghi trạng thái, thời gian và nguyên nhân chưa đạt band. Engine so sánh cận chi phí lạc quan theo pool và cận theo giới hạn số hoạt động. Hai cận xét cửa sổ ngày hiện hành. Nghiệm tối ưu của pha có guardrail chỉ xác nhận kết quả trong các biên của incumbent. Nếu tìm kiếm dừng trước khi có kết luận, mã chẩn đoán ghi tìm kiếm chưa hoàn tất.
 
 Validator tiếp tục xác định khả thi từ các điều kiện độc lập về giá, bữa ăn, trùng lặp, thời gian và tuyến. Chẩn đoán dưới band chỉ phục vụ telemetry và artifact. Replan tiếp tục dùng các thiếu hụt cụ thể của Validator hoặc Solver và quota có sẵn.
+
+## Suất ăn của trẻ em
+
+Trẻ dưới 5 tuổi không tính tiền ăn uống, từ 5 tuổi tính như người lớn. `Travelers.meal_payers` là số suất
+tính phí, `party_size` vẫn là số khách thực tế. Agent C ghi tổng tiền ở `booking_total_vnd`, mức bình quân
+ở `price_min/max` và giá một suất ở `per_diner_max_vnd` để kiểm tra trần giá. Giá theo bàn giữ nguyên.
+Vé tham quan và lưu trú giữ chính sách cũ. Chạy lại kiểm chứng bằng `python -B scripts/replay_child_meals.py`.

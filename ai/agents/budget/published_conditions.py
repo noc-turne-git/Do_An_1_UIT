@@ -17,6 +17,10 @@ STANDARD_ADULT = {
     "scenic_garden_admission", "shared_dish_meal", "shared_seafood_meal", "show_seat", "snack_per_person",
     "theme_park_day_pass", "water_park_day_pass",
 }
+FOOD_SCOPES = {
+    "main_dish_meal", "assembled_shared_dish_meal", "buffet_meal", "shared_dish_meal", "shared_seafood_meal",
+    "cafe_visit", "snack_serving", "snack_per_person",
+}
 PUBLIC_SCENARIOS = {"beach_access_by_entrance"}
 ADULT_SCENARIOS = {"island_ferry_round_trip"}
 TOUR_SCOPES = {
@@ -81,7 +85,8 @@ def standard_planning_rate(published, place_id, selection, unit, required):
         return "published_standard_scope_estimate", None
     if scope in PUBLIC_SCENARIOS and rate.price_status == "ESTIMATED" and not required:
         return "published_access_scenario_estimate", None
-    if not trip.adults or trip.children != 0:
+    # Food has no child tariff: guests pay the adult price or, below five, nothing.
+    if not trip.adults or trip.children is None or (trip.children and scope not in FOOD_SCOPES):
         return None, "published_audience_details_required"
     if scope in {"shared_dish_meal", "shared_seafood_meal"}:
         diners = selection.calculation_inputs.get("actual_attendees", trip.party_size)

@@ -108,6 +108,8 @@ export function ChatsHome() {
   }) | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [chatError, setChatError] = useState('')
+  // Per conversation, the itinerary the route map was opened over. A newer itinerary closes the map.
+  const [routeOpenedOver, setRouteOpenedOver] = useState<Record<string, string | null | undefined>>({})
   const [retryTurn, setRetryTurn] = useState<{ context: ChatTurnContext; signature: string; content: string } | null>(null)
   const [budgetAmount, setBudgetAmount] = useState('')
   const history = useQuery({
@@ -154,6 +156,8 @@ export function ChatsHome() {
   // Failed, incomplete and information-only turns keep the last completed itinerary on screen.
   const latestItinerary = completedItinerary(checkpoint.data)
   const displayedItineraryId = latestItinerary?.itinerary_id ?? null
+  const showRouteOverItinerary = Boolean(conversationId && routeResult
+    && routeOpenedOver[conversationId] === displayedItineraryId)
   const itineraryActionMessageId = (history.data ?? []).find((message) =>
     message.role === 'assistant' && message.itinerary_id && message.itinerary_id === (displayedItineraryId ?? savedItineraryId))?.message_id
   const savedTripId = savedItineraryId && checkpoint.data?.trip_id
@@ -294,6 +298,10 @@ export function ChatsHome() {
       queryClient.setQueryData<ChatCheckpoint>(['chat', 'checkpoint', authUserId, message.conversation_id],
         (current) => current && current.revision > message.revision ? current
           : { ...message, latest_itinerary: completedItinerary(message) ?? completedItinerary(current) })
+      if (message.assistant.route_result?.status === 'COMPLETED') {
+        const itineraryId = completedItinerary(active)?.itinerary_id ?? null
+        setRouteOpenedOver((current) => ({ ...current, [message.conversation_id]: itineraryId }))
+      }
       if (message.trip_request === null || (conversationId && !active)) {
         void queryClient.invalidateQueries({ queryKey: ['chat', 'checkpoint', authUserId, message.conversation_id] })
       }
@@ -368,6 +376,10 @@ export function ChatsHome() {
       {saveItinerary.isError && <p role="alert" className="text-sm text-red-600">{saveItinerary.error.message}</p>}
     </section>
   )
+
+  const routePanel = (onBack?: () => void) => routeResult && <ChatRouteMapPanel
+    key={routeResult.options.map((option) => option.mode).join(',') + routeResult.stops.map((stop) => stop.place_id).join(',')}
+    result={routeResult} onBack={onBack} />
 
   return (
     <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-white">
@@ -670,6 +682,10 @@ export function ChatsHome() {
 
         {workspaceTripId && (chatItinerary || savedTripId) ? (
           <div className="flex min-h-0 min-w-0 flex-1 max-[900px]:min-h-[650px]">
+            {showRouteOverItinerary && routePanel(() =>
+              setRouteOpenedOver((current) => ({ ...current, [conversationId!]: undefined })))}
+            {/* Hidden, not unmounted, so the workspace keeps its open tab. */}
+            <div hidden={showRouteOverItinerary} className="contents">
             {chatItinerary || savedTrip.data ? <TripWorkspace
               key={conversationId}
               trip={getTripWorkspaceView(workspaceTripId, workspaceTitle, workspace.itinerary)}
@@ -683,6 +699,7 @@ export function ChatsHome() {
               </> : <p role="status" className="text-sm text-slate-500">Loading saved trip…</p>}
               <Link to={`/trips/${savedTripId}`} className="text-sm font-medium underline">Open trip</Link>
             </div>}
+            </div>
           </div>
         ) : findingTrip || tripLookupFailed ? (
           <div className="min-w-0 flex-1 rounded-tl-[22px] border-l border-slate-200 bg-white p-6">
@@ -694,10 +711,7 @@ export function ChatsHome() {
               }} className="mt-3 rounded-full border border-slate-200 px-4 py-2 text-sm">Try again</button>
             </>}
           </div>
-        ) : routeResult ? <ChatRouteMapPanel
-          key={routeResult.options.map((option) => option.mode).join(',') + routeResult.stops.map((stop) => stop.place_id).join(',')}
-          result={routeResult} />
-          : <DiscoverPanel />}
+        ) : routePanel() ?? <DiscoverPanel />}
       </div>
 
       {/* Create trip */}

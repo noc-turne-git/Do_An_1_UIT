@@ -23,6 +23,8 @@ def check_price_limit(limit, evidence, *, currency, status, maximum, booking_max
         if unit not in {"VND_PER_GROUP_VISIT"} or booking_max is None:
             return "INSUFFICIENT_EVIDENCE"
         maximum = booking_max
+    elif evidence.get("per_diner_max_vnd") is not None:
+        maximum = evidence["per_diner_max_vnd"]
     met = maximum <= limit.amount if limit.comparison == "lte" else maximum < limit.amount
     return "MET" if met else "ABOVE_LIMIT"
 

@@ -37,6 +37,12 @@ def project_result(turn):
         pending_fields=state.pending_fields, missing_fields=request.missing_fields if request else [],
         facts=trip_facts(request) if request else {}, error_code=turn.error)
     handoff = outputs.get('planning_input_builder')
+    if turn.edit_failure is not None:
+        # The accepted itinerary is active again. Report why the edit was not applied.
+        result.status, result.error_code = 'BLOCKED', turn.edit_failure.code
+        result.blockers = [turn.edit_failure.explanation]
+        result.accepted_itinerary_id = str(state.artifacts.itinerary_id)
+        return result
     if run.planning_failure_code is not None:
         result.facts['planning_failure_code'] = run.planning_failure_code
     if run.preference_offer_id is not None:

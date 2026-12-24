@@ -54,6 +54,7 @@ class TurnResult:
     travel_preferences_card: ManagementCard | None = None
     travel_preferences_changed: bool = False
     next_trip_offer: NextTripOffer | None = None
+    edit_failure: object | None = None  # The accepted itinerary was kept; explains why.
 
 
 def check_reference(previous, *, consultation=None, workflow_id=None, episode_id=None, question_id=None,
