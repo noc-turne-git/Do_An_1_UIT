@@ -12,10 +12,11 @@ from ai.orchestration.orchestrator_contracts import FinishDecision
 from ai.orchestration.response_router import route_response
 from ai.orchestration.rolling_summary import compact
 from ai.orchestration.tool_policy import ChatToolPolicy
-from ai.prompts.orchestrator import DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT
+from ai.prompts.orchestrator import DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT
 from ai.schemas.trip_tools import PlanTripArgs
 from ai.tools.itinerary.plan_trip import PlanTripTool
 from ai.tools.places.get_place_details import PlaceDetailsTool
+from ai.tools.routing.estimate_route import EstimateRouteTool
 from ai.tools.registry import business_tools
 from ai.workflows.clarification.clarification_answers import exact_trip_answer
 from ai.workflows.planning.service import PlanTripService
@@ -50,6 +51,7 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
                     'decision_source': 'question_binding' if continuation else 'llm'})
     tool = PlanTripTool(PlanTripService(graph), context, available=available)
     place_tool = PlaceDetailsTool(context, place_reader, place_resolver) if place_reader and place_resolver else None
+    route_tool = EstimateRouteTool(context, place_reader, place_resolver, settings) if place_reader and place_resolver else None
 
     async def favorites(args):
         return await favorite_adapter.prepare(args, references=context.place_refs, resolver=place_resolver,
@@ -58,11 +60,13 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
     registry = business_tools(tool.execute, timeout=settings.execution_timeout(settings.plan_trip_timeout_seconds),
                               recommend_destination=tool.recommend if available is not None else None,
                               get_place_details=place_tool.execute if place_tool is not None else None,
+                              estimate_route=route_tool.execute if route_tool is not None else None,
                               manage_favorite_places=favorites if favorite_adapter is not None else None)
     policy = ChatToolPolicy()
     definition = AgentDefinition(name='llm_orchestrator', description='Select and coordinate travel tools',
         system_prompt=PROMPT + (DESTINATION_PROMPT if available is not None else '')
         + (PLACE_DETAILS_PROMPT if place_tool is not None else '')
+        + (ROUTE_PROMPT if route_tool is not None else '')
         + ('\nUse manage_favorite_places for explicit requests to save, list, edit a note on, or remove a saved place. '
            'A trip-only request or general preference is not a Saved Places action. '
            'Use a verified place reference or the supplied name. Only the user can confirm the server card. '

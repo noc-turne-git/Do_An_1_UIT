@@ -30,6 +30,7 @@ import { PlanningFactForm } from './PlanningFactForm'
 import { asksForBasicGardenTicket } from '../services/planningFacts'
 import { DiscoverPanel } from './DiscoverPanel'
 import { ChatTripOverview, ChatDestinationChoices, ChatBudgetChart } from './ChatRichCards'
+import { ChatRouteMapPanel } from './ChatRouteMapPanel'
 import { tripFacts, tripOverviewKey, tripOverviewLabels, tripOverviewUpdates } from '../services/tripFacts'
 
 const roomQuestionText = 'Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn'
@@ -125,6 +126,7 @@ export function ChatsHome() {
   const activeProgress = sending && planningProgress?.authUserId === authUserId
     && planningProgress.conversationId === conversationId ? planningProgress : null
   const favoriteCards = favoriteCardsByMessage(history.data ?? [])
+  const routeResult = [...(history.data ?? [])].reverse().find((message) => message.route_result?.status === 'COMPLETED')?.route_result
   const pendingTrip = activeProgress?.trip_request
   const pendingTripKey = tripOverviewKey(pendingTrip)
   const showTripPreview = pendingTrip && pendingTripKey !== tripOverviewKey(checkpoint.data?.trip_request)
@@ -614,7 +616,7 @@ export function ChatsHome() {
           <span className="h-12 w-1 rounded-full bg-slate-300 group-hover:bg-slate-500 group-focus-visible:bg-slate-500" />
         </div>
 
-        {savedTripId ? (
+        {routeResult ? <ChatRouteMapPanel key={routeResult.options.map((option) => option.mode).join(',') + routeResult.stops.map((stop) => stop.place_id).join(',')} result={routeResult} /> : savedTripId ? (
           <div className="flex min-h-0 min-w-0 flex-1 max-[900px]:min-h-[650px]">
             {savedTrip.data ? <TripWorkspace
               key={savedTripId}

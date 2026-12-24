@@ -50,6 +50,7 @@ export interface TripMapProps {
   onOpenPlaceDetails?: (place: MapPlace) => void
   /** Hide the built-in list when the caller already displays place cards. */
   showPlaceList?: boolean
+  fitBoundsOnRoutes?: boolean
   className?: string
 }
 

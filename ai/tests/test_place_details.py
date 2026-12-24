@@ -122,7 +122,7 @@ def test_place_success_is_terminal_and_requires_a_single_decision(monkeypatch, s
     reader.read_details.assert_awaited_once_with("p:001", ["address"])
     assert resolver.resolve.await_count == (selector != "id")
     assert len(executed) == len(llm.requests) == 1 and not composer.requests
-    assert {tool["name"] for tool in llm.requests[0].tools} == {"plan_trip", "get_place_details"}
+    assert {tool["name"] for tool in llm.requests[0].tools} == {"plan_trip", "get_place_details", "estimate_route"}
     graph.run_turn.assert_not_called()
 
 

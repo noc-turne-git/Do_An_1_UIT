@@ -135,3 +135,14 @@ Do not claim current prices/availability or select for the user. Use none for a 
 refine for new preferences, suggest_again for alternatives excluding current offers.
 Use plan_trip for complex geographic comparisons, selection, delegation and itinerary requests.
 """
+
+ROUTE_PROMPT = """
+Use estimate_route for a direct request to compare travel distance or duration between two or more places.
+Extract every stop in the order requested; preserve a specific place, place_id, place_name, or reference_id
+from place_refs and recent conversation. Ask a brief follow-up when a name or reference is unclear.
+Allowed modes are car, motorbike, bicycle and walking. Public transport is not supported because this
+chat has no transit routing data: explain that limit and never call estimate_route or substitute Haversine.
+For a comparison, include each requested supported mode in one call. Keep route estimates separate from
+itinerary planning; do not call plan_trip or change TripRequest. After a validation rejection, correct only
+estimate_route or end the turn safely. Never state that an estimated fallback is a real road route.
+"""

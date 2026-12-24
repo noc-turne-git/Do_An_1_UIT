@@ -44,6 +44,9 @@ flowchart TD
     Registry -->|plan_trip| Plan[PlanTripService]
     Plan -->|Chọn điểm đến trước khi lập lịch| Consult
     Registry -->|get_place_details| PlaceRead[Tra danh tính và đọc catalog]
+    Registry -->|estimate_route| Route[Resolve stop và định tuyến]
+    Route --> RouteReply[Dữ liệu tuyến có cấu trúc]
+    RouteReply --> Router
     PlaceRead --> Router[Response Router]
     Structured[HTTP /run] --> Plan
     Plan --> Graph[Graph nhận TripRequest]
@@ -98,6 +101,7 @@ lịch thuộc workflow và episode.
 | LLM Orchestrator | Chọn tool và tham số hoặc trả FinishDecision. Với câu trả lời khớp chính xác câu hỏi đang mở, có thể tiếp tục `plan_trip` ngay từ bước đầu. AgentHarness giữ lịch sử tool, giới hạn và kiểm soát gọi lặp. |
 | recommend_destination | Trước khi có workflow, Orchestrator xếp hạng tối đa ba ID từ catalog. `destination_consultation.consult` kiểm tra lựa chọn, ràng buộc và tạo câu hỏi. Agent A vẫn xếp hạng khi cần tư vấn phức tạp hoặc được ủy quyền. |
 | get_place_details | Đọc một địa điểm theo PK đã xác thực, theo tên hoặc theo tham chiếu hội thoại. Resolver thuộc backend. Router hiển thị kết quả terminal bằng dữ kiện catalog. |
+| estimate_route | Resolve 2–5 điểm theo thứ tự qua `PlaceIdentityResolver` và `CatalogPlaceReader`, rồi dùng `AISettings.build_routing_provider()` cho từng phương tiện đường bộ. Trả từng chặng, tổng quãng đường/thời gian, provenance ước tính và geometry OSRM nếu có. Chat Router gửi payload có cấu trúc để khung bản đồ bên phải hiển thị; fallback Haversine không có geometry và không vẽ đường chim bay. Không gọi planning workflow. |
 | plan_trip | Kiểm tra các thay đổi có cấu trúc, gộp với TripRequest cũ, tiếp tục graph hoặc đọc kết quả. |
 | Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. Trò chuyện dùng nguyên văn FinishDecision.reply sau khi kiểm tra schema. Composer dùng dữ kiện đã kiểm tra khi tổng hợp kết quả nghiệp vụ. Nhánh `information` dùng Context Builder để chọn history và summary từ snapshot sau compaction. |
 | Destination Agent A | Resolve địa danh, đề xuất candidate hoặc trả điểm đến đã chọn theo intent/authority. Một candidate không tự cấp quyền chọn thay user. |

@@ -16,9 +16,10 @@ from test_destination_resolution import request
 from test_graph_workflow import workflow
 
 
-def test_provider_schemas_are_closed_and_place_details_is_the_only_new_executable_tool():
-    tools = business_tools(AsyncMock(), timeout=1, get_place_details=AsyncMock()).list()
-    assert [t.name for t in tools if hasattr(t, 'handler')] == ['plan_trip', 'get_place_details']
+def test_provider_schemas_are_closed_and_route_tool_is_registered():
+    tools = business_tools(AsyncMock(), timeout=1, get_place_details=AsyncMock(),
+                           estimate_route=AsyncMock()).list()
+    assert [t.name for t in tools if hasattr(t, 'handler')] == ['plan_trip', 'get_place_details', 'estimate_route']
     details = next(t for t in tools if t.name == 'get_place_details')
     assert details.side_effects is False
     assert {t.name for t in tools if not hasattr(t, 'handler')} == {'search_places', 'estimate_place_cost'}

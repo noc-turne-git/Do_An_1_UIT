@@ -73,7 +73,7 @@ function PlacePreview({ place, onOpenDetails }: { place: MapPlace; onOpenDetails
   </article>
 }
 
-export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, onOpenPlaceDetails, showPlaceList = true, className = '' }: TripMapProps) {
+export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, onOpenPlaceDetails, showPlaceList = true, fitBoundsOnRoutes = false, className = '' }: TripMapProps) {
   const section = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -214,7 +214,8 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, rout
     if (!ready) return
     const source = mapRef.current?.getSource('trip-order') as GeoJSONSource | undefined
     source?.setData(lines)
-  }, [lines, ready])
+    if (fitBoundsOnRoutes) fitRef.current()
+  }, [fitBoundsOnRoutes, lines, ready])
 
   useEffect(() => {
     const map = mapRef.current

@@ -24,6 +24,7 @@ from ai.logging import log_execution, update_diagnostic_identity
 from app.services.workflow_factory import get_graph_orchestrator
 from ai.workflows.turns import TurnResult, check_reference
 from ai.schemas.favorite_places import FavoriteAnswer, FavoriteCard, ListFavorites
+from ai.schemas.route_tools import EstimateRouteResult
 from ai.schemas.interaction_contracts import InteractionAnswer, InteractionQuestion
 from ai.workflows.planning.planning_handoff import PlanningHandoff
 from ai.workflows.planning.progress import PlanningStage, planning_progress
@@ -105,6 +106,7 @@ class ChatAssistantView(MessageView):
     itinerary_budget: ItineraryBudgetView | None = None
     previous_trip_snapshot: TripRequest | None = None
     planning_turn: bool | None = None
+    route_result: EstimateRouteResult | None = None
 
 
 class HistoryMessageView(ChatAssistantView):
@@ -472,6 +474,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     assistant_view.previous_trip_snapshot = before_turn
     assistant_view.planning_turn = turn.planning_turn
     assistant_view.favorite_card = turn.favorite_card
+    assistant_view.route_result = turn.route_result
     if turn.planning and run is not None and run.planning_outcome == "completed" and run.final_result is not None:
         itinerary_id = run.state.artifacts.itinerary_id
         if itinerary_id is not None and itinerary_id != previous_itinerary_id:
@@ -566,6 +569,7 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
             payload['assistant']['previous_trip_snapshot'].astext.label('turn_baseline'),
             assistant['planning_turn'].as_boolean().label('planning_turn'),
             assistant['favorite_card'].label('favorite_card'),
+            assistant['route_result'].label('route_result'),
             payload[RESOLUTION].label('favorite_resolution'),
             payload['tool_status'].astext.label('tool_status'),
             legacy_summary_id.label('legacy_summary_id'),
@@ -600,6 +604,9 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
         if turn is not None:
             message.trip_snapshot = TripRequest.model_validate(turn.trip_snapshot)
             message.planning_turn = turn.planning_turn
+            route_result = getattr(turn, 'route_result', None)
+            if route_result is not None:
+                message.route_result = EstimateRouteResult.model_validate(route_result)
             if turn.favorite_card is not None:
                 card = FavoriteCard.model_validate(turn.favorite_resolution or turn.favorite_card)
                 if card.status == 'pending':

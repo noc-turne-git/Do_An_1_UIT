@@ -6,9 +6,11 @@ from ai.schemas.favorite_places import FavoriteArgs, FavoriteResult, TOOL_NAME a
 from ai.tools.budget.contracts import PlaceCost
 from ai.tools.places.get_place_details import TOOL_NAME, TOOL_TIMEOUT_SECONDS
 from ai.tools.places.search_contracts import SearchPlaces
+from ai.schemas.route_tools import EstimateRouteArgs, EstimateRouteResult
+from ai.tools.routing.estimate_route import TOOL_NAME as ESTIMATE_ROUTE
 
 
-def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, manage_favorite_places=None):
+def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, estimate_route=None, manage_favorite_places=None):
     tools = ToolRegistry()
     tools.register(ToolDefinition(name='plan_trip',
         description='Lập, sửa, tiếp tục chuyến đi, tư vấn chọn điểm đến hoặc đọc kết quả đã lưu.',
@@ -26,6 +28,11 @@ def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_
             description=f'Đọc dữ kiện catalog của tối đa {BATCH_LIMIT} địa điểm trong một lần gọi, '
                         'theo tên, mã đã cung cấp hoặc tham chiếu hội thoại/lịch trình.',
             handler=get_place_details, timeout=TOOL_TIMEOUT_SECONDS, side_effects=False))
+    if estimate_route is not None:
+        tools.register(ToolDefinition(name=ESTIMATE_ROUTE, input_schema=EstimateRouteArgs,
+            output_schema=EstimateRouteResult,
+            description='Ước tính tuyến theo thứ tự giữa 2–5 địa điểm bằng ô tô, xe máy, xe đạp, đi bộ hoặc so sánh.',
+            handler=estimate_route, timeout=40, side_effects=False))
     if manage_favorite_places is not None:
         tools.register(ToolDefinition(name=FAVORITES, input_schema=FavoriteArgs, output_schema=FavoriteResult,
             description='Lưu, xem, sửa ghi chú hoặc gỡ địa điểm yêu thích của tài khoản. '

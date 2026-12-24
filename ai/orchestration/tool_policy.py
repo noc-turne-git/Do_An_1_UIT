@@ -1,6 +1,7 @@
 """Chat execution policy for registered business tools."""
 from ai.tools.places.get_place_details import TOOL_NAME
 from ai.schemas.favorite_places import TOOL_NAME as FAVORITES
+from ai.tools.routing.estimate_route import TOOL_NAME as ROUTE
 
 
 class ChatToolPolicy:
@@ -10,12 +11,15 @@ class ChatToolPolicy:
     def __init__(self):
         self.place_rejection = None
         self.favorite_rejection = None
+        self.route_rejection = None
 
     def tools_for_step(self, available):
         if self.place_rejection is not None:
             return [tool for tool in available if tool['name'] == TOOL_NAME]
         if self.favorite_rejection is not None:
             return [tool for tool in available if tool['name'] == FAVORITES]
+        if self.route_rejection is not None:
+            return [tool for tool in available if tool['name'] == ROUTE]
         return available
 
     def on_validation_retry(self, result):
@@ -23,6 +27,8 @@ class ChatToolPolicy:
             self.place_rejection = result
         if result.tool_name == FAVORITES:
             self.favorite_rejection = result
+        if result.tool_name == ROUTE:
+            self.route_rejection = result
 
     def check_batch(self, calls, executed):
         if len(calls) != 1:
@@ -32,6 +38,8 @@ class ChatToolPolicy:
             return 'PLACE_DETAILS_RETRY_REQUIRED'
         if self.favorite_rejection is not None and call.name != FAVORITES:
             return 'FAVORITES_RETRY_REQUIRED'
+        if self.route_rejection is not None and call.name != ROUTE:
+            return 'ROUTE_RETRY_REQUIRED'
         if call.id in executed:
             return None  # The harness checks argument equality and replays the result.
         writers = {'plan_trip', 'recommend_destination'}

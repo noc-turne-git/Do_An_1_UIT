@@ -37,6 +37,18 @@ export type ChatMessage = {
   itinerary_id?: string | null
   itinerary_display?: string | null
   itinerary_budget?: ChatItineraryBudget | null
+  route_result?: RouteResult | null
+}
+
+export type RouteResult = {
+  status: 'COMPLETED' | 'NEEDS_INPUT' | 'NEEDS_CHOICE' | 'FAILED'
+  stops: Array<{ place_id: string; name: string; latitude: number | null; longitude: number | null }>
+  options: Array<{ mode: 'car' | 'motorbike' | 'bicycle' | 'walking'; distance_m: number; duration_minutes: number;
+    estimated: boolean; legs: Array<{ from_place_id: string; to_place_id: string; distance_m: number;
+      duration_minutes: number; method: 'OSRM' | 'HAVERSINE'; geometry: [number, number][] | null }> }>
+  message?: string | null
+  error_code?: string | null
+  choices: Array<Record<string, unknown>>
 }
 
 export type PlanningAction =

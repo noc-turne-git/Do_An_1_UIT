@@ -13,6 +13,8 @@ from ai.schemas.favorite_places import (
 )
 from ai.orchestration.place_response import memory_catalog_evidence, place_turn
 from ai.tools.places.get_place_details import TOOL_NAME
+from ai.tools.routing.estimate_route import TOOL_NAME as ROUTE_TOOL
+from ai.schemas.route_tools import EstimateRouteResult
 from ai.workflows.turns import TurnResult
 from ai.logging import log_execution, trace_span
 
@@ -165,6 +167,26 @@ def favorite_turn(context, result):
 async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
                          favorite_rejection=None):
     terminal = agent.terminal_tool_result
+    if terminal and terminal.tool_name == ROUTE_TOOL:
+        turn = TurnResult(context.request, run=context.previous, planning=False, tool_status='FAILED')
+        try:
+            route = EstimateRouteResult.model_validate(terminal.output)
+        except Exception:
+            route = EstimateRouteResult(status='FAILED', error_code='INVALID_TOOL_OUTPUT')
+        turn.route_result = route if route.status == 'COMPLETED' else None
+        turn.tool_status = route.status
+        turn.error = route.error_code if route.status == 'FAILED' else None
+        if route.status == 'COMPLETED':
+            turn.reply = 'Đã tính xong các chặng. Bản đồ và số liệu chi tiết hiển thị bên cạnh.'
+        elif route.status == 'NEEDS_CHOICE' and route.choices:
+            choices = '\n'.join(f"{index}. {choice.get('name', 'Địa điểm')}"
+                + (f" ({choice.get('area_id')})" if choice.get('area_id') else '')
+                for index, choice in enumerate(route.choices, 1))
+            turn.reply = f"{route.message or 'Bạn chọn đúng địa điểm giúp mình nhé.'}\n{choices}"
+        else:
+            turn.reply = route.message or 'Mình cần thêm thông tin địa điểm để ước tính tuyến.'
+        _route('estimate_route', route.status, structured_route=route.status == 'COMPLETED')
+        return turn
     if (terminal and terminal.tool_name == FAVORITES) or (terminal is None and favorite_rejection is not None):
         turn = favorite_turn(context, terminal or favorite_rejection)
         _route('favorite_places', turn.error or turn.tool_status, composer_skipped=True)
