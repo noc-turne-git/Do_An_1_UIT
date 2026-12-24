@@ -6,6 +6,7 @@ import pytest
 from ai.planning.engine import CPSATPlanningEngine
 from ai.planning.validator import ItineraryValidator
 from shared.contracts import InterestConstraint, PlanningInput, PlaceMealRequirement
+from shared.taxonomy import Taxonomy
 
 
 @pytest.fixture
@@ -46,6 +47,47 @@ def test_soft_preferences_cannot_create_midnight_checkout_or_predawn_visits(trip
     assert '09:00' <= checkout.start_time <= '11:30'
 
 
+@pytest.mark.parametrize('opening,closing,arrival,expected', [
+    ('13:00', None, '08:00', 840),
+    ('15:00', None, '08:00', 900),
+    ('13:00', None, '17:00', 1020),
+    ('12:00', '13:00', '08:00', 760),
+])
+def test_check_in_preference_uses_the_available_service_window(trip, opening, closing, arrival, expected):
+    from dataclasses import replace
+    from ai.planning.scheduling_policy import preferred_node_window
+    from ai.planning.solvers.cp_sat import Node
+
+    hotel = trip.hotel_candidates[0].model_copy(update={'check_in': opening, 'check_in_until': closing})
+    day = trip.time_constraints.days[0]
+    day.activity_window.start.value = arrival
+    day.activity_window.start.is_hard = True
+    service = Node('check_in', hotel.place_id, 'check_in', 20, 0, 0, 0, [], [])
+    assert preferred_node_window(service, day, {hotel.place_id: hotel}) == (expected, expected)
+    assert preferred_node_window(replace(service, kind='check_out'), day, {hotel.place_id: hotel})[0] == 540
+
+
+def test_check_in_rest_uses_existing_daily_allocation(trip):
+    trip.candidate_places = [p for p in trip.candidate_places if p.place_id == 'park']
+    trip.must_visit_place_ids = ['park']
+    first, last = trip.time_constraints.days
+    first.meal_windows = last.meal_windows = []
+    last.target_activity_count.target.value = 0
+    last.target_activity_count.max.value = 0
+    last.target_activity_count.max.is_hard = True
+    first.rest_minutes.value = 45
+    park = trip.candidate_places[0]
+    park.always_open = True
+
+    result = solve(trip)
+    day = result.itinerary.days[0]
+    check_in = next(a for a in day.activities if a.kind == 'check_in')
+    assert check_in.start_time == '14:00'
+    assert [(block.start_time, block.end_time) for block in day.time_blocks if block.kind == 'rest'] == [
+        (check_in.departure_time, '15:00'),
+    ]
+
+
 def test_shortening_either_of_two_long_gaps_improves_idle_score(trip):
     trip.hotel_candidates = []
     trip.hotel_nights = 0
@@ -57,6 +99,9 @@ def test_shortening_either_of_two_long_gaps_improves_idle_score(trip):
     for meal, times in zip(day.meal_windows, [('08:10','08:55'), ('12:00','12:45'), ('18:00','18:45')], strict=True):
         meal.required = True
         meal.start, meal.end = times
+    trip.meal_requirements = [PlaceMealRequirement(role="any", first_day=1, place_reference="food", place_id="food",
+                              minimum_count=3, is_hard=True,
+                              provenance={"source": "user", "evidence": "All three meals at food on day 1"})]
     original = solve(trip)
     day.meal_windows[0].start, day.meal_windows[0].end = '09:10', '09:55'
     shorter = solve(trip)
@@ -91,6 +136,144 @@ def test_car_prefers_a_nearby_stop_but_can_reach_a_required_remote_stop(trip):
     assert 'park' in far.metrics['visited_ids']
     assert far.metrics['distance_m'] >= 34000
     assert far.metrics['utility'] < near.metrics['utility']
+
+
+@pytest.mark.parametrize("isolated", [False, True])
+def test_car_objective_preserves_blocked_transfers(trip, isolated):
+    trip.must_visit_place_ids = ['park', 'walk']
+    blocked = {('park', 'walk')}
+    if isolated:
+        blocked.update((origin, target) for origin in trip.travel_time_matrix.locations
+                       for target in trip.travel_time_matrix.locations
+                       if origin != target and 'park' in (origin, target))
+    for matrix in (trip.travel_time_matrix, trip.travel_distance_matrix):
+        for origin, target in blocked:
+            matrix.values[matrix.locations.index(origin)][matrix.locations.index(target)] = None
+    if isolated:
+        result = CPSATPlanningEngine().solve(trip)
+        assert result.native_status == 'INFEASIBLE'
+        assert 'routing_unavailable: no path through required place park' in (
+            result.itinerary.diagnostics.unsatisfied_constraints)
+        assert not result.itinerary.days
+    else:
+        result = solve(trip)
+        assert {'park', 'walk'} <= set(result.metrics['visited_ids'])
+        assert 'D_road' in result.metrics['objective_components']
+        assert all((leg.from_place_id, leg.to_place_id) not in blocked
+                   for leg in result.itinerary.routing_estimate.legs)
+
+
+def test_required_meal_conflicts_with_hard_activity_limit(trip):
+    day = trip.time_constraints.days[0]
+    day.meal_windows[0].required = True
+    day.target_activity_count.target.value = 0
+    day.target_activity_count.max.value = 0
+    day.target_activity_count.max.is_hard = True
+    result = CPSATPlanningEngine().solve(trip)
+    assert result.native_status == 'INFEASIBLE'
+    assert any(reason.startswith('activity_count_conflict: day 1')
+               for reason in result.itinerary.diagnostics.unsatisfied_constraints)
+
+
+def test_transfer_too_long_from_start_keeps_the_visit_reachable_via_another_stop(trip):
+    from ai.planning.solvers.cp_sat import build_model
+
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = "hotel"
+    day.meal_windows = []
+    trip.candidate_places = [place for place in trip.candidate_places if place.place_id in {"park", "walk"}]
+    trip.must_visit_place_ids = ["park", "walk"]
+    matrix = trip.travel_time_matrix
+    matrix.values[matrix.locations.index("hotel")][matrix.locations.index("park")] = 900
+    built = build_model(trip)
+    indices = {node.place_id: i for i, node in enumerate(built.nodes[0], 2)}
+    assert (0, indices["park"]) not in built.arcs[0]
+    assert (indices["walk"], indices["park"]) in built.arcs[0]
+    assert solve(trip).metrics["visited_ids"] == ["walk", "park"]
+
+
+def test_required_rest_still_has_to_fit_before_the_previous_visit_closes(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = "hotel"
+    day.meal_windows = []
+    day.rest_minutes.value = 60
+    day.rest_minutes.is_hard = True
+    trip.candidate_places = [place for place in trip.candidate_places if place.place_id in {"park", "walk"}]
+    trip.must_visit_place_ids = ["park", "walk"]
+    park, walk = sorted(trip.candidate_places, key=lambda place: place.place_id)
+    for place, opening, closing in ((park, "08:00", "09:30"), (walk, "12:00", "16:00")):
+        place.always_open = False
+        place.visit_duration_typical = 90
+        for row in place.opening_hours.weekly_schedule:
+            row.open, row.close, row.is_closed = opening, closing, False
+    assert CPSATPlanningEngine().solve(trip).native_status == "INFEASIBLE"
+    for row in park.opening_hours.weekly_schedule:
+        row.close = "10:45"
+    assert solve(trip).metrics["rest_minutes"] == 60
+
+
+def test_required_visits_compete_for_slots_on_the_same_days(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.must_visit_place_ids = ["park", "walk", "cafe"]
+    for day in trip.time_constraints.days:
+        day.start_location_id = day.end_location_id = "hotel"
+        day.meal_windows = []
+        day.target_activity_count.target.value = 1
+        day.target_activity_count.target.is_hard = False
+        day.target_activity_count.max.value = 1
+        day.target_activity_count.max.is_hard = True
+
+    result = CPSATPlanningEngine().solve(trip)
+    assert result.native_status == "INFEASIBLE"
+    assert ("visit_capacity_conflict: days [1, 2] provide at most 2 slots after required meals "
+            "for 3 required visits: park, walk, cafe") in result.itinerary.diagnostics.unsatisfied_constraints
+
+    trip.time_constraints.days[1].target_activity_count.max.value = 2
+    assert set(trip.must_visit_place_ids) <= set(solve(trip).metrics["visited_ids"])
+
+
+def test_required_visits_exceed_service_minutes_in_the_only_day(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.must_visit_place_ids = ["park", "walk"]
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = "hotel"
+    day.meal_windows = []
+    day.activity_window.start.is_hard = day.activity_window.end.is_hard = True
+    day.activity_window.end.value = "10:20"
+    result = CPSATPlanningEngine().solve(trip)
+    assert result.native_status == "INFEASIBLE"
+    assert ("visit_time_conflict: day 1 has 140 minutes after hard rest, "
+            "but required visits need at least 150: park, walk") in result.itinerary.diagnostics.unsatisfied_constraints
+
+
+def test_closed_extra_place_does_not_dilute_the_score_of_required_visits(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.time_constraints.days = trip.time_constraints.days[:1]
+    day = trip.time_constraints.days[0]
+    day.start_location_id = day.end_location_id = 'hotel'
+    day.meal_windows = []
+    trip.must_visit_place_ids = ['park', 'walk']
+    extra = next(p for p in trip.candidate_places if p.place_id == 'market')
+    trip.candidate_places = [p for p in trip.candidate_places if p.place_id in trip.must_visit_place_ids]
+    baseline = solve(trip)
+    extra.always_open = False
+    extra.opening_hours.weekly_schedule = []
+    extra.opening_hours.special_hours = []
+    trip.candidate_places.append(extra)
+    expanded = solve(trip)
+    assert set(expanded.metrics['visited_ids']) == set(trip.must_visit_place_ids)
+    assert (expanded.metrics['objective_components']['S_places']
+            == baseline.metrics['objective_components']['S_places'])
 
 
 def test_second_market_costs_more_than_a_second_park_but_remains_possible(trip):
@@ -210,6 +393,31 @@ def test_three_paces_affect_number_of_optional_visits_without_changing_pool_or_r
         result = solve(candidate)
         results.append(sum(a.kind == 'visit' for a in result.itinerary.days[0].activities))
     assert results[0] < results[1] <= results[2], results
+
+
+def test_full_days_with_equal_routes_share_the_required_visits(trip):
+    trip.hotel_candidates = []
+    trip.hotel_nights = 0
+    trip.candidate_places = [place for place in trip.candidate_places if place.place_id != "food"]
+    trip.must_visit_place_ids = [place.place_id for place in trip.candidate_places]
+    for place, taxonomy in zip(trip.candidate_places,
+                               ("nature_scenery", "culture_history", "photo_spot", "shopping_market"), strict=True):
+        place.primary_taxonomy = Taxonomy(taxonomy)
+        place.visit_duration_typical = 60
+        place.always_open = True
+    for day, busy in zip(trip.time_constraints.days, (480, 125), strict=True):
+        day.meal_windows = []
+        day.rest_minutes.value = 0
+        day.start_location_id = day.end_location_id = "hotel"
+        day.preferred_busy_minutes = busy
+    for matrix, leg in ((trip.travel_time_matrix, 6), (trip.travel_distance_matrix, 700)):
+        size = len(matrix.locations)
+        matrix.values = [[leg if i != j else 0 for j in range(size)] for i in range(size)]
+
+    result = solve(trip)
+    assert [day["visits"] for day in result.metrics["days"]] == [2, 2]
+    assert result.metrics["travel_minutes"] == 36
+    assert result.metrics["waiting_minutes"] == 0
 
 
 @pytest.mark.parametrize('violation', ['checkout_at_night', 'late_return', 'dinner_outside_window', 'fake_rest'])

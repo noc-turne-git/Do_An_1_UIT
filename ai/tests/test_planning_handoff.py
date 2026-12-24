@@ -43,6 +43,26 @@ def evaluated(place, budgets, *, unknown=False, group='FOOD', warnings=()):
     )
 
 
+def test_budget_required_visit_checks_typical_service_duration():
+    from types import SimpleNamespace
+    from ai.agents.budget.coverage import must_visit_availability
+    from shared.contracts import OpeningHours, VisitDuration
+
+    times = TimeConstraints.model_validate(fixture("time_constraints"))
+    place = candidate("required", must=True)
+    place.hours_known = True
+    place.always_open = False
+    place.visit_duration = VisitDuration(min_minutes=20, typical_minutes=40, max_minutes=60, source="fixture")
+    place.opening_hours = OpeningHours.model_validate({
+        "timezone": place.opening_hours.timezone, "special_hours": [],
+        "weekly_schedule": [{"weekday": weekday, "open": "10:00", "close": "10:30", "is_closed": False}
+                            for weekday in range(1, 8)],
+    })
+    item = evaluated(place, {"visit": 80}, group="SIGHTSEEING")
+    reason = must_visit_availability(SimpleNamespace(time_constraints=times), item, "visit", 0)
+    assert reason.code == "MUST_VISIT_UNAVAILABLE"
+
+
 def test_normalize_against_configured_place_ceiling():
     assert normalize_place_score(.95314, 1.1) == pytest.approx(86.649090909)
     assert normalize_place_score(1.018, 1.1) == pytest.approx(92.545454545)
@@ -461,7 +481,7 @@ def test_adapter_transfers_different_final_scores_per_meal(graph_data):
     agent.evaluate.side_effect = evaluate_meals
     request = TripRequest.model_validate(fixture("trip_request"))
     request.preferences.interests = ["restaurant"]
-    result = execute(build(graph_data), request)
+    result = execute(build(graph_data, score_weights=ScoreWeights()), request)
     handoff = result.outputs["planning_input_builder"]
     p = build_planning_input(handoff, weights=default_weights(), optimization=default_optimization(),
                              solver_config=default_solver_config())
@@ -629,13 +649,12 @@ def test_chat_missing_group_budget_is_a_question_not_a_route_request(graph_data,
     assert not turn.run.errors
     assert not composer.requests
     if declined:
-        assert turn.request.budget.amount == 6_000_000
-        assert turn.request.budget.scope == 'whole_trip'
-        assert turn.request.meta.field_sources['budget.amount'] == 'default'
-        assert 'mặc định' in turn.reply
-        assert turn.tool_status == 'BLOCKED'
+        assert turn.request.budget.amount is None
+        assert turn.request.budget.scope is None
+        assert 'budget.amount' not in turn.request.meta.field_sources
+        assert turn.tool_status == 'HANDOFF_READY'
         assert not turn.run.pending_questions
-        assert 'per_person_budget_unavailable' in turn.run.outputs['planning_input_builder'].blockers
+        assert 'per_person_budget_unavailable' not in turn.run.outputs['planning_input_builder'].blockers
         assert turn.request.meta.field_decisions['budget.amount'] == 'DECLINED'
         assert turn.handoff_id
     else:
@@ -690,49 +709,179 @@ def test_undated_handoff_displays_saved_timing_note(graph_data, chat_replan_requ
     assert [day.date for day in run.final_result.days] == [None] * request.trip.duration_days
 
 
+def test_budget_guidance_reaches_planning_input_as_advice(graph_data, chat_replan_request):
+    from shared.contracts import BudgetGuidance, CostRange
+
+    _, agent = graph_data
+    evaluate = agent.evaluate.side_effect
+
+    async def with_guidance(data):
+        result = await evaluate(data)
+        amount = data.request.budget.amount
+        result.trip_budget.guidance = BudgetGuidance(
+            profile="utilization", target_group_vnd=CostRange(min=(9 * amount + 9) // 10, max=amount))
+        return result
+
+    agent.evaluate.side_effect = with_guidance
+    graph = build(graph_data, execute_handoff=True)
+    run = asyncio.run(graph.run_turn(chat_replan_request, current_date=date(2026, 11, 4))).run
+    assert run.planning_outcome == "completed", run.explanation
+    assert run.solver_input.budget_guidance == run.outputs["planning_input_builder"].budget_evaluation.trip_budget.guidance
+    assert run.solver_input.budget.amount == chat_replan_request.budget.amount
+    assert run.final_result.summary.total_cost.max < run.solver_input.budget_guidance.target_group_vnd.min
+
+
 @pytest.mark.parametrize("add_candidate", [True, False])
 @pytest.mark.parametrize("interactions_enabled", [True, False])
 def test_chat_infeasible_expands_pool_only_if_there_are_new_candidates(
-        graph_data, chat_replan_request, monkeypatch, add_candidate, interactions_enabled):
-    from ai.planning import engine
-
+        graph_data, chat_replan_request, add_candidate, interactions_enabled):
     components, agent = graph_data
     restaurant, = components.place_agent.find.return_value
-    alternative = restaurant.model_copy(update={"place_id": "alternative", "name": "Alternative"})
+    alternative = candidate("alternative")
     components.place_agent.find.side_effect = [[restaurant], [alternative] if add_candidate else [restaurant]]
-    original = engine.extract_itinerary
-    inputs = []
-
-    def first_infeasible(built, solver, status):
-        inputs.append(status)
-        return original(built, solver, "INFEASIBLE" if len(inputs) == 1 else status)
-
-    monkeypatch.setattr(engine, "extract_itinerary", first_infeasible)
+    day = components.constraint_planner.build.return_value.days[0]
+    day.target_activity_count.min.value = 1
+    day.target_activity_count.min.is_hard = True
     graph = build(graph_data, execute_handoff=True, interactions_enabled=interactions_enabled)
     run = asyncio.run(graph.run_turn(chat_replan_request, current_date=date(2026, 11, 4))).run
     assert bool(run.interaction) == interactions_enabled
     assert not run.errors
     assert run.repair_rounds == 1
     assert components.place_agent.find.call_args.kwargs["exclude_place_ids"] == ["restaurant"]
+    initial, refresh = components.place_agent.find.await_args_list
+    assert refresh.kwargs["max_candidates"] == initial.kwargs["max_candidates"]
     assert run.outputs["request_parser"].budget == chat_replan_request.budget
     if add_candidate:
         assert run.planning_outcome == "completed", run.explanation
         assert [attempt.result for attempt in run.attempts] == ["infeasible", "accepted"]
+        assert any(detail.startswith("candidate_shortage:") for detail in run.attempts[0].violations)
+        assert any(activity.place_id == "alternative" for activity in run.final_result.days[0].activities)
         assert [place.place_id for place in run.outputs["place_agent"]] == ["restaurant", "alternative"]
         assert agent.evaluate.await_count == 2
     else:
         assert run.planning_outcome == "infeasible"
+        assert run.planning_failure_code == "candidate_shortage"
         assert run.outputs["planning_engine"].status == "infeasible"
         assert run.final_result is None
-        assert len(inputs) == agent.evaluate.await_count == 1
+        assert len(run.attempts) == agent.evaluate.await_count == 1
     assert GraphRun.model_validate_json(run.model_dump_json()).state == run.state
+
+
+@pytest.mark.parametrize("add_candidate", [True, False])
+def test_chat_solver_shortage_dispatches_only_the_diagnostic_slot(graph_data, chat_replan_request, add_candidate):
+    from ai.schemas.interaction_contracts import SearchPurpose, SearchUsage, SupplementalSearchResult, TargetOutcome
+
+    components, budget = graph_data
+    day = components.constraint_planner.build.return_value.days[0]
+    day.target_activity_count.min.value = 1
+    day.target_activity_count.min.is_hard = True
+    components.place_agent.supplemental_capabilities = lambda: {(SearchPurpose.COVERAGE, "activities")}
+    components.place_agent.supplemental_usage = lambda count: SearchUsage(catalog_queries=count)
+    alternative = candidate("alternative")
+
+    async def search(batch):
+        target, = batch.targets
+        assert target.role == "activities" and target.date == day.date
+        assert target.diagnostic_keys == ["candidate_shortage"]
+        assert "restaurant" in target.excluded_place_ids
+        return SupplementalSearchResult(
+            operation_id=batch.operation_id, input_revision=batch.input_revision,
+            pool_artifact_id=batch.pool_artifact_id, candidates=[alternative] if add_candidate else [],
+            outcomes=[TargetOutcome(target_id=target.target_id, status="FOUND" if add_candidate else "NO_MATCH",
+                                    place_ids=["alternative"] if add_candidate else [],
+                                    reason_code=None if add_candidate else "NO_ELIGIBLE_MATCH")],
+            usage=SearchUsage(catalog_queries=1),
+        )
+
+    components.place_agent.search_supplemental = AsyncMock(side_effect=search)
+    graph = build(graph_data, execute_handoff=True, interactions_enabled=True)
+    run = asyncio.run(graph.run_turn(chat_replan_request, current_date=date(2026, 11, 4))).run
+    assert not run.errors
+    assert components.place_agent.find.await_count == components.place_agent.search_supplemental.await_count == 1
+    assert len(run.interaction.search_charges) == 1
+    if add_candidate:
+        assert [attempt.result for attempt in run.attempts] == ["infeasible", "accepted"]
+        assert any(activity.place_id == "alternative" for activity in run.final_result.days[0].activities)
+        assert budget.evaluate.await_count == 2
+    else:
+        assert run.planning_failure_code == "candidate_shortage"
+        assert run.final_result is None and budget.evaluate.await_count == 1
+
+
+@pytest.mark.parametrize("found", [True, False])
+def test_optional_breakfast_search_or_confirmation(graph_data, chat_replan_request, found):
+    from ai.schemas.interaction_contracts import SearchPurpose, SearchUsage, SupplementalSearchResult, TargetOutcome
+    from shared.contracts import AnswerHistory, MealWindow
+
+    components, agent = graph_data
+    times = components.constraint_planner.build.return_value
+    day = times.days[0]
+    day.meal_windows = [MealWindow(type="breakfast", start="08:00", end="10:00", duration_minutes=25, required=False)]
+    restaurant, = components.place_agent.find.return_value
+    alternative = restaurant.model_copy(update={"place_id": "breakfast-provider", "name": "Distinct breakfast venue",
+                                                "google_place_id": None, "always_open": True})
+    evaluate = agent.evaluate.side_effect
+
+    async def evaluate_pool(data):
+        result = await evaluate(data)
+        result.places = [evaluated(place, {"breakfast": 80} if place.place_id == alternative.place_id else {"dinner": 80})
+                         for place in data.places]
+        return result
+
+    async def search(batch):
+        target, = batch.targets
+        assert target.role == "breakfast" and restaurant.place_id in target.excluded_place_ids
+        return SupplementalSearchResult(
+            operation_id=batch.operation_id, input_revision=batch.input_revision, pool_artifact_id=batch.pool_artifact_id,
+            candidates=[alternative] if found else [], usage=SearchUsage(catalog_queries=1),
+            outcomes=[TargetOutcome(target_id=target.target_id, status="FOUND" if found else "NO_MATCH",
+                                    place_ids=[alternative.place_id] if found else [],
+                                    reason_code=None if found else "NO_ELIGIBLE_MATCH")],
+        )
+
+    async def build_times(request, *_args, **_kwargs):
+        result = times.model_copy(deep=True)
+        if request.omitted_meals:
+            result.days[0].meal_windows = []
+        return result
+
+    components.constraint_planner.build.side_effect = build_times
+    agent.evaluate.side_effect = evaluate_pool
+    components.place_agent.supplemental_capabilities = lambda: {(SearchPurpose.COVERAGE, "breakfast")}
+    components.place_agent.supplemental_usage = lambda count: SearchUsage(catalog_queries=count)
+    components.place_agent.search_supplemental = AsyncMock(side_effect=search)
+    graph = build(graph_data, execute_handoff=True, interactions_enabled=True)
+    today = date(2026, 11, 4)
+    run = asyncio.run(graph.run_turn(chat_replan_request, current_date=today)).run
+    assert not run.errors
+    assert run.repair_rounds == 1, [(v.rule, v.message, v.actual, v.expected)
+                                    for v in run.outputs["validator"].violations]
+    components.place_agent.search_supplemental.assert_awaited_once()
+    if found:
+        assert run.final_result is not None
+        assert any(a.place_id == alternative.place_id for a in run.final_result.days[0].activities)
+    else:
+        assert run.final_result is None and run.state.status == "clarifying"
+        question, = run.pending_questions
+        proposal = question.constraint_proposal
+        assert proposal.proposed_values == {"omitted_meals": [{"role": "breakfast", "day": 1}]}
+        pending = GraphRun.model_validate_json(run.model_dump_json())
+        answer = AnswerHistory(answer_id=uuid4(), question_id=question.question_id, episode_id=question.episode_id,
+                               kind=question.kind, round=question.round, asked_fields=question.fields, question=question.question,
+                               answer_raw="Có", resolved_fields=question.fields, declared_unknown_fields=[],
+                               confirmed_proposal_id=proposal.proposal_id, constraint_confirmed=True)
+        resumed = asyncio.run(graph.run_turn(chat_replan_request, current_date=today, previous=pending, answer=answer,
+                                             question_id=question.question_id, episode_id=question.episode_id)).run
+        assert resumed.final_result is not None, resumed.explanation
 
 
 def test_chat_solver_timeout_retries_with_new_seed_and_stops_after_two_rounds(
         graph_data, chat_replan_request, monkeypatch):
-    from ai.planning import engine
+    from ai.planning import engine, handoff_adapter
 
     original = engine.extract_itinerary
+    adapt = Mock(wraps=handoff_adapter.build_planning_input)
+    monkeypatch.setattr(handoff_adapter, "build_planning_input", adapt)
     monkeypatch.setattr(engine, "extract_itinerary", lambda built, solver, _: original(built, solver, "UNKNOWN"))
     run = execute(build(graph_data, execute_handoff=True), chat_replan_request)
     assert run.planning_outcome == "timeout"
@@ -741,6 +890,7 @@ def test_chat_solver_timeout_retries_with_new_seed_and_stops_after_two_rounds(
     assert [attempt.random_seed for attempt in run.attempts] == [42, 43, 44]
     assert len({attempt.itinerary_id for attempt in run.attempts}) == 3
     assert graph_data[0].place_agent.find.await_count == 1
+    assert adapt.call_count == 1
 
 
 def test_chat_returns_to_constraint_planner_after_a_time_violation(graph_data, chat_replan_request, monkeypatch):
@@ -760,6 +910,34 @@ def test_chat_returns_to_constraint_planner_after_a_time_violation(graph_data, c
     assert run.final_result is None and len(run.attempts) == 1
     assert graph_data[0].constraint_planner.build.await_count == 2
     assert graph_data[0].place_agent.find.await_count == 1
+
+
+@pytest.mark.parametrize("mode", ["exception", "reject"])
+def test_chat_distinguishes_validator_exception_from_rejection(graph_data, chat_replan_request, monkeypatch, mode):
+    from ai.planning.validator import ItineraryValidator
+    from ai.tools.itinerary.result import project_result
+
+    original = ItineraryValidator.validate
+
+    async def fail(self, itinerary, planning_input):
+        if mode == "exception":
+            raise RuntimeError("validator failed to execute")
+        result = await original(self, itinerary, planning_input)
+        return result.model_copy(update={"is_valid": False, "suggested_action": "fail", "violations": [
+            Finding(type="test", rule="overlap", severity="hard", message="Activities overlap"),
+        ]})
+
+    monkeypatch.setattr(ItineraryValidator, "validate", fail)
+    graph = build(graph_data, execute_handoff=True)
+    turn = asyncio.run(graph.run_turn(chat_replan_request, current_date=date(2026, 11, 4)))
+    run = turn.run
+    assert (run.planning_outcome, run.planning_failure_code) == (
+        ("error", "validator_exception") if mode == "exception" else ("validation_failed", "validation_rejected"))
+    assert not run.final_result and run.repair_rounds == 0
+    assert graph_data[0].place_agent.find.await_count == 1
+    result = project_result(turn)
+    assert (result.status, result.error_code) == (
+        ("FAILED", "validator_exception") if mode == "exception" else ("AWAITING_RELAXATION", None))
 
 
 @pytest.mark.anyio

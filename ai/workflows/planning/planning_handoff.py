@@ -14,7 +14,7 @@ from ai.agents.budget.demand import normalize_input
 from ai.agents.budget.prices import requires_shared_purchase
 from ai.agents.budget.coverage import availability
 from ai.agents.recommendation.features import applies, supported
-from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION, room_occupancies
+from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION, has_room_night_evidence, room_occupancies
 from ai.workflows.planning.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
 from ai.schemas.interaction_contracts import RouteReason
 from ai.workflows.planning.interaction_policy import confirmed_overrun
@@ -211,11 +211,7 @@ def project_lodging(upstream, evaluation, must, avoid, blockers):
     else:
         options = []
         for hotel in hotels:
-            if (hotel.place_id in avoid or hotel.candidate.hotel_stay is None
-                    or not hotel.room_occupancies or hotel.price_status == PriceStatus.UNKNOWN
-                    or hotel.booking_total_vnd is None
-                    or hotel.booking_max_total_vnd is None or (hotel.published_price is None
-                    or hotel.published_price.default_rate.unit != "VND_PER_ROOM_NIGHT")
+            if (hotel.place_id in avoid or not has_room_night_evidence(hotel)
                     or any(availability(hotel.candidate, day, None, 0) == "UNAVAILABLE" for day in dates[:nights])):
                 continue
             options.append(LodgingOption(place_id=hotel.place_id, room_occupancies=hotel.room_occupancies,
@@ -294,7 +290,7 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
     conflicts.extend(f"must_visit_avoid_conflict:{key}" for key in sorted(must & avoid))
     if not places:
         blockers.append("no_candidates")
-    if budget.total_per_person is None:
+    if budget.total_per_person is None and (request.budget.amount is not None or request.should_ask("budget.amount")):
         blockers.append("per_person_budget_unavailable")
     if "transport_budget_out_of_scope" in budget.warnings:
         blockers.append("transport_budget_out_of_scope")

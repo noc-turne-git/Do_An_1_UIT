@@ -10,7 +10,7 @@ from shared.contracts import (
     TripRequest, clock_minutes,
 )
 from ai.planning.meal_requirements import clipped_meal, meal_windows_for_day, planner_meal_requirements
-from ai.planning.scheduling_policy import PACE_PROFILES
+from ai.planning.scheduling_policy import PACE_PROFILES, day_bounds, full_day
 from ai.planning.requirement_intent import ROOM_CLARIFICATION, unresolved_requirements
 from ai.planning.time_boundaries import clip_time_constraints
 
@@ -196,8 +196,6 @@ class DeterministicConstraintPlanner:
                 path = f'daily_preferences.{index}.pace_override' if daily and daily.pace_override else 'preferences.pace'
                 issue('missing_required_field', [path], 'Choose a scheduling pace: relaxed, balanced, or active', number)
             if profile and all(counts.values()):
-                if daily is None or daily.target_activities is None:
-                    counts['target'] = {'value': min(counts['max']['value'], max(counts['min']['value'], profile[0])), 'is_hard': False}
                 if daily is None or daily.rest_minutes is None:
                     rest = {'value': profile[3], 'is_hard': False}
             transport = resolve(request.preferences.transport_modes, "preferences.transport_modes",
@@ -215,6 +213,11 @@ class DeterministicConstraintPlanner:
             meal_start = None if number == 1 and trip.arrival.datetime and not start["is_hard"] else start["value"]
             meal_end = None if number == duration and trip.departure.datetime and not end["is_hard"] else end["value"]
             for meal in meal_config:
+                if any(skip.role == meal.type and skip.day in (None, number) for skip in request.omitted_meals):
+                    if meal.required:
+                        issue("conflicting_constraints", ["omitted_meals", "meal_requirements"],
+                              "A required meal is also marked to be skipped", number)
+                    continue
                 left = max(meal_start or meal.start, meal.start)
                 right = min(meal_end or meal.end, meal.end)
                 fits = left <= right and clock_minutes(right) - clock_minutes(left) >= meal.duration_minutes
@@ -254,12 +257,27 @@ class DeterministicConstraintPlanner:
                              for interest in (interests["value"] if interests is not None else [])
                              if interest not in interest_details or not interest_details[interest].is_hard
                          ]})
+            if profile and (daily is None or daily.target_activities is None):
+                counts['target']['value'] = min(counts['max']['value'], max(counts['min']['value'], profile[0]))
         if issues:
             raise ConstraintPlanningError(issues)
         try:
             times = clip_time_constraints(request, TimeConstraints(
                 days=days, required_interests=required_interests, meal_requirements=meal_requirements,
+                authoritative_meal_windows=True,
             ))
+            for day in times.days:
+                _, daily = by_day.get(day.day, (None, None))
+                if (daily and daily.target_activities is not None) or day.visit_target is None:
+                    continue
+                start, end = day_bounds(day)
+                if not full_day(start, end):
+                    daytime_minutes = max(0, min(end, 22 * 60) - max(start, 8 * 60))
+                    day.visit_target = day.visit_target * daytime_minutes // (14 * 60)
+                counts = day.target_activity_count
+                if daily is None or daily.max_activities is None:
+                    counts.max.value = max(counts.max.value, day.visit_target)
+                counts.target.value = min(counts.max.value, max(counts.min.value, day.visit_target))
             if meal_requirements:
                 for requirement in meal_requirements:
                     opportunities = sum(

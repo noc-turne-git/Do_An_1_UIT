@@ -54,7 +54,7 @@ function PriceSource({ source }: { source: SourcePrice }) {
   )
 }
 
-export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItinerary) {
+export function ItineraryBoard({ itinerary, place_names: placeNames, cost_breakdown: costs }: SavedItinerary) {
   const [showTravel, setShowTravel] = useState(true)
   const [selectedPlace, setSelectedPlace] = useState<PlaceDetailSelection | null>(null)
   const excludesTransport = itinerary.budget_cost_categories != null
@@ -79,6 +79,10 @@ export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItin
         {excludesTransport ? 'Estimated in-scope cost (excluding transport)' : 'In-scope cost'}
         {' · '}{displayCost(itinerary.summary.price_status, itinerary.summary.total_cost, itinerary.currency, excludesTransport)}
       </p>
+      {costs && <p className="text-sm text-neutral-700">
+        Accommodation{costs.accommodation_nights ? ` (${costs.accommodation_nights} nights)` : ''}
+        {' · '}{displayCost(costs.accommodation_price_status, costs.accommodation_total, itinerary.currency)}
+      </p>}
       {route && showTravel && (
         <p className="text-sm text-neutral-700">
           {transportLabels[route.mode] ?? route.mode} · Estimated {itinerary.summary.total_travel_minutes} min
@@ -103,6 +107,9 @@ export function ItineraryBoard({ itinerary, place_names: placeNames }: SavedItin
             <div>
               <h3 className="font-semibold">Day {day.day}</h3>
               <p className="flex items-center gap-1 text-sm text-neutral-500"><CalendarDays size={14} /> <time dateTime={day.date ?? undefined}>{day.date ?? 'chưa cung cấp'}</time></p>
+              {costs?.daily_flexible_costs[day.day] && <p className="text-sm text-neutral-600">
+                Flexible costs · {displayCost(day.price_status ?? 'ESTIMATED', costs.daily_flexible_costs[day.day], itinerary.currency)}
+              </p>}
               {showTravel && day.start_location_id && itinerary.road_access_points?.[day.start_location_id] &&
                 <p className="text-sm text-neutral-600">Điểm đón · {itinerary.road_access_points[day.start_location_id].label}</p>}
               {showTravel && day.end_location_id && itinerary.road_access_points?.[day.end_location_id] &&

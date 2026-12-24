@@ -5,7 +5,7 @@ from uuid import NAMESPACE_URL, uuid5
 from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION
 from ai.agents.budget.contracts import Unit, confirmed_lodging_nights
 from ai.agents.budget.prices import profile, requires_shared_purchase, resolve_published_price
-from ai.agents.budget.published_conditions import SERVICE_DETAILS_REQUIRED, UNRESOLVED_EVIDENCE, uses_reviewed_child_age_tariff
+from ai.agents.budget.published_conditions import SERVICE_DETAILS_REQUIRED, UNRESOLVED_EVIDENCE
 from ai.planning.constraints import map_only
 
 from ai.workflows.planning.dependency_invalidation import fingerprint
@@ -48,6 +48,8 @@ _PRICE_FIELDS = {
     "pier": "bến",
 }
 _BUDGET_FIELDS = ["budget.amount", "budget.max_overrun_percent"]
+CHILD_AGES_FIELD = "travelers.children_ages"
+CHILD_AGES_PENDING_REPLY = "Mình đang chờ bạn xác nhận ở câu hỏi về vé đã gửi."
 _ROOM_FIELD = "trip.room_requirement"
 _COUNTS = {"actual_attendees", "actual_riders", "actual_riders_on_boat", "boat_capacity",
            "boat_count", "selected_paid_monuments", "booking_total_vnd"}
@@ -121,7 +123,7 @@ def standalone_ticket_questions(workflow_id, revision, evaluation, data):
             )
 
 
-def budget_questions(workflow_id, revision, evaluation, data):
+def budget_questions(workflow_id, revision, evaluation, data, *, child_ages_asked=False, shared_purchase_limit=False):
     drafts = []
     cost = evaluation.required_cost
     if confirmed_overrun(cost):
@@ -135,6 +137,11 @@ def budget_questions(workflow_id, revision, evaluation, data):
                             "budget.max_overrun_percent": data.request.budget.max_overrun_percent},
         ))
     places = {place.place_id: place for place in evaluation.places}
+    required_price_ids = {
+        place_id for diagnostic in evaluation.diagnostics
+        if diagnostic.required and diagnostic.code == "PRICE_UNAVAILABLE"
+        for place_id in diagnostic.place_ids
+    }
     context = price_context_key(data.request, data.time_constraints, data.destination)
     budget = evaluation.trip_budget
     if data.confirmed_nights and budget.party_size and budget.preference.room_allocation_unclear:
@@ -176,21 +183,27 @@ def budget_questions(workflow_id, revision, evaluation, data):
             continue
         fact_keys = _PRICE_FIELDS.keys() & set(diagnostic.facts_to_confirm)
         travelers = data.request.travelers
-        missing_child_ages = len(travelers.children_ages) < (travelers.children or 0)
         conditional = place.published_price.resolution.conditional_rates
         shared_option = _pass_option(place, places.values()) if 'pass_purchase' in fact_keys else None
-        # A catalog omission cannot be answered by choosing an invented tariff.
-        if 'rate_index' in fact_keys and not conditional:
-            if shared_option is None:
-                continue
-            fact_keys.discard('rate_index')
-        if ("rate_index" in fact_keys and missing_child_ages
-                and uses_reviewed_child_age_tariff(place.published_price, place.place_id)):
+        age_required = "children_ages" in fact_keys and "published_child_ages_required" in place.warnings
+        ask_age = (age_required and not child_ages_asked and place.place_id in required_price_ids
+                   and len(travelers.children_ages) < (travelers.children or 0)
+                   and not (shared_purchase_limit and requires_shared_purchase(place)))
+        if ask_age:
             fact_keys = {"children_ages"}
-        if ('children_ages' in fact_keys and travelers.children is not None
-                and len(travelers.children_ages) == travelers.children):
+            shared_option = None
+        else:
+            if age_required and (shared_option is None or shared_purchase_limit):
+                continue
             fact_keys.discard('children_ages')
-            if diagnostic.role == 'meal' and place.published_price.default_rate.unit == Unit.MEAL:
+            # A catalog omission cannot be answered by choosing an invented tariff.
+            if 'rate_index' in fact_keys and not conditional:
+                if shared_option is None:
+                    continue
+                fact_keys.discard('rate_index')
+            if ("tariff_audience" in diagnostic.facts_to_confirm and travelers.children is not None
+                    and len(travelers.children_ages) == travelers.children
+                    and diagnostic.role == 'meal' and place.published_price.default_rate.unit == Unit.MEAL):
                 # Known ages do not establish which guests use the quoted meal service.
                 fact_keys.update({'actual_attendees', 'conditions_confirmed', 'service_scope'})
         if shared_option:
@@ -201,7 +214,7 @@ def budget_questions(workflow_id, revision, evaluation, data):
             continue
         if "conditions_confirmed" in fact_keys:
             fact_keys.add("service_scope")
-        fields = sorted("travelers.children_ages" if key == "children_ages" else key for key in fact_keys)
+        fields = sorted(CHILD_AGES_FIELD if key == "children_ages" else key for key in fact_keys)
         tariff = fingerprint(place.published_price)
         choices = []
         if "conditions_confirmed" in fact_keys:
@@ -232,6 +245,9 @@ def budget_questions(workflow_id, revision, evaluation, data):
             if conditions in {_GARDEN_TICKET_CONDITIONS,
                               _GARDEN_TICKET_CONDITIONS + " Chỉ cộng một lần cho cùng vé và cùng khách."}:
                 conditions = "Vé dành cho người lớn, gồm ngắm cảnh và chụp ảnh. Thuê đồ, đồ uống và xe đưa đón tính riêng."
+        elif fields == [CHILD_AGES_FIELD]:
+            prompt = (f"Biểu giá tại {name} có mức vé theo độ tuổi. "
+                      "Để tính tiền vé, bạn cho mình biết tuổi của từng trẻ trong đoàn được không?")
         else:
             prompt = f"Để tính chi phí tại {name}, bạn cho mình biết {labels} được không?"
         if conditions and fact_keys != {"children_ages"}:
@@ -243,7 +259,7 @@ def budget_questions(workflow_id, revision, evaluation, data):
                           party_size=evaluation.trip_budget.party_size),
             fields, RouteReason.REQUIRED_PRICE_FACTS if diagnostic.required else RouteReason.PRICED_ALTERNATIVE,
             prompt, basis=context, options=choices, required=diagnostic.required, allow_decline=not garden_ticket,
-            current_values={"travelers.children_ages": data.request.travelers.children_ages}
+            current_values={CHILD_AGES_FIELD: data.request.travelers.children_ages}
             if "children_ages" in fact_keys else None,
         ))
     return drafts
@@ -357,7 +373,7 @@ def apply_budget_answer(answer, issued, data, evaluation, facts, answer_id):
             budget_change = owner == "budget" and change.field in _BUDGET_FIELDS
             visit_change = issued.issue == "MUST_VISIT_CONFLICT" and answer.option_id is not None and (
                 owner == "destination" and key in {"must_visit", "avoid_places"})
-            age_change = issued.issue == "PRICE_FACTS" and change.field == "travelers.children_ages"
+            age_change = issued.issue == "PRICE_FACTS" and change.field == CHILD_AGES_FIELD
             room_change = (issued.issue == "REQUIRED_AVAILABILITY" and change.field == _ROOM_FIELD
                            and isinstance(issued.evidence, ReferenceEvidence) and issued.evidence.reference == _ROOM_FIELD)
             if room_change:

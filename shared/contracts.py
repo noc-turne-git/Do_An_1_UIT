@@ -473,6 +473,16 @@ class RequestMeta(Model):
         return self
 
 
+class OmittedMeal(Model):
+    role: MealRole
+    day: PositiveInt | None = None
+
+
+class PlaceRevisit(Model):
+    place_reference: NonEmpty
+    occurrences: Annotated[StrictInt, Field(ge=2, le=14)] = 2
+
+
 class TripRequest(Contract):
     destination: Destination
     trip: Trip
@@ -484,6 +494,8 @@ class TripRequest(Contract):
     additional_constraints: list[AdditionalConstraint]
     price_limits: list[PriceLimit] = Field(default_factory=list, exclude_if=lambda value: not value)
     meal_requirements: list[MealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
+    omitted_meals: list[OmittedMeal] = Field(default_factory=list, exclude_if=lambda value: not value)
+    revisits: list[PlaceRevisit] = Field(default_factory=list, exclude_if=lambda value: not value)
     meta: RequestMeta
     missing_fields: list[str]
 
@@ -847,6 +859,7 @@ class TimeDay(Model):
 
 
 class TimeConstraints(Contract):
+    authoritative_meal_windows: StrictBool = Field(default=False, exclude_if=lambda value: not value)
     days: list[TimeDay]
     required_interests: list[InterestConstraint] = Field(default_factory=list, exclude_if=lambda value: not value)
     meal_requirements: list[MealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
@@ -1280,6 +1293,8 @@ class Optimization(Model):
     cost_basis_hard_limit: Literal["max"]
     cost_basis_objective: Literal["midpoint"]
     prefer_meals: StrictBool = Field(default=False, exclude_if=lambda value: not value)
+    budget_profile: Literal["legacy", "utilization", "economical", "no_target"] = Field(
+        default="legacy", exclude_if=lambda value: value == "legacy")
     target_budget_percent: Annotated[StrictInt, Field(ge=1, le=100)] | None = Field(
         default=None, exclude_if=lambda value: value is None,
     )
@@ -1317,12 +1332,17 @@ class PlanningHotel(Model):
     breakfast_start: Clock
     breakfast_end: Clock
     breakfast_duration_minutes: Annotated[StrictInt, Field(gt=0)]
+    service_minutes: Annotated[StrictInt, Field(gt=0)] | None = Field(default=None, exclude_if=lambda v: v is None)
+    service_minutes_source: str | None = Field(default=None, exclude_if=lambda v: v is None)
     room_rate: PlanningRoomRate | None = None
     check_in_until: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
     check_out_from: Clock | None = Field(default=None, exclude_if=lambda v: v is None)
     check_in_policy: str | None = Field(default=None, exclude_if=lambda v: v is None)
     schedule_basis: str | None = Field(default=None, exclude_if=lambda v: v is None)
     check_in_source_url: str | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    def service_duration(self, legacy_minutes: int) -> int:
+        return self.service_minutes if self.service_minutes is not None else legacy_minutes
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
@@ -1357,7 +1377,27 @@ class MapOnlyPlace(Model):
     longitude: Annotated[float, Field(ge=-180, le=180)]
 
 
+class BudgetRoleGuidance(Model):
+    category: Literal["food", "accommodation", "attraction_tickets"]
+    role: NonEmpty
+    unit: NonEmpty
+    reference_per_person_vnd: CostRange
+    demand_count: Minutes
+    below_band: Minutes
+    within_band: Minutes
+    above_band: Minutes
+    unpriced: Minutes
+
+
+class BudgetGuidance(Model):
+    profile: Literal["utilization", "economical", "no_target"]
+    target_group_vnd: CostRange | None = None
+    category_reference_per_person_vnd: dict[str, Money] = Field(default_factory=dict)
+    roles: list[BudgetRoleGuidance] = Field(default_factory=list)
+
+
 class PlanningInput(Contract):
+    budget_guidance: BudgetGuidance | None = Field(default=None, exclude_if=lambda value: value is None)
     road_access_points: dict[str, RoadAccess] = Field(default_factory=dict, exclude_if=lambda value: not value)
     map_only_places: list[MapOnlyPlace] = Field(default_factory=list, exclude_if=lambda value: not value)
     routing_omissions: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
@@ -1382,6 +1422,8 @@ class PlanningInput(Contract):
     price_snapshots: dict[str, PriceSnapshot] = Field(default_factory=dict, exclude_if=lambda value: not value)
     price_limits: list[PlacePriceLimit] = Field(default_factory=list, exclude_if=lambda value: not value)
     meal_requirements: list[PlaceMealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
+    revisit_counts: dict[str, Annotated[StrictInt, Field(ge=2, le=14)]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value)
 
     @field_validator("interest_types")
     @classmethod
@@ -1425,6 +1467,8 @@ class PlanningInput(Contract):
         ):
             raise ValueError("matrix availability and fallback pairs must agree")
         ids = [place.place_id for place in self.candidate_places]
+        if not self.revisit_counts.keys() <= set(ids):
+            raise ValueError("Revisit requirements must bind to candidate IDs")
         for group in self.required_place_groups:
             if (not set(group.place_ids) <= set(ids) or len(set(group.place_ids)) != len(group.place_ids)
                     or len(group.place_ids) < group.min_count):

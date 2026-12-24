@@ -38,6 +38,124 @@
       "title": "ActivityWindow",
       "type": "object"
     },
+    "BudgetGuidance": {
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "enum": [
+            "utilization",
+            "economical",
+            "no_target"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
+        "target_group_vnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CostRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "category_reference_per_person_vnd": {
+          "additionalProperties": {
+            "maximum": 9223372036854775807,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Category Reference Per Person Vnd",
+          "type": "object"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/BudgetRoleGuidance"
+          },
+          "title": "Roles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "title": "BudgetGuidance",
+      "type": "object"
+    },
+    "BudgetRoleGuidance": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "enum": [
+            "food",
+            "accommodation",
+            "attraction_tickets"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "role": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Role",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Unit",
+          "type": "string"
+        },
+        "reference_per_person_vnd": {
+          "$ref": "#/$defs/CostRange"
+        },
+        "demand_count": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Demand Count",
+          "type": "integer"
+        },
+        "below_band": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Below Band",
+          "type": "integer"
+        },
+        "within_band": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Within Band",
+          "type": "integer"
+        },
+        "above_band": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Above Band",
+          "type": "integer"
+        },
+        "unpriced": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Unpriced",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "category",
+        "role",
+        "unit",
+        "reference_per_person_vnd",
+        "demand_count",
+        "below_band",
+        "within_band",
+        "above_band",
+        "unpriced"
+      ],
+      "title": "BudgetRoleGuidance",
+      "type": "object"
+    },
     "ClockWindow": {
       "additionalProperties": false,
       "properties": {
@@ -587,6 +705,17 @@
           "title": "Prefer Meals",
           "type": "boolean"
         },
+        "budget_profile": {
+          "default": "legacy",
+          "enum": [
+            "legacy",
+            "utilization",
+            "economical",
+            "no_target"
+          ],
+          "title": "Budget Profile",
+          "type": "string"
+        },
         "target_budget_percent": {
           "anyOf": [
             {
@@ -1036,6 +1165,31 @@
           "exclusiveMinimum": 0,
           "title": "Breakfast Duration Minutes",
           "type": "integer"
+        },
+        "service_minutes": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Service Minutes"
+        },
+        "service_minutes_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Service Minutes Source"
         },
         "room_rate": {
           "anyOf": [
@@ -1883,6 +2037,11 @@
           "title": "Schema Version",
           "type": "string"
         },
+        "authoritative_meal_windows": {
+          "default": false,
+          "title": "Authoritative Meal Windows",
+          "type": "boolean"
+        },
         "days": {
           "items": {
             "$ref": "#/$defs/TimeDay"
@@ -2265,6 +2424,17 @@
       "title": "Schema Version",
       "type": "string"
     },
+    "budget_guidance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BudgetGuidance"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "road_access_points": {
       "additionalProperties": {
         "$ref": "#/$defs/RoadAccess"
@@ -2418,6 +2588,15 @@
       },
       "title": "Meal Requirements",
       "type": "array"
+    },
+    "revisit_counts": {
+      "additionalProperties": {
+        "maximum": 14,
+        "minimum": 2,
+        "type": "integer"
+      },
+      "title": "Revisit Counts",
+      "type": "object"
     }
   },
   "required": [

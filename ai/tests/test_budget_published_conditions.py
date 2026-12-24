@@ -125,6 +125,35 @@ def test_reviewed_tariff_question_requests_ages_and_preserves_price_evidence(sna
     assert handoff.budget_evaluation.places[0] == fare
 
 
+def test_unconfirmed_lakeside_estimate_does_not_ask_for_child_ages(snapshot):
+    lake = place("curated-da_lat-b60b30307a25", must=True)
+    data = input_for(lake, adults=2, amount=500_000)
+    data.request.travelers.children = 1
+    row = price_row(lake)
+    row.price["agent_c_budget"] = reviewed(
+        min_vnd=0, max_vnd=30_000, unit=Unit.VISIT, service_scope="open_nature_access",
+        price_status="ESTIMATED", requires_conditions=True,
+    )
+    evaluation, _ = run(snapshot, data, [row])
+    assert "published_audience_details_required" in evaluation.places[0].warnings
+    assert not [draft for draft in budget_questions(uuid4(), 0, evaluation, data)
+                if "travelers.children_ages" in draft.question.fields]
+
+
+def test_child_tariff_needs_a_resolvable_fare(snapshot):
+    museum = place("curated-ha_long-616120fea2a1", must=True)
+    data = input_for(museum, adults=2, amount=500_000)
+    data.request.travelers.children = 1
+    row = price_row(museum)
+    payload = ha_long_tariff()
+    payload["resolution"]["conditional_rates"].pop(0)
+    row.price["agent_c_budget"] = payload
+    evaluation, _ = run(snapshot, data, [row])
+    assert "published_child_ages_required" not in evaluation.places[0].warnings
+    assert not [draft for draft in budget_questions(uuid4(), 0, evaluation, data)
+                if "travelers.children_ages" in draft.question.fields]
+
+
 @pytest.mark.parametrize('children,ages', [(None, []), (0, []), (1, [10])])
 def test_budget_does_not_ask_for_ages_without_a_known_missing_age(snapshot, children, ages):
     restaurant = place('restaurant', 'restaurant')
@@ -207,7 +236,11 @@ def test_single_day_shared_admission_deduplicates_only_reviewed_product():
     assert gate.price_min == 200000 and gate.shared_cost_key == palace.shared_cost_key
     multiple_days = trip(dates=(date(2026, 12, 22), date(2026, 12, 23)), nights=1)
     assert resolve(payload, context=multiple_days).shared_cost_key is None
-    assert resolve(payload, context=trip(children=1, party_size=3)).price_min is None
+    missing_age = resolve(payload, context=trip(children=1, party_size=3))
+    assert missing_age.price_min is None
+    assert "published_child_ages_required" in missing_age.warnings
+    several_days = resolve(payload, context=multiple_days.model_copy(update={"children": 1, "party_size": 3}))
+    assert "published_child_ages_required" not in several_days.warnings
     family = trip(adults=1, children=1, children_ages=(8,))
     price = resolve(payload, context=family)
     assert price.price_min == 120000 and price.shared_cost_key == gate.shared_cost_key

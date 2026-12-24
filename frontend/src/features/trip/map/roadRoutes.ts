@@ -1,5 +1,5 @@
 import type { LineString, Position } from 'geojson'
-import { dayLegs, hasCoordinates, indexMapPlaces } from '../../map/model'
+import { dayLegs, hasCoordinates, indexMapPlaces, legKey } from '../../map/model'
 import type { MapDay, MapPlace, MapRouting } from '../../map/types'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 
@@ -7,19 +7,22 @@ export const osrmBaseUrl = (import.meta.env.VITE_OSRM_BASE_URL || 'https://route
 const MAX_STOPS = 25
 const SNAP_RADIUS_METERS = 500
 
-const legKey = (day: string, from: string, to: string) => JSON.stringify([day, from, to])
-
 export function itineraryRouting(estimate?: SavedItinerary['itinerary']['routing_estimate'], savedLegs = true): MapRouting | undefined {
   const provenance = estimate?.provenance
+  const legs = savedLegs ? estimate?.legs : undefined
+  const estimatedKeys = legs && new Set(legs.filter((leg) => leg.method === 'HAVERSINE')
+    .map((leg) => legKey(String(leg.day), leg.from_place_id, leg.to_place_id)))
   if (estimate && provenance?.method === 'OSRM' && provenance.source_url && provenance.profile) {
     return { mode: estimate.mode, source_url: provenance.source_url, profile: provenance.profile,
       network_mode: provenance.network_mode, exclude: provenance.exclude,
-      roadLegKeys: savedLegs && estimate.legs ? new Set(estimate.legs.filter((leg) => leg.method === 'OSRM')
-        .map((leg) => legKey(String(leg.day), leg.from_place_id, leg.to_place_id))) : undefined }
+      roadLegKeys: legs && new Set(legs.filter((leg) => leg.method === 'OSRM')
+        .map((leg) => legKey(String(leg.day), leg.from_place_id, leg.to_place_id))),
+      ...(estimatedKeys?.size ? { straightLegKeys: estimatedKeys } : {}) }
   }
   const mode = estimate?.mode
   if (mode && provenance?.method === 'HAVERSINE') {
-    return { mode, source_url: osrmBaseUrl, profile: 'driving', roadLegKeys: new Set() }
+    return { mode, source_url: osrmBaseUrl, profile: 'driving', roadLegKeys: new Set(),
+      straightLegKeys: savedLegs ? estimatedKeys ?? 'all' : undefined }
   }
   if (mode === 'walking' || mode === 'bicycle') {
     return { mode, profile: 'driving', source_url: mode === 'walking'

@@ -7,19 +7,20 @@ import json
 from shared.contracts import Finding, ValidationResult, clock_minutes
 from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
 from shared.taxonomy import Taxonomy, matches_interest, planning_interest, planning_place_tags
-from ai.planning.meal_requirements import meal_matches
+from ai.planning.meal_requirements import meal_matches, same_day_meal_limit
 from ai.planning.scheduling_policy import type_day_allowance, dish_allowance, meal_specialty, DISH_REPEAT_WEIGHT
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
 from ai.planning.routing_matrix import itinerary_routing_legs
 from ai.planning.scheduling_policy import (
     EVENING_BONUS, EXCESS_GAP_WEIGHT, IDLE_WEIGHT, CROSS_DAY_REPEAT_PENALTY, REPEAT_PENALTY, TIME_SCALE, TIME_SLOTS,
-    REST_ORIGINS, day_bounds, evening_opportunity, full_day, gap_allowance, preferred_node_window,
+    CHECK_IN_REST_MAX, CHECK_IN_REST_WEIGHT, REST_ORIGINS, check_in_rest_target, day_bounds, evening_opportunity,
+    full_day, gap_allowance,
+    preferred_node_window,
     score_denominators, visit_category, visit_mismatch, visit_preferences, preferred_categories, PREFERRED_REPEAT_PENALTY,
     LONG_GAP_MINUTES, LONG_GAP_WEIGHT, WITHIN_ALLOWANCE_WEIGHT,
-    CAR_DISTANCE_WEIGHT_PER_KM, EXTRA_REPEAT_STEP,
-    CAR_DAILY_SOFT_METERS, CAR_EXCESS_WEIGHT_PER_KM, IDLE_MINUTE_WEIGHT,
+    EXTRA_REPEAT_STEP, IDLE_MINUTE_WEIGHT,
     SHOPPING_REPEAT_PENALTY, DISH_FAMILY, RELATED_DISH_WEIGHT,
-    CAR_LEG_EXCESS_WEIGHT_PER_KM, CAR_LEG_SOFT_METERS, visit_shortfall_weight,
+    eligible_visit_count, road_policy, visit_shortfall_weight,
 )
 from ai.planning.constraints import (activity_cost_status, budget_cost_categories, budget_limit, cost_group, cost_in_scope, legacy_transport_rate,
                                      is_restaurant, meal_score, money_status, opening_windows,
@@ -29,7 +30,7 @@ from ai.planning.constraints import clock
 
 RULES = ["input_integrity", "price_integrity", "travel_time", "overlap", "opening_hours", "visit_duration",
          "day_start_window", "day_end_window", "meal_window", "activity_count", "rest_time", "must_visit",
-         "budget", "summary_consistency", "candidate_scope", "route", "hotel", "score", "distance", "waiting"]
+         "budget", "summary_consistency", "candidate_scope", "route", "hotel", "score", "distance", "waiting", "meal_repeat"]
 
 
 @dataclass
@@ -72,11 +73,13 @@ class ItineraryValidator:
         category_days = Counter()
         dishes_scheduled = Counter()
         dish_day_counts = Counter()
+        road = road_policy(p.travel_distance_matrix.mode)
         road_excess_m = 0
         long_legs_m = 0
-        shortfall_weight = visit_shortfall_weight(p)
+        visit_supply = eligible_visit_count(p)
+        shortfall_weight = visit_shortfall_weight(p, visit_supply)
         pace_penalty = time_penalty = fit_penalty = long_gaps = 0
-        visit_den, meal_score_den, hotel_den = score_denominators(p)
+        visit_den, meal_score_den, hotel_den = score_denominators(p, visit_supply)
         score_hotel = 0
         recomputed = {}
 
@@ -97,8 +100,9 @@ class ItineraryValidator:
 
         def finish():
             valid = not violations
+            missing = p.optimization.budget_profile != "legacy" and any(w.rule == "meal_coverage" for w in warnings)
             result = ValidationResult(trip_id=p.trip_id, is_valid=valid, violations=violations, warnings=warnings,
-                checked_rules=RULES, suggested_action="accept" if valid else "fail",
+                checked_rules=RULES, suggested_action=("ask_user" if missing else "accept") if valid else "fail",
                 requirement_results=requirement_results,
                 recomputed=dict(cost_in_scope=dict(min=total_low, max=total_high), budget_limit=limit,
                                 total_travel_minutes=total_travel, total_scheduled_places=sum(len(d.activities) for d in itinerary.days)))
@@ -291,7 +295,7 @@ class ItineraryValidator:
                         fail("hotel", "Hotel service belongs to a hotel that was not selected", num, pid, actual=pid, expected=itinerary.selected_hotel_id or "Không có")
                         continue
                     if kind == "check_in":
-                        expected_duration = p.hotel_service_minutes
+                        expected_duration = hotel.service_duration(p.hotel_service_minutes)
                         low = high = hotel.nightly_cost*p.hotel_nights
                         score_hotel += hotel.score
                         if (num != 1 or start < clock_minutes(hotel.check_in)
@@ -300,7 +304,7 @@ class ItineraryValidator:
                                  actual=[num, activity.start_time], expected=f"Ngày 1, bắt đầu >= {hotel.check_in}")
                         hotel_events["check_in"] += 1
                     elif kind == "check_out":
-                        expected_duration = p.hotel_service_minutes
+                        expected_duration = hotel.service_duration(p.hotel_service_minutes)
                         checkout_end = end
                         if (num != p.hotel_nights+1 or end > clock_minutes(hotel.check_out)
                                 or hotel.check_out_from and start < clock_minutes(hotel.check_out_from)):
@@ -367,8 +371,8 @@ class ItineraryValidator:
                 i, j = locations[previous_id], locations[pid]
                 travel = p.travel_time_matrix.values[i][j]
                 meters = p.travel_distance_matrix.values[i][j]
-                if index:
-                    long_legs_m += max(0, meters-CAR_LEG_SOFT_METERS)
+                if index and road:
+                    long_legs_m += max(0, meters-road.leg_soft_meters)
                 open_start = previous_id in VIRTUAL_IDS
                 expected_leg = None if open_start else travel
                 expected_arrival = start if open_start or index else previous_end+travel
@@ -425,7 +429,8 @@ class ItineraryValidator:
             late = max(late, return_time-right)
             total_travel += travel
             distance += meters
-            road_excess_m += max(0, distance-distance_before_day-CAR_DAILY_SOFT_METERS)
+            if road:
+                road_excess_m += max(0, distance-distance_before_day-road.daily_soft_meters)
             if distance_limit is not None:
                 day_distance = distance - distance_before_day
                 if day_distance > distance_limit:
@@ -438,12 +443,35 @@ class ItineraryValidator:
                 day_low += transport
                 day_high += transport
             if hotel and num == p.hotel_nights+1 and checkout_end is not None:
-                if hotel_breakfast_end is not None and hotel_breakfast_end > checkout_end-p.hotel_service_minutes:
-                    fail("hotel", "Included breakfast must precede checkout", num, actual=hotel_breakfast_end, expected=f"<= {checkout_end-p.hotel_service_minutes} phút")
+                checkout_start = checkout_end - hotel.service_duration(p.hotel_service_minutes)
+                if hotel_breakfast_end is not None and hotel_breakfast_end > checkout_start:
+                    fail("hotel", "Included breakfast must precede checkout", num, actual=hotel_breakfast_end, expected=f"<= {checkout_start} phút")
+            restaurant_counts = Counter(a.place_id for a in output_day.activities if a.kind == "meal")
+            for place_id, count in restaurant_counts.items():
+                repeat_limit = same_day_meal_limit(p.meal_requirements, num, place_id, len(p.time_constraints.days))
+                if count > repeat_limit:
+                    fail("meal_repeat", "Restaurant repeated on the same day", num, pid=place_id,
+                         actual=count, expected=f"<= {repeat_limit}")
             for meal in source_day.meal_windows:
                 count = meal_counts[meal.type]
                 if (meal.required and count != 1) or count > 1:
                     fail("meal_window", f"Meal {meal.type} has {count} services", num, actual=count, expected="= 1" if meal.required else "<= 1")
+                elif not count and p.optimization.prefer_meals:
+                    meal_start = max(available_start, clock_minutes(meal.start))
+                    meal_end = min(available_end, clock_minutes(meal.end))
+                    supply = any(
+                        place.place_id not in p.avoid_place_ids and is_restaurant(place)
+                        and meal_score(place, meal.type) is not None
+                        and any(min(meal_end, close) - max(meal_start, start) >= max(place.visit_duration_typical, meal.duration_minutes)
+                                for start, close in opening_windows(place.opening_hours, source_day.date, always_open=place.always_open))
+                        for place in p.candidate_places
+                    )
+                    included = (meal.type == "breakfast" and hotel is not None and hotel.breakfast_included
+                                and 2 <= num <= p.hotel_nights + 1 and min(meal_end, clock_minutes(hotel.breakfast_end))
+                                - max(meal_start, clock_minutes(hotel.breakfast_start)) >= hotel.breakfast_duration_minutes)
+                    warnings.append(Finding(type="meal_coverage_warning", rule="meal_coverage", severity="soft",
+                                            message=f"No service scheduled for {meal.type}", day=num, actual=meal.type,
+                                            expected="combination_not_found" if supply or included else "no_eligible_provider"))
             counts = source_day.target_activity_count
             if (counts.min.is_hard and day_count < counts.min.value or
                     counts.max.is_hard and day_count > counts.max.value or
@@ -485,6 +513,10 @@ class ItineraryValidator:
                 if idle > LONG_GAP_MINUTES:
                     long_gaps += LONG_GAP_WEIGHT * (idle-LONG_GAP_MINUTES)
                     warn('waiting', f'Long unscheduled interval ({idle} minutes)', num)
+            if check_in := next((a for a in output_day.activities if a.kind == 'check_in'), None):
+                after_check_in = breaks.get(clock_minutes(check_in.departure_time), 0)
+                deviation = max(0, check_in_rest_target(source_day)-after_check_in, after_check_in-CHECK_IN_REST_MAX)
+                time_penalty += CHECK_IN_REST_WEIGHT*deviation/(TIME_SCALE*len(itinerary.days))
             if bounded_blocks != day_waiting:
                 fail('waiting', 'Rest/free blocks do not account for actual waiting time', num,
                      actual=bounded_blocks, expected=day_waiting)
@@ -526,6 +558,8 @@ class ItineraryValidator:
                 if target > 0 and full_day(left, right) and p.optimization.prefer_meals:
                     pace_penalty += shortfall_weight*max(0, target-visit_count)/(target*len(itinerary.days))
                     desired = [tags for pref in source_day.preferences if (tags := planning_interest(pref, p.interest_types))]
+                    if len(itinerary.days) > 1 and not desired:
+                        pace_penalty += max(0, target-1-visit_count)/(target*len(itinerary.days))
                     if not any((a.kind or "visit") == "visit" and a.place_id in places
                                and not visit_mismatch(places[a.place_id], desired) for a in output_day.activities):
                         pace_penalty += 1/len(itinerary.days)
@@ -562,10 +596,14 @@ class ItineraryValidator:
             if is_restaurant(places[pid]):
                 if not meals_by_place[pid]:
                     fail("must_visit", "Mandatory restaurant is missing", pid=pid, actual=0, expected=">= 1 meal")
-            elif visits[pid] != 1:
+            elif pid not in p.revisit_counts and visits[pid] != 1:
                 fail("must_visit", "Mandatory attraction/cafe is missing or repeated", pid=pid, actual=visits[pid], expected=1)
-        if any(count > 1 for count in visits.values()):
+        if any(count > 1 for pid, count in visits.items() if pid not in p.revisit_counts):
             fail("must_visit", "Attraction/cafe repeated", actual=dict(visits), expected="Mỗi địa điểm <= 1 lần")
+        for pid, expected in p.revisit_counts.items():
+            actual = visits[pid] + meals_by_place[pid]
+            if actual != expected:
+                fail("must_visit", "Requested revisit count differs", pid=pid, actual=actual, expected=expected)
         if hotel and hotel_events != {"check_in": 1, "check_out": 1}:
             fail("hotel", "Exactly one check-in and one checkout are required", actual=dict(hotel_events), expected={"check_in":1,"check_out":1})
         scheduled = {a.place_id for day in itinerary.days for a in day.activities}
@@ -654,13 +692,14 @@ class ItineraryValidator:
                 warn('diversity', f'Loại trải nghiệm {category} xuất hiện trong {count} ngày, vượt mức ưu tiên {allowed_days}.')
         components["P_fit"] = fit_penalty
         w = p.weights
-        utility = (w.alpha*components["S_places"]-w.beta*components["T_travel"]-w.gamma*components["C_total"]
+        cost_weight = 0 if target_twice is None and p.optimization.budget_profile in {"utilization", "no_target"} else w.gamma
+        utility = (w.alpha*components["S_places"]-w.beta*components["T_travel"]-cost_weight*components["C_total"]
                    -w.delta*(components['P_soft']+pace_penalty+time_penalty+fit_penalty)-IDLE_WEIGHT*components['W_idle'])
         if p.optimization.prefer_meals:
-            if p.travel_distance_matrix.mode == "car":
-                components["D_road"] = (CAR_DISTANCE_WEIGHT_PER_KM*distance
-                                        + CAR_LEG_EXCESS_WEIGHT_PER_KM*long_legs_m
-                                        + CAR_EXCESS_WEIGHT_PER_KM*road_excess_m)/(1000*travel_den)
+            if road:
+                components["D_road"] = (road.distance_weight_per_km*distance
+                                        + road.leg_excess_weight_per_km*long_legs_m
+                                        + road.daily_excess_weight_per_km*road_excess_m)/(1000*travel_den)
                 utility -= w.beta*components["D_road"]
             included = sum(a.kind in {"meal", "hotel_breakfast"} for day in itinerary.days for a in day.activities)
             opportunities = sum(len(day.meal_windows) for day in p.time_constraints.days)
@@ -680,9 +719,9 @@ class ItineraryValidator:
                                               for dish,count in dishes_scheduled.items())/meal_den
             utility -= WITHIN_ALLOWANCE_WEIGHT*components['M_dish_within']
             families = Counter()
-            for dish, count in dishes_scheduled.items():
+            for dish in dishes_scheduled:
                 if family := DISH_FAMILY.get(dish):
-                    families[family] += count
+                    families[family] += 1
             components["M_related"] = sum(max(0, n-allowed_days) for n in families.values())/meal_den
             utility -= RELATED_DISH_WEIGHT*components["M_related"]
             for dish, count in dishes_scheduled.items():

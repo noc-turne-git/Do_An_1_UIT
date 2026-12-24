@@ -108,17 +108,36 @@ def standard_planning_rate(published, place_id, selection, unit, required):
     return None, "published_service_details_required"
 
 
-def estimated_pass_key(published, selection, product, party_size, required):
+def estimated_pass_context(published, selection, product, party_size, required):
     trip = selection.trip
     named_cruise = product in NAMED_CRUISE_ROUTES and selection.service_scope == product
     if (published.dataset_sha256 != REVIEWED_DATASET or (product not in SINGLE_VISIT_PASSES and not named_cruise)
             or not trip or len(trip.dates) != 1 or trip.dates[0] is None or not party_size
-            or (product != "hue_citadel_admission" and (not trip.adults or trip.children != 0))
-            or (product == "hue_citadel_admission" and citadel_child_fare(published, trip) is None)):
+            or (product != "hue_citadel_admission" and (not trip.adults or trip.children != 0))):
         return None
     if required and product not in {"hue_citadel_admission", "hoa_lu_ancient_capital"} and not selection.service_scope:
         return None
+    return trip
+
+
+def estimated_pass_key(published, selection, product, party_size, required):
+    trip = estimated_pass_context(published, selection, product, party_size, required)
+    if trip is None or (product == "hue_citadel_admission" and citadel_child_fare(published, trip) is None):
+        return None
     return f"estimate:{product}:{trip.dates[0]}:{party_size}"
+
+
+def missing_eligible_ages(trip, minimum, maximum):
+    return (trip.children is not None and len(trip.children_ages) < trip.children
+            and all(minimum <= age <= maximum for age in trip.children_ages))
+
+
+def citadel_age_required(published, selection, product, party_size, required):
+    if product != "hue_citadel_admission":
+        return False
+    trip = estimated_pass_context(published, selection, product, party_size, required)
+    return (trip is not None and trip.adults is not None and missing_eligible_ages(trip, 7, 12)
+            and "trẻ 7–12 tuổi 40.000 VND theo biểu" in published.default_rate.conditions)
 
 
 def citadel_child_fare(published, trip):
@@ -137,6 +156,11 @@ def uses_reviewed_child_age_tariff(published, place_id):
     return published.dataset_sha256 == REVIEWED_DATASET and place_id == "curated-ha_long-616120fea2a1"
 
 
+def reviewed_child_tariff_counts(rates, trip):
+    return match_tariff_audiences(rates, {"Vé người lớn": trip.adults,
+                                         "Vé trẻ 7–16 tuổi hoặc học sinh phổ thông theo biểu phí": trip.children})
+
+
 def tariff_counts(published, place_id, selection):
     """Return applicable tariff index/count pairs for the reviewed published rules."""
     trip = selection.trip
@@ -146,8 +170,7 @@ def tariff_counts(published, place_id, selection):
     if uses_reviewed_child_age_tariff(published, place_id):
         if len(trip.children_ages) != trip.children or not all(7 <= age <= 16 for age in trip.children_ages):
             return None
-        return match_tariff_audiences(rates, {"Vé người lớn": trip.adults,
-                                             "Vé trẻ 7–16 tuổi hoặc học sinh phổ thông theo biểu phí": trip.children})
+        return reviewed_child_tariff_counts(rates, trip)
     if place_id == "candidate-hoi_an-ee2941c9c1a5" and trip.adults and trip.children == 0:
         return match_tariff_audiences(rates, {
             "Vé vào cổng người lớn, tách thuyết minh và hoạt động bổ sung": trip.adults,

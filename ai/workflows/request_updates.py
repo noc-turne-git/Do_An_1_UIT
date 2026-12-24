@@ -23,7 +23,7 @@ DESTINATION_SELECTION_PATHS = frozenset({'destination.selection_mode', 'destinat
 NON_NULL_COLLECTION_FIELDS = frozenset({
     'destination.candidate_cities', 'destination.preferred_areas', 'destination.must_visit',
     'destination.avoid_places', 'travelers.children_ages', 'budget.includes', 'budget.excludes',
-    'daily_preferences', 'must_do', 'additional_constraints',
+    'daily_preferences', 'must_do', 'additional_constraints', 'omitted_meals', 'revisits',
 })
 
 

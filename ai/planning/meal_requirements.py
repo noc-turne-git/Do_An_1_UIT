@@ -71,6 +71,16 @@ def meal_matches(requirement, day, role, place_id, tags):
     )
 
 
+def same_day_meal_limit(requirements, day, place_id, trip_days):
+    """A named request can explicitly require this venue for multiple services."""
+    named = [r for r in requirements if r.is_hard and r.place_id == place_id
+             and (trip_days == 1 and r.applies_on(day) or r.first_day == day == (r.last_day or r.first_day))]
+    if not named:
+        return 1
+    return max(1, len({r.role for r in named if r.role != "any"}),
+               max(r.minimum_count for r in named))
+
+
 def meal_service_fits(place, day, meal, duration):
     duration = max(duration, meal.duration_minutes)
     hours = place.opening_hours

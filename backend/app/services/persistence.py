@@ -3,9 +3,9 @@ from contextlib import contextmanager, nullcontext
 from uuid import uuid4
 from pydantic import ValidationError
 from sqlalchemy import select
-from app.db.models import (ClarificationRoundRecord, PendingItemRecord, SolverAttemptRecord,
+from app.db.models import (ClarificationRoundRecord, ItineraryDayRecord, PendingItemRecord, SolverAttemptRecord,
     WorkflowErrorRecord, WorkflowArtifactRecord)
-from shared.contracts import BudgetResult, PlaceCandidates
+from shared.contracts import BudgetResult, PlaceCandidates, PlanningInput
 from app.repositories.workflows import OwnedRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.repositories.results import ResultRepository
@@ -421,17 +421,26 @@ class WorkflowPersistence(OwnedRepository):
             request_id, TYPES[step], payload, artifact_id=artifact_id)
         results = ResultRepository(self.session, self.user_id)
         if step == 'planning_engine':
-            if getattr(run, 'interaction', None) is not None:
-                # Interaction pools live in artifacts. Materialize the place
-                # rows required by the normalized itinerary FKs.
-                ids = {activity.place_id for day in value.days for activity in day.activities}
-                ids.update(place.place_id for place in value.dropped_places)
-                PlaceRepository(self.session, self.user_id).save_places(
-                    (place for place in run.outputs['place_agent'] if place.place_id in ids), preserve_existing=True)
             results.itinerary(request_id, artifact, value, len(run.attempts) + 1,
-                              project_details=getattr(run, "planning_outcome", None) != "validation_failed")
+                              project_details=not self._graph_active)
         if step == 'validator':
-            results.validation(request_id, artifact, run.state.artifacts.itinerary_id, value)
+            itinerary_id = run.state.artifacts.itinerary_id
+            if self._graph_active and value.is_valid and value.suggested_action == 'accept':
+                itinerary = run.outputs['planning_engine']
+                scenario = run.solver_input or run.outputs['planning_input_builder']
+                if (itinerary.status == 'feasible' and isinstance(scenario, PlanningInput)
+                        and value.covers_required_conditions(scenario)):
+                    # A resumed checkpoint created by the previous version may already have detail rows.
+                    projected = self.session.scalar(select(ItineraryDayRecord.id).where(
+                        ItineraryDayRecord.itinerary_id == itinerary_id).limit(1))
+                    if projected is None:
+                        if run.interaction is not None:
+                            ids = {activity.place_id for day in itinerary.days for activity in day.activities}
+                            ids.update(place.place_id for place in itinerary.dropped_places)
+                            PlaceRepository(self.session, self.user_id).save_places(
+                                (place for place in run.outputs['place_agent'] if place.place_id in ids), preserve_existing=True)
+                        results.project_itinerary_details(results.get_itinerary(request_id, itinerary_id), itinerary)
+            results.validation(request_id, artifact, itinerary_id, value)
 
     def finish_graph(self, run):
         """Stage projection, snapshot, attempts and chat links at one graph exit."""

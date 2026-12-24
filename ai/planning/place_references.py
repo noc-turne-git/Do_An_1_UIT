@@ -47,7 +47,7 @@ def resolve_budget_must_visits(data):
     if data.must_visit_resolutions is not None:
         resolved.update(data.must_visit_resolutions)
     explicit_intent = any(data.request.meta.field_sources.get(path) == "user"
-                          for path in ("destination.must_visit", "meal_requirements", "price_limits"))
+                          for path in ("destination.must_visit", "meal_requirements", "price_limits", "revisits"))
     for place in data.places:
         if (not data.must_visit_resolutions and not explicit_intent and place.source.type == "user_requested"
                 and place.source.original_name is None):
@@ -60,6 +60,7 @@ def resolve_budget_must_visits(data):
 def required_place_references(request):
     return list(dict.fromkeys([
         *request.destination.must_visit,
+        *(item.place_reference for item in getattr(request, "revisits", ())),
         *(item.place_reference for item in [*getattr(request, "meal_requirements", ()),
                                            *getattr(request, "price_limits", ())]
           if item.is_hard and item.place_reference),

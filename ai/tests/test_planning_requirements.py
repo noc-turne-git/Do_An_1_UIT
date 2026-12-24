@@ -153,6 +153,20 @@ def test_default_meals_follow_the_actual_trip_window(arrival, departure, expecte
     assert all(arrival <= meal.start < meal.end <= departure for meal in day.meal_windows)
 
 
+def test_omitted_meals_only_remove_the_requested_day_and_role():
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.daily_preferences = []
+    request = apply_changes(request, RequestPatch(changes=[Change(
+        path="omitted_meals", decision="SPECIFIED", value_json='[{"day": 1, "role": "lunch"}]',
+    )]), model_patch=True)
+    defaults = PlannerDefaults.model_validate(fixture("planner_defaults"))
+    defaults.meal_windows = list(MEAL_POLICY.values())
+    times = DeterministicConstraintPlanner().plan(request, defaults)
+    assert times.authoritative_meal_windows
+    assert [meal.type for meal in times.days[0].meal_windows] == ["breakfast", "dinner"]
+    assert [meal.type for meal in times.days[1].meal_windows] == ["breakfast", "lunch", "dinner"]
+
+
 def test_parser_revision_replaces_role_day_and_price_without_losing_target():
     original = TripRequest.model_validate(fixture("trip_request"))
     cap = {"id": "ticket-cap", "taxonomy": "museum", "service_scope": "admission", "amount": 35000,

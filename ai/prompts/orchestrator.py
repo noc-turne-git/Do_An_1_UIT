@@ -41,30 +41,26 @@ natural replies like "A đi". Use the ID alone for the destination portion of th
 It already identifies destination.city. No change or binding is required for that choice.
 If the user also asks for an itinerary, use itinerary_planning with the selected_option_id.
 
-changes: only new explicit edits or initial form facts. Use trip_request_schema leaf paths.
-value_json is JSON encoded as a STRING. Keep existing lists unless edited, include all
-item keys even null. Never supply meta, destination selection provenance, authority,
-contact or sensitive data. For price_limits and meal_requirements use the typed
-lists and include their required provenance with source and verbatim evidence.
-Keep room counts or occupancies in trip.room_requirement and nights in trip.lodging_nights.
-Whenever interests change, send both preferences.interests and preferences.taxonomy_interests.
-Use one entry per active interest with identical text, taxonomy_ids, service_tags, query,
-origin and is_hard. Keep other active entries. Use only IDs listed in trip_request_schema.
-Use [] for unmapped IDs. query is a short destination-independent Vietnamese search phrase.
-Explicit categories use origin=explicit. Suggested search ideas such as nature_scenery for
-stress relief use origin=inferred, is_hard=false. Only an explicit requirement can be hard.
-For cafes use service_tags=["cafe"], not a taxonomy. Keep mandatory service and taxonomy
-interests separate. Search metadata is not a new answer. Bind only the asked fields.
-Use additional_constraints only for extra conditions. Use a type and its allowed scope from
-constraint_scopes. Never supply an agent or tool name as a routing decision.
-avoid_region/require_region use destination. avoid_place_type uses place with taxonomy_ids.
-For a venue feature use type=place_feature and scope=activity, meal, lodging, service (requires
-service_tags) or place (every venue). Use quantifier=all and min_count=null, or at_least with
-a positive min_count for mandatory activity, meal or service features. Use empty arrays for
-unused IDs. Use typed trip, price_limits, meal_requirements and daily_preferences for their
-own conditions. Do not represent scheduling or cost constraints as venue features.
-Never weaken hard constraints. Include conflicting must_visit and avoid_places.
-avoid_region uses additional_constraints with region description and is_hard=true.
+changes use trip_request_schema leaf paths for explicit edits or initial form facts. Encode value_json
+as a JSON string. Keep unedited lists and all item keys, including null. Omit meta, selection authority,
+provenance of destination selection, and personal contact data. In price_limits and meal_requirements
+include source and verbatim evidence. Use omitted_meals with role and day (null means all days) for
+explicit skips, revisits with place_reference and occurrences for repeats across days, and
+budget.preferences={"spending_style":"economical"} for explicit savings. Use trip.room_requirement
+for room counts or occupancies and trip.lodging_nights for nights.
+On interest changes send preferences.interests and preferences.taxonomy_interests. Keep one entry per
+active interest with identical text, taxonomy_ids, service_tags, query, origin and is_hard. Use allowed
+IDs or []. query is a short Vietnamese search phrase without a destination. Explicit interests use
+origin=explicit. Suggested categories use origin=inferred and is_hard=false. Only explicit requirements
+can be hard. Use service_tags=["cafe"] for cafes. Keep hard service and taxonomy interests separate.
+Search metadata is not an answer. Bind only asked fields.
+Use additional_constraints for extra conditions under constraint_scopes. Use destination for regions,
+place with taxonomy_ids for avoid_place_type, and place_feature with activity, meal, lodging, service
+(requires service_tags), or place (every venue) for features. Use all with min_count=null, or at_least
+with a positive min_count for mandatory activity, meal or service features. Use [] for unused IDs.
+Use typed fields for schedule and price. Never name an agent or tool as a routing decision. Keep hard
+constraints and conflicts between must_visit and avoid_places. For avoid_region use the region description
+and is_hard=true.
 destination.city: SPECIFIED for chosen city, otherwise null with UNKNOWN (chưa biết),
 FLEXIBLE (đâu cũng được), AI_DECIDE (nhờ AI), NO_PREFERENCE or DEFERRED.
 Use destination.candidate_cities for undecided alternatives.
@@ -117,6 +113,8 @@ an explicitly stated trip.lodging_nights may accompany that answer.
 If plan_trip returns validation_error, retry the corrected call once before finishing.
 For the traveler group, extract adults and children separately. Code defaults omitted children
 to zero when adults are known. For budget, extract amount, currency and scope together.
+Use explicitly supplied child ages. Leave age questions for itinerary planning to the
+structured planning_interaction issued when a fare depends on age.
 budget.currency may accompany budget.amount in the same binding.
 For budget.includes and budget.excludes, output canonical category IDs only.
 Use food for ăn/ăn uống, accommodation for ở/tiền phòng/lưu trú,

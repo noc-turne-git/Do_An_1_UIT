@@ -11,6 +11,7 @@ from ai.agents.destination.catalog import AREA_CITIES, area_key
 from ai.agents.llm import LLMRequest, ProviderError, TransientLLMError
 from ai.agents.llm.openai import OpenAILLMAdapter
 from ai.agents.runtime.context import execution_identity
+from ai.logging import log_execution
 from ai.schemas.interaction_contracts import (
     InitialRecommendationResult, PoolEvidence, ProviderUsageEvidence, RecommendationCode,
     RecommendationIssue, ReferenceEvidence, ScopeEvidence, SearchUsage,
@@ -20,7 +21,7 @@ from ai.planning.endpoint_references import endpoint_matches, endpoint_reference
 from shared.contracts import PlaceCandidate, RecommendationReport
 from shared.errors import ApplicationError
 from shared.taxonomy import Taxonomy as CatalogTaxonomy, interest_taxonomies, matches_interest, place_taxonomies, place_services
-from .availability import availability
+from .availability import availability, fits_operational_day
 from .contracts import Match, Taxonomy
 from .features import applies, supported, verify_features
 from .search_plan import build_groups
@@ -28,7 +29,7 @@ from .embeddings import embed_texts, embedding_client
 from .google_places import GoogleHTTP, GooglePlacesProvider
 from .limiter import GoogleLimiter, TripAllowance
 from .scoring import export_score, pool_cap, score
-from .selection import ORDER, allocate_demand, demand, priority_order, select, selection_key
+from .selection import ORDER, allocate_demand, demand, priority_order, reserve_required_meals, select, selection_key
 
 logger = logging.getLogger(__name__)
 DETERMINISTIC_CONSTRAINTS = {"avoid_place_type", "avoid_region", "require_region"}
@@ -92,7 +93,7 @@ def place_filter(request, days, excluded):
                 and (place.primary_type != "hotel" or place.google_place_id not in excluded) and not keys & avoid
                 and not banned_types.intersection((*place.types, *place.taxonomy_tags, place.primary_type))
                 and place.business_status not in {"CLOSED_PERMANENTLY", "CLOSED_TEMPORARILY"}
-                and (place.primary_type == "hotel" or availability(place, days, 1) > 0))
+                and (place.primary_type == "hotel" or fits_operational_day(place, days, 1)))
 
     return keep, banned_types
 
@@ -357,7 +358,7 @@ class GoogleRecommendationAgent:
                 continue
             place = match.place
             duration = place.visit_duration.typical_minutes if place.visit_duration else 60
-            if (availability(place, days, duration) == 0 or
+            if (not fits_operational_day(place, days, duration) or
                     not named_meal_available(request.meal_requirements, days, place, match.must_visit, duration)):
                 if match.must_visit:
                     warnings.append(f"blocked_must_visit: {match.must_visit} (unavailable)")
@@ -396,6 +397,7 @@ class GoogleRecommendationAgent:
             reserved.add(hotel_pool[0].place_id)
         if len(reserved) > limit:
             raise ApplicationError("place_candidate_limit", "Mandatory places exceed the candidate limit")
+        reserve_required_meals(activities, days, reserved, limit)
         for tags in interest_groups:
             if len(reserved) >= limit:
                 break
@@ -410,7 +412,7 @@ class GoogleRecommendationAgent:
                              if p.place_id not in reserved and p.source.type != "user_requested"]
             favorite_ids = self.favorite_lookup(candidate_ids)
         chosen, quotas = select(activities, groups, quotas, limit - hotel_min, reserved_ids=reserved,
-                                favorite_ids=favorite_ids, favorite_bonus=bonus)
+                                favorite_ids=favorite_ids, favorite_bonus=bonus, days=days)
         if hotel_pool:
             hotel_pool.sort(key=lambda p: p.place_id not in reserved)
             hotel_slots = limit - len(chosen)
@@ -424,6 +426,14 @@ class GoogleRecommendationAgent:
                 chosen.extend(hotel_pool[:hotel_slots])
             quotas[Taxonomy.hotel] = sum(p.category == "hotel" and p.source.type != "user_requested" for p in chosen)
         result = self._result(chosen, quotas, allowance, warnings)
+        chosen_ids = {place.place_id for place in chosen}
+        eligible_ids = {match.place.place_id for match in eligible}
+        log_execution(step="place_agent", event_type="recommendation.selection", phase="completed", result={
+            "selected_ids": sorted(chosen_ids), "reserved_ids": sorted(reserved),
+            "availability_or_constraint_exclusions": sorted({m.place.place_id for m in values} - eligible_ids),
+            "verification_exclusions": sorted({p.place_id for p in ranked} - kept),
+            "quota_exclusions": sorted(kept - chosen_ids),
+        })
         result.issues = issues or []
         return result
 
@@ -481,6 +491,7 @@ class GoogleRecommendationAgent:
                 warnings.append("embedding_fallback")
                 vector_schema = None
         seen = excluded | avoided_ids | pool.keys()
+        retrieved = {}
         query_taxonomies = {group.taxonomy.value for group in groups}
         for group, embedding in zip(groups, embeddings):
             primary = group.taxonomy.value
@@ -499,11 +510,18 @@ class GoogleRecommendationAgent:
                     if place.place_id in seen:
                         continue
                     seen.add(place.place_id)
-                    if keep(place):
+                    accepted_place = keep(place)
+                    retrieved[place.place_id] = {
+                        "taxonomy": tag, "retrieval_rank": rank,
+                        "outcome": "retained" if accepted_place else "candidate_filter",
+                    }
+                    if accepted_place:
                         pool[place.place_id] = Match(place, group.taxonomy, rank)
                         accepted = True
                 if accepted:
                     break
+        log_execution(step="place_agent", event_type="recommendation.retrieval", phase="completed",
+                      result={"catalog_candidates": retrieved})
         return pool
 
     async def _hotel_rows(self, city, request, days, excluded, *, semantic=False):

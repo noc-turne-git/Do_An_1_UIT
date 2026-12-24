@@ -16,7 +16,7 @@ from ai.workflows.planning.search_quota import SearchLimits
 from ai.workflows.planning.mock_workflow import fixture
 from ai.planning.routing_matrix import HaversineRoutingMatrix
 from ai.schemas.interaction_contracts import SearchPurpose
-from app.db.models import PlaceRecord, SupplementalOperationRecord
+from app.db.models import ItineraryDayRecord, PlaceRecord, SupplementalOperationRecord
 from app.core.config import Settings
 from app.repositories.artifacts import ArtifactRepository
 from app.repositories.clarifications import ClarificationRepository
@@ -73,6 +73,28 @@ def workflow_db():
     command.upgrade(config, "canonical@head")
     yield db
     db.dispose()
+
+
+@pytest.mark.postgres
+def test_child_age_question_history_follows_conversation_not_workflow(workflow_db):
+    from app.api.auth import ChatPrincipal
+    from app.db.models import ConversationTurnRecord
+    from app.services.conversations import ConversationRepository
+
+    user, _, workflow = seed(workflow_db)
+    with workflow_db.sessions.begin() as session:
+        repo = ConversationRepository(session, ChatPrincipal(user_id=user))
+        chat = repo.create()
+        separate_chat = repo.create()
+        assert not repo.child_ages_asked(chat)
+        session.add(ConversationTurnRecord(
+            input_id=uuid4(), conversation_id=chat.conversation_id, request_id=workflow,
+            input_payload={}, response_payload={"questions": [
+                {"kind": "planning_interaction", "fields": ["travelers.children_ages"], "status": "open"},
+            ]},
+        ))
+        assert repo.child_ages_asked(chat)
+        assert not repo.child_ages_asked(separate_chat)
 
 
 @pytest.mark.postgres
@@ -710,7 +732,14 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
                             }))
         persisted = client.get(f"/api/v1/trips/{itinerary['trip_id']}/itinerary")
         assert persisted.status_code == 200, persisted.text
-        assert persisted.json() == {"itinerary": itinerary, "place_names": {hotel.place_id: hotel.name}}
+        assert persisted.json() == {
+            "itinerary": itinerary, "place_names": {hotel.place_id: hotel.name},
+            "cost_breakdown": {
+                "accommodation_nights": 2, "accommodation_price_status": "ESTIMATED",
+                "accommodation_total": itinerary["summary"]["total_cost"],
+                "daily_flexible_costs": {str(day["day"]): {"min": 0, "max": 0} for day in itinerary["days"]},
+            },
+        }
         result = client.get(f"/api/v1/requests/{workflow_id}/run")
         assert result.status_code == 200, result.text
         saved = result.json()
@@ -986,7 +1015,10 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         assert hotel["name"] in turn["assistant"]["content"]
         checkpoint_url = f"/api/v1/chat/conversations/{turn['conversation_id']}/checkpoint"
         result_url = f"/api/v1/requests/{turn['workflow_id']}/result"
-        assert client.get(checkpoint_url).json()["itinerary"] == itinerary
+        checkpoint = client.get(checkpoint_url).json()
+        assert checkpoint["itinerary"] == itinerary
+        assert checkpoint["itinerary_preview"] == turn["itinerary_preview"]
+        assert checkpoint["itinerary_preview"]["place_names"][hotel_id] == hotel["name"]
         assert client.get(result_url).json() == itinerary
         # Updating the account's long-term preferences must leave an accepted trip intact.
         updated_profile = client.patch('/api/v1/profile', json={'preferences_patch': {
@@ -1139,12 +1171,14 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
             assert rejected.attempts[-1].result == "hard_violation"
             assert not rejected.outputs["validator"].is_valid
             assert rejected.outputs["planning_engine"].days[0].activities[0].place_id == "outside-active-pool"
+            assert session.scalar(select(ItineraryDayRecord.id).where(
+                ItineraryDayRecord.itinerary_id == rejected.state.artifacts.itinerary_id)) is None
 
         monkeypatch.setattr(engine, "extract_itinerary", extract)
         build_model = engine.build_model
 
-        def infeasible_model(planning_input):
-            built = build_model(planning_input)
+        def infeasible_model(planning_input, **kwargs):
+            built = build_model(planning_input, **kwargs)
             built.model.add_bool_or([])
             return built
 

@@ -55,7 +55,12 @@ def aggregate_scores(places, ceiling, weights):
         for rating in sorted(place.ratings, key=lambda rating: rating.role):
             final = FinalRating(role=rating.role)
             budget = rating.budget_score
-            if (normalized is not None and budget is not None and 0 <= budget <= 100
+            usable_price = place.price_status != PriceStatus.UNKNOWN
+            if normalized is not None and weights.budget_weight == 0 and usable_price:
+                final.final_score = normalized
+                final.final_status = "SCORED"
+                ranked[place.group, rating.role].append((place.place_id, final))
+            elif (normalized is not None and budget is not None and 0 <= budget <= 100
                     and place.price_status != PriceStatus.UNKNOWN):
                 score = fsum((weights.place_weight * normalized, weights.budget_weight * budget))
                 final.final_score = min(100, score)

@@ -34,12 +34,14 @@ export interface MapRouting {
   network_mode?: string
   exclude?: readonly string[]
   roadLegKeys?: ReadonlySet<string>
+  straightLegKeys?: ReadonlySet<string> | 'all'
 }
 
 export interface TripMapProps {
   places?: readonly MapPlace[]
   days?: readonly MapDay[]
   routes?: MapRoutes
+  legProvenance?: Pick<MapRouting, 'roadLegKeys' | 'straightLegKeys'>
   routeMode?: string
   destination?: string
   destinationControl?: import("react").ReactNode

@@ -52,6 +52,7 @@ def one_day_request():
     request = confirmed_trip_request()
     request['trip'].update(duration_days=1, end_date=request['trip']['start_date'])
     request['daily_preferences'] = []
+    request['omitted_meals'] = [{'role': role} for role in ('breakfast', 'lunch', 'dinner')]
     request['meta']['field_sources'] = {k: v for k, v in request['meta']['field_sources'].items()
                          if not k.startswith('daily_preferences.')}
     request['preferences']['interests'] = ['nature']
@@ -68,7 +69,8 @@ def route_data(key):
     return data
 
 
-def test_chat_handoff_solve_and_read_accepted_itinerary():
+@pytest.mark.parametrize("isolated", [False, True])
+def test_chat_handoff_solve_and_read_accepted_itinerary(isolated):
     import asyncio
     from datetime import date
 
@@ -85,9 +87,22 @@ def test_chat_handoff_solve_and_read_accepted_itinerary():
     assert turn.tool_status == 'HANDOFF_READY', (turn.error, turn.run.errors)
     assert turn.handoff_id and not composer.requests
     restored = GraphRun.model_validate_json(turn.run.model_dump_json())
-    routes = RouteData.model_validate(route_data(turn.handoff_id))
+    payload = route_data(turn.handoff_id)
+    if isolated:
+        for key in ('travel_time_matrix', 'travel_distance_matrix'):
+            payload[key]['values'][0] = [0, None, None]
+            for row in payload[key]['values'][1:]:
+                row[0] = None
+    routes = RouteData.model_validate(payload)
     solved = asyncio.run(PlanTripService(planner).solve(
         restored, planning_input(restored, routes), date(2026, 11, 4)))
+    if isolated:
+        assert solved.state.status == 'awaiting_relaxation'
+        assert solved.planning_failure_code == 'routing_unavailable'
+        assert solved.outputs['planning_engine'].diagnostics.native_solver_status == 'INFEASIBLE'
+        assert solved.final_result is None
+        assert planner.components.place_agent.find.await_count == 1
+        return
     assert solved.state.status == 'completed', solved.errors
     assert solved.outputs['validator'].is_valid
     assert solved.state.request_id == turn.run.state.request_id

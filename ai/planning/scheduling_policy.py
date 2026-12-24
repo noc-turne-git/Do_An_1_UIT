@@ -1,8 +1,11 @@
 """Approved scheduling policy and input projections, independent of solver state."""
+from dataclasses import dataclass
+
 from shared.contracts import SCHEDULING_PACE_ALIASES, clock_minutes
+from shared.transport import TransportMode, transport_mode
 
 # target visits, preferred maximum, daily busy minutes, rest minutes
-PACE_PROFILES = {'relaxed': (2, 3, 360, 90), 'balanced': (3, 4, 480, 60), 'active': (4, 6, 600, 45)}
+PACE_PROFILES = {'relaxed': (3, 4, 360, 90), 'balanced': (4, 5, 480, 60), 'active': (5, 7, 600, 45)}
 # Existing owner-approved default values are schema identifiers too. Lookup never rewrites the stored value.
 PACE_PROFILES.update({alias: PACE_PROFILES[pace] for alias, pace in SCHEDULING_PACE_ALIASES.items()})
 # Prefer short buffers. Longer unscheduled gaps carry a progressive penalty.
@@ -16,11 +19,6 @@ SHOPPING_REPEAT_PENALTY = 540
 CROSS_DAY_REPEAT_PENALTY = 240
 EXTRA_REPEAT_STEP = 60
 PREFERRED_REPEAT_PENALTY = 60
-CAR_DISTANCE_WEIGHT_PER_KM = 16
-CAR_DAILY_SOFT_METERS = 15000
-CAR_EXCESS_WEIGHT_PER_KM = 60
-CAR_LEG_SOFT_METERS = 6000
-CAR_LEG_EXCESS_WEIGHT_PER_KM = 40
 COMPACT_GAP_MINUTES = 75
 CULTURAL_INTEREST_PENALTY = 55
 DISH_REPEAT_WEIGHT = .65
@@ -29,6 +27,36 @@ RELATED_DISH_WEIGHT = .25
 EVENING_BONUS = 60
 TIME_SCALE = 480
 REST_ORIGINS = {'check_in', 'hotel_breakfast', 'visit'}
+DEFAULT_CHECK_IN_MINUTE = 14 * 60
+CHECK_IN_REST_MAX = 60
+CHECK_IN_REST_WEIGHT = 2
+GAP_ALLOWANCE = {'relaxed': 60, 'balanced': 30, 'active': 20}
+CHECK_IN_REST = {'relaxed': 60, 'balanced': 45, 'active': 30}
+# Inputs persisted before the planner wrote explicit visit preferences still
+# use their original pace policy when replayed directly through the solver.
+LEGACY_VISIT_PREFERENCES = {'relaxed': (2, 3), 'balanced': (3, 4), 'active': (4, 6)}
+
+
+@dataclass(frozen=True)
+class RoadPolicy:
+    """Soft road costs. Distances beyond a soft bound stay available at a price."""
+    daily_soft_meters: int
+    leg_soft_meters: int
+    distance_weight_per_km: int
+    daily_excess_weight_per_km: int
+    leg_excess_weight_per_km: int
+
+
+# The soft bounds cover about 36 minutes a day and 14 minutes a leg at the
+# offline speed of each mode (see routing_matrix.ROUTING_PROFILES).
+ROAD_POLICIES = {
+    TransportMode.CAR: RoadPolicy(15_000, 6_000, 16, 60, 40),
+    TransportMode.MOTORBIKE: RoadPolicy(18_000, 7_200, 8, 30, 20),
+}
+
+
+def road_policy(mode):
+    return ROAD_POLICIES.get(transport_mode(mode))
 
 
 def type_day_allowance(days):
@@ -70,8 +98,13 @@ DISH_FAMILY = {dish: family for family, dishes in DISH_FAMILIES.items() for dish
 
 
 def gap_allowance(day):
-    profile = PACE_PROFILES.get(day.pace.value)
-    return {2: 60, 4: 20}.get(profile[0] if profile else None, 30)
+    pace = SCHEDULING_PACE_ALIASES.get(day.pace.value, day.pace.value)
+    return GAP_ALLOWANCE.get(pace, 30)
+
+
+def check_in_rest_target(day):
+    pace = SCHEDULING_PACE_ALIASES.get(day.pace.value, day.pace.value)
+    return min(day.rest_minutes.value, CHECK_IN_REST.get(pace, 45))
 
 
 def full_day(left, right):
@@ -125,28 +158,46 @@ def day_bounds(day):
 
 
 def visit_preferences(day, global_target=None):
-    profile = PACE_PROFILES.get(day.pace.value)
+    pace = SCHEDULING_PACE_ALIASES.get(day.pace.value, day.pace.value)
+    profile = PACE_PROFILES.get(pace)
+    legacy = LEGACY_VISIT_PREFERENCES.get(pace)
     target = global_target if global_target is not None else day.visit_target
-    if target is None and profile:
-        target = profile[0]
-    maximum = day.preferred_visit_max if day.preferred_visit_max is not None else (profile[1] if profile else None)
+    if target is None and legacy:
+        target = legacy[0]
+    maximum = day.preferred_visit_max if day.preferred_visit_max is not None else (legacy[1] if legacy else None)
     busy = day.preferred_busy_minutes if day.preferred_busy_minutes is not None else (profile[2] if profile else None)
     return target, maximum, busy
 
 
-def visit_shortfall_weight(p):
+def eligible_visit_count(p):
+    from ai.planning.constraints import is_restaurant, opening_windows
+
+    indexes = {key: i for i, key in enumerate(p.travel_time_matrix.locations)}
+    avoided = set(p.avoid_place_ids)
+    day_windows = [(day.date, *day_bounds(day)) for day in p.time_constraints.days]
+    count = 0
+    for place in p.candidate_places:
+        if is_restaurant(place) or place.place_id in avoided:
+            continue
+        index = indexes[place.place_id]
+        if p.travel_time_matrix.values[index][index] is None:
+            continue
+        if any(min(close, end) - max(open_, start) >= place.visit_duration_typical
+               for date, start, end in day_windows
+               for open_, close in opening_windows(place.opening_hours, date, always_open=place.always_open)):
+            count += 1
+    return count
+
+
+def visit_shortfall_weight(p, visit_supply):
     # When the trip has enough distinct venues, avoid "saving" road distance
     # simply by dropping planned visits. Short days are handled separately.
-    from ai.planning.constraints import is_restaurant
-    supply = sum(not is_restaurant(place) for place in p.candidate_places)
     demand = sum(visit_preferences(day)[0] or 0 for day in p.time_constraints.days)
-    return 3 if supply >= demand else 1
+    return 3 if visit_supply >= demand else 1
 
 
-def score_denominators(p):
-    from ai.planning.constraints import is_restaurant
-
-    return (100 * max(1, sum(not is_restaurant(place) for place in p.candidate_places)),
+def score_denominators(p, visit_supply):
+    return (100 * max(1, visit_supply),
             100 * max(1, sum(len(d.meal_windows) for d in p.time_constraints.days)),
             100 if p.hotel_candidates else 0)
 
@@ -178,8 +229,14 @@ def preferred_node_window(node, day, hotels, requirements=()):
                 z = clock_minutes(right) - duration
                 return (a, z) if z >= a else None
     if node.kind == 'check_in':
-        start = clock_minutes(hotels[node.place_id].check_in)
-        return start, min(1439, start + 180)
+        hotel = hotels[node.place_id]
+        duration = node.duration if hasattr(node, 'duration') else clock_minutes(node.departure_time)-clock_minutes(node.start_time)
+        available_start, available_end = day_bounds(day)
+        earliest = max(available_start, clock_minutes(hotel.check_in))
+        latest = min(available_end, clock_minutes(hotel.check_in_until) if hotel.check_in_until else available_end) - duration
+        if latest >= earliest:
+            preferred = min(latest, max(earliest, DEFAULT_CHECK_IN_MINUTE))
+            return preferred, preferred
     if node.kind == 'check_out':
         duration = node.duration if hasattr(node, 'duration') else clock_minutes(node.departure_time)-clock_minutes(node.start_time)
         return 540, max(540, min(690, clock_minutes(hotels[node.place_id].check_out) - duration))

@@ -9,6 +9,7 @@ import { SavedMap } from '../src/features/trip/components/SavedTripTabs'
 import { TripWorkspace } from '../src/features/trip/components/TripWorkspace'
 import { getTripWorkspaceView } from '../src/features/trip/services/savedTripView'
 import type { SavedItinerary } from '../src/features/itinerary/services/itineraryService'
+import { ChatBudgetChart } from '../src/features/chat/components/ChatRichCards'
 
 vi.mock('../src/features/auth/store/useAuthStore', () => {
   const state = { user: { id: 'test-user' }, ready: true }
@@ -24,6 +25,27 @@ vi.mock('../src/lib/supabase', () => ({
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+it('shows lodging separately and uses flexible amounts in the chat chart', () => {
+  render(<ChatBudgetChart itinerary={{
+    currency: 'VND', accommodation_nights: 2, accommodation_total: { min: 676_000, max: 676_000 },
+    days: [{ day: 1, price_status: 'ESTIMATED', day_total_cost: { min: 806_000, max: 906_000 },
+      flexible_cost: { min: 130_000, max: 230_000 } }],
+  }} />)
+  const chart = screen.getByRole('region', { name: 'Chi phí theo ngày' })
+  expect(within(chart).getByText('Lưu trú · 2 đêm')).toBeTruthy()
+  expect(within(chart).getByText('676.000 ₫')).toBeTruthy()
+  expect(within(chart).getByText('130.000–230.000 ₫')).toBeTruthy()
+  expect(within(chart).queryByText('806.000–906.000 ₫')).toBeNull()
+})
+
+it('shows original daily totals for a legacy receipt with only aggregates', () => {
+  render(<ChatBudgetChart itinerary={{ currency: 'VND',
+    days: [{ day: 1, price_status: 'ESTIMATED', day_total_cost: { min: 806_000, max: 906_000 } }],
+  }} />)
+  expect(screen.getByText('806.000–906.000 ₫')).toBeTruthy()
+  expect(screen.queryByText(/Lưu trú/)).toBeNull()
 })
 
 it('focuses a saved stop again after the embedded map has been moved', () => {

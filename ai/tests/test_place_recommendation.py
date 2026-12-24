@@ -10,12 +10,12 @@ import pytest
 
 from ai.config import AISettings
 from ai.agents.recommendation.agent import GoogleRecommendationAgent, merge_round
-from ai.agents.recommendation.availability import availability, longest_overlap
+from ai.agents.recommendation.availability import availability, fits_operational_day, longest_overlap
 from ai.agents.recommendation.contracts import Match, Taxonomy
 from ai.agents.recommendation.google_places import FIELD_MASK, SEARCH_URL, map_place, parse_hours
 from ai.agents.recommendation.limiter import GoogleLimiter, TripAllowance
 from ai.agents.recommendation.scoring import export_score, pool_cap, popularity, quality, score
-from ai.agents.recommendation.selection import allocate_demand, demand, group_caps, priority_order, select
+from ai.agents.recommendation.selection import allocate_demand, demand, group_caps, priority_order, reserve_required_meals, select
 from ai.agents.recommendation.validation import validate_classifications, validate_plan
 from ai.workflows.planning.mock_workflow import fixture
 from shared.contracts import ActivityWindow, TripRequest
@@ -43,8 +43,8 @@ def test_invalid_weights(weights):
 
 
 def _day(date_, start, end):
-    return SimpleNamespace(date=date_, activity_window=SimpleNamespace(
-        start=SimpleNamespace(value=start), end=SimpleNamespace(value=end)))
+    return SimpleNamespace(date=date_, meal_windows=[], availability=None, activity_window=SimpleNamespace(
+        start=SimpleNamespace(value=start, is_hard=False), end=SimpleNamespace(value=end, is_hard=False)))
 
 
 def _place(periods=None, **fields):
@@ -52,6 +52,58 @@ def _place(periods=None, **fields):
     if periods is not None:
         payload["regularOpeningHours"] = {"periods": periods}
     return map_place(payload | fields, "Asia/Ho_Chi_Minh")
+
+
+def test_required_lunch_provider_survives_dining_quota():
+    agent = GoogleRecommendationAgent(AISettings(), None)
+    day = _day(date(2026, 11, 16), "08:00", "18:00")
+    day.activity_window = ActivityWindow(
+        start={"value": "08:00", "is_hard": True}, end={"value": "18:00", "is_hard": True})
+    day.meal_windows = [SimpleNamespace(type="lunch", start="11:30", end="14:00",
+                                       duration_minutes=40, required=True)]
+    diners = []
+    for key, opens, closes in (("breakfast-only", 8, 10), ("lunch-provider", 12, 14)):
+        place = _place([{"open": {"day": 1, "hour": opens}, "close": {"day": 1, "hour": closes}}], id=key)
+        diners.append(agent._export(Match(place, Taxonomy.restaurant, 0), None, 500, [day]))
+    group = SimpleNamespace(taxonomy=Taxonomy.restaurant, priority=1)
+    quotas = {Taxonomy.restaurant: 1}
+    reserved = set()
+    reserve_required_meals(diners, [day], reserved, limit=1)
+    chosen, _ = select(diners, [group], quotas, 1, reserved_ids=reserved)
+    assert [p.place_id for p in chosen] == ["lunch-provider"]
+
+
+@pytest.mark.parametrize("evidence", ["day", "session", "area", "interest"])
+def test_coverage_keeps_lower_ranked_provider_within_existing_quota(evidence):
+    agent = GoogleRecommendationAgent(AISettings(), None)
+    days = [_day(date(2026, 11, 16), "08:00", "18:00")]
+    if evidence == "day":
+        days.append(_day(date(2026, 11, 17), "08:00", "18:00"))
+    for number, day in enumerate(days, 1):
+        day.day = number
+        day.preferences = []
+    if evidence == "interest":
+        days[0].preferences = [SimpleNamespace(taxonomy_ids=["monument"], service_tags=[], is_hard=True)]
+    places = []
+    for index in range(3):
+        special = index == 2
+        weekday = 2 if special and evidence == "day" else 1
+        hour = 14 if special and evidence == "session" else 9
+        latitude = 11.10 if special and evidence == "area" else 11
+        raw = _place([{"open": {"day": weekday, "hour": hour}, "close": {"day": weekday, "hour": hour + 2}}],
+                     id=f"venue-{index}", location={"latitude": latitude, "longitude": 108})
+        candidate = agent._export(Match(raw, Taxonomy.museum, index), None, 500, days)
+        candidate.recommendation.score.place_score = 90 - 10 * index
+        if special and evidence == "interest":
+            candidate.taxonomy_tags.append("monument")
+        places.append(candidate)
+    groups = [SimpleNamespace(taxonomy=Taxonomy.museum, priority=1)]
+    quotas = {Taxonomy.museum: 2}
+    before, before_quotas = select(places, groups, quotas, 2)
+    after, after_quotas = select(places, groups, quotas, 2, days=days)
+    assert [p.place_id for p in before] == ["venue-0", "venue-1"]
+    assert [p.place_id for p in after] == ["venue-0", "venue-2"]
+    assert before_quotas == after_quotas == quotas
 
 
 def test_unknown_date_uses_recurring_alternatives_without_joining_different_weekdays():
@@ -62,6 +114,17 @@ def test_unknown_date_uses_recurring_alternatives_without_joining_different_week
     assert longest_overlap(place.opening_hours, None, '09:00', '18:00') == 360
     assert availability(place, [_day(None, '09:00', '18:00')], 360) == 1
     assert availability(place, [_day(None, '09:00', '18:00')], 400) == 0
+
+
+def test_soft_day_window_affects_rank_but_does_not_exclude_a_feasible_place():
+    day = _day(date(2026, 11, 16), "09:00", "17:00")
+    day.activity_window = ActivityWindow(
+        start={"value": "09:00", "is_hard": False}, end={"value": "17:00", "is_hard": False})
+    place = _place([{"open": {"day": 1, "hour": 18}, "close": {"day": 1, "hour": 20}}])
+    assert availability(place, [day], 60) == 0
+    assert fits_operational_day(place, [day], 60)
+    day.activity_window.end.is_hard = True
+    assert not fits_operational_day(place, [day], 60)
 
 
 def test_mapper_and_availability_intersections():

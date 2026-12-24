@@ -17,13 +17,18 @@ def roles_by_group(counts):
     return groups
 
 
-def allocate_groups(context, preference, roles, config):
+def allocate_groups(context, preference, roles, config, demand_costs=None):
     budgets = dict.fromkeys(BUDGET_GROUPS, 0)
     priorities = {entry.group: entry.level for entry in preference.priorities}
     weights = {
         group: Decimal(str(config.base_weights[group])) * PRIORITY_FACTORS[priorities[group]]
         for group in context.groups if roles[group]
     }
+    if demand_costs and all(group in demand_costs for group in weights) and any(
+            demand_costs[group] and weight for group, weight in weights.items()):
+        # Use comparable catalog prices times the trip's demand when every active
+        # category has evidence. Keep the configured priors for sparse catalogs.
+        weights = {group: weight * demand_costs[group] for group, weight in weights.items()}
     total = sum(weights.values())
     if context.per_person is None:
         return budgets, None

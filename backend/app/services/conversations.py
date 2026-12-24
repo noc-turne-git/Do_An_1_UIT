@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from shared.errors import ApplicationError
 from app.api.auth import ChatPrincipal
-from app.db.models import AnonymousSessionRecord, ConversationRecord
+from app.db.models import AnonymousSessionRecord, ConversationRecord, ConversationTurnRecord
+from ai.workflows.planning.budget_interactions import CHILD_AGES_FIELD
 from shared.contracts import TripRequest
 from app.repositories.workflows import OwnedRepository, TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
@@ -67,6 +68,14 @@ class ConversationRepository(OwnedRepository):
             query = query.where(ConversationRecord.trip_id == trip_id)
         return self.session.scalars(query.order_by(ConversationRecord.updated_at.desc(),
             ConversationRecord.conversation_id).offset(offset).limit(limit)).all()
+
+    def child_ages_asked(self, conversation):
+        question = {'kind': 'planning_interaction', 'fields': [CHILD_AGES_FIELD]}
+        turns = select(ConversationTurnRecord.input_id).where(
+            ConversationTurnRecord.conversation_id == conversation.conversation_id,
+            ConversationTurnRecord.response_payload.contains({'questions': [question]}),
+        )
+        return bool(self.session.scalar(select(turns.exists())))
 
     def create(self, *, trip_id=None, title=None):
         # Validate a guest capability before it can own a new conversation.

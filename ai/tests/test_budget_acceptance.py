@@ -13,6 +13,7 @@ from ai.config import AISettings
 from ai.workflows.planning.planning_handoff import PlanningHandoff, prepare_planning_handoff
 from ai.workflows.planning.score_aggregation import ScoreWeights
 from shared.contracts import MealWindow, SpecialHours, WeeklyHours
+from shared.errors import ApplicationError
 from test_budget_agent import UnitCatalog, make_input
 from test_budget_prices import published_payload, snapshot
 from test_planning_handoff import candidate
@@ -54,6 +55,51 @@ def run(snapshot, data, rows=(), adapter=None):
     result = asyncio.run(BudgetAgent(AISettings(), UnitCatalog(rows), snapshot, llm=llm).evaluate(data))
     handoff = prepare_planning_handoff(UUID(int=1), data, result, 1.1, ScoreWeights())
     return result, handoff
+
+
+@pytest.mark.parametrize("retry_succeeds", [True, False])
+def test_activity_count_validation_returns_structured_error_to_budget_model(snapshot, retry_succeeds):
+    from ai.agents.budget.demand import day_limits, fallback_preference, normalize_input
+
+    meal = place("lunch", "restaurant")
+    data = input_for(meal, includes=("food",), nights=0)
+    day = data.time_constraints.days[0]
+    day.meal_windows = [MealWindow(type="lunch", start="11:30", end="13:00",
+                                   duration_minutes=40, required=True)]
+    day.target_activity_count.min.value = day.target_activity_count.target.value = 1
+    day.target_activity_count.max.value = 1
+    day.target_activity_count.min.is_hard = day.target_activity_count.max.is_hard = True
+    correct = fallback_preference(normalize_input(data), day_limits(data), {}, []).model_dump(mode="json")
+    invalid = {**correct, "days": [correct["days"][0] | {"cafe": 1}, *correct["days"][1:]]}
+    response = correct if retry_succeeds else invalid
+    llm = MockLLMAdapter([LLMResponse(kind="final", output=invalid),
+                          LLMResponse(kind="final", output=response), TimeoutError()])
+    if retry_succeeds:
+        result, _ = run(snapshot, data, adapter=llm)
+        attempts = [attempt for attempt in result.llm_attempts if attempt.task == "budget_preferences"]
+        assert [attempt.output_accepted for attempt in attempts] == [False, True]
+        assert result.trip_budget.preference.days[0].model_dump(mode="json") == correct["days"][0]
+    else:
+        with pytest.raises(ApplicationError, match="failed activity count validation"):
+            run(snapshot, data, adapter=llm)
+    assert "day_1_activity_count" in str(llm.requests[1].messages)
+    assert len([request for request in llm.requests if "counted_meals" in request.messages[0]["content"]]) == 2
+
+
+def test_previous_date_special_hours_survive_budget_and_solver_projection():
+    from datetime import date
+
+    from ai.agents.budget.coverage import availability
+    from ai.planning.constraints import opening_windows
+
+    item = place("overnight")
+    item.hours_known = True
+    item.opening_hours.special_hours = [SpecialHours(
+        date=date(2026, 11, 16), open="23:00", close="01:15", is_closed=False)]
+    day = date(2026, 11, 17)
+    assert availability(item, day, (0, 90), 75) == "AVAILABLE"
+    assert opening_windows(item.opening_hours, day) == [(0, 75)]
+    assert availability(item, day, (0, 90), 76) == "UNAVAILABLE"
 
 
 @pytest.mark.parametrize("scope,amount", [("whole_trip", 100_002), ("group_per_day", 33_334),
@@ -106,6 +152,35 @@ def test_must_visit_minimum_keeps_its_currency_basis_when_group_budget_is_missin
     assert result.required_cost.known_min_vnd == 60_000
     assert result.trip_budget.known_must_visit_min_per_person == 20_000
     assert result.required_cost.status == "INCOMPLETE"
+
+
+def test_budget_guidance_separates_spending_profile_and_role_supply(snapshot):
+    free, paid = place("free"), place("paid")
+    data = input_for(free, paid, amount=100_000, adults=2, nights=0)
+    free_row = price_row(free, 0)
+    free_row.price["agent_c_budget"]["default_rate"]["price_status"] = "VERIFIED_FREE"
+    rows = [free_row, price_row(paid, 5_000)]
+    standard, handoff = run(snapshot, data, rows)
+    guidance = handoff.budget_evaluation.trip_budget.guidance
+    assert guidance.profile == "utilization"
+    assert guidance.target_group_vnd.model_dump() == {"min": 90_000, "max": 100_000}
+    assert guidance.category_reference_per_person_vnd == {"attraction_tickets": 50_000}
+    museum = next(role for role in guidance.roles if role.role == "museum")
+    assert museum.below_band + museum.within_band + museum.above_band == 2
+    standard_scores = {item.place_id: item.budget_score for item in standard.places}
+    assert standard_scores["free"] >= standard_scores["paid"]
+
+    data.request.budget.preferences = {"spending_style": "economical"}
+    economical, _ = run(snapshot, data, rows)
+    scores = {item.place_id: item.budget_score for item in economical.places}
+    assert scores["free"] == standard_scores["free"]
+    assert scores["paid"] < standard_scores["paid"]
+    assert economical.trip_budget.guidance.target_group_vnd.min == 0
+
+    data.request.budget.amount = None
+    unknown, _ = run(snapshot, data, rows)
+    assert unknown.trip_budget.guidance.target_group_vnd is None
+    assert all(item.budget_score is None for item in unknown.places)
 
 
 @pytest.mark.parametrize("nights", [None, 1])

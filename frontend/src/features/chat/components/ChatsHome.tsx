@@ -155,6 +155,20 @@ export function ChatsHome() {
     ? checkpoint.data.trip_id
     : linkedConversation?.saved_itinerary_id ? linkedConversation.trip_id ?? undefined : undefined
   const savedTrip = useSavedTrip(savedTripId)
+  const currentItinerary = completedItineraryId ? checkpoint.data?.itinerary : null
+  const isDraftItinerary = Boolean(currentItinerary && completedItineraryId !== savedItineraryId)
+  const chatItinerary = currentItinerary && (isDraftItinerary || checkpoint.data?.itinerary_preview)
+    ? { place_names: {}, ...checkpoint.data?.itinerary_preview, itinerary: currentItinerary } : null
+  const workspaceTripId = savedTripId ?? checkpoint.data?.trip_id ?? conversationId
+  const savedItinerary = savedTrip.isFetching ? null : savedTrip.data?.saved
+  const workspace = {
+    itinerary: isDraftItinerary ? chatItinerary : savedItinerary ?? chatItinerary ?? savedTrip.data?.saved ?? null,
+    conversationId,
+    onPlanWithIdea: setPrompt,
+  }
+  const itineraryDestination = chatItinerary?.details?.destination ?? checkpoint.data?.trip_request?.destination.city
+  const workspaceTitle = isDraftItinerary ? itineraryDestination ?? null
+    : savedTrip.data?.title ?? linkedConversation?.trip_title ?? itineraryDestination ?? null
   const findingTrip = Boolean(conversationId && !savedTripId && (checkpoint.isPending || conversations.isLoading))
   const tripLookupFailed = Boolean(conversationId && !savedTripId && checkpoint.isError && conversations.isError)
 
@@ -379,7 +393,7 @@ export function ChatsHome() {
       </header>
 
       {/* Main */}
-      <div ref={splitRef} style={{ '--chat-width': `${chatWidth}%` } as React.CSSProperties} className={`flex min-h-0 flex-1 overflow-hidden max-[900px]:flex-col max-[900px]:overflow-visible ${resizing ? 'cursor-col-resize select-none' : ''}`}>
+      <div ref={splitRef} style={{ '--chat-width': `${chatWidth}%` } as React.CSSProperties} className={`flex min-h-0 flex-1 overflow-hidden max-[900px]:flex-col ${chatItinerary || savedTripId ? 'max-[900px]:overflow-y-auto' : 'max-[900px]:overflow-visible'} ${resizing ? 'cursor-col-resize select-none' : ''}`}>
         {/* Chat area */}
         <section id="chat-panel" className="relative flex w-[var(--chat-width)] min-w-0 shrink-0 items-center justify-center bg-white max-[900px]:w-full max-[900px]:min-h-[min(650px,calc(100vh-60px))]">
           {showHistory ? (
@@ -643,12 +657,13 @@ export function ChatsHome() {
           <span className="h-12 w-1 rounded-full bg-slate-300 group-hover:bg-slate-500 group-focus-visible:bg-slate-500" />
         </div>
 
-        {savedTripId ? (
+        {workspaceTripId && (chatItinerary || savedTripId) ? (
           <div className="flex min-h-0 min-w-0 flex-1 max-[900px]:min-h-[650px]">
-            {savedTrip.data ? <TripWorkspace
-              key={savedTripId}
-              trip={getTripWorkspaceView(savedTripId, savedTrip.data.title, savedTrip.data.saved)}
-              savedTrip={{ itinerary: savedTrip.data.saved, conversationId, onPlanWithIdea: setPrompt }}
+            {chatItinerary || savedTrip.data ? <TripWorkspace
+              key={workspaceTripId}
+              trip={getTripWorkspaceView(workspaceTripId, workspaceTitle, workspace.itinerary)}
+              draftTrip={isDraftItinerary ? workspace : undefined}
+              savedTrip={isDraftItinerary ? undefined : workspace}
             /> : <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-tl-[22px] border-l border-slate-200 bg-white p-6">
               <h2 className="text-xl font-semibold">{linkedConversation?.trip_title ?? 'Saved trip'}</h2>
               {savedTrip.isError ? <>

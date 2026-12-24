@@ -31,7 +31,8 @@ export function TripMapPanel({ destination, data }: { destination: string; data?
         {!data?.days && sample.length > 0 && <label className="flex cursor-pointer items-center gap-2 font-medium"><input type="checkbox" checked={sampleDays} onChange={(event) => setSampleDays(event.target.checked)} />Thử lịch trình mẫu theo ngày</label>}</div>
       {!data?.days && sampleDays && sample.length > 0 && <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900"><b>Lịch trình mẫu kiểm thử.</b> Chỉ cách chia ngày/thứ tự là mẫu, chưa được tối ưu hoặc lưu vào chuyến đi. Thông tin và tọa độ địa điểm vẫn lấy nguyên từ dữ liệu đã cung cấp.</p>}
     </div>
-    <TripMap key={destination} destination={destination} initialView={view} places={places} days={days} routes={routes} routeMode={data?.routing?.network_mode ?? data?.routing?.mode} />
+    <TripMap key={destination} destination={destination} initialView={view} places={places} days={days} routes={routes}
+      legProvenance={data?.routing} routeMode={data?.routing?.network_mode ?? data?.routing?.mode} />
     {data === undefined && !areaIds.length && <p className="text-xs text-slate-500">Chưa ghép được điểm đến này với khu vực trong database. Truyền mapData để hiển thị các địa điểm của chuyến đi.</p>}
   </div>
 }

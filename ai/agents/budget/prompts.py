@@ -20,8 +20,10 @@ available time make it unsuitable. Reserve time and spending for meals before op
 Suggest snack and cafe counts and
 aggregate activities by distinct supplied roles. Stay within the day's activity limits and available
 minutes including the selected meals and rest. Copy an activity role key from activity_minimum_minutes;
-put cafes only in cafe and snacks only in snack. Cafe counts as food and consumes an activity slot,
-as do snacks, but main meals are tracked separately. Copy the provided lodging night count.
+put cafes only in cafe and snacks only in snack. For activity limits count each visit, cafe and snack,
+plus each selected meal role listed in counted_meals. The remaining meal windows are for cost
+estimation only. A hotel breakfast uses the breakfast slot. Check-in and check-out never count.
+Respect minimum and hard_maximum when supplied. The target guides visit demand. Copy the provided lodging night count.
 Summarize relevant special needs without reinterpreting the amount, included groups or schedule.
 Extract room_requirement only from explicit trip-wide lodging statements in the user context or lodging
 preferences. Set room_count for a stated number of rooms and occupancies only for a complete stated

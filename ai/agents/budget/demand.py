@@ -3,6 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 from ai.planning.time_boundaries import effective_minutes, local_boundaries
 from ai.planning.meal_requirements import MEAL_POLICY
+from ai.planning.scheduling_policy import day_bounds
 
 from shared.budget_scope import budget_category, budget_label, canonical_budget_scope, category_selected, requests_transport_cost
 from shared.contracts import clock_minutes
@@ -99,6 +100,12 @@ class DayLimit:
     maximum: int
     meal_windows: dict[str, tuple[int, int, int]]
     required: tuple[str, ...]
+    counted_meals: tuple[str, ...] | None = None
+    hard_maximum: int | None = None
+
+    def activity_count(self, visits, meals):
+        roles = self.counted_meals if self.counted_meals is not None else self.meal_windows
+        return visits + sum(role in roles for role in meals)
 
     def payload(self):
         return vars(self)
@@ -127,15 +134,20 @@ def day_limits(data):
                     meal_options[role] = interval
                 if meal.required:
                     required.add(role)
-        if not data.time_constraints.meal_requirements:
+        if not (data.time_constraints.authoritative_meal_windows or data.time_constraints.meal_requirements
+                or data.request.omitted_meals):
             for role, interval in DEFAULT_MEALS.items():
                 meal_options.setdefault(role, interval)
         meal_options = {role: (max(start, lo), min(end, hi), duration)
                         for role, (lo, hi, duration) in meal_options.items()
                         if role in required or min(end, hi) - max(start, lo) >= duration}
         caps = day.target_activity_count
-        result.append(DayLimit(day.day, start, end, day.rest_minutes.value, caps.min.value if caps.min.is_hard else 0,
-                               caps.target.value, caps.max.value, meal_options, tuple(sorted(required))))
+        exact = caps.target.value if caps.target.is_hard else None
+        minimum = exact if exact is not None else caps.min.value if caps.min.is_hard else 0
+        maximum = exact if exact is not None else caps.max.value if caps.max.is_hard else None
+        result.append(DayLimit(day.day, start, end, day.rest_minutes.value, minimum,
+                               caps.target.value, caps.max.value, meal_options, tuple(sorted(required)),
+                               tuple(meal.type for meal in day.meal_windows), maximum))
     return result
 
 
@@ -172,13 +184,31 @@ def preference_issue(preference, context, limits, durations, config):
             return f"day_{limit.day}_meal_roles"
         if len(activities) != len(proposal.activities) or not activities.keys() <= durations.keys():
             return f"day_{limit.day}_activity_roles"
-        if not limit.minimum <= total <= limit.maximum:
+        count = limit.activity_count(total, meals)
+        maximum = limit.hard_maximum if limit.counted_meals is not None else limit.maximum
+        if count < limit.minimum or (maximum is not None and count > maximum):
             return f"day_{limit.day}_activity_count"
         minutes = (proposal.snack * config.snack_minutes + proposal.cafe * config.cafe_minutes
                    + sum(durations[key] * n for key, n in activities.items()))
         if minutes > max(0, time_left(limit, meals)) or (meals and time_left(limit, meals) < 0):
             return f"day_{limit.day}_available_minutes"
     return None
+
+
+def hard_time_conflict(days, limits):
+    for day, limit in zip(days, limits, strict=True):
+        required = [meal for meal in day.meal_windows if meal.required]
+        if not required:
+            continue
+        start, end = day_bounds(day)
+        if limit.hard_maximum is not None and len(required) > limit.hard_maximum:
+            return True
+        rest = day.rest_minutes.value if day.rest_minutes.is_hard else 0
+        if rest + sum(meal.duration_minutes for meal in required) > end - start or any(
+                min(end, clock_minutes(meal.end)) - max(start, clock_minutes(meal.start)) < meal.duration_minutes
+                for meal in required):
+            return True
+    return False
 
 
 def fallback_preference(context, limits, durations, needs, *, meal_requirements=()):
@@ -203,12 +233,19 @@ def fallback_preference(context, limits, durations, needs, *, meal_requirements=
                     covered += 1
     for limit in limits:
         meals = chosen[limit.day] if meal_requirements else []
+        maximum = limit.hard_maximum if limit.counted_meals is not None else limit.maximum
         for role in sorted(limit.meal_windows, key=lambda role: (role not in limit.required, MEALS.index(role))):
-            if role not in meals and time_left(limit, [*meals, role]) >= 0:
+            if (role not in meals and time_left(limit, [*meals, role]) >= 0
+                    and (role in limit.required or maximum is None
+                         or limit.activity_count(0, [*meals, role]) <= maximum)):
                 meals.append(role)
         remaining = max(0, time_left(limit, meals))
         activities = Counter()
-        for _ in range(min(limit.target, limit.maximum, remaining // min(durations.values(), default=1441))):
+        meal_count = limit.activity_count(0, meals)
+        target = max(limit.target, limit.minimum - meal_count)
+        if maximum is not None:
+            target = min(target, maximum - meal_count)
+        for _ in range(min(target, remaining // min(durations.values(), default=1441))):
             feasible = [role for role in ordered if durations[role] <= remaining]
             if not feasible:
                 break

@@ -4,7 +4,7 @@ import { Map as LibreMap, Marker, Popup, NavigationControl, FullscreenControl, A
 import { Search, LocateFixed, X, Star } from 'lucide-react'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { buildMapModel, buildRouteLines, CATEGORY_META, DAY_COLORS } from '../model'
+import { buildMapModel, buildRouteLines, CATEGORY_META, dayColor } from '../model'
 import type { MapPlace, MapPlaceCategory, MapView, TripMapProps } from '../types'
 import './TripMap.css'
 
@@ -66,14 +66,15 @@ function PlacePreview({ place, onOpenDetails }: { place: MapPlace; onOpenDetails
     {imageUrl && <figure><img src={imageUrl} alt={place.name} onError={(event) => { event.currentTarget.hidden = true }} />
       {place.image?.attribution && <figcaption>{place.image.attribution}</figcaption>}</figure>}
     <span className="trip-map-eyebrow">{CATEGORY_META[categoryFor(place)].label}</span>
-    <h3>{onOpenDetails ? <button type="button" aria-label={`View details for ${place.name}`} aria-haspopup="dialog" onClick={onOpenDetails}>{place.name}</button> : place.name}</h3><p className="trip-map-preview-address">{place.address || 'Chưa có địa chỉ'}</p>
+    <h3>{onOpenDetails ? <button type="button" aria-label={`View details for ${place.name}`} aria-haspopup="dialog" onClick={onOpenDetails}>{place.name}</button> : place.name}</h3>
+    {place.address && <p className="trip-map-preview-address">{place.address}</p>}
     {rating !== null && <p className="trip-map-rating"><Star size={13} fill="currentColor" /> {rating.toFixed(1)} / 5{typeof place.reviewCount === 'number' && place.reviewCount >= 0 && Number.isFinite(place.reviewCount) ? ` · ${place.reviewCount.toLocaleString('vi-VN')} đánh giá` : ''}</p>}
     {place.cost && <p>{place.cost}</p>}
     {onOpenDetails && <span className="trip-map-preview-link">Xem chi tiết →</span>}
   </article>
 }
 
-export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, onOpenPlaceDetails, showPlaceList = true, className = '' }: TripMapProps) {
+export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, legProvenance, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, onOpenPlaceDetails, showPlaceList = true, className = '' }: TripMapProps) {
   const section = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -88,7 +89,7 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, rout
   const [category, setCategory] = useState<MapPlaceCategory | 'all'>('all')
   const activeDay = days.some((day) => day.id === dayId) ? dayId : null
   const model = useMemo(() => buildMapModel(places, days, activeDay, { query, category }), [places, days, activeDay, query, category])
-  const { lines, pending, unavailable } = useMemo(() => buildRouteLines(model.legs, routes), [model, routes])
+  const { lines, pending, unavailable, estimated } = useMemo(() => buildRouteLines(model.legs, routes, legProvenance), [model, routes, legProvenance])
   const selected = selectedPlaceId === undefined ? localSelection : selectedPlaceId
   function selectPlace(place: MapPlace | null) {
     setLocalSelection(place?.id ?? null)
@@ -132,7 +133,11 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, rout
       setError(null)
       map.addSource('trip-places', { type: 'geojson', data: getModel().points, cluster: true, clusterRadius: 48, clusterMaxZoom: 15 })
       map.addSource('trip-order', { type: 'geojson', data: getLines() })
-      map.addLayer({ id: 'trip-order', type: 'line', source: 'trip-order', paint: {
+      map.addLayer({ id: 'trip-order-estimated', type: 'line', source: 'trip-order', filter: ['has', 'estimated'],
+        layout: { 'line-cap': 'round' }, paint: {
+          'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [0.5, 2], 'line-opacity': 0.8,
+        } })
+      map.addLayer({ id: 'trip-order', type: 'line', source: 'trip-order', filter: ['!', ['has', 'estimated']], paint: {
         'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [2, 2], 'line-opacity': 0.8,
       } })
       map.addLayer({ id: 'trip-clusters', type: 'circle', source: 'trip-places', filter: ['has', 'point_count'],
@@ -261,7 +266,7 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, rout
     {days.length > 0 && <nav className="trip-map-days" aria-label="Lọc ngày tham quan">
       <button aria-pressed={activeDay === null} onClick={() => filterDay(null)}>Tất cả</button>
       {days.map((day, index) => <button key={day.id} aria-pressed={activeDay === day.id} onClick={() => filterDay(day.id)}>
-        <i style={{ background: DAY_COLORS[index % DAY_COLORS.length] }} />{day.label}</button>)}
+        <i style={{ background: dayColor(index) }} />{day.label}</button>)}
     </nav>}
     <div className={`trip-map-body${showPlaceList ? '' : ' trip-map-body--canvas-only'}`}>
       {showPlaceList && <aside className="trip-map-sidebar" aria-label="Danh sách địa điểm trên bản đồ">
@@ -285,7 +290,10 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, rout
       </div>
     </div>
     {days.length > 0 && <footer className="trip-map-footer">
-      <p aria-live="polite"><b>┄</b> Tuyến {({ car: 'ô tô', motorbike: 'xe máy', walking: 'đi bộ', bicycle: 'xe đạp' } as Record<string, string>)[routeMode] ?? 'đường bộ'} theo ngày · <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Sửa bản đồ</a>.{' '}
+      <p aria-live="polite"><b>┄</b> Tuyến {({ car: 'ô tô', motorbike: 'xe máy', walking: 'đi bộ', bicycle: 'xe đạp' } as Record<string, string>)[routeMode] ?? 'đường bộ'} theo ngày
+        {legProvenance?.roadLegKeys?.size !== 0 && <> · <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a></>}
+        {' · '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Sửa bản đồ</a>.{' '}
+        {estimated > 0 && 'Nét chấm biểu thị chặng ước tính đường chim bay. '}
         {pending > 0 && 'Đang tải đường đi. '}
         {unavailable > 0 && `Chưa có đường đi cho ${unavailable} chặng. `}
         Viền theo ngày, lõi theo loại. Số là thứ tự trong ngày.</p>

@@ -2,6 +2,7 @@
 import httpx
 
 from ai.agents.recommendation.agent import classifier_constraints, place_filter
+from ai.agents.recommendation.availability import opening_intervals
 from ai.agents.recommendation.contracts import Match, Taxonomy
 from ai.agents.recommendation.features import verify_features
 from ai.agents.recommendation.google_places import GoogleHTTP, GooglePlacesProvider, in_destination
@@ -12,9 +13,11 @@ from ai.schemas.interaction_contracts import (
     OutcomeStatus, SearchPurpose, SearchUsage, SupplementalSearchResult, TargetOutcome,
 )
 from ai.planning.place_references import match_place_references
+from ai.planning.constraints import map_only
 from ai.planning.meal_requirements import named_meal_available
+from ai.planning.scheduling_policy import day_bounds
 from shared.contracts import clock_minutes
-from shared.taxonomy import CANONICAL_IDS, SERVICE_TYPES
+from shared.taxonomy import CANONICAL_IDS, DINING, SERVICE_TYPES, place_services
 
 
 _ROLE_TAXONOMY = {
@@ -55,11 +58,41 @@ def _valid_days(request, target):
         return [selected]
     start, end = target.window_minutes
     window = selected.activity_window.model_copy(deep=True)
-    left = max(start, clock_minutes(window.start.value))
-    right = min(end, clock_minutes(window.end.value))
+    first, last = day_bounds(selected)
+    left, right = max(start, first), min(end, last)
     window.start.value = f"{left // 60:02}:{left % 60:02}"
     window.end.value = f"{right // 60:02}:{right % 60:02}"
+    window.start.is_hard = window.end.is_hard = True
     return [selected.model_copy(update={"activity_window": window})]
+
+
+def _fits_target(row, days, role, *, catalog):
+    if map_only(row):
+        return False
+    duration = row.visit_duration.typical_minutes if row.visit_duration else 60
+    if role not in {"breakfast", "lunch", "dinner"}:
+        if role == "activities":
+            if row.primary_type in DINING and "cafe" not in place_services(row):
+                return False
+        elif role not in (*row.taxonomy_tags, *place_services(row)):
+            return False
+        return any(b - a >= duration for day in days for a, b in opening_intervals(
+            row.opening_hours, day.date.isoweekday() if day.date else None, *day_bounds(day),
+            local_date=day.date, always_open=row.always_open))
+    if ((row.supported_meals is None and catalog)
+            or (row.supported_meals is not None and role not in row.supported_meals)):
+        return False
+    for day in days:
+        meal = next((meal for meal in day.meal_windows if meal.type == role), None)
+        if meal is None:
+            continue
+        start, end = day_bounds(day)
+        left, right = max(start, clock_minutes(meal.start)), min(end, clock_minutes(meal.end))
+        if any(b - a >= max(duration, meal.duration_minutes) for a, b in opening_intervals(
+                row.opening_hours, day.date.isoweekday() if day.date else None, left, right,
+                local_date=day.date, always_open=row.always_open)):
+            return True
+    return False
 
 
 async def search_supplemental(agent, request):
@@ -81,6 +114,7 @@ async def _search(agent, request, *, provider=None, allowance=None):
     capabilities = supplemental_capabilities(agent)
     unverified_constraints = classifier_constraints(request.request)
     for target in request.targets:
+        solver_target = target.solver_shortage
         if (target.purpose, target.role) not in capabilities or unverified_constraints:
             outcomes.append(TargetOutcome(target_id=target.target_id, status="UNSUPPORTED",
                                           reason_code="UNSUPPORTED_ROLE"))
@@ -142,7 +176,10 @@ async def _search(agent, request, *, provider=None, allowance=None):
             queries += 1
             taxonomy = _ROLE_TAXONOMY[target.role]
             query = getattr(agent.catalog, "fetch_supplemental_candidates", None)
-            filters = dict(limit=min(remaining, target.requested_count), excluded=excluded,
+            shortlist = target.requested_count
+            if solver_target and target.role in {"breakfast", "lunch", "dinner"}:
+                shortlist += (3 * shortlist + 9) // 10
+            filters = dict(limit=min(remaining, shortlist), excluded=excluded,
                            banned_types=banned, min_rating=max(3., agent.settings.place_min_rating))
             if query:
                 rows = await query(city, timezone, taxonomy.value, **filters,
@@ -158,7 +195,14 @@ async def _search(agent, request, *, provider=None, allowance=None):
                          for index, row in enumerate(hotel_rows.values())]
         hotels = agent._hotel_exports(hotel_matches, request.request) if hotel_matches else []
         hotels = hotels[:min(remaining, target.requested_count)]
-        rows = [row for row in rows if row.place_id not in hotel_rows][:remaining - len(hotels)]
+        rows = [row for row in rows if row.place_id not in hotel_rows and (
+            not (solver_target or target.purpose == SearchPurpose.COVERAGE
+                 and any(meal.type == target.role for day in days for meal in day.meal_windows))
+            or _fits_target(row, days, target.role, catalog=agent.catalog is not None))]
+        row_limit = remaining - len(hotels)
+        if solver_target:
+            row_limit = min(row_limit, target.requested_count)
+        rows = rows[:row_limit]
         cap = pool_cap((row.user_rating_count for row in rows), cap_floor=agent.settings.place_score_v_cap_floor,
                        percentile=agent.settings.place_score_percentile)
         ids, price_evidence = [], {}

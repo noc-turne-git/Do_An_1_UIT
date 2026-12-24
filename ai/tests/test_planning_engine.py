@@ -5,6 +5,7 @@ from datetime import date
 from itertools import permutations
 import json
 from pathlib import Path
+from time import monotonic
 from types import SimpleNamespace
 
 from ortools.sat.python import cp_model
@@ -140,7 +141,10 @@ def test_venue_feature_minimum_checked_by_solver_and_validator(dataset):
     report = ItineraryValidator().check(altered, p)
     assert any("Required venue group" in v.message for v in report.validation.violations)
     p.avoid_place_ids = ["C"]
-    assert CPSATPlanningEngine().solve(p).native_status == "INFEASIBLE"
+    infeasible = CPSATPlanningEngine().solve(p)
+    assert infeasible.native_status == "INFEASIBLE"
+    assert any(issue.startswith("feature_provider_missing: feature feature")
+               for issue in infeasible.itinerary.diagnostics.unsatisfied_constraints)
 
 
 def test_asymmetric_matrix_oracle(dataset):
@@ -215,17 +219,90 @@ def test_hard_budget_uses_max_and_objective_uses_midpoint(dataset):
     assert result.metrics["utility"] == -.7
 
 
-def test_chat_budget_uses_cost_efficiency_without_inventing_a_spending_target(dataset):
+def test_chat_budget_allows_below_band_when_no_option_reaches_it(dataset):
     p = problem(dataset, "A", optional_places="C", budget=100000)
     p.weights, p.optimization = chat_optimization(p.budget)
     result = solve(p)
     assert result.metrics["total_cost"] == dict(min=60000, max=80000)
     assert result.metrics["objective_components"]["C_total"] == pytest.approx(.7)
+    assert result.metrics["objective_components"]["budget_gap"] == pytest.approx(.200005)
     assert p.optimization.target_budget_percent is None
     assert result.metrics["total_cost"]["max"] <= p.budget.amount
     p.budget.preferences = {"spending_style": "economical"}
     p.weights, p.optimization = chat_optimization(p.budget)
     assert p.optimization.target_budget_percent is None
+    assert p.optimization.budget_profile == "economical"
+
+
+@pytest.mark.parametrize("profile", ["legacy", "economical", "utilization", "no_target"])
+@pytest.mark.parametrize("price,reason", [(90_000, "candidate_cost_envelope_below_target"), (90_001, "target_reached")])
+def test_positive_budget_uses_strictly_above_ninety_percent(dataset, profile, price, reason):
+    p = problem(dataset, "C", budget=100_000)
+    p.optimization.budget_profile = profile
+    cost = p.candidate_places[0].estimated_total_cost
+    cost.min = cost.max = price
+
+    result = solve(p)
+
+    assert result.metrics["expected_cost"] == price
+    assert result.metrics["total_cost"]["max"] == price
+    assert result.metrics["budget_optimization"]["reason"] == reason
+
+
+@pytest.mark.parametrize("style,expected", [("utilization", 95_000), ("economical", 20_000)])
+def test_budget_band_only_breaks_ties_between_equivalent_meals(dataset, style, expected):
+    p = problem(dataset, "", optional_places="Q R S", meals=["lunch"], budget=100_000)
+    for place, price in zip(p.candidate_places, [20_000, 95_000, 105_000], strict=True):
+        place.meal_scores = {"lunch": 80}
+        place.visit_duration_typical = 40
+        place.always_open = True
+        place.opening_hours.weekly_schedule = []
+        place.estimated_total_cost.min = place.estimated_total_cost.max = price
+    for matrix in (p.travel_time_matrix, p.travel_distance_matrix):
+        matrix.values = [[0 for _ in row] for row in matrix.values]
+    if style == "economical":
+        p.budget.preferences = {"spending_style": style}
+    p.weights, p.optimization = chat_optimization(p.budget)
+    result = solve(p)
+    assert result.metrics["meals_scheduled"] == 1
+    assert result.metrics["total_cost"] == {"min": expected, "max": expected}
+
+
+def test_explicit_revisit_binds_canonical_visit_count(dataset):
+    p = problem(dataset, "A", days=2)
+    p.revisit_counts = {"A": 2}
+    result = solve(p)
+    assert result.metrics["visited_ids"] == ["A", "A"]
+    report = ItineraryValidator().check(result.itinerary, p.model_copy(update={"revisit_counts": {}}))
+    assert any(v.rule == "must_visit" for v in report.validation.violations)
+
+
+def test_flexible_balance_breaks_budget_tie_at_equal_daily_opportunity(dataset):
+    p = problem(dataset, "", optional_places="Q R S T", days=2, meals=["lunch"], budget=100_000)
+    for place, price in zip(p.candidate_places, [10_000, 90_000, 50_000, 50_000], strict=True):
+        place.meal_scores = {"lunch": 80}
+        place.visit_duration_typical = 40
+        place.always_open = True
+        place.opening_hours.weekly_schedule = []
+        place.estimated_total_cost.min = place.estimated_total_cost.max = price
+        place.dish_types = []
+    for matrix in (p.travel_time_matrix, p.travel_distance_matrix):
+        matrix.values = [[0 for _ in row] for row in matrix.values]
+    p.weights, p.optimization = chat_optimization(p.budget)
+    result = solve(p)
+    assert result.metrics["meals_scheduled"] == 2
+    assert [day.day_total_cost.max for day in result.itinerary.days] == [50_000, 50_000]
+    assert result.metrics["objective_components"]["flexible_balance"] == 0
+
+
+def test_no_budget_target_does_not_invent_a_cap(dataset):
+    p = problem(dataset, "C")
+    p.budget.amount = None
+    p.weights, p.optimization = chat_optimization(p.budget)
+    result = solve(p)
+    assert result.metrics["total_cost"] == {"min": 60_000, "max": 80_000}
+    assert "budget_gap" not in result.metrics["objective_components"]
+    assert result.objective["budget_limit"] is None
 
 
 def test_estimated_cost_with_zero_lower_bound(dataset):
@@ -375,7 +452,7 @@ def test_required_restaurant_uses_compatible_meal_and_role_score(dataset):
 
 
 def test_meal_requirement_binds_place_role_and_day(dataset):
-    p = problem(dataset, "A", optional_places="Q S", days=2, meals=["lunch", "dinner"])
+    p = problem(dataset, "A", optional_places="Q R S X", days=2, meals=["lunch", "dinner"])
     p.must_visit_place_ids.append("S")
     restaurant = next(place for place in p.candidate_places if place.place_id == "S")
     restaurant.primary_taxonomy = Taxonomy.local_food
@@ -426,12 +503,19 @@ def test_price_limit_quantifier_and_independent_validation(dataset):
 
 @pytest.mark.parametrize("days,meals", [(1, ["lunch"]), (1, ["lunch", "dinner"]), (2, ["lunch", "dinner"])])
 def test_restaurant_repeated_per_meal_and_day(dataset, days, meals):
-    result = solve(problem(dataset, "A", optional_places="S", days=days, meals=meals,
-                           target_activities_per_day=1 if days == 1 else None))
+    p = problem(dataset, "A", optional_places="S", days=days, meals=meals,
+                target_activities_per_day=1 if days == 1 else None)
+    p.meal_requirements = [PlaceMealRequirement(role=role, first_day=day, place_reference="S", place_id="S",
+                          is_hard=True, provenance={"source": "user", "evidence": f"{role} at S on day {day}"})
+                           for day in range(1, days+1) for role in meals]
+    result = solve(p)
     assert result.metrics["meals_scheduled"] == len(meals)*days
     assert result.metrics["breakdown"]["food"] == dict(min=50000*len(meals)*days, max=70000*len(meals)*days)
     assert all(a.place_id in {"A", "S"} for d in result.itinerary.days for a in d.activities)
     assert result.metrics["objective_components"]["P_soft"] == 0
+    if len(meals) > 1:
+        validator = ItineraryValidator().check(result.itinerary, p.model_copy(update={"meal_requirements": []}))
+        assert any(v.rule == "meal_repeat" for v in validator.validation.violations)
 
 
 def test_all_three_meals_and_disabled_food_candidates(dataset):
@@ -453,12 +537,19 @@ def test_chat_prefers_all_meals_at_distinct_restaurants_when_feasible(dataset):
     assert result.metrics["objective_components"]["M_repeat"] == 0
 
 
-def test_chat_can_repeat_restaurant_when_no_alternative_exists(dataset):
+def test_chat_can_repeat_restaurant_across_days_when_no_alternative_exists(dataset):
     p = problem(dataset, "A", optional_places="S", meals=["lunch", "dinner"], budget=200000)
+    p.weights, p.optimization = chat_optimization(p.budget)
+    for meal in p.time_constraints.days[0].meal_windows:
+        meal.required = False
+    shortfall = solve(p)
+    assert shortfall.metrics["meals_scheduled"] == 1
+    assert ItineraryValidator().check(shortfall.itinerary, p).validation.suggested_action == "ask_user"
+    p = problem(dataset, "A", optional_places="S", days=2, meals=["lunch"], budget=200000)
     p.weights, p.optimization = chat_optimization(p.budget)
     result = solve(p)
     assert result.metrics["meals_scheduled"] == 2
-    assert result.metrics["objective_components"]["M_repeat"] == pytest.approx(1/3)
+    assert result.metrics["objective_components"]["M_repeat"] == pytest.approx(1/6)
 
 
 def test_hotel_selection_and_physical_boundaries(dataset):
@@ -494,9 +585,42 @@ def test_required_place_and_dynamic_hotel_endpoints_respect_unavailable_arcs(dat
     assert solve(planning).native_status == "INFEASIBLE"
 
 
+def test_utilization_preserves_cheaper_equivalent_hotel_but_allows_better_hotel(dataset):
+    p = problem(dataset, "", optional_places="H1 H2", days=2, with_hotels=True, budget=100_000)
+    p.weights, p.optimization = chat_optimization(p.budget)
+    first = p.hotel_candidates[0].model_copy(update={"nightly_cost": 20_000, "score": 80})
+    second = first.model_copy(update={"place_id": p.hotel_candidates[1].place_id, "nightly_cost": 95_000})
+    p.hotel_candidates = [first, second]
+    for matrix in (p.travel_time_matrix, p.travel_distance_matrix):
+        matrix.values = [[0 for _ in row] for row in matrix.values]
+    for day in p.time_constraints.days:
+        day.target_activity_count.min.value = 0
+        day.target_activity_count.target.value = 0
+    equivalent = solve(p)
+    assert equivalent.itinerary.selected_hotel_id == first.place_id
+    second.score = 90
+    better = solve(p)
+    assert better.itinerary.selected_hotel_id == second.place_id
+    assert better.metrics["budget_optimization"]["reason"] == "target_reached"
+    assert ItineraryValidator().check(better.itinerary, p).validation.is_valid
+
+
+def test_low_candidate_cost_envelope_keeps_valid_itinerary(dataset):
+    p = problem(dataset, "A", budget=10_000_000)
+    p.weights, p.optimization = chat_optimization(p.budget)
+    result = solve(p)
+    assert result.metrics["budget_optimization"]["reason"] == "candidate_cost_envelope_below_target"
+    assert ItineraryValidator().check(result.itinerary, p).validation.suggested_action == "accept"
+
+
 def test_included_breakfast_can_rescue_infeasible_draft(dataset):
     p = problem(dataset, "A", optional_places="H2", days=2, with_hotels=True, meals=["breakfast"])
     p.time_constraints.days[0].meal_windows = []
+    first, checkout = p.time_constraints.days
+    first.target_activity_count.max.value = 1
+    checkout.target_activity_count.min.value = 1
+    checkout.target_activity_count.target.value = 1
+    checkout.target_activity_count.max.value = 1
     draft = p.model_copy(deep=True)
     draft.hotel_candidates, draft.hotel_nights = [], 0
     assert solve(draft).native_status == "INFEASIBLE"
@@ -504,6 +628,25 @@ def test_included_breakfast_can_rescue_infeasible_draft(dataset):
     breakfast = [a for d in result.itinerary.days for a in d.activities if a.kind == "hotel_breakfast"]
     assert len(breakfast) == 1 and breakfast[0].place_id == "H2"
     assert breakfast[0].estimated_total_cost.max == 0
+    assert ItineraryValidator().check(result.itinerary, p, metrics=result.metrics).validation.is_valid
+
+
+def test_short_day_counts_repeated_restaurant_once_per_meal_and_never_as_visit(dataset):
+    p = problem(dataset, "", optional_places="S", meals=["lunch", "dinner"], target_activities_per_day=0)
+    day, = p.time_constraints.days
+    day.activity_window.start.value = "12:00"
+    day.activity_window.end.value = "19:30"
+    day.activity_window.start.is_hard = day.activity_window.end.is_hard = True
+    day.rest_minutes.value = 0
+    day.target_activity_count.min.value = day.target_activity_count.target.value = 2
+    day.target_activity_count.max.value = 2
+    p.meal_requirements = [PlaceMealRequirement(role="any", first_day=1, place_reference="S", place_id="S",
+                           minimum_count=2, is_hard=True,
+                           provenance={"source": "user", "evidence": "Eat at S twice on day 1"})]
+    result = solve(p)
+    assert [(a.place_id, a.kind) for a in result.itinerary.days[0].activities] == [("S", "meal"), ("S", "meal")]
+    assert result.metrics["objective_components"]["P_soft"] == 0
+    assert ItineraryValidator().check(result.itinerary, p, metrics=result.metrics).validation.is_valid
 
 
 def test_no_hotel_breakfast_on_arrival_day(dataset):
@@ -555,6 +698,78 @@ def test_no_variable_reads_without_solution(dataset, native):
     assert output.days == [] and metrics is None
     assert output.diagnostics.native_solver_status == native
     assert output.status == ("infeasible" if native == "INFEASIBLE" else "error")
+
+
+@pytest.mark.parametrize("main_outcome", ["improved", "timeout", "worse"])
+def test_meal_deadline_reserves_main_and_keeps_meal_incumbent(dataset, monkeypatch, main_outcome):
+    from ai.planning import engine
+
+    p = problem(dataset, "A", optional_places="Q R S X", meals=["breakfast", "lunch", "dinner"], budget=700000)
+    p.budget.preferences = {"spending_style": "economical"}
+    p.weights, p.optimization = chat_optimization(p.budget)
+    for window in p.time_constraints.days[0].meal_windows:
+        window.required = False
+    now = 0.
+    limits = []
+    built = None
+    original = cp_model.CpSolver.solve
+
+    def record_limit(solver, model, callback):
+        nonlocal now
+        limits.append(solver.parameters.max_time_in_seconds)
+        if len(limits) == 1:
+            # Simulate the clock spent in model construction and meal presolve/search.
+            status = original(solver, model, callback)
+            now += limits[-1]
+            return status
+        if main_outcome == "timeout":
+            solver.parameters.max_time_in_seconds = 1e-9
+        elif main_outcome == "worse":
+            model = model.clone()
+            model.minimize(built.utility)
+        status = original(solver, model, callback)
+        now += limits[-1]
+        return status
+
+    def build(*args, **kwargs):
+        nonlocal now, built
+        now += 2.
+        built = build_model(*args, **kwargs)
+        return built
+
+    monkeypatch.setattr(engine, "time", SimpleNamespace(monotonic=lambda: now))
+    monkeypatch.setattr(engine, "build_model", build)
+    monkeypatch.setattr(cp_model.CpSolver, "solve", record_limit)
+    result = CPSATPlanningEngine().solve(p, search_deadline=7.)
+    assert limits == pytest.approx([3., 2.])
+    assert result.statistics["incumbent_stage"] == ("main" if main_outcome == "improved" else "meal")
+    assert result.metrics["meals_scheduled"] == 3
+    assert result.metrics["objective_components"]["M_repeat"] == 0
+    assert ItineraryValidator().check(result.itinerary, p, metrics=result.metrics).validation.is_valid
+
+
+def test_day_refinement_timeout_keeps_the_incumbent(dataset, monkeypatch):
+    from ai.planning import engine
+
+    case = problem(dataset)
+    built = build_model(case)
+    incumbent = cp_model.CpSolver()
+    assert incumbent.solve(built.model) in (cp_model.OPTIMAL, cp_model.FEASIBLE)
+    timed_out = SimpleNamespace(
+        parameters=cp_model.CpSolver().parameters,
+        solve=lambda *_: cp_model.UNKNOWN,
+        status_name=incumbent.status_name,
+        wall_time=0.,
+        response_stats=lambda: "",
+    )
+    monkeypatch.setattr(engine.cp_model, "CpSolver", lambda: timed_out)
+    recorder = engine.SolutionRecorder(built, None, None)
+    started = monotonic()
+    retained, attempts = engine.improve_days(built, incumbent, started, started+3, recorder)
+    assert retained is incumbent
+    assert attempts and all(attempt["status"] == "UNKNOWN" and not attempt["improved"] for attempt in attempts)
+    itinerary, metrics = extract_itinerary(built, retained, "FEASIBLE")
+    assert ItineraryValidator().check(itinerary, case, metrics=metrics).validation.is_valid
 
 
 def test_artifacts_increment_scope_and_real_callbacks(dataset, tmp_path):
@@ -609,8 +824,8 @@ def test_unknown_status_is_a_real_timeout_and_is_logged(dataset, tmp_path, monke
 def test_real_model_invalid_status_is_preserved(dataset, tmp_path, monkeypatch):
     from ai.planning import engine as engine_module
     original = engine_module.build_model
-    def invalid_model(p):
-        built = original(p)
+    def invalid_model(p, **options):
+        built = original(p, **options)
         var = built.model.new_int_var(0, 1, "invalid_test_domain")
         built.model.proto.variables[var.index].domain[0] = 2
         return built

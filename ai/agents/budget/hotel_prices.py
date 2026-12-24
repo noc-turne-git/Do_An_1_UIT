@@ -5,10 +5,17 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt, ValidationError
 
-from .contracts import PositiveCount, PublishedPrice, PublishedRate, PublishedResolution, Unit
+from .contracts import PositiveCount, PriceStatus, PublishedPrice, PublishedRate, PublishedResolution, Unit
 
 
 HOTEL_RATE_VERSION = "hotel-room-night-1"
+
+
+def has_room_night_evidence(item):
+    return (item.candidate.hotel_stay is not None and bool(item.room_occupancies)
+            and item.price_status != PriceStatus.UNKNOWN and item.booking_total_vnd is not None
+            and item.booking_max_total_vnd is not None and item.published_price is not None
+            and item.published_price.default_rate.unit == Unit.ROOM_NIGHT)
 
 
 def room_occupancies(party_size, capacity, requirement):

@@ -8,10 +8,14 @@ from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, Exec
 from ai.agents.recommendation.availability import longest_overlap
 from ai.agents.runtime.context import execution_identity
 from ai.agents.runtime.factory import create_agent_harness
+from ai.logging import log_execution
+from ai.planning.configuration import budget_profile
 from ai.planning.place_references import bind_price_limits, match_place_references, resolve_budget_must_visits
-from ai.planning.meal_requirements import meal_service_fits
+from ai.planning.scheduling_policy import day_bounds
 from ai.planning.price_limits import check_price_limit, price_target_matches
 from shared.taxonomy import ServiceTag, place_taxonomies
+from shared.errors import ApplicationError
+from shared.contracts import clock_minutes
 
 from . import prompts
 from .allocation import allocate_groups, fallback_strategy, reference_budgets, roles_by_group, strategy_roles, valid_strategy
@@ -20,13 +24,17 @@ from .contracts import (
     BUDGET_GROUPS, BudgetDiagnostic, BudgetEvaluation, BudgetInput, CatalogPrice, Group, LLMAttempt, PreferenceAnalysis, Price,
     PriceEstimates, PriceSelection, SpendingStrategy, TripBudget, Unit,
 )
-from .coverage import coverage_diagnostics, must_visit_availability, price_diagnostic, usable_price
-from .demand import day_limits, demand_counts, fallback_preference, include_required_visit, normalize_input, preference_issue
+from .coverage import availability, coverage_diagnostics, must_visit_availability, price_diagnostic, usable_price
+from .demand import (
+    day_limits, demand_counts, fallback_preference, hard_time_conflict, include_required_visit,
+    normalize_input, preference_issue,
+)
 from .estimation import Reference, accept_estimate, can_estimate, reference_scope, sample_stats, select_samples
 from .prices import (
     MEALS, PriceMetadata, cafe_meal_record, normalize_price, profile, read_published_price, requires_shared_purchase, snapshot_matches,
 )
 from .hotel_prices import HOTEL_RATE_VERSION, room_occupancies
+from .guidance import build_guidance, demand_costs, role_supply
 from .scoring import complete_visit_references, evaluate_places, per_person_minimum, required_costs
 
 
@@ -103,27 +111,44 @@ class BudgetAgent:
         evidence = await self._reference_prices(data, records, profiles, context)
         needs = list(dict.fromkeys([*data.request.must_do,
                                     *(c.description for c in data.request.additional_constraints)]))
-        preference = await self._ask(
-            "budget_preferences", prompts.BUDGET_PREFERENCES, PreferenceAnalysis, {
-                "destination": data.destination.selected_region.model_dump(mode="json")
-                if data.destination.selected_region else None,
-                "preferences": data.request.preferences.model_dump(mode="json"),
-                "budget_preferences": data.request.budget.preferences,
-                "locked_priorities": context.locked_priorities,
-                "budget_groups": context.groups,
-                "known_special_needs": needs,
-                **({"hard_price_limits": [cap.model_dump(mode="json") for cap in data.request.price_limits
-                                           if cap.is_hard]} if data.request.price_limits else {}),
-                **({"meal_requirements": [item.model_dump(mode="json") for item in data.time_constraints.meal_requirements]}
-                   if data.time_constraints.meal_requirements else {}),
-                "lodging_preferences": data.request.trip.lodging_preferences,
-                "additional_user_context": data.request.meta.raw_prompt,
-                "days": [limit.payload() for limit in limits],
-                "lodging_nights": context.nights,
-                "activity_minimum_minutes": durations,
-                "snack_minutes": self.config.snack_minutes,
-                "cafe_minutes": self.config.cafe_minutes,
-            }, calls, warnings, attempts)
+        preference_payload = {
+            "destination": data.destination.selected_region.model_dump(mode="json")
+            if data.destination.selected_region else None,
+            "preferences": data.request.preferences.model_dump(mode="json"),
+            "budget_preferences": data.request.budget.preferences,
+            "locked_priorities": context.locked_priorities,
+            "budget_groups": context.groups,
+            "known_special_needs": needs,
+            **({"hard_price_limits": [cap.model_dump(mode="json") for cap in data.request.price_limits
+                                       if cap.is_hard]} if data.request.price_limits else {}),
+            **({"meal_requirements": [item.model_dump(mode="json") for item in data.time_constraints.meal_requirements]}
+               if data.time_constraints.meal_requirements else {}),
+            "lodging_preferences": data.request.trip.lodging_preferences,
+            "additional_user_context": data.request.meta.raw_prompt,
+            "days": [limit.payload() for limit in limits],
+            "lodging_nights": context.nights,
+            "activity_minimum_minutes": durations,
+            "snack_minutes": self.config.snack_minutes,
+            "cafe_minutes": self.config.cafe_minutes,
+        }
+        preference = await self._ask("budget_preferences", prompts.BUDGET_PREFERENCES, PreferenceAnalysis,
+                                     preference_payload, calls, warnings, attempts)
+        count_issue = preference_issue(preference, context, limits, durations, self.config) if preference else None
+        if count_issue and count_issue.endswith("_activity_count"):
+            attempts[-1].output_accepted = False
+            log_execution(step="budget_module", event_type="budget.preference_validation", phase="failed",
+                          result={"code": count_issue, "output": preference})
+            preference = await self._ask(
+                "budget_preferences", prompts.BUDGET_PREFERENCES, PreferenceAnalysis,
+                {**preference_payload, "validation_error": {"code": count_issue},
+                 "previous_output": preference.model_dump(mode="json")}, calls, warnings, attempts,
+            )
+            retry_issue = preference_issue(preference, context, limits, durations, self.config) if preference else None
+            if preference is None or retry_issue:
+                attempts[-1].output_accepted = False
+                log_execution(step="budget_module", event_type="budget.preference_validation", phase="failed",
+                              result={"code": retry_issue or "preference_retry_failed", "output": preference})
+                raise ApplicationError("budget_preferences_invalid", "Budget preferences failed activity count validation")
         if preference is not None:
             preference = preference.model_copy(update={
                 "priorities": [row for row in preference.priorities if row.group in BUDGET_GROUPS],
@@ -147,7 +172,7 @@ class BudgetAgent:
             warnings.append("budget_preferences_fallback")
             preference = fallback_preference(context, limits, durations, needs,
                                              meal_requirements=data.time_constraints.meal_requirements)
-            if preference_issue(preference, context, limits, durations, self.config):
+            if hard_time_conflict(data.time_constraints.days, limits):
                 warnings.append("time_demand_constraints_unmet")
         else:
             preference = preference.model_copy(update={
@@ -206,9 +231,6 @@ class BudgetAgent:
 
         counts = demand_counts(preference, context.nights)
         grouped_roles = roles_by_group(counts)
-        budgets, unallocated = allocate_groups(context, preference, grouped_roles, self.config)
-        if context.per_person and unallocated:
-            warnings.append("no_positive_weight_for_budget")
         if context.per_person is not None:
             await self._estimate_prices(data, records, profiles, selections, prices, evidence, counts, context,
                                         must, meal_roles, calls, warnings, attempts)
@@ -217,6 +239,19 @@ class BudgetAgent:
             record = records.get(key)
             if record and record.updated_at is not None:
                 price.catalog_price_updated_at = record.updated_at.isoformat()
+        avoid = {key for matches in match_place_references(data.request.destination.avoid_places, data.places).values()
+                 for key in matches}
+        spending_profile = budget_profile(data.request.budget)
+        outside_hard_limits = {
+            key for key, limits_for_place in limits_by_place.items()
+            if any(cap.is_hard and (cap.quantifier == "all" or cap.place_reference)
+                   and price_results[cap.id][key] != "MET" for cap in limits_for_place)
+        }
+        supply = role_supply(data, profiles, prices, meal_roles, avoid | outside_hard_limits)
+        budgets, unallocated = allocate_groups(
+            context, preference, grouped_roles, self.config, demand_costs(supply, grouped_roles, counts))
+        if context.per_person and unallocated:
+            warnings.append("no_positive_weight_for_budget")
         roles = strategy_roles(context.groups, grouped_roles)
         strategy = None
         if context.per_person is not None and any(
@@ -242,13 +277,12 @@ class BudgetAgent:
         strategy = strategy or fallback_strategy(roles)
         references = reference_budgets(context, budgets, grouped_roles, counts, strategy)
         references = complete_visit_references(references, profiles)
-        evaluated = evaluate_places(data.places, profiles, prices, references, context, must, meal_roles)
+        guidance = build_guidance(spending_profile, context, budgets, references, supply)
+        evaluated = evaluate_places(data.places, profiles, prices, references, context, must, meal_roles, spending_profile)
         cost = required_costs(evaluated, context, warnings, data.request.budget.max_overrun_percent, unresolved)
         diagnostics = [BudgetDiagnostic(code="UNRESOLVED_MUST_VISIT", severity="CONFLICT", required=True,
                                         must_visit_reference=key, facts_to_confirm=["place_identity"])
                        for key in unresolved]
-        avoid = {key for matches in match_place_references(data.request.destination.avoid_places, data.places).values()
-                 for key in matches}
         diagnostics.extend(BudgetDiagnostic(code="MUST_VISIT_AVOID_CONFLICT", severity="CONFLICT", required=True,
                                             place_ids=[key]) for key in sorted(must & avoid))
         for item in evaluated:
@@ -258,7 +292,7 @@ class BudgetAgent:
             if needs_price and not usable_price(item) and (role != "night" or context.nights):
                 diagnostics.append(price_diagnostic(item, role))
             if item.must_visit and item.place_id not in avoid:
-                availability = must_visit_availability(data, limits, item, role, context.nights)
+                availability = must_visit_availability(data, item, role, context.nights)
                 if availability:
                     diagnostics.append(availability)
         diagnostics.extend(coverage_diagnostics(data, limits, preference, self.config, evaluated, profiles, avoid,
@@ -269,7 +303,7 @@ class BudgetAgent:
                 required=True, place_ids=sorted(must)))
         return BudgetEvaluation(
             places=evaluated, recommendation_report=data.recommendation_report, metadata_version=self.metadata.version,
-            trip_budget=TripBudget(party_size=context.party_size, amount_basis=context.amount_basis,
+            trip_budget=TripBudget(guidance=guidance, party_size=context.party_size, amount_basis=context.amount_basis,
                                    amount_period=context.amount_period,
                                    total_per_person=context.per_person, included_groups=context.groups,
                                    group_budgets=budgets, unallocated_per_person=unallocated,
@@ -422,9 +456,15 @@ class BudgetAgent:
         services = place.supported_meals if place.supported_meals is not None else MEALS
         if place.supported_meals is None and place.data_quality.source == "places_db":
             services = []
-        if data.time_constraints.meal_requirements:
-            roles = {meal.type for day in data.time_constraints.days for meal in day.meal_windows
-                     if meal_service_fits(place, day, meal, place.visit_duration.typical_minutes)}
+        if data.time_constraints.authoritative_meal_windows or data.time_constraints.meal_requirements:
+            roles = set()
+            for day in data.time_constraints.days:
+                first, last = day_bounds(day)
+                for meal in day.meal_windows:
+                    window = max(first, clock_minutes(meal.start)), min(last, clock_minutes(meal.end))
+                    if availability(place, day.date, window, max(
+                            meal.duration_minutes, place.visit_duration.typical_minutes)) != "UNAVAILABLE":
+                        roles.add(meal.type)
             return [role for role in MEALS if role in roles and role in services]
         hours = place.opening_hours
         roles = set()

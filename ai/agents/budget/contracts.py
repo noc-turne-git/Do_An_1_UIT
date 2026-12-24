@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_
 
 from ai.planning.place_references import match_place_references, required_place_references
 from shared.contracts import (
-    Contract, CostRange, DestinationResult, PlaceCandidate, RecommendationReport, RoomRequirement, TimeConstraints,
+    BudgetGuidance, Contract, CostRange, DestinationResult, PlaceCandidate, RecommendationReport, RoomRequirement, TimeConstraints,
     TripRequest, PublishedPriceStatus, PriceLimitStatus, Unit,
 )
 
@@ -403,6 +403,7 @@ class EvaluatedPlace(Price):
 
 
 class TripBudget(Model):
+    guidance: BudgetGuidance | None = Field(default=None, exclude_if=lambda value: value is None)
     currency: Literal["VND"] = "VND"
     party_size: Count | None
     amount_basis: Literal["GROUP", "PERSON"] | None

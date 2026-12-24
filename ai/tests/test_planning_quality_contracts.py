@@ -22,8 +22,10 @@ def defaults():
                            meal_windows=list(MEAL_POLICY.values()))
 
 
-@pytest.mark.parametrize('pace,target,maximum,rest', [('relaxed',2,3,90),('balanced',3,4,60),('active',4,6,45)])
-def test_mapper_projects_approved_pace_without_changing_agent_request(pace,target,maximum,rest):
+@pytest.mark.parametrize('pace,target,maximum,rest,gap', [('relaxed',3,4,90,60),('balanced',4,5,60,30),('active',5,7,45,20)])
+def test_mapper_projects_approved_pace_without_changing_agent_request(pace,target,maximum,rest,gap):
+    from ai.planning.scheduling_policy import gap_allowance
+
     r = request()
     r.preferences.pace = pace
     before = r.model_dump_json()
@@ -31,6 +33,8 @@ def test_mapper_projects_approved_pace_without_changing_agent_request(pace,targe
     assert r.model_dump_json() == before
     for day in times.days:
         assert (day.visit_target, day.preferred_visit_max, day.rest_minutes.value) == (target,maximum,rest)
+        assert day.target_activity_count.target.value == target
+        assert gap_allowance(day) == gap
         assert (day.availability.start, day.availability.end) == ('08:00','22:00')
         dinner = next(m for m in day.meal_windows if m.type=='dinner')
         assert (dinner.start,dinner.end,dinner.preferred_start,dinner.preferred_end) == ('18:00','21:00','18:30','20:00')
@@ -92,6 +96,7 @@ def test_explicit_early_departure_creates_a_bounded_exception_to_normal_day_hour
     assert day.availability.end=='05:30'
     assert day.activity_window.end.is_hard
     assert not day.meal_windows
+    assert day.visit_target == 0
 
 
 def test_undated_days_keep_arrival_and_departure_clock_constraints_on_trip_boundaries():
@@ -124,7 +129,7 @@ def test_legacy_approved_vietnamese_pace_is_used_without_rewriting_the_value():
     before=r.model_dump_json()
     times=DeterministicConstraintPlanner().plan(r,defaults())
     assert times.days[0].pace.value=='thư thả'
-    assert times.days[0].visit_target==2 and times.days[0].rest_minutes.value==90
+    assert times.days[0].visit_target==3 and times.days[0].rest_minutes.value==90
     assert r.model_dump_json()==before
 
 

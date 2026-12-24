@@ -10,11 +10,12 @@ from app.db.session import get_session
 from shared.contracts import TripRequest, AnswerHistory, Itinerary
 from app.db.models import PlaceRecord, ConversationRecord, TripRecord, WorkflowRequestRecord, ArtifactRecord
 from app.repositories.workspace import WorkspaceRepository, itinerary_cover_urls
-from app.models.workspace import TripCreate, TripView
+from app.models.workspace import ItineraryPresentation, TripCreate, TripView, TripWorkspaceDetails
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
 from app.services.persistence import WorkflowPersistence
 from ai.interface import LangGraphOrchestrator, GraphRun
+from ai.planning.cost_projection import project_itinerary_costs
 from ai.workflows.planning.service import PlanTripService
 from app.services.workflow_factory import CatalogGraph, get_graph_orchestrator
 from app.services.planning import RouteData, planning_input
@@ -23,21 +24,8 @@ from ai.workflows.planning.planning_handoff import PlanningHandoff
 router = APIRouter(prefix='/api/v1', tags=['Persistence'])
 
 
-class TripWorkspaceDetails(BaseModel):
-    destination: str | None = None
-    travelers: int | None = None
-    budget_total_vnd: int | None = None
-    interests: list[str] = Field(default_factory=list)
-    pace: str | None = None
-    transport_modes: list[str] = Field(default_factory=list)
-    constraints: list[str] = Field(default_factory=list)
-    place_coordinates: dict[str, tuple[float, float]] = Field(default_factory=dict)
-
-
-class TripItineraryView(BaseModel):
+class TripItineraryView(ItineraryPresentation):
     itinerary: Itinerary
-    place_names: dict[str, str]
-    details: TripWorkspaceDetails | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class RequestView(BaseModel):
@@ -181,7 +169,8 @@ def get_trip_itinerary(trip_id: UUID, user: UUID = Depends(get_current_user_id),
                          *(item['description'] for item in request.get('additional_constraints') or [])],
             place_coordinates=coordinates,
         )
-    return TripItineraryView(itinerary=itinerary, place_names=names, details=details)
+    return TripItineraryView(itinerary=itinerary, place_names=names, details=details,
+                             cost_breakdown=project_itinerary_costs(itinerary) or None)
 
 
 @router.post('/trips/{trip_id}/requests', response_model=RequestView, status_code=201)

@@ -1,7 +1,9 @@
 import type { FeatureCollection, LineString, Point } from 'geojson'
-import type { MapDay, MapPlace, MapPlaceCategory, MapRoutes } from './types'
+import type { MapDay, MapPlace, MapPlaceCategory, MapRoutes, TripMapProps } from './types'
 
-export const DAY_COLORS = ['#087f8c', '#a855d0', '#db6b27', '#2563eb', '#be365e', '#518223']
+export const DAY_COLORS = ['#c53536', '#a855d0', '#db6b27', '#2563eb', '#087f8c', '#518223']
+export const dayColor = (index: number) => DAY_COLORS[index] ?? `hsl(${(index * 137.508) % 360}, 65%, 38%)`
+export const legKey = (day: string, from: string, to: string) => JSON.stringify([day, from, to])
 export const CATEGORY_META: Record<MapPlaceCategory, { label: string; icon: string; color: string }> = {
   restaurant: { label: 'Nhà hàng', icon: '🍴', color: '#db6b27' },
   cafe: { label: 'Quán cà phê', icon: '☕', color: '#a16207' },
@@ -44,7 +46,7 @@ export function buildMapModel(places: readonly MapPlace[], days: readonly MapDay
   filters: { query?: string; category?: MapPlaceCategory | 'all' } = {}) {
   const byId = indexMapPlaces(places)
   const valid = [...byId.values()]
-  const visibleDays = days.map((day, index) => ({ ...day, color: DAY_COLORS[index % DAY_COLORS.length] }))
+  const visibleDays = days.map((day, index) => ({ ...day, color: dayColor(index) }))
     .filter((day) => activeDay === null || day.id === activeDay)
   const query = normalizeMapSearch(filters.query ?? '')
   // One list row per place in first-visit order. Badges retain every visit.
@@ -58,21 +60,32 @@ export function buildMapModel(places: readonly MapPlace[], days: readonly MapDay
   })) }
   const legs = visibleDays.flatMap((day) => dayLegs(day, byId)
     .filter(({ from, to }) => visibleIds.has(from.id) && visibleIds.has(to.id))
-    .map(({ index }) => ({ dayId: day.id, index, color: day.color })))
+    .map(({ index, from, to }) => ({ dayId: day.id, index, from, to, color: day.color })))
   const visits = (id: string) => visibleDays.flatMap((day) => day.placeIds.flatMap((placeId, index) =>
     placeId === id ? [{ label: day.label, order: index + 1, color: day.color }] : []))
   const unknownStops = days.reduce((count, day) => count + day.placeIds.filter((id) => !byId.has(id)).length, 0)
   return { visible, visibleIds, valid, byId, points, legs, visits, omitted: places.length - valid.length, unknownStops }
 }
 
-export function buildRouteLines(legs: ReturnType<typeof buildMapModel>['legs'], routes?: MapRoutes) {
+export function buildRouteLines(legs: ReturnType<typeof buildMapModel>['legs'], routes?: MapRoutes, provenance?: TripMapProps['legProvenance']) {
   const lines: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
-  let pending = 0, unavailable = 0
-  for (const { dayId, index, color } of legs) {
+  const { roadLegKeys, straightLegKeys } = provenance ?? {}
+  let pending = 0, unavailable = 0, estimated = 0
+  for (const { dayId, index, from, to, color } of legs) {
+    const key = legKey(dayId, from.id, to.id)
     const geometry = routes?.get(dayId)?.[index]
-    if (geometry) lines.features.push({ type: 'Feature', properties: { color }, geometry })
-    else if (routes && geometry === undefined) pending++
+    if (geometry) {
+      lines.features.push({ type: 'Feature', properties: { color }, geometry })
+    } else if (straightLegKeys === 'all' || straightLegKeys?.has(key)) {
+      const start = from.roadAccess ?? from
+      const end = to.roadAccess ?? to
+      if (start.longitude === end.longitude && start.latitude === end.latitude) continue
+      lines.features.push({ type: 'Feature', properties: { color, estimated: true }, geometry: {
+        type: 'LineString', coordinates: [[start.longitude!, start.latitude!], [end.longitude!, end.latitude!]],
+      } })
+      estimated++
+    } else if (routes && geometry === undefined && (!roadLegKeys || roadLegKeys.has(key))) pending++
     else unavailable++
   }
-  return { lines, pending, unavailable }
+  return { lines, pending, unavailable, estimated }
 }

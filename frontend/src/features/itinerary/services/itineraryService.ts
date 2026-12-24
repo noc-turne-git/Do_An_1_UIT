@@ -33,6 +33,12 @@ export type TripWorkspaceDetails = {
 }
 
 export type SavedItinerary = {
+  cost_breakdown?: {
+    accommodation_total: CostRange
+    accommodation_nights: number | null
+    accommodation_price_status: ItineraryPrice['price_status']
+    daily_flexible_costs: Record<number, CostRange | null>
+  } | null
   itinerary: {
     road_access_points?: Record<string, { latitude: number; longitude: number; label: string }>
     map_only_places?: { place_id: string; name: string; latitude: number; longitude: number }[]

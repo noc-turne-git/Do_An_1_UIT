@@ -566,6 +566,33 @@ it('opens the shared interactive map from the saved-trip tab and draws its road 
   client.clear()
 })
 
+it('draws fallback chat itinerary legs by day and labels them as straight-line estimates', async () => {
+  const draft = savedItinerary(['hotel', 'cafe'])
+  const secondDay = draft.itinerary.days[1]
+  secondDay.activities = [...draft.itinerary.days[0].activities].reverse()
+  draft.itinerary.routing_estimate = { mode: 'motorbike', total_distance_m: 2000,
+    provenance: { method: 'HAVERSINE' }, legs: [
+      { day: 1, from_place_id: 'hotel', to_place_id: 'cafe', duration_minutes: 10, distance_m: 1000, method: 'HAVERSINE' },
+      { day: 2, from_place_id: 'cafe', to_place_id: 'hotel', duration_minutes: 10, distance_m: 1000, method: 'HAVERSINE' },
+    ] }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+    <TripWorkspace trip={getTripWorkspaceView('trip', 'Đà Lạt', draft)} draftTrip={{ itinerary: draft }} />
+  </MemoryRouter></QueryClientProvider>)
+  fireEvent.click(screen.getByRole('tab', { name: 'Map' }))
+  const dayOne = await screen.findByRole('button', { name: 'Ngày 1' })
+  const map = await loadMap()
+  const source = map.getSource('trip-order')!
+  expect(source.data.features).toMatchObject([
+    { geometry: { coordinates: [[108, 16], [108.1, 16.1]] }, properties: { color: DAY_COLORS[0], estimated: true } },
+    { geometry: { coordinates: [[108.1, 16.1], [108, 16]] }, properties: { color: DAY_COLORS[1], estimated: true } },
+  ])
+  expect(screen.getByText(/Nét chấm biểu thị chặng ước tính đường chim bay/)).toBeTruthy()
+  expect(screen.queryByText(/Đang tải đường đi/)).toBeNull()
+  expect(roadRoutes.fetchRoadRoutes).not.toHaveBeenCalled()
+  fireEvent.click(dayOne)
+  expect(source.data.features).toMatchObject([{ properties: { color: DAY_COLORS[0] } }])
+})
+
 it('preserves missing saved stops and shows no straight connector when road routing fails', async () => {
   vi.mocked(roadRoutes.fetchRoadRoutes).mockRejectedValueOnce(new Error('No route'))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })

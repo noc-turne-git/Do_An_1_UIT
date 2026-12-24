@@ -63,6 +63,7 @@ class InteractionState(Model):
     recommendation_issues: list[RecommendationIssue] = Field(default_factory=list)
     planning_question_round: Annotated[Minutes, Field(le=3)] = 0
     planning_question_limit: Annotated[Minutes, Field(le=3)] = 3
+    child_ages_asked: bool = Field(default=False, exclude_if=lambda value: not value)
     closed_question_bases: set[str] = Field(default_factory=set)
     closed_work_keys: set[str] = Field(default_factory=set)
     aliases: dict[str, str] = Field(default_factory=dict)

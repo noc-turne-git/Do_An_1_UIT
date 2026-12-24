@@ -5,6 +5,7 @@ type Activity = { start: string; end: string; label: string; place: string; cost
 type Day = {
   number: string
   date: string
+  flexibleCostLine?: string
   start?: string
   end?: string
   activities: Activity[]
@@ -13,6 +14,7 @@ type Day = {
 
 const heading = 'Lịch trình chuyến đi'
 const dayPattern = /^Ngày (\d+) · (\d{2}\/\d{2}\/\d{4}|chưa cung cấp)$/
+const flexibleCostPattern = /^Chi phí linh hoạt · .+$/
 const activityPattern = /^•\s+(\d{2}:\d{2})[–-](\d{2}:\d{2}) · ([^·]+?) tại (.+?)(?: · Chi phí: (.+))?$/
 const startPattern = /^Điểm xuất phát · (.+)$/
 const endPattern = /^(?:Điểm kết thúc · .+|\d{2}:\d{2} · Đến .+)$/
@@ -53,6 +55,8 @@ function readItinerary(content: string) {
     if (activity) {
       const [, from, to, label, place, cost] = activity
       currentDay.activities.push({ start: from, end: to, label, place, cost })
+    } else if (flexibleCostPattern.test(line)) {
+      currentDay.flexibleCostLine = line
     } else if (start) {
       currentDay.start = start[1]
     } else if (endPattern.test(line)) {
@@ -102,6 +106,9 @@ export function ChatItinerary({ content, itineraryDisplay, allowItineraryFromCon
               <h3 className="m-0 text-sm font-semibold text-[#23412a]">Ngày {day.number}</h3>
               <span className="text-sm text-[#536253]">{day.date}</span>
             </header>
+            {day.flexibleCostLine && (
+              <p className="m-0 px-3 py-2.5 text-xs leading-5 text-[#536253] sm:px-4">{day.flexibleCostLine}</p>
+            )}
             {day.start && (
               <p className="m-0 flex items-start gap-2 px-3 py-2.5 text-xs leading-5 text-[#536253] sm:px-4">
                 <MapPin aria-hidden="true" size={14} className="mt-0.5 shrink-0" />

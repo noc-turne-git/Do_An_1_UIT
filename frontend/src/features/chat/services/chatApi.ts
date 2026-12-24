@@ -10,7 +10,11 @@ let anonymousSessionPromise: Promise<string> | null = null
 
 type Itinerary = SavedItinerary['itinerary']
 export type ChatItineraryBudget = Pick<Itinerary, 'currency' | 'budget_cost_categories'> & {
-  days: Pick<Itinerary['days'][number], 'day' | 'day_total_cost' | 'price_status'>[]
+  accommodation_total?: NonNullable<Itinerary['days'][number]['day_total_cost']> | null
+  accommodation_nights?: number | null
+  days: (Pick<Itinerary['days'][number], 'day' | 'day_total_cost' | 'price_status'> & {
+    flexible_cost?: Itinerary['days'][number]['day_total_cost']
+  })[]
 }
 
 export type FavoriteAnswer = { confirmation_id: string; decision: 'confirm' | 'cancel' }
@@ -125,6 +129,7 @@ export type ChatCheckpoint = {
   readiness?: string | null
   planning_outcome?: 'completed' | 'blocked' | 'infeasible' | 'timeout' | 'validation_failed' | 'error' | null
   itinerary?: SavedItinerary['itinerary'] | null
+  itinerary_preview?: Omit<SavedItinerary, 'itinerary'> | null
   itinerary_id?: string | null
   itinerary_display?: string | null
   saved_itinerary_id?: string | null

@@ -22,7 +22,7 @@ from ai.schemas.interaction_contracts import (
 )
 from ai.workflows.planning.search_progress import TargetMetrics, assess_progress, target_metrics
 from ai.workflows.planning.search_quota import SearchLimits, reserve_search
-from ai.workflows.planning.search_targets import build_search_targets
+from ai.workflows.planning.search_targets import build_search_targets, solver_search_targets
 from ai.planning.place_references import match_place_references
 from test_budget_acceptance import input_for, place, price_row, run, snapshot
 from test_interaction_contracts import batch_payload
@@ -128,6 +128,64 @@ def test_catalog_mixed_targets_cap_and_read_only_call(batch_payload):
     assert catalog.fetch_supplemental_candidates.await_args.kwargs["prefer_price"] is True
 
 
+def test_solver_meal_shortage_search_filters_by_evidence_and_full_duration(batch_payload):
+    from datetime import date
+
+    times = batch_payload["time_constraints"]
+    day = times["days"][0]
+    meal_date = date.fromisoformat(day["date"])
+    day["meal_windows"] = [MealWindow(type="lunch", start="11:30", end="13:00",
+                                      duration_minutes=40, required=True).model_dump()]
+    template = batch_payload["targets"][0]
+    template["area"]["area_id"] = area_key(batch_payload["destination"].selected_region.city)
+    batch_payload["request"]["trip"]["timezone"] = "Asia/Ho_Chi_Minh"
+    batch_payload["request"]["additional_constraints"] = []
+    batch_payload["targets"] = [template | {
+        "role": "lunch", "date": meal_date, "window_minutes": [690, 780],
+        "requested_count": 1, "diagnostic_keys": ["meal_provider_missing"],
+    }]
+    prototype = candidate("lunch")
+    from shared.contracts import WeeklyHours
+
+    def row(key, close):
+        hours = prototype.opening_hours.model_copy(update={
+            "weekly_schedule": [WeeklyHours(weekday=meal_date.isoweekday(), open="11:30",
+                                             close=close, is_closed=False)],
+            "special_hours": [],
+        })
+        return GooglePlace(place_id=key, name=key, location=prototype.location, types=("local_food",),
+                           primary_type="local_food", business_status=None, rating=4.0, user_rating_count=12,
+                           opening_hours=hours, hours_known=True, always_open=False, price_level=None,
+                           supported_meals=("lunch",), taxonomy_tags=("local_food",), price_record_present=True)
+
+    query = AsyncMock(return_value=[row("too-short", "12:00"), row("fits-slot", "13:00")])
+    agent = GoogleRecommendationAgent(AISettings(), catalog=SimpleNamespace(fetch_supplemental_candidates=query))
+    result = asyncio.run(agent.search_supplemental(SupplementalSearchRequest.model_validate(batch_payload)))
+    assert [p.place_id for p in result.candidates] == ["fits-slot"]
+    assert result.usage.catalog_queries == 1
+    assert result.outcomes[0].price_evidence == {"fits-slot": "CATALOG_RECORD_PRESENT"}
+
+
+def test_solver_interest_shortage_uses_the_bound_daily_taxonomy(batch_payload):
+    from shared.contracts import InterestConstraint
+
+    batch = SupplementalSearchRequest.model_validate(batch_payload)
+    day = batch.time_constraints.days[0]
+    day.preferences = [InterestConstraint(value="Interest label", taxonomy_ids=["museum"], is_hard=True)]
+    itinerary = SimpleNamespace(diagnostics=SimpleNamespace(unsatisfied_constraints=[
+        f"interest_provider_missing: day {day.day} interest Interest label needs 1 providers or slots, at most 0 can be used",
+        "feature_provider_missing: feature unsupported needs 1 providers or slots, at most 0 can be used",
+    ]))
+    opportunity, = solver_search_targets(
+        itinerary, batch.time_constraints, [candidate("already-present")], batch.targets[0].area,
+        batch.input_revision, {(SearchPurpose.COVERAGE, "museum")},
+    )
+    assert opportunity.supported
+    assert opportunity.target.role == "museum"
+    assert opportunity.target.date == day.date
+    assert opportunity.target.excluded_place_ids == ["already-present"]
+
+
 def test_google_supplement_charges_shared_limiter_without_an_unfunded_retry(batch_payload, monkeypatch):
     from ai.agents.recommendation import supplemental
 
@@ -227,9 +285,16 @@ def test_optional_unpriced_meal_does_not_repeat_search_when_covered(snapshot):
                    for t in targets)
 
 
-def test_targets_distinguish_unknown_lunch_and_distinct_trip_coverage(snapshot):
+@pytest.mark.parametrize(("service_minutes", "lunch_purpose"), [
+    (45, SearchPurpose.PRICED_ALTERNATIVE),
+    (90, SearchPurpose.COVERAGE),
+])
+def test_targets_distinguish_unknown_lunch_and_distinct_trip_coverage(snapshot, service_minutes, lunch_purpose):
     museum = place("museum")
     meal = place("meal", "restaurant")
+    meal.visit_duration = meal.visit_duration.model_copy(update={
+        "min_minutes": service_minutes, "typical_minutes": service_minutes, "max_minutes": service_minutes,
+    })
     data = input_for(museum, meal, includes=("tickets", "food"))
     for day in data.time_constraints.days[:2]:
         day.target_activity_count.min.value = 1
@@ -241,20 +306,38 @@ def test_targets_distinguish_unknown_lunch_and_distinct_trip_coverage(snapshot):
     before, _ = run(snapshot, data, [price_row(museum)])
     area = SearchArea(destination_artifact_id=ID, area_id="fixture", region=data.destination.selected_region,
                       timezone="Asia/Ho_Chi_Minh")
-    capabilities = {(SearchPurpose.COVERAGE, "activities"), (SearchPurpose.PRICED_ALTERNATIVE, "lunch")}
+    capabilities = {(SearchPurpose.COVERAGE, "activities"), (SearchPurpose.COVERAGE, "lunch"),
+                    (SearchPurpose.PRICED_ALTERNATIVE, "lunch")}
     targets = [item.target for item in build_search_targets(before, data, area, 0, capabilities) if item.supported]
     lunch = next(target for target in targets if target.role == "lunch" and target.required)
     second_day = next(target for target in targets if target.date == second.date and target.role == "activities")
-    whole_trip = next(target for target in targets if target.date is None and target.role == "activities")
+    assert lunch.purpose == lunch_purpose
     assert (lunch.date, lunch.window_minutes, lunch.requested_count) == (first.date, (690, 750), 1)
-    assert second_day.requested_count == whole_trip.requested_count == 1
+    assert second_day.requested_count == 1
+    assert not any(target.date is None and target.role == "activities" for target in targets)
     assert target_metrics(second_day, before, data.time_constraints).eligible == 0
-    assert target_metrics(whole_trip, before, data.time_constraints).eligible == 1
-    assert target_metrics(whole_trip, before.model_copy(update={
-        "places": [*before.places, before.places[0].model_copy(update={"place_id": "no-new-slot"})],
-    }), data.time_constraints).eligible == 1
     replacement = place("another-museum")
     data.places.append(replacement)
     after, _ = run(snapshot, data, [price_row(museum), price_row(replacement)])
     assert target_metrics(second_day, after, data.time_constraints).eligible == 1
-    assert target_metrics(whole_trip, after, data.time_constraints).eligible == 2
+
+
+def test_trip_coverage_requires_distinct_visits_when_no_meal_supplies_the_minimum(snapshot):
+    museum = place("museum")
+    data = input_for(museum, includes=("tickets",))
+    for day in data.time_constraints.days[:2]:
+        day.target_activity_count.min.value = 1
+        day.target_activity_count.min.is_hard = True
+        day.meal_windows = []
+    area = SearchArea(destination_artifact_id=ID, area_id="fixture", region=data.destination.selected_region,
+                      timezone="Asia/Ho_Chi_Minh")
+    capabilities = {(SearchPurpose.COVERAGE, "activities")}
+    before, _ = run(snapshot, data, [price_row(museum)])
+    target, = [item.target for item in build_search_targets(before, data, area, 0, capabilities)
+               if item.supported and item.target.required and item.target.role == "activities"]
+    assert target.date is None and target.requested_count == 1
+    assert target_metrics(target, before, data.time_constraints).eligible == 1
+    replacement = place("another-museum")
+    data.places.append(replacement)
+    after, _ = run(snapshot, data, [price_row(museum), price_row(replacement)])
+    assert target_metrics(target, after, data.time_constraints).eligible == 2

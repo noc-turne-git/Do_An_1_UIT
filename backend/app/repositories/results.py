@@ -32,9 +32,12 @@ class ResultRepository(OwnedRepository):
             summary_message=value.summary.summary_message)
         self.session.add(row)
         self.session.flush()
-        if not project_details:
-            # The complete rejected output remains in the immutable artifact.
-            return row
+        if project_details:
+            self.project_itinerary_details(row, value)
+        return row
+
+    def project_itinerary_details(self, row, value):
+        request_id = row.request_id
         for day in value.days:
             low, high = bounds(day.day_total_cost)
             daily = ItineraryDayRecord(id=uuid4(), request_id=request_id, itinerary_id=row.itinerary_id,
@@ -59,7 +62,6 @@ class ResultRepository(OwnedRepository):
                 itinerary_id=row.itinerary_id, constraint_type=suggestion.constraint_type,
                 description=suggestion.description, payload=suggestion.payload))
         self.session.flush()
-        return row
 
     def validation(self, request_id: UUID, artifact, itinerary_id: UUID, value):
         request = self.request(request_id)

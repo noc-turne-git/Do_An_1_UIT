@@ -577,6 +577,61 @@
       "title": "MealRequirement",
       "type": "object"
     },
+    "OmittedMeal": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "breakfast",
+            "lunch",
+            "dinner"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "day": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Day"
+        }
+      },
+      "required": [
+        "role"
+      ],
+      "title": "OmittedMeal",
+      "type": "object"
+    },
+    "PlaceRevisit": {
+      "additionalProperties": false,
+      "properties": {
+        "place_reference": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Place Reference",
+          "type": "string"
+        },
+        "occurrences": {
+          "default": 2,
+          "maximum": 14,
+          "minimum": 2,
+          "title": "Occurrences",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "place_reference"
+      ],
+      "title": "PlaceRevisit",
+      "type": "object"
+    },
     "Preferences": {
       "additionalProperties": false,
       "properties": {
@@ -1378,6 +1433,20 @@
         "$ref": "#/$defs/MealRequirement"
       },
       "title": "Meal Requirements",
+      "type": "array"
+    },
+    "omitted_meals": {
+      "items": {
+        "$ref": "#/$defs/OmittedMeal"
+      },
+      "title": "Omitted Meals",
+      "type": "array"
+    },
+    "revisits": {
+      "items": {
+        "$ref": "#/$defs/PlaceRevisit"
+      },
+      "title": "Revisits",
       "type": "array"
     },
     "meta": {

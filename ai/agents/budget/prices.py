@@ -15,8 +15,9 @@ from .contracts import Group, Price, PriceSelection, PriceStatus, PublishedPrice
 from .hotel_prices import HOTEL_RATE_VERSION, read_hotel_rate
 from .price_validation import CALCULATION, TARIFFS
 from .published_conditions import (
-    REVIEWED_DATASET, TOUR_SCOPES, UNRESOLVED_EVIDENCE, citadel_child_fare, estimated_pass_key,
-    monument_applicable, standard_planning_rate, tariff_counts, unit_for_service,
+    REVIEWED_DATASET, TOUR_SCOPES, UNRESOLVED_EVIDENCE, citadel_age_required, citadel_child_fare,
+    estimated_pass_key, missing_eligible_ages, monument_applicable, reviewed_child_tariff_counts,
+    standard_planning_rate, tariff_counts, unit_for_service, uses_reviewed_child_age_tariff,
 )
 
 MEALS = ("breakfast", "lunch", "dinner")
@@ -467,6 +468,10 @@ def resolve_published_price(published, place_id, role, unit, selection, children
     elif product:
         if selection.rate_index is None:
             shared_key = estimated_pass_key(published, selection, product, party_size, required)
+            if (not shared_key and resolution.route != "MATCH_SOURCE_TARIFF" and not resolution.calculation
+                    and source_unit == Unit.VISIT
+                    and citadel_age_required(published, selection, product, party_size, required)):
+                return unresolved("published_shared_purchase_required", "published_child_ages_required")
         if not shared_key:
             return unresolved("published_shared_purchase_required")
         result.warnings.append("published_single_visit_pass_estimate")
@@ -476,6 +481,12 @@ def resolve_published_price(published, place_id, role, unit, selection, children
             return unresolved("published_tariff_missing")
         counts = tariff_counts(published, place_id, selection)
         if not counts or shared_key:
+            if (not shared_key and trip and trip.party_size and trip.adults is not None
+                    and uses_reviewed_child_age_tariff(published, place_id) and missing_eligible_ages(trip, 7, 16)):
+                known_fares = reviewed_child_tariff_counts(resolution.conditional_rates, trip)
+                if known_fares and all(resolve_published_tariff(resolution.conditional_rates[index], unit).price_min
+                                       is not None for index in known_fares):
+                    return unresolved("published_child_ages_required")
             return unresolved("published_tariff_selection_required")
         return apply_audience_tariffs(result, resolution.conditional_rates, counts, unit, rate.confidence)
 

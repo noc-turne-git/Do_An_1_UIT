@@ -1,11 +1,15 @@
 """Translate Agent C evidence into bounded, scoped requests for Agent B."""
 from collections import defaultdict
+import re
 
 from ai.workflows.planning.dependency_invalidation import fingerprint
 from ai.schemas.interaction_contracts import RouteReason, SearchPurpose, SearchTarget
 from ai.workflows.planning.interaction_policy import SearchOpportunity
 from ai.planning.place_references import place_key
+from ai.planning.configuration import budget_profile
+from ai.planning.scheduling_policy import day_bounds
 from shared.contracts import clock_minutes
+from shared.taxonomy import Taxonomy, planning_interest
 
 
 _SLOT_DIAGNOSTICS = {
@@ -38,6 +42,68 @@ def empty_pool_target(revision, area, capabilities, *, required_count=1):
     return _opportunity(revision, target, RouteReason.COVERAGE, capabilities)
 
 
+def solver_search_targets(itinerary, times, places, area, revision, capabilities, *, aliases=(), missing_meals=()):
+    """Keep only shortages that the supplemental provider can query by role."""
+    days = {day.day: day for day in times.days}
+    excluded = sorted({identifier for p in places for identifier in (p.place_id, p.google_place_id)
+                       if identifier} | set(aliases))
+    targets = {}
+    missing_details = [f"meal_provider_missing: day {item.day} has no usable {item.actual} provider"
+                       for item in missing_meals if item.rule == "meal_coverage"]
+    for detail in [*itinerary.diagnostics.unsatisfied_constraints, *missing_details]:
+        day = None
+        window = None
+        if match := re.fullmatch(r"meal_provider_missing: day (\d+) has no usable (breakfast|lunch|dinner) provider", detail):
+            day = days.get(int(match[1]))
+            if day is None:
+                continue
+            roles = [match[2]]
+            meal = next((meal for meal in day.meal_windows if meal.type == match[2]), None)
+            if not meal:
+                continue
+            start, end = day_bounds(day)
+            window = max(start, clock_minutes(meal.start)), min(end, clock_minutes(meal.end))
+        elif match := re.fullmatch(r"candidate_shortage: day (\d+) cannot supply \d+ activities", detail):
+            day = days.get(int(match[1]))
+            if day is None:
+                continue
+            roles = ["activities"]
+            window = day_bounds(day)
+        elif match := re.fullmatch(r"interest_provider_missing: (trip|day \d+) interest (.+) needs \d+ providers or slots, at most \d+ can be used", detail):
+            if match[1] == "trip":
+                preferences = times.required_interests
+            else:
+                day = days.get(int(match[1].split()[-1]))
+                if day is None:
+                    continue
+                preferences = day.preferences
+                window = day_bounds(day)
+            pref = next((pref for pref in preferences if pref.is_hard and pref.value == match[2]), None)
+            if pref is None:
+                continue
+            roles = ["night" if tag == Taxonomy.hotel else getattr(tag, "value", tag)
+                     for tag in planning_interest(pref, {})]
+            if not roles:
+                continue
+        elif detail.startswith("hotel_unavailable:"):
+            roles = ["night"]
+        else:
+            continue
+        if window and window[0] >= window[1]:
+            continue
+        for target_role in roles:
+            target = SearchTarget(
+                target_id="solver", purpose=SearchPurpose.COVERAGE, role=target_role, required=True,
+                date=day.date if day and target_role != "night" else None,
+                window_minutes=window if day and day.date and target_role != "night" else None,
+                area=area, excluded_place_ids=excluded, requested_count=1,
+                diagnostic_keys=[detail.split(":", 1)[0]],
+            )
+            opportunity = _opportunity(revision, target, RouteReason.COVERAGE, capabilities)
+            targets[opportunity.work_key] = opportunity
+    return list(targets.values())
+
+
 def build_search_targets(evaluation, budget_input, area, revision, capabilities, *, aliases=None):
     """Keep the slot and comparison basis tied to the effective input of C."""
     days = {day.date: day for day in budget_input.time_constraints.days if day.date is not None}
@@ -51,11 +117,15 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
     targets = {}
     noncomparable = set()
     mandatory = {item.place_id: item for item in evaluation.places if item.must_visit}
+    economical = budget_profile(budget_input.request.budget) == "economical"
     for diagnostic in evaluation.diagnostics:
         role = diagnostic.role
         if diagnostic.code not in _SLOT_DIAGNOSTICS or not role:
             continue
         if diagnostic.must_visit_reference is not None:
+            continue
+        if (budget_input.time_constraints.authoritative_meal_windows and not economical and not diagnostic.required
+                and diagnostic.code in {"ABOVE_REFERENCE", "REFERENCE_OVERRUN_RISK"}):
             continue
         # Per-venue warnings are evidence, not a shortage. C emits a separate
         # missing_slots diagnostic if no priced alternative covers a demand slot.
@@ -105,7 +175,7 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
             continue
         target = SearchTarget(
             target_id=diagnostic.code, purpose=purpose, role=role, group=diagnostic.group,
-            date=date, window_minutes=window, area=area,
+            date=date, window_minutes=window if date is not None else None, area=area,
             requested_count=max(1, diagnostic.missing_slots or 0),
             reference_vnd=reference, comparison_unit=unit,
             excluded_place_ids=excluded, required=diagnostic.required and reason != RouteReason.OPTIONAL_REFERENCE,

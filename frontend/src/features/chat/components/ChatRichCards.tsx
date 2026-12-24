@@ -134,7 +134,8 @@ export function ChatDestinationChoices({ options, disabled, onSelect }: {
 }
 
 export function ChatBudgetChart({ itinerary }: { itinerary: ChatItineraryBudget }) {
-  const days = itinerary.days.map((day) => ({ ...day, cost: day.price_status === 'UNKNOWN' ? null : day.day_total_cost }))
+  const days = itinerary.days.map((day) => ({ ...day, cost: day.price_status === 'UNKNOWN' ? null : day.flexible_cost ?? day.day_total_cost }))
+  const lodging = itinerary.accommodation_total
   if (!days.some((day) => day.cost != null)) return null
   const maxCost = Math.max(1, ...days.map((day) => day.cost?.max ?? 0))
   return (
@@ -146,6 +147,11 @@ export function ChatBudgetChart({ itinerary }: { itinerary: ChatItineraryBudget 
           <p className="text-xs text-[#617363]">Ước tính trong phạm vi ngân sách{itinerary.budget_cost_categories && !itinerary.budget_cost_categories.includes('local_transport') ? ', chưa gồm di chuyển' : ''}</p>
         </div>
       </header>
+      {lodging && <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+        <span className="font-medium">Lưu trú{itinerary.accommodation_nights ? ` · ${itinerary.accommodation_nights} đêm` : ''}</span>
+        <span className="font-semibold tabular-nums">{lodging.min === lodging.max ? money(lodging.max, itinerary.currency)
+          : `${lodging.min.toLocaleString('vi-VN')}–${money(lodging.max, itinerary.currency)}`}</span>
+      </div>}
       <div className="space-y-3">
         {days.map(({ day, cost }) => <div key={day} className="space-y-1.5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">

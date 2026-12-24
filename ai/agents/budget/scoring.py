@@ -15,7 +15,7 @@ def fit_score(lo, hi, budget, confidence):
     return max(0, raw - 10 * (1 - confidence))
 
 
-def rate(role, price, reference, in_scope):
+def rate(role, price, reference, in_scope, spending_profile="utilization"):
     amount = reference.reference_budget if reference else None
     if not in_scope:
         return Rating(role=role, budget_status="OUT_OF_SCOPE")
@@ -25,8 +25,11 @@ def rate(role, price, reference, in_scope):
         return Rating(role=role, budget_status="NO_REFERENCE")
     status = ("WITHIN_REFERENCE" if amount >= price.price_max else
               "PARTIAL" if amount >= price.price_min else "ABOVE_REFERENCE")
-    return Rating(role=role, reference_budget=amount, budget_status=status,
-                  budget_score=fit_score(price.price_min, price.price_max, amount, price.confidence))
+    score = fit_score(price.price_min, price.price_max, amount, price.confidence)
+    if spending_profile == "economical" and amount > 0:
+        midpoint = (price.price_min + price.price_max) / 2
+        score = max(0, score - 20 * min(1, midpoint / amount))
+    return Rating(role=role, reference_budget=amount, budget_status=status, budget_score=score)
 
 
 def complete_visit_references(references, profiles):
@@ -51,7 +54,7 @@ def complete_visit_references(references, profiles):
     return result
 
 
-def evaluate_places(candidates, profiles, prices, references, context, must, meal_roles):
+def evaluate_places(candidates, profiles, prices, references, context, must, meal_roles, spending_profile="utilization"):
     by_role = {(ref.group, ref.role): ref for ref in references}
     ranks = defaultdict(list)
     evaluated = []
@@ -63,7 +66,7 @@ def evaluate_places(candidates, profiles, prices, references, context, must, mea
         in_scope = group in context.groups and group != Group.TRANSPORT
         required = key in must
         score = candidate.recommendation.score.place_score if candidate.recommendation else None
-        ratings = [rate(r, price, by_role.get((group, r)), in_scope) for r in roles]
+        ratings = [rate(r, price, by_role.get((group, r)), in_scope, spending_profile) for r in roles]
         item = EvaluatedPlace(**price.model_dump(), place_id=key, candidate=candidate, group=group,
                               place_score=score, must_visit=required, ratings=ratings,
                               budget_status=ratings[0].budget_status)

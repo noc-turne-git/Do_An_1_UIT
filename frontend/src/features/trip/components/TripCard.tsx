@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import {
   ImagePlus,
   MapPin,
   MoreHorizontal,
+  Pencil,
   Share2,
   Trash2,
 } from 'lucide-react'
 
+import { Modal } from '../../../components/Modal'
 import type { Trip } from '../types'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { useDeleteTrip, useUpdateTrip } from '../hooks/useTrips'
@@ -20,6 +23,9 @@ export function TripCard({ trip }: { trip: Trip }) {
   const remove = useDeleteTrip()
   const update = useUpdateTrip()
   const [menu, setMenu] = useState(false)
+  const [renameDraft, setRenameDraft] = useState<string | null>(null)
+  const newName = renameDraft?.trim() ?? ''
+  const canSaveName = Boolean(newName && newName !== trip.name && [...newName].length <= 250)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleShare = async () => {
@@ -41,6 +47,16 @@ export function TripCard({ trip }: { trip: Trip }) {
   const handleChangePhoto = () => {
     setMenu(false)
     fileInputRef.current?.click()
+  }
+
+  const handleRename = () => {
+    setMenu(false)
+    update.reset()
+    setRenameDraft(trip.name)
+  }
+
+  const closeRename = () => {
+    if (!update.isPending) setRenameDraft(null)
   }
 
   const handlePhotoSelected = (
@@ -138,7 +154,7 @@ export function TripCard({ trip }: { trip: Trip }) {
             className="
               absolute right-3 top-14 z-30
               w-48
-              overflow-hidden
+              max-h-[calc(100%-3.75rem)] overflow-y-auto
               rounded-2xl
               border border-neutral-200
               bg-white
@@ -163,6 +179,15 @@ export function TripCard({ trip }: { trip: Trip }) {
             >
               <Share2 className="h-4 w-4 shrink-0" />
               <span>Share trip</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRename}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950"
+            >
+              <Pencil className="h-4 w-4 shrink-0" />
+              <span>Rename trip</span>
             </button>
 
             {/* Change photo */}
@@ -205,6 +230,49 @@ export function TripCard({ trip }: { trip: Trip }) {
             </button>
           </div>
         </>
+      )}
+
+      {canManage && renameDraft !== null && createPortal(
+        <Modal open onClose={closeRename} className="max-w-sm!">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rename trip"
+            className="space-y-4"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') closeRename()
+            }}
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!canSaveName || update.isPending) return
+              update.mutate({ id: trip.id, changes: { name: newName } }, {
+                onSuccess: () => setRenameDraft(null),
+              })
+            }}
+          >
+            <h2 className="text-lg font-semibold">Rename trip</h2>
+            <input
+              aria-label="Trip name"
+              autoFocus
+              required
+              value={renameDraft}
+              disabled={update.isPending}
+              onChange={(event) => setRenameDraft(event.target.value)}
+              className="w-full rounded-xl border border-neutral-300 px-3 py-2 outline-none focus:border-neutral-900"
+            />
+            {[...newName].length > 250 && <p className="text-sm text-red-600">Use 250 characters or fewer.</p>}
+            {update.isError && <p role="alert" className="text-sm text-red-600">Could not rename this trip. Try again.</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={closeRename} disabled={update.isPending}
+                className="rounded-full border px-4 py-2 text-sm font-medium">Cancel</button>
+              <button type="submit" disabled={!canSaveName || update.isPending}
+                className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                {update.isPending ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </form>
+        </Modal>,
+        document.body,
       )}
 
       {/* Hidden file picker */}

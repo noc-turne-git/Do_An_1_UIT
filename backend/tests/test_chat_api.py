@@ -170,11 +170,19 @@ def test_history_returns_assistant_snapshots_with_baseline_for_first_visible_tur
 @pytest.mark.parametrize('planning', [True, False])
 def test_only_planning_turns_publish_an_accepted_itinerary_to_the_assistant_message(planning):
     from app.db.models import ConversationTurnRecord
+    from ai.workflows.planning.mock_workflow import mock_components
+    from shared.contracts import Itinerary
     from support import confirmed_trip_request
     from test_graph_workflow import execute, workflow
 
     app, session, _ = setup_client()
-    run = execute(workflow(), confirmed_trip_request())
+    components = mock_components()
+
+    async def plan(planning_input):
+        return Itinerary.model_validate({**fixture('itinerary'), 'trip_id': planning_input.trip_id})
+
+    components.planning_engine.plan = plan
+    run = execute(workflow(components), confirmed_trip_request())
     run.planning_outcome = 'completed'
     assert run.final_result is not None and run.explanation == run.outputs['explainer']
     reply = 'Mình đã lập lịch cho chuyến đi.'
@@ -191,6 +199,14 @@ def test_only_planning_turns_publish_an_accepted_itinerary_to_the_assistant_mess
     assert [message.content for message in messages if message.role == 'assistant'] == [reply]
     assert body['trip_summary'] is None
     assert body['itinerary_id'] == str(run.state.artifacts.itinerary_id)
+    preview = body['itinerary_preview']
+    activity = run.final_result.days[0].activities[0]
+    candidate = next(item for item in run.outputs['place_agent'] if item.place_id == activity.place_id)
+    assert preview['place_names'][activity.place_id] == candidate.name
+    assert preview['details']['place_coordinates'][activity.place_id] == [
+        candidate.location.latitude, candidate.location.longitude,
+    ]
+    assert receipt.response_payload['itinerary_preview'] == preview
     if planning:
         assert body['assistant']['itinerary_id'] == body['itinerary_id']
         assert body['assistant']['itinerary_display'] == run.explanation

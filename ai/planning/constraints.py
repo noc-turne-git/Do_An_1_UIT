@@ -65,6 +65,13 @@ def budget_target_twice(planning_input):
     return 2 * (amount * percent // 100) if amount is not None and percent is not None else None
 
 
+def budget_floor_twice(planning_input):
+    amount = planning_input.budget.amount
+    # Costs are expressed in half VND. The first representable value above
+    # 90% is one unit beyond the integer part of twice that threshold.
+    return 9 * amount // 5 + 1 if amount else None
+
+
 def cost_group(kind, visit_category=None):
     if kind == "visit":
         return "food" if visit_category == "food" else "activities"

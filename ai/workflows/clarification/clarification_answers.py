@@ -281,12 +281,15 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
         if supplied is None or supplied.confirmed_proposal_id != proposal.proposal_id or confirmed is None:
             raise InvalidAnswer('Explicit confirmation of the specific proposal is required')
         for path in proposal.fields:
-            if read_path(before, path) != proposal.current_values[path]:
+            current = before.get(path) if path == "omitted_meals" else read_path(before, path)
+            if current != proposal.current_values[path]:
                 raise InvalidAnswer('Constraint proposal is stale')
             if path in {'meta', 'destination'} or path.startswith((
                     'meta.', 'destination.selection_', 'destination.destination_source')):
                 raise InvalidAnswer('Proposal cannot change authority or provenance')
             value = proposal.proposed_values[path] if confirmed else proposal.current_values[path]
+            if path == "omitted_meals" and value is None:
+                value = []
             write_path(data, path, value)
             if confirmed:
                 data['meta']['field_sources'][path] = 'user'

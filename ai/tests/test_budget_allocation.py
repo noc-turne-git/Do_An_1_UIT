@@ -70,3 +70,17 @@ def test_preference_rejects_duplicate_meal_and_activity_or_time_overrun():
     default.days[0].activities = []
     default.days[0].cafe = 5
     assert preference_issue(default, context, limits, durations, config) == "day_1_activity_count"
+
+
+def test_short_budget_day_can_fill_hard_activity_count_with_only_a_meal():
+    config = BudgetConfig()
+    context = Context(list(Group), "GROUP", 2, 100, 0, {}, [])
+    limits = [DayLimit(1, 710, 760, 0, 1, 1, 1, {"lunch": (710, 760, 40)}, ("lunch",),
+                       counted_meals=("lunch",), hard_maximum=1)]
+    durations = {"museum": 30}
+    proposal = fallback_preference(context, limits, durations, [])
+    day, = proposal.days
+    assert day.meals == ["lunch"] and day.activities == []
+    assert preference_issue(proposal, context, limits, durations, config) is None
+    day.cafe = 1
+    assert preference_issue(proposal, context, limits, durations, config) == "day_1_activity_count"

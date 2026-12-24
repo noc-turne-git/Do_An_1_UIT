@@ -69,6 +69,7 @@ def planner_projection(request, destination, defaults):
         destination, {name: trip[name] for name in ("start_date", "end_date", "timezone", "arrival", "departure")},
         {name: preferences.get(name) for name in ("pace", "transport_modes", "interests", "taxonomy_interests")},
         data["daily_preferences"], data.get("meal_requirements"), unresolved_requirements(request), sources, defaults,
+        *([data["omitted_meals"]] if data.get("omitted_meals") else []),
     )
 
 
@@ -78,6 +79,7 @@ def recommendation_projection(request, destination, time_constraints, scope=None
         destination, time_constraints, scope, data["destination"], data["travelers"],
         data["preferences"], data["must_do"], data["additional_constraints"], data.get("price_limits"),
         data.get("meal_requirements"),
+        *([data["revisits"]] if data.get("revisits") else []),
     )
     lodging = {key: value for key, value in data["trip"].items() if key.startswith("lodging_")}
     return (*projection, lodging) if lodging else projection

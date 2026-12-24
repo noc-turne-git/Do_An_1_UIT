@@ -47,6 +47,7 @@ it('uses saved road legs only and does not fill estimated transfers with road ge
   ])
   expect(island).toMatchObject({ latitude: 16, longitude: 108.01 })
   expect(estimate?.source_url).toBe('https://motorbike.example')
+  expect(estimate?.straightLegKeys).toEqual(new Set([JSON.stringify(['1', '1', '2'])]))
   const fallback = itineraryRouting({ mode: 'public_transport', total_distance_m: 300, provenance: { method: 'HAVERSINE' } })
   expect(routeBatches(places, days, fallback?.roadLegKeys)).toEqual([])
 })

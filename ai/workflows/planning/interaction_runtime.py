@@ -2,7 +2,8 @@
 from ai.agents.budget.contracts import BudgetEvaluation
 from ai.agents.destination.catalog import area_key
 from ai.workflows.planning.budget_interactions import (
-    budget_questions, identity_question, must_visit_conflict_question, scope_question, standalone_ticket_questions,
+    budget_questions, identity_question, must_visit_conflict_question, scope_question,
+    standalone_ticket_questions,
 )
 from ai.workflows.planning.dependency_invalidation import fingerprint
 from ai.schemas.interaction_contracts import (
@@ -10,10 +11,11 @@ from ai.schemas.interaction_contracts import (
 )
 from ai.workflows.planning.interaction_policy import PolicyInput, SearchOpportunity, select_route
 from ai.workflows.planning.search_quota import reserve_search
-from ai.workflows.planning.search_targets import build_search_targets, empty_pool_target, work_key
+from ai.workflows.planning.search_targets import build_search_targets, empty_pool_target, solver_search_targets, work_key
 
 
-def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_limit=False):
+def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_limit=False, solver_replan=False,
+                         child_ages_asked=False):
     interaction = run.interaction
     refs = run.state.artifacts
     outputs = run.outputs
@@ -57,12 +59,22 @@ def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_li
                                                      avoid_references=avoid_references)
                 if draft:
                     drafts.append(draft)
-        if not outputs["place_agent"]:
+        if solver_replan:
+            targets.extend(solver_search_targets(
+                outputs["planning_engine"], outputs["constraint_planner"], outputs["place_agent"], area,
+                revision, capabilities, aliases=interaction.aliases,
+                missing_meals=outputs["validator"].warnings if "validator" in outputs else (),
+            ))
+        elif not outputs["place_agent"]:
             targets.append(empty_pool_target(revision, area, capabilities))
-        if evaluation:
+        if evaluation and not solver_replan:
             if shared_purchase_limit:
                 drafts.extend(standalone_ticket_questions(run.state.request_id, revision, evaluation, budget_input))
-            drafts.extend(budget_questions(run.state.request_id, revision, evaluation, budget_input))
+            drafts.extend(budget_questions(
+                run.state.request_id, revision, evaluation, budget_input,
+                child_ages_asked=child_ages_asked or interaction.child_ages_asked,
+                shared_purchase_limit=shared_purchase_limit,
+            ))
             targets.extend(build_search_targets(evaluation, budget_input, area, revision, capabilities,
                                                 aliases=interaction.aliases))
             if interaction.approved_subarea_ids:

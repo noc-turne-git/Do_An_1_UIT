@@ -4,6 +4,7 @@ from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpo
 from ai.planning.constraints import activity_cost_status, budget_cost_categories, clock, cost_group, cost_in_scope, legacy_transport_rate, money_status
 from ai.planning.scheduling_policy import day_bounds, visit_preferences
 from ai.planning.routing_matrix import itinerary_routing_legs
+from ai.planning.objectives import budget_diagnostics
 
 
 def snapshot(built, value):
@@ -114,8 +115,10 @@ def snapshot(built, value):
         all_edges.append(edges)
     components = {name: sum(value(expr)/denominator for expr, denominator in terms if denominator)
                   for name, terms in built.objective_components.items()}
+    expected_cost, budget_components = budget_diagnostics(built, value)
+    components.update(budget_components)
     utility = value(built.utility)/built.utility_scale
-    metrics = dict(total_cost=dict(min=total_low, max=total_high),
+    metrics = dict(total_cost=dict(min=total_low, max=total_high), expected_cost=expected_cost,
         total_score_places=score_places,
         hotel_score=next((h.score for h in p.hotel_candidates if h.place_id == hotel), None),
         total_score_with_hotel=value(built.score), travel_minutes=value(built.travel), distance_m=value(built.distance),
@@ -130,6 +133,8 @@ def snapshot(built, value):
 
 
 def extract_itinerary(built, solver, native_status):
+    from ai.planning.preflight import infeasibility_details
+
     p = built.input
     feasible = native_status in {"OPTIMAL", "FEASIBLE"}
     warnings = [OPEN_ROUTE_WARNING] if any(
@@ -144,6 +149,14 @@ def extract_itinerary(built, solver, native_status):
         days, metrics, scheduled, total_cost = [], None, set(), None
         status = "infeasible" if native_status == "INFEASIBLE" else "error"
         message = f"CP-SAT {native_status}: no itinerary extracted."
+    reasons = {
+        "INFEASIBLE": "solver_infeasible",
+        "UNKNOWN": "solver_search_timeout",
+        "MODEL_INVALID": "solver_model_invalid",
+    }
+    failures = [] if feasible else [f"{reasons[native_status]}: CP-SAT {native_status}"]
+    if native_status == "INFEASIBLE":
+        failures.extend(built.preflight_issues if built.preflight_issues is not None else infeasibility_details(built))
     routed = scheduled | {pid for d in days for pid in (d.start_location_id, d.end_location_id)}
     access = {key: point for key, point in p.road_access_points.items() if key in routed}
     itinerary = Itinerary(road_access_points=access, map_only_places=p.map_only_places,
@@ -160,7 +173,7 @@ def extract_itinerary(built, solver, native_status):
         dropped_places=[dict(place_id=place.place_id, reason="Not scheduled by CP-SAT; no internal explanation inferred")
                         for place in p.candidate_places if place.place_id not in scheduled] if feasible else [],
         relaxation_suggestions=[], diagnostics=dict(solver_status=status, optimality_proven=native_status == "OPTIMAL",
-            unsatisfied_constraints=[] if feasible else [f"Native status: {native_status}; see model and solver log"],
+            unsatisfied_constraints=failures,
             warnings=warnings, native_solver_status=native_status),
         selected_hotel_id=metrics["hotel_id"] if metrics else None, hotel_nights=metrics["hotel_nights"] if metrics else 0)
     return itinerary, metrics

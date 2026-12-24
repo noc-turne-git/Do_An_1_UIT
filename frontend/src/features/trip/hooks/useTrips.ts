@@ -52,8 +52,12 @@ export function useUpdateTrip() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: Parameters<typeof tripService.update>[1] }) => tripService.update(id, changes),
-    onSuccess: (trip) => {
+    onSuccess: (trip, { changes }) => {
       client.setQueryData([...tripKeys.detail(trip.id), userId], trip)
+      if (changes.name !== undefined) {
+        client.setQueryData<Trip[]>(tripKeys.saved(userId), (items) =>
+          items?.map((item) => item.id === trip.id ? { ...item, name: trip.name } : item))
+      }
       void client.invalidateQueries({ queryKey: ['saved-trip', trip.id, userId] })
       void client.invalidateQueries({ queryKey: tripKeys.all })
     },

@@ -338,7 +338,7 @@ it('shows real daily cost ranges and leaves unknown prices unplotted', () => {
   expect(chart.querySelectorAll('[style*="width"]')).toHaveLength(2)
 })
 
-it('opens the saved trip workspace in chat and refreshes it only after saving a new itinerary', async () => {
+it('shows workspace tabs for the current chat itinerary before it is saved', async () => {
   auth.ready = true
   HTMLElement.prototype.scrollIntoView = vi.fn()
   vi.mocked(chatApi.list).mockResolvedValue([])
@@ -346,6 +346,11 @@ it('opens the saved trip workspace in chat and refreshes it only after saving a 
   const key = ['chat', 'checkpoint', 'test-user', 'conversation']
   const makeSaved = (placeId: string, name: string): SavedItinerary => ({
     place_names: { [placeId]: name },
+    details: {
+      destination: 'Da Lat', travelers: 2, budget_total_vnd: 5_000_000,
+      interests: ['nature'], pace: 'balanced', transport_modes: ['motorbike'],
+      constraints: [], place_coordinates: { [placeId]: [11.94, 108.44] },
+    },
     itinerary: {
       currency: 'VND', summary: { price_status: 'UNKNOWN', total_cost: null, summary_message: '' },
       days: [{ day: 1, date: '2027-01-03', activities: [{
@@ -359,7 +364,7 @@ it('opens the saved trip workspace in chat and refreshes it only after saving a 
   const completed: ChatCheckpoint = {
     revision: 1, workflow_id: 'workflow', episode_id: 'episode', transitions: 10, questions: [],
     planning_outcome: 'completed', itinerary_id: 'plan-1', saved_itinerary_id: null, trip_id: 'trip-1',
-    itinerary: first.itinerary,
+    itinerary: first.itinerary, itinerary_preview: { place_names: first.place_names, details: first.details },
   }
   client.setQueryData(['chat', 'messages', 'test-user', 'conversation'], [])
   const sidebarTripsKey = ['trips', 'saved', 'test-user', 'itinerary-only']
@@ -371,23 +376,40 @@ it('opens the saved trip workspace in chat and refreshes it only after saving a 
   render(<QueryClientProvider client={client}>
     <MemoryRouter initialEntries={['/chats?conversation_id=conversation']}><ChatsHome /></MemoryRouter>
   </QueryClientProvider>)
-  expect(screen.queryByRole('tab', { name: 'Itinerary' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Save as trip' }))
-  expect(await screen.findByRole('heading', { name: 'First saved place' })).toBeTruthy()
-  expect(client.getQueryState(sidebarTripsKey)?.isInvalidated).toBe(true)
+  expect(screen.getByRole('tab', { name: 'Itinerary', selected: true })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'First saved place' })).toBeTruthy()
+  expect(screen.getByText('Unsaved itinerary')).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Edit workspace' })).toBeNull()
+  expect(getSavedTrip).not.toHaveBeenCalled()
+  expect(chatApi.saveTrip).not.toHaveBeenCalled()
   expect(screen.queryByText('Jump back in')).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Ideas' }))
   expect(await screen.findByRole('heading', { name: 'Yersin Park' })).toBeTruthy()
   fireEvent.click(screen.getAllByRole('button', { name: 'Add to itinerary' })[0])
   expect((screen.getByRole('textbox', { name: 'Ask anything else' }) as HTMLTextAreaElement).value).toContain('Hãy bổ sung địa điểm')
+  fireEvent.click(screen.getByRole('tab', { name: 'Trip preferences' }))
+  expect(screen.getByText('nature')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'Map' }))
+  expect(screen.getByTitle('Map of First saved place')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
+  expect(screen.getByRole('button', { name: 'View details for First saved place' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Save as trip' }))
+  expect(await screen.findByText('Saved trip')).toBeTruthy()
+  expect(screen.getByRole('tab', { name: 'Calendar', selected: true })).toBeTruthy()
+  expect(client.getQueryState(sidebarTripsKey)?.isInvalidated).toBe(true)
   fireEvent.click(screen.getByRole('tab', { name: 'Itinerary' }))
-  const revised = { ...completed, revision: 2, itinerary_id: 'plan-2', itinerary: second.itinerary, saved_itinerary_id: 'plan-1' }
+  const revised = {
+    ...completed, revision: 2, itinerary_id: 'plan-2', itinerary: second.itinerary, saved_itinerary_id: 'plan-1',
+    itinerary_preview: { place_names: second.place_names, details: second.details },
+  }
   act(() => client.setQueryData(key, revised))
-  expect(screen.getByRole('heading', { name: 'First saved place' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Updated saved place' })).toBeTruthy()
+  expect(screen.getByText('Unsaved itinerary')).toBeTruthy()
   expect(getSavedTrip).toHaveBeenCalledTimes(1)
   vi.mocked(chatApi.saveTrip).mockResolvedValueOnce({ ...revised, saved_itinerary_id: 'plan-2' })
   fireEvent.click(await screen.findByRole('button', { name: 'Save updated itinerary' }))
-  expect(await screen.findByRole('heading', { name: 'Updated saved place' })).toBeTruthy()
+  expect(await screen.findByText('Saved trip')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Updated saved place' })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: 'First saved place' })).toBeNull()
   client.clear()
 })
@@ -560,6 +582,7 @@ it.each(['message text', 'turn receipt', 'current checkpoint'])(
     'Lưu trú 2 đêm tại Gia Khanh Hotel.',
     '',
     'Ngày 1 · 20/12/2026',
+    'Chi phí linh hoạt · 180.000–240.000 VND',
     'Điểm xuất phát · Gia Khanh Hotel',
     '• 07:00–11:00 · Tham quan tại Núi Lang Biang · Chi phí: 180.000–240.000 VND',
     '• 19:54–20:09 · Nhận phòng tại Gia Khanh Hotel',
@@ -596,8 +619,10 @@ it.each(['message text', 'turn receipt', 'current checkpoint'])(
     revision: 1, workflow_id: 'workflow', episode_id: 'episode', transitions: 10, questions: [],
     itinerary_id: planId, planning_outcome: planId ? 'completed' : undefined,
     itinerary_display: source === 'current checkpoint' ? content : undefined,
-    itinerary: planId ? { currency: 'VND', days: [{ day: 1, date: '2026-12-20',
-      day_total_cost: { min: 2_000_000, max: 2_500_000 }, activities: [] }] } : undefined,
+    itinerary: planId ? {
+      currency: 'VND', summary: { price_status: 'ESTIMATED', total_cost: null, summary_message: '' },
+      days: [{ day: 1, date: '2026-12-20', day_total_cost: { min: 2_000_000, max: 2_500_000 }, activities: [] }],
+    } : undefined,
   })
   render(
     <QueryClientProvider client={client}>
@@ -612,6 +637,8 @@ it.each(['message text', 'turn receipt', 'current checkpoint'])(
   expect(screen.getByRole('columnheader', { name: 'Chi phí dự kiến' })).toBeTruthy()
   expect(screen.getByRole('row', { name: /Núi Lang Biang/ }).textContent).toContain('180.000–240.000 VND')
   expect(screen.getByRole('row', { name: /Gia Khanh Hotel/ }).textContent).toContain('Chưa có giá')
+  expect(screen.getByRole('region', { name: 'Ngày 1 · 20/12/2026' }).textContent)
+    .toContain('Chi phí linh hoạt · 180.000–240.000 VND')
   expect(screen.getByRole('region', { name: 'Ngày 2 · 21/12/2026' }).textContent)
     .toContain('Không có hoạt động được xếp lịch.')
   if (source === 'message text') expect(screen.getByText('Mình đã ghi nhận yêu cầu đi Đà Lạt.')).toBeTruthy()

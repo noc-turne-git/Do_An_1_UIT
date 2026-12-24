@@ -11,7 +11,7 @@ from ai.agents.budget.contracts import Group, PriceSelection, RequiredCostAssess
 from shared.contracts import (
     ArtifactReferences, DestinationResult, Minutes, Model, Money, NonEmpty,
     PlaceCandidate, PositiveInt, RecommendationReport, Region, TimeConstraints,
-    TripRequest, clock_minutes,
+    TripRequest,
 )
 
 
@@ -137,6 +137,12 @@ class SearchTarget(Model):
     diagnostic_keys: list[NonEmpty] = Field(default_factory=list)
     required: bool
 
+    @property
+    def solver_shortage(self):
+        return any(code in {"meal_provider_missing", "candidate_shortage", "hotel_unavailable",
+                            "interest_provider_missing"}
+                   for code in self.diagnostic_keys)
+
     @model_validator(mode="after")
     def valid_basis(self):
         if self.window_minutes is not None:
@@ -175,6 +181,8 @@ class SupplementalSearchRequest(Model):
 
     @model_validator(mode="after")
     def compatible_targets(self):
+        from ai.planning.scheduling_policy import day_bounds
+
         if len({target.target_id for target in self.targets}) != len(self.targets):
             raise ValueError("target IDs must be unique")
         days = {day.date: day for day in self.time_constraints.days}
@@ -188,8 +196,8 @@ class SupplementalSearchRequest(Model):
                 raise ValueError("search target is outside trip dates")
             if target.window_minutes is not None:
                 start, end = target.window_minutes
-                window = day.activity_window
-                if max(start, clock_minutes(window.start.value)) >= min(end, clock_minutes(window.end.value)):
+                left, right = day_bounds(day)
+                if max(start, left) >= min(end, right):
                     raise ValueError("search target does not overlap the activity window")
         return self
 

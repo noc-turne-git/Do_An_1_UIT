@@ -1,5 +1,6 @@
 """Evaluate recurring opening intervals in destination-local clock time."""
 from shared.contracts import clock_minutes
+from ai.planning.scheduling_policy import day_bounds
 
 DAY = 1440
 WEEK = 7 * DAY
@@ -67,3 +68,13 @@ def availability(place, days, duration):
                                day.activity_window.start.value, day.activity_window.end.value,
                                local_date=day.date, always_open=place.always_open)
                >= duration for day in days) / len(days)
+
+
+def fits_operational_day(place, days, duration):
+    if not place.hours_known and not place.always_open:
+        return True
+    return any(close - open_ >= duration
+               for day in days
+               for open_, close in opening_intervals(
+                   place.opening_hours, day.date.isoweekday() if day.date else None, *day_bounds(day),
+                   local_date=day.date, always_open=place.always_open))

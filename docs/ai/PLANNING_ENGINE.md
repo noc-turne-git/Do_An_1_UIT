@@ -5,6 +5,9 @@ toán bằng cùng một CP-SAT Engine cho cả hai phase. CLI tự chuẩn bị
 không gọi B/C hoặc graph. Backend cũng dùng Engine này nhưng ghép input theo
 [luồng HTTP riêng](../architecture/Architecture.md).
 
+Xem [Tối ưu ngân sách lập lịch](BUDGET_OPTIMIZATION.md) để biết luồng
+profile chi tiêu, handoff và các pha tìm kiếm dùng cho Chat và structured API.
+
 ## Cài đặt và CLI PowerShell
 
 ```powershell

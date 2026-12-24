@@ -14,11 +14,12 @@ from app.db.models import (AnonymousSessionRecord, MessageRecord, ConversationTu
                            TripRecord, ArtifactRecord)
 from app.repositories.artifacts import ArtifactRepository
 from app.db.session import get_session
-from app.models.workspace import Input, Label
+from app.models.workspace import Input, ItineraryPresentation, Label, TripWorkspaceDetails
 from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence
 from app.repositories.workflows import try_chat_turn_lock
 from shared.contracts import CostRange, PriceStatus, TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
 from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
+from ai.planning.cost_projection import project_itinerary_costs
 from ai.workflows.planning.graph_workflow import PlanningOutcome
 from ai.logging import log_execution, update_diagnostic_identity
 from app.services.workflow_factory import get_graph_orchestrator
@@ -129,6 +130,7 @@ class ItineraryBudgetDay(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     day: int
     day_total_cost: CostRange | None = None
+    flexible_cost: CostRange | None = Field(default=None, exclude_if=lambda value: value is None)
     price_status: PriceStatus | None = None
 
 
@@ -137,6 +139,24 @@ class ItineraryBudgetView(BaseModel):
     currency: str
     days: list[ItineraryBudgetDay]
     budget_cost_categories: list[str] | None = None
+    accommodation_total: CostRange | None = Field(default=None, exclude_if=lambda value: value is None)
+    accommodation_nights: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    accommodation_price_status: PriceStatus | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="before")
+    @classmethod
+    def project_costs(cls, value):
+        if isinstance(value, Itinerary):
+            value = value.model_dump()
+        if not isinstance(value, dict):
+            return value
+        projection = project_itinerary_costs(value)
+        if not projection:
+            return value
+        daily = projection.pop("daily_flexible_costs")
+        return {**value, **projection, "days": [
+            {**day, "flexible_cost": daily.get(day["day"], day.get("day_total_cost"))} for day in value["days"]
+        ]}
 
 
 class ChatAssistantView(MessageView):
@@ -183,20 +203,62 @@ class ChatTurnView(MessageView):
     readiness: str | None = None
     planning_outcome: PlanningOutcome | None = None
     itinerary: Itinerary | None = None
+    itinerary_preview: ItineraryPresentation | None = Field(default=None, exclude_if=lambda value: value is None)
     itinerary_id: UUID | None = None
     saved_itinerary_id: UUID | None = None
+
+
+def _itinerary_preview(run, itinerary: Itinerary, handoff: PlanningHandoff | None) -> ItineraryPresentation:
+    place_ids = {activity.place_id for day in itinerary.days for activity in day.activities}
+    place_ids.update(place_id for day in itinerary.days
+                     for place_id in (day.start_location_id, day.end_location_id) if place_id)
+    candidates = ([item.candidate for item in handoff.budget_evaluation.places] if handoff
+                  else run.outputs.get("place_agent") or [])
+    names = {}
+    coordinates = {}
+    for candidate in candidates:
+        if candidate.place_id in place_ids:
+            names[candidate.place_id] = candidate.name
+            coordinates[candidate.place_id] = (candidate.location.latitude, candidate.location.longitude)
+    if handoff:
+        for place_id, point in handoff.endpoint_locations.items():
+            if place_id in place_ids:
+                coordinates[place_id] = (point.latitude, point.longitude)
+
+    request = handoff.request if handoff else run.outputs["request_parser"]
+    destination = request.destination
+    travelers = request.travelers
+    preferences = request.preferences
+    return ItineraryPresentation(
+        place_names=names,
+        details=TripWorkspaceDetails(
+            destination=", ".join(dict.fromkeys(value for value in (
+                destination.city, destination.province, destination.country) if value)) or None,
+            travelers=travelers.adults + travelers.children
+            if travelers.adults is not None and travelers.children is not None else None,
+            budget_total_vnd=handoff.total_group_budget_vnd if handoff else None,
+            interests=preferences.interests or [], pace=preferences.pace,
+            transport_modes=preferences.transport_modes or [],
+            constraints=[*request.must_do, *(item.description for item in request.additional_constraints)],
+            place_coordinates=coordinates,
+        ),
+        cost_breakdown=project_itinerary_costs(itinerary) or None,
+    )
 
 
 def _planning_projection(run):
     if run is None:
         return {}
     handoff = run.outputs.get("planning_input_builder")
+    handoff = handoff if isinstance(handoff, PlanningHandoff) else None
+    itinerary = run.final_result if run.planning_outcome == "completed" else None
     return {
         "input_revision": run.interaction.input_revision if run.interaction else None,
         "phase": run.interaction.phase if run.interaction else None,
-        "readiness": handoff.readiness if isinstance(handoff, PlanningHandoff) else None,
+        "readiness": handoff.readiness if handoff else None,
         "planning_outcome": run.planning_outcome,
-        "itinerary": run.final_result if run.planning_outcome == "completed" else None,
+        "itinerary": itinerary,
+        "itinerary_preview": _itinerary_preview(run, itinerary, handoff) if itinerary is not None else None,
         "itinerary_id": run.state.artifacts.itinerary_id if run.planning_outcome == "completed" else None,
     }
 
@@ -422,6 +484,10 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     if not management_interaction:
         graph.persistence = persistence
         graph.preference_offer = suggestions.offer if suggestions.enabled else None
+        graph.child_ages_asked = bool(previous_run and previous_run.interaction
+                                     and previous_run.interaction.child_ages_asked)
+        if not graph.child_ages_asked and not is_new_conversation:
+            graph.child_ages_asked = await run_in_threadpool(conversations.child_ages_asked, conversation)
         place_agent = getattr(getattr(graph, 'components', None), 'place_agent', None)
         if hasattr(place_agent, 'favorite_lookup'):
             place_agent.favorite_lookup = favorites.matching_ids if favorites.enabled else None
@@ -891,6 +957,7 @@ class ChatCheckpointView(BaseModel):
     readiness: str | None = None
     planning_outcome: PlanningOutcome | None = None
     itinerary: Itinerary | None = None
+    itinerary_preview: ItineraryPresentation | None = Field(default=None, exclude_if=lambda value: value is None)
     itinerary_id: UUID | None = None
     itinerary_display: str | None = None
     saved_itinerary_id: UUID | None = None

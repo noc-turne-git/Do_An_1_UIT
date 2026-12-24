@@ -567,6 +567,11 @@
       "title": "Schema Version",
       "type": "string"
     },
+    "authoritative_meal_windows": {
+      "default": false,
+      "title": "Authoritative Meal Windows",
+      "type": "boolean"
+    },
     "days": {
       "items": {
         "$ref": "#/$defs/TimeDay"

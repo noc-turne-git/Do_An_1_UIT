@@ -78,6 +78,23 @@ class TripView(BaseModel):
     conversation_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+class TripWorkspaceDetails(BaseModel):
+    destination: str | None = None
+    travelers: int | None = None
+    budget_total_vnd: int | None = None
+    interests: list[str] = Field(default_factory=list)
+    pace: str | None = None
+    transport_modes: list[str] = Field(default_factory=list)
+    constraints: list[str] = Field(default_factory=list)
+    place_coordinates: dict[str, tuple[float, float]] = Field(default_factory=dict)
+
+
+class ItineraryPresentation(BaseModel):
+    place_names: dict[str, str]
+    details: TripWorkspaceDetails | None = Field(default=None, exclude_if=lambda value: value is None)
+    cost_breakdown: dict | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
 class Item(Input):
     id: UUID = Field(default_factory=uuid4)
 

@@ -33,8 +33,8 @@ def test_defaults_are_scoped_and_preserve_constraints():
         'preferences.interests', 'preferences.pace', 'trip.start_date'))
     result = apply(value, [spec])
     assert result.travelers.children == 0 and result.preferences.pace == 'relaxed'
-    assert result.budget.amount == 6_000_000
-    assert result.meta.field_sources.get('budget.amount') == 'default'
+    assert result.budget.amount is None
+    assert result.meta.field_sources.get('budget.amount') == value.meta.field_sources.get('budget.amount')
     assert result.trip == value.trip and result.additional_constraints == value.additional_constraints
     assert result.meta.field_sources['preferences.pace'] == 'default'
     assert value.preferences.pace is None and result.preferences.transport_modes is None
@@ -111,11 +111,8 @@ def test_unspecified_or_explicit_pace_is_preserved():
         assert result == value
 
 
-@pytest.mark.parametrize('scope,expected', [
-    ('whole_trip', 6_000_000), ('per_person', 3_000_000),
-    ('group_per_day', 2_000_000), ('per_person_per_day', 1_000_000), (None, 6_000_000)])
-def test_declined_budget_uses_daily_policy_without_rewriting_user_decisions(scope, expected):
-    from ai.workflows.destination.response import trip_facts
+@pytest.mark.parametrize('scope', ['whole_trip', 'per_person', 'group_per_day', 'per_person_per_day', None])
+def test_declined_budget_remains_unspecified_without_rewriting_user_decisions(scope):
     from ai.workflows.request_updates import RequestPatch, Change, apply_changes
     data = fixture('trip_request')
     data['budget'].update(amount=None, scope=scope, currency='VND')
@@ -126,13 +123,12 @@ def test_declined_budget_uses_daily_policy_without_rewriting_user_decisions(scop
     specs = [QuestionSpec('trip_request', ('budget.amount', 'budget.scope'))]
     result = apply_trip_defaults(value, specs, policy=ClarificationPolicy(),
                                  exhausted=False, question_open=False)
-    assert result.budget.amount == expected
-    assert result.meta.field_sources['budget.amount'] == 'default'
+    assert result.budget.amount is None and result.budget.scope == scope
+    assert result.meta.field_sources['budget.amount'] == 'user'
     assert result.meta.field_decisions['budget.amount'] == 'DECLINED'
-    assert 'mặc định' in trip_facts(result)['budget']
     assert value.model_dump() == original
     restored = TripRequest.model_validate_json(result.model_dump_json())
-    assert restored.budget.amount == expected
+    assert restored.budget.amount is None
     explicit = apply_changes(restored, RequestPatch(changes=[
         Change(path='budget.amount', value_json='9000000', decision='SPECIFIED')]))
     assert apply_trip_defaults(explicit, specs, policy=ClarificationPolicy(),
@@ -140,25 +136,27 @@ def test_declined_budget_uses_daily_policy_without_rewriting_user_decisions(scop
     assert explicit.meta.field_sources['budget.amount'] == 'user'
 
 
-def test_default_budget_recomputes_for_changed_party_and_leaves_foreign_currency_untouched():
+def test_old_default_budget_is_cleared_and_changing_party_does_not_recreate_it():
     from ai.workflows.request_updates import RequestPatch, Change, apply_changes
     data = fixture('trip_request')
-    data['budget'].update(amount=None, scope='whole_trip')
+    data['budget'].update(amount=6_000_000, scope='whole_trip')
     data['meta'].setdefault('field_decisions', {})['budget.amount'] = 'DECLINED'
+    data['meta']['field_sources'].update({'budget.amount': 'default', 'budget.scope': 'default'})
     specs = [QuestionSpec('trip_request', ('budget.amount',))]
     result = apply_trip_defaults(TripRequest.model_validate(data), specs, policy=ClarificationPolicy(),
                                 exhausted=False, question_open=False)
     changed = apply_changes(result, RequestPatch(changes=[
         Change(path='travelers.adults', value_json='3', decision='SPECIFIED')]))
+    assert result.budget.amount is None and result.budget.scope is None
     assert apply_trip_defaults(changed, specs, policy=ClarificationPolicy(),
-        exhausted=False, question_open=False).budget.amount == 9_000_000
+        exhausted=False, question_open=False).budget.amount is None
     data['budget']['currency'] = 'USD'
     foreign = apply_trip_defaults(TripRequest.model_validate(data), specs, policy=ClarificationPolicy(),
                                  exhausted=False, question_open=False)
     assert foreign.budget.amount is None
 
 
-def test_unanswered_budget_is_asked_before_default_and_custom_rate_is_configurable():
+def test_unanswered_budget_is_never_assigned_an_amount_after_question_exhaustion():
     data = fixture('trip_request')
     data['budget'].update(amount=None, scope=None)
     data['meta'].setdefault('field_decisions', {})['budget.amount'] = 'UNASKED'
@@ -168,8 +166,8 @@ def test_unanswered_budget_is_asked_before_default_and_custom_rate_is_configurab
         exhausted=False, question_open=False).budget.amount is None
     custom = ClarificationPolicy(default_budget_vnd_per_person_per_day=500_000)
     result = apply_trip_defaults(value, specs, policy=custom, exhausted=True, question_open=False)
-    assert result.budget.amount == 3_000_000
-    assert result.budget.scope == 'whole_trip'
+    assert result.budget.amount is None
+    assert result.budget.scope is None
     result.budget.currency = 'USD'
     assert apply_trip_defaults(result, specs, policy=custom,
         exhausted=False, question_open=False).budget.amount is None

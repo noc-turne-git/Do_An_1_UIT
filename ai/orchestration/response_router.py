@@ -4,6 +4,7 @@ import re
 from pydantic import TypeAdapter
 from ai.agents.contracts import AgentStatus
 from ai.workflows.clarification.clarification_questions import LABELS, render_question
+from ai.workflows.planning.budget_interactions import CHILD_AGES_FIELD, CHILD_AGES_PENDING_REPLY
 from ai.orchestration.composer import compose
 from ai.workflows.destination.response import render_confirmation
 from ai.schemas.place_contracts import PlaceBatchResult
@@ -96,6 +97,8 @@ def _planning_notice(run, result):
         return 'Đã lưu tiến độ lập lịch.'
     if reason == 'place_reference_conflict':
         return 'Có địa điểm vừa được yêu cầu ghé vừa nằm trong danh sách cần tránh.'
+    if result.status == 'FAILED' and run and run.planning_outcome == 'error' and run.explanation:
+        return run.explanation
     if result.status == 'AWAITING_RELAXATION':
         if run.explanation:
             return run.explanation
@@ -249,7 +252,11 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
                           if question.kind == 'destination_choice'
                           else 'Mình chưa xử lý được câu trả lời này. Bạn có thể thử lại theo các mục bên dưới.')
             with trace_span('question_builder.render'):
-                turn.reply = ((prefix + '\n\n') if prefix else '') + render_question(question)
+                already_asked_for_ages = CHILD_AGES_FIELD in question.fields and context.previous and any(
+                    pending.question_id == question.question_id for pending in context.previous.pending_questions
+                )
+                wording = CHILD_AGES_PENDING_REPLY if already_asked_for_ages else render_question(question)
+                turn.reply = ((prefix + '\n\n') if prefix else '') + wording
                 if (not turn.error and turn.request.calendar_deferred
                         and (not context.request.calendar_deferred
                              or turn.request.trip.timing_note != context.request.trip.timing_note)):
@@ -271,7 +278,7 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
             turn.reply = confirmation + '\n\n' + DESTINATION_NEXT_STEP
             return turn
         if result.status != 'COMPLETED':
-            _route('notice', result.status)
+            _route('notice', result.error_code or result.facts.get('planning_failure_code') or result.status)
             turn.reply = _planning_notice(turn.run, result)
             if turn.request.meta.field_sources.get('budget.amount') == 'default' and 'budget' in result.facts:
                 turn.reply = f"Mình đang dùng ngân sách {result.facts['budget']}.\n\n" + turn.reply

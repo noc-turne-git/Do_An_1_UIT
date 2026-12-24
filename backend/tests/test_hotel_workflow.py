@@ -2,6 +2,7 @@
 import asyncio
 from copy import deepcopy
 from dataclasses import replace
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -32,8 +33,11 @@ from ai.planning.handoff_adapter import build_planning_input
 from ai.planning.routing_matrix import HaversineRoutingMatrix
 from ai.planning.validator import ItineraryValidator
 from app.repositories.place_catalog import PlaceCatalog
+from app.services.planning import RouteData, planning_input
 from shared.contracts import (
-    Constraint, DailyPreference, PlaceCandidate, PlanningInput, RoomRequirement, SpecialHours, TimeConstraints, TravelMatrix,
+    Constraint, DailyPreference, InterestConstraint, MealWindow, PlaceCandidate, PlanningInput, RoomRequirement,
+    SpecialHours, TimeConstraints, TravelMatrix,
+    clock_minutes,
 )
 from shared.errors import ApplicationError
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START
@@ -316,6 +320,65 @@ def solver_parameters(hotel_id):
 
 def solver_input(handoff, hotel_id, **options):
     return build_planning_input(handoff, **solver_parameters(hotel_id), **options)
+
+
+@pytest.mark.parametrize("preferred_minutes", [15, 30])
+def test_handoff_preserves_hotel_specific_service_durations(dataset, snapshot, preferred_minutes):
+    data, agent = hotel_fixture(dataset, snapshot, rooms=[2, 1])
+    original = data.places[0]
+    original.hotel_stay.service_minutes = 15
+    original.hotel_stay.breakfast_included = True
+    other = original.model_copy(deep=True)
+    other.place_id = "second-hotel"
+    other.name = "Second hotel"
+    other.hotel_stay.service_minutes = 30
+    data.places.append(other)
+    data.request.destination.must_visit = []
+    data.time_constraints.days[0].preferences = [InterestConstraint(value="hotel", is_hard=True)]
+    breakfast_day = data.time_constraints.days[1]
+    breakfast_day.meal_windows = [MealWindow(type="breakfast", start="08:00", end="10:00",
+                                             duration_minutes=30, required=True)]
+    counts = breakfast_day.target_activity_count
+    counts.min.value = counts.target.value = counts.max.value = 1
+    counts.min.is_hard = counts.max.is_hard = True
+    row = agent.catalog.rows[0]
+    agent.catalog.rows.append(row.model_copy(update={"place_id": other.place_id, "name": other.name}))
+    evaluation = asyncio.run(agent.evaluate(data))
+    assert not any(d.required and d.role in {"activities", "breakfast"} for d in evaluation.diagnostics)
+    handoff = prepare_planning_handoff(uuid4(), data, evaluation, 1.1, ScoreWeights())
+    assert len(handoff.lodging.options) == 2
+    defaults = solver_parameters(original.place_id)
+    defaults.pop("travel_time_matrix")
+    defaults.pop("travel_distance_matrix")
+    planning = build_planning_input(handoff, **defaults, routing_provider=HaversineRoutingMatrix(mode="motorbike"))
+    assert {p.place_id: p.service_minutes for p in planning.hotel_candidates} == {
+        original.place_id: 15, other.place_id: 30}
+    params = solver_parameters(original.place_id)
+    handoff_id = uuid4()
+    run = SimpleNamespace(outputs={"planning_input_builder": handoff},
+                          state=SimpleNamespace(status="planning", artifacts=SimpleNamespace(
+                              planning_input_id=handoff_id, costed_candidates_id=None)))
+    subset = RouteData(
+        handoff_id=handoff_id, place_ids=[original.place_id], travel_cost_per_km=0,
+        interest_types={"hotel": ["hotel"]},
+        endpoints=[{"start_location_id": "terminal", "end_location_id": "terminal"}
+                   for _ in handoff.time_constraints.days],
+        travel_time_matrix=params["travel_time_matrix"], travel_distance_matrix=params["travel_distance_matrix"],
+    )
+    structured = planning_input(run, subset)
+    assert structured.hotel_candidates[0].place_id == original.place_id
+    structured_result = CPSATPlanningEngine().solve(structured)
+    assert ItineraryValidator().check(structured_result.itinerary, structured,
+                                      metrics=structured_result.metrics).validation.is_valid
+    # Restrict the fixture to each otherwise eligible option to test both extract/validate paths.
+    planning.hotel_candidates = [h for h in planning.hotel_candidates if h.service_minutes == preferred_minutes]
+    result = CPSATPlanningEngine().solve(planning)
+    assert result.itinerary.status == "feasible"
+    events = [a for day in result.itinerary.days for a in day.activities if a.kind in {"check_in", "check_out"}]
+    assert len(events) == 2
+    assert [a.kind for a in result.itinerary.days[1].activities] == ["hotel_breakfast"]
+    assert all(clock_minutes(a.departure_time) - clock_minutes(a.start_time) == preferred_minutes for a in events)
+    assert ItineraryValidator().check(result.itinerary, planning, metrics=result.metrics).validation.is_valid
 
 
 def test_legacy_room_booking_cannot_reuse_two_room_prices(dataset, snapshot):

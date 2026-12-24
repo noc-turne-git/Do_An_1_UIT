@@ -1,6 +1,8 @@
 """Chat copy for an independently validated itinerary or a recoverable planning stop."""
 
 from shared.planning_endpoints import VIRTUAL_IDS
+from shared.contracts import CostRange
+from ai.planning.cost_projection import project_itinerary_costs
 
 
 PLANNING_MESSAGES = {
@@ -16,7 +18,26 @@ PLANNING_MESSAGES = {
                 "Bạn có thể yêu cầu lập lại lịch trình hoặc điều chỉnh yêu cầu chuyến đi."),
     "validation_failed": ("Lịch trình tìm được không vượt qua bước kiểm tra. "
                           "Bạn có thể điều chỉnh yêu cầu chuyến đi để lập lịch lại."),
-    "error": ("Có lỗi khi lập lịch trình. Bạn có thể điều chỉnh yêu cầu chuyến đi để lập lịch lại."),
+    "error": "Hệ thống gặp lỗi khi lập lịch trình. Yêu cầu chuyến đi đã được giữ lại.",
+}
+
+PLANNING_FAILURE_MESSAGES = {
+    "activity_count_conflict": "Số hoạt động hoặc bữa ăn tối thiểu vượt giới hạn của một ngày.",
+    "visit_capacity_conflict": "Các điểm bắt buộc trùng những ngày có quá ít chỗ cho hoạt động sau khi xếp các bữa bắt buộc.",
+    "visit_time_conflict": "Tổng thời lượng của các điểm bắt buộc vượt số phút còn lại sau giờ nghỉ của ngày có thể ghé.",
+    "budget_conflict": "Chi phí dùng để kiểm tra ngân sách của các điểm bắt buộc đã vượt trần hiện tại.",
+    "must_visit_unavailable": "Có điểm bắt buộc không đủ thời gian phục vụ trong các khung giờ của chuyến đi.",
+    "routing_unavailable": "Không có đường đi qua các điểm cần thiết trong ma trận và khung giờ hiện tại.",
+    "hotel_unavailable": "Chưa có khách sạn đáp ứng cả khung nhận phòng, trả phòng và tuyến đi.",
+    "meal_provider_missing": "Chưa có đủ địa điểm phục vụ các bữa bắt buộc trong khung giờ và tuyến đi hiện tại.",
+    "interest_provider_missing": "Chưa có đủ địa điểm có thể xếp lịch cho sở thích bắt buộc.",
+    "feature_provider_missing": "Chưa có đủ địa điểm có thể xếp lịch với đặc tính bắt buộc.",
+    "price_provider_missing": "Chưa có đủ địa điểm có thể xếp lịch và có giá đáp ứng giới hạn.",
+    "candidate_shortage": "Danh mục chưa có đủ địa điểm có thể xếp lịch cho yêu cầu của chuyến đi.",
+    "adaptation_deadline": "Đã hết thời gian chuẩn bị dữ liệu cho lịch trình.",
+    "solver_deadline": "Đã hết thời gian dành cho bước lập lịch.",
+    "validator_deadline": "Đã hết thời gian dành cho bước kiểm tra lịch trình.",
+    "validator_exception": "Có lỗi hệ thống khi kiểm tra lịch trình.",
 }
 
 
@@ -45,14 +66,21 @@ def render_itinerary(handoff, planning_input, itinerary):
     labels = {"check_in": "Nhận phòng", "check_out": "Trả phòng",
               "meal": "Ăn uống", "hotel_breakfast": "Ăn sáng", "visit": "Tham quan"}
     meal_labels = {"breakfast": "Ăn sáng", "lunch": "Ăn trưa", "dinner": "Ăn tối"}
+    costs = project_itinerary_costs(itinerary)
     lines = ["Lịch trình chuyến đi"]
     if all(day.date is None for day in itinerary.days) and handoff.request.trip.timing_note:
         lines.append(f"Thời gian dự kiến · {handoff.request.trip.timing_note}")
     if itinerary.selected_hotel_id:
-        lines.append(f"Lưu trú {itinerary.hotel_nights} đêm tại {names[itinerary.selected_hotel_id]}.")
+        lodging = f"Lưu trú {itinerary.hotel_nights} đêm tại {names[itinerary.selected_hotel_id]}"
+        if costs:
+            lodging += f" · {_format_cost(CostRange(**costs['accommodation_total']), itinerary.currency)}"
+        lines.append(lodging + ".")
     for day in itinerary.days:
         date_label = day.date.strftime('%d/%m/%Y') if day.date else 'chưa cung cấp'
         lines.extend(["", f"Ngày {day.day} · {date_label}"])
+        flexible = costs.get("daily_flexible_costs", {}).get(day.day)
+        if flexible is not None:
+            lines.append(f"Chi phí linh hoạt · {_format_cost(CostRange(**flexible), itinerary.currency)}")
         if day.start_location_id and day.start_location_id not in VIRTUAL_IDS:
             when = f" lúc {day.departure_time}" if day.departure_time else ""
             lines.append(f"Điểm xuất phát · {endpoints.get(day.start_location_id, day.start_location_id)}{when}")
@@ -60,9 +88,11 @@ def render_itinerary(handoff, planning_input, itinerary):
             label = labels.get(activity.kind, "Hoạt động")
             if activity.kind == "meal":
                 label = meal_labels.get(activity.meal_type, label)
-            lines.append(f"• {activity.start_time}–{activity.departure_time} · "
-                         f"{label} tại {names.get(activity.place_id, activity.place_id)} · "
-                         f"Chi phí: {_activity_cost(activity, itinerary.currency)}")
+            line = (f"• {activity.start_time}–{activity.departure_time} · "
+                    f"{label} tại {names.get(activity.place_id, activity.place_id)}")
+            if activity.kind != "check_in" or not costs:
+                line += f" · Chi phí: {_activity_cost(activity, itinerary.currency)}"
+            lines.append(line)
         if not day.activities:
             lines.append("Không có hoạt động được xếp lịch.")
         if day.end_location_id and day.end_location_id not in VIRTUAL_IDS:

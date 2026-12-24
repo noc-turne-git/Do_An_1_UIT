@@ -37,6 +37,8 @@ def project_result(turn):
         pending_fields=state.pending_fields, missing_fields=request.missing_fields if request else [],
         facts=trip_facts(request) if request else {}, error_code=turn.error)
     handoff = outputs.get('planning_input_builder')
+    if run.planning_failure_code is not None:
+        result.facts['planning_failure_code'] = run.planning_failure_code
     if run.preference_offer_id is not None:
         result.status = 'PREFERENCE_SUGGESTIONS'
     elif run.pending_questions:
@@ -46,6 +48,9 @@ def project_result(turn):
     elif state.status == 'failed':
         result.status = 'FAILED'
         result.error_code = run.errors[-1].code if run.errors else 'PLANNING_FAILED'
+    elif run.planning_outcome == 'error':
+        result.status = 'FAILED'
+        result.error_code = run.planning_failure_code or 'PLANNING_FAILED'
     elif state.status == 'awaiting_relaxation':
         result.status = 'AWAITING_RELAXATION'
     elif state.status == 'completed':

@@ -224,7 +224,7 @@ async def test_score_weight_change_rebuilds_only_handoff(graph_data):
     assert prior.model_dump(exclude={"planning_input_id"}) == active.model_dump(exclude={"planning_input_id"})
     assert prior.planning_input_id != active.planning_input_id
     assert after.outputs["planning_input_builder"].score_weights == weights
-    assert before.outputs["planning_input_builder"].score_weights == ScoreWeights()
+    assert before.outputs["planning_input_builder"].score_weights == ScoreWeights(place_weight=1, budget_weight=0)
     components.place_agent.find.assert_awaited_once()
     budget.evaluate.assert_awaited_once()
 
@@ -816,6 +816,54 @@ async def test_price_confirmation_reuses_a_planner_and_b_and_re_evaluates_only_c
     assert budget.evaluate.await_args.args[0].price_selections["required"].conditions_confirmed
     components.place_agent.find.assert_awaited_once()
     components.planning_engine.plan.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_child_age_question_is_not_reissued_after_decline_or_input_edit(graph_data):
+    from ai.agents.budget.contracts import BudgetDiagnostic, PublishedPrice
+    from test_budget_published_conditions import ha_long_tariff
+
+    _, budget = graph_data
+    initial = budget.evaluate.side_effect
+    tariff = PublishedPrice.model_validate(ha_long_tariff())
+
+    async def evaluate(data):
+        output = await initial(data)
+        item = output.places[0]
+        item.published_price = tariff
+        item.warnings.append("published_child_ages_required")
+        output.diagnostics.append(BudgetDiagnostic(
+            code="PRICE_UNAVAILABLE", severity="BLOCKER", required=True, place_ids=[item.place_id],
+            facts_to_confirm=["children_ages"],
+        ))
+        return output
+
+    budget.evaluate.side_effect = evaluate
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
+    request = TripRequest.model_validate(fixture("trip_request"))
+    request.travelers.children = 1
+    waiting = (await graph.run_turn(request, current_date=TODAY)).run
+    question, = waiting.pending_questions
+    assert question.fields == ["travelers.children_ages"]
+    saved = GraphRun.model_validate_json(waiting.model_dump_json())
+    assert saved.interaction.child_ages_asked
+    unchanged = await graph.run_turn(saved.outputs["request_parser"], current_date=TODAY, previous=saved,
+                                     answer_raw="Giữ thông tin chuyến đi")
+    assert unchanged.run.pending_questions == saved.pending_questions
+    assert question.question not in unchanged.reply
+    answer = typed_answer(question, {"kind": "unknown"}, "unknown")
+    done = (await graph.run_turn(current_date=TODAY, previous=saved, answer=answer)).run
+    assert not done.pending_questions
+
+    edited = done.outputs["request_parser"].model_copy(deep=True)
+    edited.travelers.children = 2
+    revised = (await graph.run_turn(edited, previous=done, current_date=TODAY, answer_raw="Đổi thành hai trẻ")).run
+    assert revised.interaction.input_revision > saved.interaction.input_revision
+    assert not revised.pending_questions
+
+    graph.child_ages_asked = True
+    fresh = (await graph.run_turn(request, current_date=TODAY)).run
+    assert not fresh.pending_questions
 
 
 @pytest.mark.anyio
