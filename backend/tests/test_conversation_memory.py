@@ -109,7 +109,7 @@ def test_chat_compacts_multiple_batches_falls_back_and_replays_receipt(database,
             return {'kind': 'final', 'output': previous, 'token_usage': {'input_tokens': 120, 'output_tokens': 40}}
 
     summarizer = Summarizer()
-    main = MockLLMAdapter([{'kind': 'final', 'output': {'kind': 'conversation', 'reply': 'Đã ghi nhận', 'focus': ''}}] * 14)
+    main = MockLLMAdapter([{'kind': 'final', 'output': {'kind': 'conversation', 'reply': 'Đã ghi nhận', 'response_instruction': ''}}] * 14)
 
     async def scripted(*args, **kwargs):
         return await run_turn(*args, **kwargs, llm=main, summarizer_llm=summarizer)

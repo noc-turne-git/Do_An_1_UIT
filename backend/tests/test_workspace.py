@@ -39,15 +39,19 @@ def test_saved_trip_list_keeps_card_metadata_and_dates_from_the_saved_itinerary(
 
 
 def test_idea_photo_preserves_web_urls_and_validates_inline_uploads():
+    from app.repositories.workspace import catalog_image
+
     png = ('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'
            'AAAADUlEQVQIW2P4//8/AwAI/AL+KDvKJAAAAABJRU5ErkJggg==')
     for photo in ('https://example.org/photo.jpg', png):
         idea = Idea(name='Visit', image=photo)
         assert Idea.model_validate_json(idea.model_dump_json()) == idea
+        assert str(catalog_image([{'url': photo}])) == photo
     for invalid in ('data:image/svg+xml;base64,AA==', 'data:image/jpeg;base64,xxxxx',
                     'data:image/png;base64,' + 'A' * 350000):
         with pytest.raises(ValueError):
             Idea(name='Visit', image=invalid)
+        assert catalog_image([{'url': invalid}, {'url': png}]) == png
 
 
 def test_workspace_fills_catalog_fields_without_changing_saved_activities():
@@ -62,7 +66,9 @@ def test_workspace_fills_catalog_fields_without_changing_saved_activities():
         dict(day=2, name='Other', place_id='p', image='https://example.org/custom.jpg',
              category='Custom', price=0),
     ]})
-    first, second = workspace_view(session, trip).activities
+    view = workspace_view(session, trip)
+    assert view.has_activity_overrides is True
+    first, second = view.activities
     assert first.name == 'Visit' and first.category == 'museum'
     assert str(first.image) == 'https://example.org/photo.jpg'
     assert first.price is None and (first.catalog_price.min, first.catalog_price.max) == (10000, 50000)
@@ -87,11 +93,29 @@ def test_generated_activity_uses_catalog_name_photo_and_price(monkeypatch):
         place_id='p', name='Museum', category='Culture', photos=[{'url': 'https://example.org/m.jpg'}],
         price=dict(min=60000, max=60000, currency='VND', price_status='ESTIMATED'))]
     trip = SimpleNamespace(trip_id=uuid4(), user_id=uuid4(), workspace_revision=0, workspace={}, saved_itinerary_id=None)
-    activity, = workspace_view(session, trip).activities
+    view = workspace_view(session, trip)
+    assert view.has_activity_overrides is False
+    activity, = view.activities
     assert activity.name == 'Museum' and activity.category == 'Culture'
     assert str(activity.image) == 'https://example.org/m.jpg'
     assert activity.price == 60000 and activity.catalog_price.price_status == 'ESTIMATED'
     assert trip.workspace == {}
+
+
+def test_duplicate_keeps_workspace_content_without_view_metadata(monkeypatch):
+    from app.repositories import workspace
+
+    trip = SimpleNamespace(trip_id=uuid4(), workspace_revision=3, workspace={'activities': []},
+                           title='Trip', destination='Đà Lạt', start_date=None, end_date=None,
+                           travelers=[], budget=None, currency='VND', cover_url=None)
+    repository = workspace.WorkspaceRepository(Mock(), uuid4())
+    monkeypatch.setattr(repository, 'trip', lambda trip_id: trip)
+    create = Mock()
+    monkeypatch.setattr(repository, 'create', create)
+    repository.duplicate(trip.trip_id)
+    copied = create.call_args.kwargs['workspace']
+    assert copied == {'activities': [], 'ideas': [], 'preferences': [], 'notes': []}
+    assert workspace.Workspace.model_validate(copied).activities == []
 
 
 @pytest.fixture
@@ -388,8 +412,10 @@ def test_workspace_uses_the_pinned_itinerary_even_after_replanning(monkeypatch):
     monkeypatch.setattr(workspace.ArtifactRepository, 'accepted_itinerary_for_trip', accepted)
     monkeypatch.setattr(workspace.ArtifactRepository, 'latest_itinerary_for_trip', Mock(side_effect=AssertionError))
     monkeypatch.setattr(workspace.Itinerary, 'model_validate', lambda payload: SimpleNamespace(days=[]))
-    assert workspace_view(Mock(), trip).activities == []
+    view = workspace_view(Mock(), trip)
+    assert view.activities == [] and view.has_activity_overrides is False
     accepted.assert_called_once_with(trip.trip_id, artifact_id=pinned)
     trip.workspace = {'activities': []}
-    workspace_view(Mock(), trip)
+    view = workspace_view(Mock(), trip)
+    assert view.activities == [] and view.has_activity_overrides is True
     assert accepted.call_count == 1

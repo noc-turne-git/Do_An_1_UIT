@@ -6,6 +6,7 @@ from ai.logging import log_execution
 from ai.schemas.chat_memory import CONTEXT_TARGET_BYTES, MemorySnapshot
 
 SUMMARY_PRIORITY = ('verified_facts', 'pending_actions', 'user_needs', 'next_steps', 'actions_taken')
+RECENT_EXCHANGE_RESERVE_BYTES = 8192
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,24 @@ class ContextBuilder:
 
         picked_turns, picked_sections = [], {}
         current = project(picked_turns, picked_sections)
+        # The latest complete exchange supplies the question a short reply is
+        # answering. Reserve it before optional evidence/summary, even when
+        # deployment prompts already exceed the soft target. Hard byte/token
+        # limits still apply, and message text is never rewritten.
+        if turns:
+            latest = max(turns)
+            option = project([latest], picked_sections)
+            size = option.context_bytes()
+            within_soft_budget = (size <= self.target_bytes or (
+                current.context_bytes() >= self.target_bytes
+                and size - current.context_bytes() <= RECENT_EXCHANGE_RESERVE_BYTES))
+            if (within_soft_budget and size <= self.hard_bytes and option.estimated_input_tokens(size)
+                    + option.max_output_tokens <= self.model_context_tokens):
+                picked_turns.append(latest)
+                current = option
         for seq in important:
+            if seq in picked_turns:
+                continue
             option = project([*picked_turns, seq], picked_sections)
             if self.fits(option):
                 picked_turns.append(seq)
@@ -65,7 +83,7 @@ class ContextBuilder:
                     picked_sections[key] = sections[key]
                     current = option
         for seq in reversed(turns):
-            if seq in important:
+            if seq in important or seq in picked_turns:
                 continue
             option = project([*picked_turns, seq], picked_sections)
             if self.fits(option):

@@ -1,7 +1,7 @@
 ﻿
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowUp,
   AudioWaveform,
@@ -32,6 +32,7 @@ import { DiscoverPanel } from './DiscoverPanel'
 import { ChatTripOverview, ChatDestinationChoices, ChatBudgetChart } from './ChatRichCards'
 import { ChatRouteMapPanel } from './ChatRouteMapPanel'
 import { tripFacts, tripOverviewKey, tripOverviewLabels, tripOverviewUpdates } from '../services/tripFacts'
+import { readSessionDraft, sessionDraftKey, useSessionDraft, writeSessionDraft } from '../../../hooks/useSessionDraft'
 
 const roomQuestionText = 'Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn'
 const previousRoomQuestion = /^Bạn dự định phân số khách trong từng phòng(?: tại [^\n]+? thế nào để ước tính chi phí\?[^\n]*)?(?=\n|$)/
@@ -83,9 +84,11 @@ const stageLabels: Record<ChatPlanningStage, string> = {
 
 export function ChatsHome() {
   const firstName = useAuthStore((state) => state.user?.firstName.trim() || state.user?.lastName.trim() || '')
-  const location = useLocation()
-  const draftPrompt = (location.state as { draftPrompt?: string } | null)?.draftPrompt
-  const [prompt, setPrompt] = useState(draftPrompt ?? '')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const conversationId = searchParams.get('conversation_id') ?? searchParams.get('chatTrip') ?? undefined
+  const authUserId = useAuthStore((state) => state.user?.id ?? 'anonymous')
+  const draftKey = sessionDraftKey(authUserId, 'chat', conversationId ?? 'new')
+  const [prompt, setPrompt] = useSessionDraft(draftKey, '')
   const queryClient = useQueryClient()
   const [pendingMessage, setPendingMessage] = useState<ChatMessage | null>(null)
   const mounted = useRef(true)
@@ -93,11 +96,8 @@ export function ChatsHome() {
   const [chatWidth, setChatWidth] = useState(50)
   const [resizing, setResizing] = useState(false)
   const resizeChat = (width: number) => setChatWidth(Math.min(70, Math.max(30, width)))
-  const [createTripOpen, setCreateTripOpen] = useState(false)
-  const [tripField, setTripField] = useState<TripField | null>(null)
-  const [searchParams, setSearchParams] = useSearchParams()
-  const conversationId = searchParams.get('conversation_id') ?? searchParams.get('chatTrip') ?? undefined
-  const authUserId = useAuthStore((state) => state.user?.id ?? 'anonymous')
+  const [createTripOpen, setCreateTripOpen] = useSessionDraft(`${draftKey}:create-trip-open`, false)
+  const [tripField, setTripField] = useSessionDraft<TripField | null>(`${draftKey}:field`, null)
   const [sending, setSending] = useState(false)
   const [planningProgress, setPlanningProgress] = useState<(ChatPlanningProgress & {
     authUserId: string; conversationId?: string
@@ -163,7 +163,7 @@ export function ChatsHome() {
     return () => { mounted.current = false }
   }, [])
 
-  const [tripDetails, setTripDetails] = useState({
+  const [tripDetails, setTripDetails] = useSessionDraft(`${draftKey}:trip-details`, {
     destination: '',
     when: '',
     budget: 'Any budget',
@@ -269,6 +269,8 @@ export function ChatsHome() {
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations', authUserId] })
       setBudgetAmount('')
       if (!conversationId && mounted.current) {
+        writeSessionDraft(sessionDraftKey(authUserId, 'chat', message.conversation_id), readSessionDraft(draftKey, ''))
+        writeSessionDraft(draftKey, '')
         const next = new URLSearchParams(searchParams)
         next.delete('chatTrip')
         next.set('conversation_id', message.conversation_id)
@@ -308,7 +310,10 @@ export function ChatsHome() {
 
   const saveTrip = (input: NewTripInput) => {
     setCreateTripOpen(false)
-    navigate('/chats', { state: { draftPrompt: buildTripPrompt(input) } })
+    const nextPrompt = buildTripPrompt(input)
+    writeSessionDraft(sessionDraftKey(authUserId, 'chat', 'new'), nextPrompt)
+    if (!conversationId) setPrompt(nextPrompt)
+    navigate('/chats')
   }
 
   const itineraryActions = !sending && conversationId && checkpoint.data && (completedItineraryId || savedItineraryId) && (
@@ -653,18 +658,20 @@ export function ChatsHome() {
 
       {/* Trip fields */}
       <TripFieldModals
+        draftKey={`${draftKey}:fields`}
         field={tripField}
         destination={tripDetails.destination}
         when={tripDetails.when}
         budget={tripDetails.budget}
         travelerCount={tripDetails.travelers}
         onClose={() => setTripField(null)}
-        onSave={(changes) =>
+        onSave={(changes) => {
           setTripDetails((current) => ({
             ...current,
             ...changes,
           }))
-        }
+          setTripField(null)
+        }}
       />
     </div>
   )

@@ -35,7 +35,8 @@ def test_orchestrator_keeps_informational_advice_direct():
     previous = partial_destination()
     composer = MockLLMAdapter([dict(kind='final', output=dict(text='Here is the advice'))])
     parsed = chat(graph, 'What is there to do?', finish('information'), composer=composer, seed=previous)
-    assert parsed.reply == 'Here is the advice'
+    assert parsed.reply == 'OK'
+    assert composer.requests == []
     assert parsed.planning is False
     assert parsed.request == previous
 

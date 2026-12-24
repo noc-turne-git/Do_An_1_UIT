@@ -12,7 +12,8 @@ from ai.orchestration.orchestrator_contracts import FinishDecision
 from ai.orchestration.response_router import route_response
 from ai.orchestration.rolling_summary import compact
 from ai.orchestration.tool_policy import ChatToolPolicy
-from ai.prompts.orchestrator import DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT
+from ai.prompts.orchestrator import DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT, TRAVEL_INFORMATION_PROMPT
+from ai.tools.travel_information import TravelInformationTool
 from ai.schemas.trip_tools import PlanTripArgs
 from ai.tools.itinerary.plan_trip import PlanTripTool
 from ai.tools.places.get_place_details import PlaceDetailsTool
@@ -50,6 +51,7 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
             result={'context': model_input, 'reason_code': 'validated_turn_references',
                     'decision_source': 'question_binding' if continuation else 'llm'})
     tool = PlanTripTool(PlanTripService(graph), context, available=available)
+    travel_tool = TravelInformationTool(context, settings, place_reader, place_resolver)
     place_tool = PlaceDetailsTool(context, place_reader, place_resolver) if place_reader and place_resolver else None
     route_tool = EstimateRouteTool(context, place_reader, place_resolver, settings) if place_reader and place_resolver else None
 
@@ -61,10 +63,11 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
                               recommend_destination=tool.recommend if available is not None else None,
                               get_place_details=place_tool.execute if place_tool is not None else None,
                               estimate_route=route_tool.execute if route_tool is not None else None,
-                              manage_favorite_places=favorites if favorite_adapter is not None else None)
+                              manage_favorite_places=favorites if favorite_adapter is not None else None,
+                              get_travel_information=travel_tool.execute)
     policy = ChatToolPolicy()
     definition = AgentDefinition(name='llm_orchestrator', description='Select and coordinate travel tools',
-        system_prompt=PROMPT + (DESTINATION_PROMPT if available is not None else '')
+        system_prompt=PROMPT + TRAVEL_INFORMATION_PROMPT + (DESTINATION_PROMPT if available is not None else '')
         + (PLACE_DETAILS_PROMPT if place_tool is not None else '')
         + (ROUTE_PROMPT if route_tool is not None else '')
         + ('\nUse manage_favorite_places for explicit requests to save, list, edit a note on, or remove a saved place. '
@@ -115,10 +118,16 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
         favorite_context_used |= selected is not prepared
         return selected
 
+    def validate_decision(output):
+        if (travel_tool.result is not None and travel_tool.result.status == 'COMPLETED'
+                and output.kind != 'compose_results'):
+            raise ValueError('A completed travel information result requires compose_results')
+
     try:
         with trace_span('llm_orchestrator'):
             agent = await harness.run(definition, AgentContext(request_id=context.correlation_id,
                 conversation_id=context.conversation_id, input_data=model_input),
+                validate_output=validate_decision,
                 tool_policy=policy, initial_tool_call=continuation,
                 prepare_request=prepare_request if memory is not None or context.favorite_places or context.favorite_page else None)
     finally:
@@ -127,7 +136,8 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
     context.memory = memory
     with trace_span('response_router'):
         turn = await route_response(settings, context, agent, tool, composer_llm=composer_llm,
-                                    place_rejection=policy.place_rejection, favorite_rejection=policy.favorite_rejection)
+                                    place_rejection=policy.place_rejection, favorite_rejection=policy.favorite_rejection,
+                                    travel_result=travel_tool.result)
     turn.favorite_turn |= favorite_context_used
     turn.memory_update = candidate
     log_execution(step='response_router', event_type='chat.response', phase='completed',

@@ -6,11 +6,14 @@ import { useTrips } from '../hooks/useTrips'
 import { buildTripPrompt } from '../services/tripPrompt'
 import { TripCard } from './TripCard'
 import { NewTripModal, type NewTripInput } from './NewTripModal'
+import { useAuthStore } from '../../auth/store/useAuthStore'
+import { sessionDraftKey, writeSessionDraft } from '../../../hooks/useSessionDraft'
 
 export function TripList() {
   const { data = [], isLoading, isError } = useTrips()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const userId = useAuthStore((state) => state.user?.id ?? 'anonymous')
 
   const [search, setSearch] = useState('')
   const [showFilter, setShowFilter] = useState(false)
@@ -28,7 +31,8 @@ export function TripList() {
   }
 
   const submit = (input: NewTripInput) => {
-    navigate('/chats', { state: { draftPrompt: buildTripPrompt(input) } })
+    writeSessionDraft(sessionDraftKey(userId, 'chat', 'new'), buildTripPrompt(input))
+    navigate('/chats')
   }
 
   const now = new Date()

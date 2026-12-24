@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useSessionDraft } from '../../../hooks/useSessionDraft'
 import { actionClass, closeClass, type Party } from './tripFieldModalTypes'
 
 type Props = {
+  draftKey?: string
   travelerCount: number
   onClose: () => void
   onSave: (travelers: number) => void
@@ -15,11 +16,12 @@ const partyFields = [
 ] as const
 
 export function TripTravelerFields({
+  draftKey,
   travelerCount,
   onClose,
   onSave,
 }: Props) {
-  const [party, setParty] = useState<Party>({
+  const [party, setParty] = useSessionDraft<Party>(draftKey && `${draftKey}:party`, {
     adults: Math.max(1, travelerCount),
     children: 0,
     infants: 0,

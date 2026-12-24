@@ -1,25 +1,27 @@
-import { useState } from 'react'
+import { useSessionDraft } from '../../../hooks/useSessionDraft'
 import { usePlaceAreas } from '../../place/hooks/usePlaces'
 import { normalizeMapSearch } from '../../map/model'
 import { MapPin } from 'lucide-react'
 import { actionClass, fieldClass } from './tripFieldModalTypes'
 
 type Props = {
+  draftKey?: string
   destination: string
   onClose: () => void
   onSave: (destination: string) => void
 }
 
 export function TripWhereFields({
+  draftKey,
   destination,
   onClose,
   onSave,
 }: Props) {
   const { data: areas = [] } = usePlaceAreas()
-  const [locations, setLocations] = useState<string[]>(() => destination.split(' · ').filter(Boolean))
-  const [draft, setDraft] = useState('')
-  const [isAdding, setIsAdding] = useState(false)
-  const [isRoadTrip, setIsRoadTrip] = useState(false)
+  const [locations, setLocations] = useSessionDraft<string[]>(draftKey && `${draftKey}:locations`, destination.split(' · ').filter(Boolean))
+  const [draft, setDraft] = useSessionDraft(draftKey && `${draftKey}:search`, '')
+  const [isAdding, setIsAdding] = useSessionDraft(draftKey && `${draftKey}:adding`, false)
+  const [isRoadTrip, setIsRoadTrip] = useSessionDraft(draftKey && `${draftKey}:road-trip`, false)
 
   function selectLocation(location: { name: string }) {
     if (!locations.includes(location.name)) {

@@ -41,7 +41,7 @@ def script_trip_decisions(monkeypatch, decisions):
     from ai.workflows.planning.service import PlanTripService
     from orchestrator_support import change
 
-    async def orchestrate(settings, graph, *, place_reader=None, place_resolver=None, **kwargs):
+    async def orchestrate(settings, graph, *, place_reader=None, place_resolver=None, favorite_adapter=None, **kwargs):
         proposed = await decisions()
         previous = kwargs['previous']
         changes = []
@@ -732,7 +732,7 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
         assert price["evaluation_artifact_id"] == saved["state"]["artifacts"]["costed_candidates_id"]
         if first_turn == "transport_revision":
             updated = trip.model_copy(deep=True)
-            updated.preferences.transport_modes = ["Xe buýt"]
+            updated.preferences.transport_modes = ["public_transport"]
             extraction.return_value = updated
             revised = client.post(route, json={
                 "conversation_id": turn["conversation_id"], "workflow_id": workflow_id,

@@ -122,7 +122,7 @@ def test_place_success_is_terminal_and_requires_a_single_decision(monkeypatch, s
     reader.read_details.assert_awaited_once_with("p:001", ["address"])
     assert resolver.resolve.await_count == (selector != "id")
     assert len(executed) == len(llm.requests) == 1 and not composer.requests
-    assert {tool["name"] for tool in llm.requests[0].tools} == {"plan_trip", "get_place_details", "estimate_route"}
+    assert {tool["name"] for tool in llm.requests[0].tools} == {"plan_trip", "get_place_details", "estimate_route", "get_travel_information"}
     graph.run_turn.assert_not_called()
 
 
@@ -158,7 +158,7 @@ def test_specific_place_question_appends_answer_after_catalog_card(monkeypatch, 
     assert len(executed) == len(llm.requests) == reader.read_details.await_count == 1
     assert len(composer.requests) == len(replies) and not composer.requests[0].tools
     data = composer.requests[0].messages[-1]["content"]
-    assert data["focus"] == focus
+    assert data["response_instruction"] == focus
     assert [day["weekday"] for day in data["facts"]["place"]["opening_hours"]["weekly_schedule"]] == [2]
     if len(replies) > 1:
         assert composer.requests[1].messages[-1]["content"]["previous_output"] == replies[0]

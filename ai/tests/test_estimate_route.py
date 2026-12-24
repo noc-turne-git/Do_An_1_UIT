@@ -101,3 +101,43 @@ def test_public_transport_is_rejected_without_routing_provider():
     result = run(tool.execute(args(('public_transport',))))
     assert result.status == 'FAILED' and result.error_code == 'UNSUPPORTED_TRANSPORT_MODE'
     tool.place_tool.execute.assert_not_awaited()
+
+
+@pytest.mark.parametrize('modes,stops', [(['car'], ['A', 'B']),
+    (['walking'], ['X', 'Y', 'Z']), (['bicycle', 'motorbike'], ['One', 'Two'])])
+def test_successful_route_reaches_chat_router_without_another_model_step(monkeypatch, modes, stops):
+    from ai.agents.llm import MockLLMAdapter
+    from ai.schemas.route_tools import EstimateRouteResult, RouteOption, RouteStop
+    from orchestrator_support import chat
+    from test_graph_workflow import workflow
+
+    outcome = EstimateRouteResult(status='COMPLETED', stops=[RouteStop(place_id=name,
+        name=name, latitude=10, longitude=106) for name in stops], options=[RouteOption(
+            mode=mode, distance_m=1000, duration_minutes=12, estimated=True, legs=[]) for mode in modes])
+    execute = AsyncMock(return_value=outcome)
+    monkeypatch.setattr(EstimateRouteTool, 'execute', execute)
+    model = MockLLMAdapter([{'kind': 'tools', 'tool_calls': [{'id': 'route', 'name': 'estimate_route',
+        'arguments': {'places': [{'place_name': name} for name in stops], 'modes': modes}}]}])
+    graph = workflow()
+    graph.run_turn = AsyncMock(side_effect=AssertionError('Route must not run planning'))
+    turn = chat(graph, 'Travel time', llm=model, place_reader=object(), place_resolver=object())
+    assert turn.error is None and turn.tool_status == 'COMPLETED'
+    assert turn.route_result == outcome
+    assert '12 phút' in turn.reply and '1.00 km' in turn.reply
+    assert not turn.planning and turn.run is None
+    assert len(model.requests) == 1
+    graph.run_turn.assert_not_called()
+
+
+def test_route_execution_error_preserves_the_runtime_error(monkeypatch):
+    from ai.agents.llm import MockLLMAdapter
+    from orchestrator_support import chat
+    from test_graph_workflow import workflow
+
+    monkeypatch.setattr(EstimateRouteTool, 'execute', AsyncMock(side_effect=RuntimeError('provider failed')))
+    model = MockLLMAdapter([{'kind': 'tools', 'tool_calls': [{'id': 'route', 'name': 'estimate_route',
+        'arguments': {'places': [{'place_name': 'A'}, {'place_name': 'B'}], 'modes': ['car']}}]}])
+    turn = chat(workflow(), 'Travel time', llm=model, place_reader=object(), place_resolver=object())
+    assert turn.error == turn.tool_status == 'TOOL_EXECUTION_ERROR'
+    assert turn.route_result is None
+    assert not turn.planning and len(model.requests) == 1

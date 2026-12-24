@@ -87,7 +87,10 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
             continue
         date = diagnostic.date if role != "night" else None
         day = days.get(date)
-        window = diagnostic.window_minutes if role != "night" else None
+        # Duration-only trips have daily windows without calendar dates. Search
+        # across the trip in that case; B still receives all daily constraints
+        # and C checks coverage again after the supplemental candidates return.
+        window = diagnostic.window_minutes if date is not None else None
         if date is not None and not day:
             continue
         if window is not None and day is not None:

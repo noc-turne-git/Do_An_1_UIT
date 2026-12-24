@@ -18,7 +18,7 @@ def planning_call(*changes, action='itinerary_planning', call_id='p1', **kwargs)
 
 
 def finish(kind='compose_results'):
-    return dict(kind='final', output=dict(kind=kind, focus='', reply='OK' if kind == 'conversation' else None))
+    return dict(kind='final', output=dict(kind=kind, response_instruction='Tóm tắt kết quả và lưu ý bằng tiếng Việt.', reply='OK' if kind in {'conversation', 'information'} else None))
 
 
 def chat(graph, text, *script, llm=None, composer=None, settings=None, **kwargs):

@@ -9,7 +9,7 @@ from sqlalchemy import delete, exists, func, select
 
 from app.db.models import (ConversationRecord, PlaceRecord, TripLinkRecord, TripMemberRecord,
                            TripRecord, WorkflowRequestRecord)
-from app.models.workspace import Activity, CatalogPrice, Workspace, WorkspaceView
+from app.models.workspace import Activity, CatalogPrice, Workspace, WorkspaceView, validate_photo
 from app.repositories.artifacts import ArtifactRepository
 from app.repositories.workflows import TripRepository, try_chat_turn_lock
 from shared.contracts import Itinerary
@@ -36,6 +36,11 @@ def catalog_image(photos):
     for photo in photos if isinstance(photos, list) else [photos]:
         if not isinstance(photo, dict) or not isinstance(photo.get('url'), str):
             continue
+        if photo['url'].startswith('data:'):
+            try:
+                return validate_photo(photo['url'])
+            except ValueError:
+                continue
         try:
             url = HttpUrl(photo['url'])
         except ValidationError:
@@ -105,7 +110,8 @@ def workspace_view(session, trip):
                         start_time=activity.start_time, end_time=activity.departure_time))
     fill_place_details(session, data, generated=generated)
     data.activities.sort(key=lambda item: (item.day, item.start_time or ''))
-    return WorkspaceView(**data.model_dump(), trip_id=trip.trip_id, revision=trip.workspace_revision)
+    return WorkspaceView(**data.model_dump(), trip_id=trip.trip_id, revision=trip.workspace_revision,
+                         has_activity_overrides=not generated)
 
 
 class WorkspaceRepository(TripRepository):
@@ -178,7 +184,7 @@ class WorkspaceRepository(TripRepository):
         data = workspace_view(self.session, trip)
         return self.create(title=trip.title, destination=trip.destination, start_date=trip.start_date,
             end_date=trip.end_date, travelers=trip.travelers, budget=trip.budget, currency=trip.currency,
-            cover_url=trip.cover_url, workspace=data.model_dump(mode='json', exclude={'revision', 'trip_id'}))
+            cover_url=trip.cover_url, workspace=data.model_dump(mode='json', include=set(Workspace.model_fields)))
 
     def remove(self, trip_id):
         trip = self.accessible(trip_id, edit=True, owner_only=True)

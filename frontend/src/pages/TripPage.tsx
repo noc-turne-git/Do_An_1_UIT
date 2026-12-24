@@ -14,7 +14,6 @@ const tripUuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i
 export function TripPage() {
   const { tripId = '' } = useParams()
   const location = useLocation()
-  const editWorkspace = new URLSearchParams(location.search).get('workspace') === 'edit'
   const invitation = location.hash.match(/^#invite=([a-zA-Z0-9_-]{43})$/)?.[1]
   const [loginOpen, setLoginOpen] = useState(false)
   const valid = tripUuid.test(tripId)
@@ -43,7 +42,7 @@ export function TripPage() {
       onClick={() => setLoginOpen(true)}>Sign in</button>
     {loginOpen && <LoginModal returnTo={`/trips/${tripId}#invite=${invitation}`} onClose={() => setLoginOpen(false)}/>}
   </section>
-  if (data?.saved && !editWorkspace && ready && userId) {
+  if (data?.saved && ready && userId) {
     return <SavedTripDetail tripId={tripId} title={data.title} saved={data.saved} conversationId={data.conversationId} />
   }
   if (data && workspace.data && ready && userId) {

@@ -56,6 +56,7 @@ export function useUpdateTrip() {
       client.setQueryData([...tripKeys.detail(trip.id), userId], trip)
       void client.invalidateQueries({ queryKey: ['saved-trip', trip.id, userId] })
       void client.invalidateQueries({ queryKey: tripKeys.all })
+      void client.invalidateQueries({ queryKey: ['chat', 'conversations', userId] })
     },
   })
 }

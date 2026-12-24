@@ -29,6 +29,22 @@ def test_provider_schemas_are_closed_and_route_tool_is_registered():
         assert set(schema['required']) == set(schema['properties'])
 
 
+def test_route_mode_follow_up_keeps_the_previous_ordered_places_in_context():
+    history = [
+        {'role': 'user', 'content': 'Từ phố đi bộ Nguyễn Huệ đến Bảo tàng Áo dài mất bao lâu? '},
+        {'role': 'assistant', 'content': 'Bạn muốn đi bằng ô tô hay phương tiện khác? '},
+    ]
+    llm = MockLLMAdapter([finish('conversation')])
+    chat(workflow(), 'ô tô', llm=llm, history=history,
+         place_reader=object(), place_resolver=object())
+    request = llm.requests[0]
+    prompt = request.messages[0]['content']
+    model_input = request.messages[-1]['content']
+    assert 'previous places in their original order and call estimate_route' in prompt
+    assert model_input['content'] == 'ô tô'
+    assert model_input['history'] == history
+
+
 @pytest.mark.parametrize('name', ['search_places', 'estimate_place_cost'])
 def test_declarations_stop_immediately_and_keep_the_pending_turn(name):
     graph = workflow()
@@ -121,8 +137,9 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     assert payload['parallel_tool_calls'] is False
     assert all(t['strict'] for t in payload['tools'])
     assert all('title' not in t['parameters'] for t in payload['tools'])
-    assert 'title' not in payload['tools'][0]['parameters']['properties']['action']
-    assert set(payload['tools'][0]['parameters']['required']) == set(arguments)
+    plan = next(t for t in payload['tools'] if t['name'] == 'plan_trip')
+    assert 'title' not in plan['parameters']['properties']['action']
+    assert set(plan['parameters']['required']) == set(arguments)
     wire = payload['input'][-1]['content']
     assert 'Giúp tôi lên lịch' in wire
     context = json.loads(wire)
@@ -186,17 +203,17 @@ def test_invalid_option_and_schema_can_be_retried_by_the_originating_agent(bad_i
 
 
 def test_invalid_finish_schema_can_be_retried_without_a_tool():
-    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', focus=42)), finish('conversation')])
+    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', response_instruction=42)), finish('conversation')])
     turn = chat(workflow(), 'Chào bạn', llm=llm)
     assert not turn.error and not turn.run
     feedback = llm.requests[1].messages[-1]['content']
     assert feedback['validation_error'] == 'INVALID_AGENT_OUTPUT'
-    assert feedback['issues'][0]['loc'] == ('focus',)
-    assert feedback['previous_output']['focus'] == 42
+    assert feedback['issues'][0]['loc'] == ('response_instruction',)
+    assert feedback['previous_output']['response_instruction'] == 42
 
 
 def test_blank_conversation_reply_gets_one_retry_and_keeps_original_output():
-    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', focus='', reply=' ')),
+    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', response_instruction='', reply=' ')),
                          finish('conversation')])
     result = chat(workflow(), 'Chào bạn', llm=llm)
     assert result.reply == 'OK' and result.error is None
@@ -228,7 +245,7 @@ def test_openai_invalid_json_is_resent_to_the_same_agent():
                               content=[dict(type='output_text', text=body, annotations=[])])])
 
     client = FakeClient([final_message('invalid JSON'),
-                         final_message('{"kind":"conversation","focus":"greeting","reply":"OK"}')])
+                         final_message('{"kind":"conversation","response_instruction":"greeting","reply":"OK"}')])
     turn = chat(workflow(), 'Chào bạn', llm=OpenAILLMAdapter(model='test-model', client=client))
     assert not turn.error and len(client.requests) == 2
     feedback = client.requests[-1]['input'][-1]['content']

@@ -6,6 +6,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { buildMapModel, buildRouteLines, CATEGORY_META, DAY_COLORS } from '../model'
 import type { MapPlace, MapPlaceCategory, MapView, TripMapProps } from '../types'
+import { isInlineImage } from '../../place/services/inlineImage'
 import './TripMap.css'
 
 setWorkerUrl(workerUrl)
@@ -51,6 +52,7 @@ function markerContent(category: MapPlaceCategory, orders: number[]) {
 
 function safeImageUrl(value?: string) {
   if (!value) return null
+  if (isInlineImage(value)) return value
   try {
     const url = new URL(value, window.location.origin)
     return ['http:', 'https:'].includes(url.protocol) ? url.href : null

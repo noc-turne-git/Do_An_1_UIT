@@ -3,9 +3,9 @@ import { Check, Plus, X } from 'lucide-react'
 
 import type { SaveWorkspace, Workspace } from '../services/workspaceService'
 
-type Props = { items: NonNullable<Workspace['preferences']>; saving: boolean; save: SaveWorkspace }
+type Props = { items: NonNullable<Workspace['preferences']>; saving: boolean; save: SaveWorkspace; showHeading?: boolean }
 
-export function PreferencesBoardRefactored({ items, saving, save }: Props) {
+export function PreferencesBoardRefactored({ items, saving, save, showHeading = true }: Props) {
   const suggestions = items.filter((item) => item.status === 'suggested')
   const preferences = items.filter((item) => item.status === 'accepted')
   const [draft, setDraft] = useState('')
@@ -24,7 +24,7 @@ export function PreferencesBoardRefactored({ items, saving, save }: Props) {
   return (
     <section className="w-full max-w-3xl">
       {/* Header */}
-      <div className="mb-8">
+      {showHeading && <div className="mb-8">
         <h2 className="text-2xl font-semibold tracking-tight text-neutral-950">
           Trip preferences
         </h2>
@@ -33,7 +33,7 @@ export function PreferencesBoardRefactored({ items, saving, save }: Props) {
           Tell your travel assistant what matters to you.
           These preferences will help personalize your trip.
         </p>
-      </div>
+      </div>}
 
       {/* Suggested preferences */}
       {suggestions.length > 0 && (

@@ -5,6 +5,7 @@ from pydantic import TypeAdapter
 from ai.agents.contracts import AgentStatus
 from ai.workflows.clarification.clarification_questions import LABELS, render_question
 from ai.orchestration.composer import compose
+from ai.orchestration.weather_response import render_weather
 from ai.workflows.destination.response import render_confirmation
 from ai.schemas.place_contracts import PlaceBatchResult
 from ai.schemas.favorite_places import (
@@ -165,10 +166,30 @@ def favorite_turn(context, result):
 
 
 async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
-                         favorite_rejection=None):
+                         favorite_rejection=None, travel_result=None):
     terminal = agent.terminal_tool_result
+    if (terminal and terminal.tool_name == 'get_travel_information' and travel_result is not None
+            and travel_result.status == 'COMPLETED' and travel_result.response_mode == 'brief_weather'):
+        turn = TurnResult(context.request, run=context.previous, consultation=context.consultation,
+                          planning=False, tool_status='COMPLETED')
+        turn.reply = render_weather(travel_result)
+        _route('weather_template', 'brief_weather', composer_skipped=True)
+        return turn
+    if travel_result is not None and travel_result.status != 'COMPLETED':
+        turn = TurnResult(context.request, run=context.previous, planning=False,
+                          consultation=context.consultation,
+                          tool_status=travel_result.status, error=travel_result.error_code)
+        turn.reply = travel_result.message
+        _route('travel_information_notice', travel_result.error_code, composer_skipped=True)
+        return turn
     if terminal and terminal.tool_name == ROUTE_TOOL:
-        turn = TurnResult(context.request, run=context.previous, planning=False, tool_status='FAILED')
+        turn = TurnResult(context.request, run=context.previous, consultation=context.consultation,
+                          planning=False, tool_status='FAILED')
+        if terminal.error:
+            turn.error = turn.tool_status = terminal.error.code
+            turn.reply = _error_message(turn.error)
+            _route('estimate_route', turn.error)
+            return turn
         try:
             route = EstimateRouteResult.model_validate(terminal.output)
         except Exception:
@@ -177,7 +198,13 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         turn.tool_status = route.status
         turn.error = route.error_code if route.status == 'FAILED' else None
         if route.status == 'COMPLETED':
-            turn.reply = 'Đã tính xong các chặng. Bản đồ và số liệu chi tiết hiển thị bên cạnh.'
+            labels = {'car': 'Ô tô', 'motorbike': 'Xe máy', 'bicycle': 'Xe đạp', 'walking': 'Đi bộ'}
+            turn.reply = '\n'.join(
+                f"{labels.get(option.mode, option.mode)}: khoảng {option.duration_minutes} phút, "
+                f"{option.distance_m / 1000:.2f} km."
+                + (' Có chặng dùng ước tính Haversine.' if option.estimated else '')
+                for option in route.options)
+            turn.reply += '\nThời gian tham khảo, không bao gồm tình hình giao thông trực tiếp. Chi tiết từng chặng hiển thị trên bản đồ bên cạnh.'
         elif route.status == 'NEEDS_CHOICE' and route.choices:
             choices = '\n'.join(f"{index}. {choice.get('name', 'Địa điểm')}"
                 + (f" ({choice.get('area_id')})" if choice.get('area_id') else '')
@@ -206,7 +233,8 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
                 answer = 'Mình đã lấy được thông tin địa điểm ở trên, nhưng chưa thể trả lời câu hỏi cụ thể. Bạn thử lại nhé.'
             turn.reply += '\n\n---\n\n' + answer
         return turn
-    turn = tool.turn or TurnResult(context.request, run=context.previous, planning=False)
+    turn = tool.turn or TurnResult(context.request, run=context.previous,
+                                  consultation=context.consultation, planning=False)
     result = tool.result
     if turn.error in {'PAST_DATE', 'INVALID_DATE'}:
         _route('notice', turn.error)
@@ -276,12 +304,14 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         _route('question_builder', 'destination_next_step', composer_skipped=True)
         turn.reply = DESTINATION_NEXT_STEP
         return turn
-    elif decision and decision.kind == 'conversation':
+    elif travel_result is not None and decision and decision.kind == 'compose_results':
+        purpose = 'travel_information'
+        result = travel_result
+        turn.tool_status = result.status
+    elif decision and decision.kind in {'conversation', 'information'}:
         _route('orchestrator_reply', 'conversation', composer_skipped=True)
         turn.reply = decision.reply
         return turn
-    elif decision and decision.kind == 'information':
-        purpose = decision.kind
     else:
         _route('notice', agent.error.code if agent.error else 'NO_VERIFIED_TOOL_RESULT')
         turn.error = agent.error.code if agent.error else 'NO_VERIFIED_TOOL_RESULT'
@@ -290,9 +320,9 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
 
     _route('llm_composer', purpose)
     turn.reply = await compose(settings, context, purpose=purpose, result=result,
-                               focus=decision.focus if decision else '', llm=composer_llm)
+                               response_instruction=decision.response_instruction if decision else '', llm=composer_llm)
     if not turn.reply:
-        if result:
+        if result and purpose == 'compose_results':
             turn.reply = 'Lịch trình đã được kiểm tra và chấp nhận.'
         else:
             turn.error = 'COMPOSER_FAILED'

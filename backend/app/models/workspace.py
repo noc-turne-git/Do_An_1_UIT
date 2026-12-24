@@ -70,6 +70,7 @@ class TripView(BaseModel):
     currency: str
     travelers: list[str]
     cover_url: str | None
+    cover_attribution: str | None = None
     archived_at: datetime | None
     created_at: datetime
     updated_at: datetime
@@ -151,3 +152,4 @@ class WorkspacePatch(Workspace):
 class WorkspaceView(Workspace):
     revision: int
     trip_id: UUID
+    has_activity_overrides: bool = False

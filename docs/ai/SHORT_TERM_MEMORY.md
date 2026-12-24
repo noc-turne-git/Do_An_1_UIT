@@ -54,6 +54,8 @@ Harness chỉ gửi kết quả validation hợp lệ sang runtime. Kết quả 
 
 ## Cấu hình và budget
 
+Context Builder ưu tiên cặp user/assistant hoàn chỉnh gần nhất trước evidence và summary để câu trả lời ngắn còn ngữ cảnh câu hỏi. Nếu riêng prompt/schema bắt buộc đã vượt mục tiêu mềm, cặp gần nhất được dành thêm tối đa 8 KiB; giới hạn byte cứng và model window vẫn áp dụng. Cặp quá lớn không được cắt hoặc viết lại để vừa budget.
+
 | Mục | Giá trị |
 | --- | --- |
 | `CHAT_MEMORY_ENABLED` | `true` mặc định, có thể tắt ở backend |
@@ -68,10 +70,11 @@ Harness chỉ gửi kết quả validation hợp lệ sang runtime. Kết quả 
 
 Nếu đủ chỗ, giữ tất cả nhóm có sẵn. Khi vượt budget, giữ system prompt, tool schemas, tin hiện tại, tool calls/results và validation feedback. Business context cần thiết được giữ cùng các phần bắt buộc. Phần còn lại lần lượt ưu tiên lượt có tham chiếu nghiệp vụ, các mục summary và rồi các lượt recent từ mới đến cũ. Summary được chọn theo thứ tự `verified_facts` → `pending_actions` → `user_needs` → `next_steps` → `actions_taken`. Loại từng lượt hoặc từng mục nguyên vẹn. Nếu riêng phần bắt buộc vượt mục tiêu mềm, request chỉ được gửi khi còn trong giới hạn cứng và model window. Ước lượng trước lúc gửi dùng UTF-8 bytes cộng overhead, còn token usage trong trace lấy từ provider khi có.
 
-Trong nhánh `information`, Composer dùng cùng snapshot với Orchestrator sau khi xét compaction.
-Context Builder chọn history và summary mới nhất theo budget của Composer. Khi compaction thất bại,
-Composer vẫn có thể dùng summary đã lưu và các lượt history vừa budget. Các nhánh tổng hợp kết quả
-nghiệp vụ và trả lời địa điểm dùng facts đã kiểm tra từ đường xử lý tương ứng.
+Nhánh `information` được Orchestrator trả lời trực tiếp bằng `reply`, dùng snapshot sau
+compaction và Context Builder như các lượt Orchestrator khác. Composer chỉ nhận `purpose`,
+`response_instruction`, `status`, `facts`, `warnings`; không nhận nội dung tin nhắn,
+history hoặc rolling summary. Các nhánh tổng hợp kết quả nghiệp vụ, thông tin cập nhật
+và trả lời địa điểm dùng facts từ tool tương ứng.
 
 ## Kiểm thử và theo dõi
 

@@ -514,6 +514,78 @@ it('opens the shared interactive map from the saved-trip tab and draws its road 
   client.clear()
 })
 
+it.each(['HAVERSINE', 'missing'] as const)('opens the shared map for %s routing, retaining saved stops and empty days', async (method) => {
+  const saved = savedItinerary(['hotel', 'missing', 'cafe', 'hotel'])
+  if (method === 'HAVERSINE') {
+    saved.itinerary.routing_estimate = { mode: 'car', total_distance_m: 2000, provenance: { method } }
+  } else {
+    delete saved.itinerary.routing_estimate
+  }
+  vi.mocked(roadRoutes.fetchRoadRoutes).mockRejectedValueOnce(new Error('Offline'))
+  const before = JSON.stringify(saved)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const view = render(<QueryClientProvider client={client}><MemoryRouter>
+    <TripWorkspace trip={getTripWorkspaceView('trip', 'Saved trip', saved)} savedTrip={{ itinerary: saved }} />
+  </MemoryRouter></QueryClientProvider>)
+  fireEvent.click(screen.getByRole('tab', { name: 'Map' }))
+  await screen.findByRole('navigation', { name: 'Lọc ngày tham quan' })
+  const map = await loadMap()
+  if (method === 'HAVERSINE') {
+    await waitFor(() => expect(roadRoutes.fetchRoadRoutes).toHaveBeenCalledWith(
+      ['108.100000,16.100000', '108.000000,16.000000'], expect.any(AbortSignal), expect.objectContaining({ mode: 'car' })))
+  } else {
+    await waitFor(() => expect(roadRoutes.fetchRoadRoutes).toHaveBeenCalledWith(
+      ['108.100000,16.100000', '108.000000,16.000000'], expect.any(AbortSignal)))
+  }
+  expect(map.getSource('trip-places')!.data.features.map(feature => feature.properties.placeId)).toEqual(['hotel', 'cafe'])
+  expect(map.getSource('trip-order')!.data.features).toHaveLength(0)
+  expect(screen.getByRole('searchbox')).toBeTruthy()
+  expect(screen.getByLabelText('Lọc loại địa điểm')).toBeTruthy()
+  expect(view.container.querySelector('iframe')).toBeNull()
+  expect(engine.fetchPlaces).not.toHaveBeenCalled()
+  expect(screen.queryByLabelText('Thử lịch trình mẫu theo ngày')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn địa điểm Quán mẫu UI' }))
+  expect(await screen.findByRole('heading', { name: 'Quán mẫu UI' })).toBeTruthy()
+  expect(map.easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [108.1, 16.1] }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ngày 2' }))
+  expect(map.getSource('trip-places')!.data.features).toHaveLength(0)
+  expect(JSON.stringify(saved)).toBe(before)
+  view.unmount()
+  client.clear()
+})
+
+it('draws road geometry per day for an estimated motorbike itinerary without changing the saved itinerary', async () => {
+  const saved = savedItinerary()
+  saved.itinerary.routing_estimate = { mode: 'motorbike', total_distance_m: 2000, provenance: { method: 'HAVERSINE' } }
+  saved.itinerary.days[1].activities = saved.itinerary.days[0].activities.slice(1)
+  saved.itinerary.days.push({ day: 3, date: '2026-12-22', activities: [] })
+  const before = JSON.stringify(saved)
+  const outward = { type: 'LineString' as const, coordinates: [[108, 16], [108.04, 16.06], [108.1, 16.1]] }
+  const homeward = { ...outward, coordinates: [...outward.coordinates].reverse() }
+  vi.mocked(roadRoutes.fetchRoadRoutes).mockResolvedValueOnce([outward, homeward]).mockResolvedValueOnce([homeward])
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const view = render(<QueryClientProvider client={client}>
+    <SavedItineraryMap {...saved} destination="Đà Lạt" />
+  </QueryClientProvider>)
+  const map = await loadMap()
+  await waitFor(() => expect(map.getSource('trip-order')!.data.features).toHaveLength(3))
+  expect(roadRoutes.fetchRoadRoutes).toHaveBeenCalledTimes(2)
+  expect(roadRoutes.fetchRoadRoutes).toHaveBeenNthCalledWith(1,
+    ['108.000000,16.000000', '108.100000,16.100000', '108.000000,16.000000'], expect.any(AbortSignal),
+    expect.objectContaining({ mode: 'motorbike', network_mode: 'car' }))
+  expect(roadRoutes.fetchRoadRoutes).toHaveBeenNthCalledWith(2,
+    ['108.100000,16.100000', '108.000000,16.000000'], expect.any(AbortSignal), expect.any(Object))
+  expect(screen.getByText(/Tuyến tham khảo theo đường ô tô/)).toBeTruthy()
+  expect(screen.getByText(/Thời gian và khoảng cách trong lịch vẫn là ước tính đã lưu/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Ngày 2' }))
+  expect(map.getSource('trip-order')!.data.features).toMatchObject([{ geometry: homeward, properties: { color: DAY_COLORS[1] } }])
+  fireEvent.click(screen.getByRole('button', { name: 'Ngày 3' }))
+  expect(map.getSource('trip-order')!.data.features).toHaveLength(0)
+  expect(JSON.stringify(saved)).toBe(before)
+  view.unmount()
+  client.clear()
+})
+
 it('preserves missing saved stops and shows no straight connector when road routing fails', async () => {
   vi.mocked(roadRoutes.fetchRoadRoutes).mockRejectedValueOnce(new Error('No route'))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })

@@ -8,10 +8,16 @@ from ai.tools.places.get_place_details import TOOL_NAME, TOOL_TIMEOUT_SECONDS
 from ai.tools.places.search_contracts import SearchPlaces
 from ai.schemas.route_tools import EstimateRouteArgs, EstimateRouteResult
 from ai.tools.routing.estimate_route import TOOL_NAME as ESTIMATE_ROUTE
+from ai.schemas.travel_information import TravelInformationArgs, TravelInformationResult
 
 
-def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, estimate_route=None, manage_favorite_places=None):
+def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, estimate_route=None, manage_favorite_places=None, get_travel_information=None):
     tools = ToolRegistry()
+    if get_travel_information is not None:
+        tools.register(ToolDefinition(name='get_travel_information', input_schema=TravelInformationArgs,
+            output_schema=TravelInformationResult, handler=get_travel_information, timeout=30,
+            description='Lấy dự báo Open-Meteo hoặc thông tin web cập nhật có nguồn qua Tavily basic.',
+            side_effects=False))
     tools.register(ToolDefinition(name='plan_trip',
         description='Lập, sửa, tiếp tục chuyến đi, tư vấn chọn điểm đến hoặc đọc kết quả đã lưu.',
         input_schema=PlanTripArgs, output_schema=PlanTripResult, handler=plan_trip,

@@ -11,21 +11,30 @@ const legKey = (day: string, from: string, to: string) => JSON.stringify([day, f
 
 export function itineraryRouting(estimate?: SavedItinerary['itinerary']['routing_estimate'], savedLegs = true): MapRouting | undefined {
   const provenance = estimate?.provenance
+  const mode = estimate?.mode
+  const roadMode = !!mode && ['car', 'motorbike', 'walking', 'bicycle'].includes(mode)
+  const estimated = provenance?.method === 'HAVERSINE' || estimate?.legs?.some((leg) => leg.method === 'HAVERSINE')
+  const display = estimated && roadMode ? {
+    notice: 'Tuyến đường được tra thêm để hiển thị. Thời gian và khoảng cách trong lịch vẫn là ước tính đã lưu.',
+  } : {}
   if (estimate && provenance?.method === 'OSRM' && provenance.source_url && provenance.profile) {
     return { mode: estimate.mode, source_url: provenance.source_url, profile: provenance.profile,
-      network_mode: provenance.network_mode, exclude: provenance.exclude,
-      roadLegKeys: savedLegs && estimate.legs ? new Set(estimate.legs.filter((leg) => leg.method === 'OSRM')
+      network_mode: provenance.network_mode, exclude: provenance.exclude, ...display,
+      roadLegKeys: savedLegs && estimate.legs ? new Set(estimate.legs.filter((leg) =>
+        leg.method === 'OSRM' || (roadMode && leg.method === 'HAVERSINE'))
         .map((leg) => legKey(String(leg.day), leg.from_place_id, leg.to_place_id))) : undefined }
   }
-  const mode = estimate?.mode
-  if (mode && provenance?.method === 'HAVERSINE') {
+  if (mode && !roadMode && provenance?.method === 'HAVERSINE') {
     return { mode, source_url: osrmBaseUrl, profile: 'driving', roadLegKeys: new Set() }
   }
   if (mode === 'walking' || mode === 'bicycle') {
-    return { mode, profile: 'driving', source_url: mode === 'walking'
+    return { mode, profile: 'driving', ...display, source_url: mode === 'walking'
       ? 'https://routing.openstreetmap.de/routed-foot' : 'https://routing.openstreetmap.de/routed-bike' }
   }
-  if (mode === 'motorbike') return { mode, network_mode: 'car', profile: 'driving', source_url: osrmBaseUrl }
+  if (mode === 'motorbike') return { mode, network_mode: 'car', profile: 'driving', source_url: osrmBaseUrl, ...display }
+  if (mode === 'car' && provenance?.method === 'HAVERSINE') {
+    return { mode, profile: 'driving', source_url: osrmBaseUrl, ...display }
+  }
 }
 
 type Batch = { dayId: string; first: number; stops: string[] }

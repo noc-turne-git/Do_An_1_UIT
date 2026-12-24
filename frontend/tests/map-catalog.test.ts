@@ -17,6 +17,15 @@ const row: CatalogMapRow = { place_id: 'db-place', name: 'Địa điểm đã l�
   opening_hours: { timezone: 'Asia/Ho_Chi_Minh', weekly_schedule: [{ weekday: 1, open: '07:00', close: '22:00', is_closed: false }], special_hours: [] },
   opening_hours_verified: false, price: { min: 30000, max: 70000, currency: 'VND', price_status: 'ESTIMATED' } }
 
+it('displays bounded images embedded in the database while rejecting active or malformed data URLs', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDvKJAAAAABJRU5ErkJggg=='
+  expect(catalogToMapPlace({ ...row, photos: [{ url: png }] }).image?.url).toBe(png)
+  for (const url of ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'data:image/webp;base64,AAAA',
+    'data:text/html;base64,PGgxPng8L2gxPg==', 'data:image/png;base64,' + 'A'.repeat(350000)]) {
+    expect(catalogToMapPlace({ ...row, photos: [{ url }] }).image).toBeUndefined()
+  }
+})
+
 it('reads only destination catalog columns with abort support and pagination, never mutates DB', async () => {
   const page = Array.from({ length: 250 }, (_, index) => ({ ...row, place_id: `db-${index}` }))
   db.query.returns.mockResolvedValueOnce({ data: page, error: null }).mockResolvedValueOnce({ data: [row], error: null })

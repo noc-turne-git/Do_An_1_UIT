@@ -47,3 +47,12 @@ it('creates a draft on first save and updates the same conversation afterwards',
   expect(fetch.mock.calls[1][0]).toMatch('/conversations/abc/trip-details')
   expect(saved.trip_details.travelers).toBe(3)
 })
+
+it('renames only the trip title through the existing trip endpoint', async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ trip_id: 'trip', title: 'Gia đình đi Huế' }))
+  vi.stubGlobal('fetch', fetch)
+  expect((await tripService.update('trip', { name: 'Gia đình đi Huế' })).name).toBe('Gia đình đi Huế')
+  expect(fetch).toHaveBeenCalledWith(expect.stringMatching('/trips/trip$'), expect.objectContaining({
+    method: 'PATCH', body: JSON.stringify({ title: 'Gia đình đi Huế' }),
+  }))
+})

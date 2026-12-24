@@ -30,20 +30,42 @@ it('splits at missing or repeated coordinates, preserving visit indices and a sh
   expect(routeBatches(places, [day(['0']), day(['1'])])).toEqual([])
 })
 
-it('uses saved road legs only and does not fill estimated transfers with road geometry', () => {
-  const estimate = itineraryRouting({
+it('requests display geometry for saved road and estimated legs while preserving their source data', () => {
+  const saved = {
     mode: 'motorbike', total_distance_m: 300,
-    provenance: { method: 'OSRM', profile: 'driving', source_url: 'https://motorbike.example' },
+    provenance: { method: 'OSRM', profile: 'motorcycle', source_url: 'https://motorbike.example' },
     legs: [
-      { day: 1, from_place_id: '0', to_place_id: '1', method: 'OSRM', duration_minutes: 1, distance_m: 100 },
-      { day: 1, from_place_id: '1', to_place_id: '2', method: 'HAVERSINE', duration_minutes: 2, distance_m: 200 },
+      { day: 1, from_place_id: '0', to_place_id: '1', method: 'OSRM' as const, duration_minutes: 1, distance_m: 100 },
+      { day: 1, from_place_id: '1', to_place_id: '2', method: 'HAVERSINE' as const, duration_minutes: 2, distance_m: 200 },
     ],
-  })
+  }
+  const before = JSON.stringify(saved)
+  const estimate = itineraryRouting(saved)
   const days = [day(['0', '1', '2', '1', '0'])]
-  expect(routeBatches(places, days, estimate?.roadLegKeys).map(batch => batch.first)).toEqual([0])
-  expect(estimate?.source_url).toBe('https://motorbike.example')
+  expect(routeBatches(places, days, estimate?.roadLegKeys).map(batch => batch.first)).toEqual([0, 1])
+  expect(estimate).toMatchObject({ source_url: 'https://motorbike.example', profile: 'motorcycle' })
+  expect(estimate?.notice).toContain('ước tính đã lưu')
+  expect(JSON.stringify(saved)).toBe(before)
+})
+
+it.each([
+  ['car', 'router.project-osrm.org', undefined],
+  ['motorbike', 'router.project-osrm.org', 'car'],
+  ['walking', 'routing.openstreetmap.de/routed-foot', undefined],
+  ['bicycle', 'routing.openstreetmap.de/routed-bike', undefined],
+] as const)('loads road geometry for an estimated %s itinerary using the matching road network', (mode, server, networkMode) => {
+  const estimate = itineraryRouting({
+    mode, total_distance_m: 300, provenance: { method: 'HAVERSINE' },
+  })
+  expect(estimate?.source_url).toContain(server)
+  expect(estimate?.network_mode).toBe(networkMode)
+  expect(estimate?.notice).toContain('ước tính đã lưu')
+  expect(routeBatches(places, [day(['0', '1', '2'])], estimate?.roadLegKeys)).toHaveLength(1)
+})
+
+it('does not substitute car routes for public transport', () => {
   const fallback = itineraryRouting({ mode: 'public_transport', total_distance_m: 300, provenance: { method: 'HAVERSINE' } })
-  expect(routeBatches(places, days, fallback?.roadLegKeys)).toEqual([])
+  expect(routeBatches(places, [day(['0', '1', '2'])], fallback?.roadLegKeys)).toEqual([])
 })
 
 it('joins OSRM steps by leg, deduplicates turn points and rejects disconnected step geometry', async () => {

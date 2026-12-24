@@ -39,6 +39,20 @@ def _model_json(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
 
 
+def tool_parameters(schema):
+    parameters = strict_schema(schema, omit_titles=True)
+    # Responses strict mode cannot express a discriminated union at the root.
+    # Keep every branch constraint and the original runtime validator intact.
+    if parameters.get('oneOf') and parameters.get('discriminator'):
+        definitions = parameters.get('$defs', {})
+        branches = [definitions.get(item.get('$ref', '').removeprefix('#/$defs/'), item)
+                    for item in parameters['oneOf']]
+        if all(branch.get('type') == 'object' for branch in branches):
+            parameters['type'] = 'object'
+            return parameters, False
+    return parameters, True
+
+
 class OpenAILLMAdapter:
     def __init__(self, *, model, api_key=None, timeout=30, client=None, base_url=None,
                  include_encrypted_reasoning=False):
@@ -78,7 +92,7 @@ class OpenAILLMAdapter:
                 items.append(dict(role=role, content=content if isinstance(content, str) else _model_json(content)))
         try:
             payload = dict(
-                model=self.model, input=items, store=False,
+                model=self.model, input=items, store=False, stream=True,
                 text={'format': {'type': 'json_schema', 'name': 'agent_output',
                                  'schema': strict_schema(request.output_schema, omit_titles=True), 'strict': True}},
                 max_output_tokens=request.max_output_tokens)
@@ -87,14 +101,29 @@ class OpenAILLMAdapter:
             if request.tools:
                 if request.parallel_tool_calls is not None:
                     payload['parallel_tool_calls'] = request.parallel_tool_calls
-                payload['tools'] = [dict(type='function', name=t['name'], description=t['description'],
-                                         parameters=strict_schema(t['input_schema'], omit_titles=True), strict=True)
-                                    for t in request.tools]
+                payload['tools'] = []
+                for tool in request.tools:
+                    parameters, strict = tool_parameters(tool['input_schema'])
+                    payload['tools'].append(dict(type='function', name=tool['name'],
+                        description=tool['description'], parameters=parameters, strict=strict))
             if self.include_encrypted_reasoning:
                 payload['include'] = ['reasoning.encrypted_content']
             log_execution(step='llm.provider', event_type='llm.provider_request', phase='sent',
                 input={'provider_payload': payload}, result={'provider': 'openai-compatible', 'model': self.model})
-            response = await self.client.responses.create(**payload)
+            response = None
+            stream = await self.client.responses.create(**payload)
+            async with stream:
+                async for event in stream:
+                    raw = event.model_dump(mode='json')
+                    log_execution(step='llm.provider', event_type='llm.provider_stream_event',
+                        phase='received', result={'event': raw})
+                    if event.type == 'error':
+                        raise ProviderError('LLM_RESPONSE_FAILED', diagnostic={'event': raw})
+                    if event.type in {'response.completed', 'response.failed', 'response.incomplete'}:
+                        response = event.response
+                        break
+            if response is None:
+                raise ProviderError('LLM_INCOMPLETE_RESPONSE', diagnostic={'reason': 'stream_ended_without_terminal_response'})
         except AuthenticationError as exc:
             raise ProviderError('LLM_AUTHENTICATION_ERROR', diagnostic=_diagnostic(exc)) from None
         except APITimeoutError:
@@ -162,6 +191,8 @@ def _diagnostic(exc):
     """Provider error evidence; central logging redacts credentials if present."""
     result = {'exception_type': type(exc).__name__}
     result['message'] = str(exc)
+    if isinstance(getattr(exc, 'body', None), dict):
+        result['body'] = exc.body
     status = getattr(exc, 'status_code', None)
     if isinstance(status, int):
         result['status_code'] = status

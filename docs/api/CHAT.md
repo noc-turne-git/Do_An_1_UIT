@@ -236,11 +236,17 @@ An offer may have an episode and open question while `workflow_id` is null.
 To select an option directly, send `destination_option_id`, its city as `content`,
 and the current `expected_revision`, `episode_id` and `question_id` with a new input ID.
 Text replies and combined selection and planning requests use the regular chat path.
-The schema-only tools `search_places(query, area?)`, `get_place_details(place_id)`
+The schema-only tools `search_places(query, area?)`
 and `estimate_place_cost(place_ids, party_size)` immediately stop with
 `error_code=tool_status=NOT_IMPLEMENTED` and preserve the previous planning state.
 A final decision has `kind` (conversation, information, compose_results or destination_next_step) and
-`focus`. A result claim without verified tool data is rejected.
+`response_instruction` plus `reply` for conversation/information. General knowledge and
+context questions return that reply directly. Current forecasts and upcoming events use
+`get_travel_information` (Open-Meteo weather / Tavily basic web_search); completed sourced
+facts and the same Orchestrator decision's response_instruction go to Composer.
+Composer receives only purpose, response_instruction, status, facts, warnings.
+A result claim without verified tool data is rejected. See
+[travel information](../ai/TRAVEL_INFORMATION.md) for provider configuration and limits.
 
 The following example shows internal `PlanTripArgs` for “3. 0, 1. 14/11/2027”.
 The issued fields in order are start date, adults and children. The HTTP client

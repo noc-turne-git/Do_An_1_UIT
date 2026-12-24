@@ -2,6 +2,7 @@ import type { CatalogMapRow } from './mapPlaceService'
 import type { MapPlace } from '../../map/types'
 import { categoryFromTypes } from '../../map/model'
 import type { Place } from '../types'
+import { isInlineImage } from './inlineImage'
 
 function object(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
@@ -50,7 +51,7 @@ function catalogImage(value: unknown): MapPlace['image'] {
     try {
       const url = new URL(photo.url)
       // Never invoke Google Places Photo endpoints or synthesize a photo URL/key.
-      if (!['http:', 'https:'].includes(url.protocol) || /(^|\.)(googleapis\.com)$/.test(url.hostname)) continue
+      if ((!['http:', 'https:'].includes(url.protocol) && !isInlineImage(photo.url)) || /(^|\.)(googleapis\.com)$/.test(url.hostname)) continue
       const attribution = Array.isArray(photo.attributions) ? photo.attributions.filter((item: unknown) => typeof item === 'string').join(' · ') : undefined
       return { url: url.href, attribution }
     } catch { /* Ignore a malformed optional image. */ }

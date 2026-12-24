@@ -52,7 +52,26 @@ class FakeClient:
         item = next(self.script)
         if isinstance(item, BaseException):
             raise item
+        if kwargs.get('stream'):
+            return FakeStream([SimpleNamespace(type='response.' + item.status, response=item,
+                model_dump=lambda **kw: {'type': 'response.' + item.status,
+                                         'response': item.model_dump(**kw)})])
         return item
+
+
+class FakeStream:
+    def __init__(self, events):
+        self.events, self.closed = events, False
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        self.closed = True
+
+    async def __aiter__(self):
+        for event in self.events:
+            yield event
 
 
 def setup(client=None, **limits):
@@ -152,4 +171,46 @@ def test_openai_cancellation_propagates():
         with pytest.raises(asyncio.CancelledError):
             await task
         assert cleaned.is_set()
+    asyncio.run(check())
+
+
+def test_root_favorite_union_keeps_runtime_contract():
+    from pydantic import TypeAdapter, ValidationError
+    from ai.schemas.favorite_places import FavoriteArgs
+    from ai.agents.llm.openai import tool_parameters
+    adapter = TypeAdapter(FavoriteArgs)
+    schema, strict = tool_parameters(adapter.json_schema())
+    assert schema['type'] == 'object' and strict is False
+    assert len(schema['oneOf']) == 4
+    assert schema['discriminator']['propertyName'] == 'action'
+    assert adapter.validate_python({'action': 'delete', 'target': {'place_id': 'p1'}}).action == 'delete'
+    with pytest.raises(ValidationError):
+        adapter.validate_python({'action': 'delete', 'target': {'place_id': 'p1'}, 'note': 'extra'})
+    assert tool_parameters(Value.model_json_schema())[1] is True
+
+
+@pytest.mark.parametrize('ending,expected', [('completed', None), ('error', 'LLM_PROVIDER_ERROR'),
+                                            ('truncated', 'LLM_INCOMPLETE_RESPONSE')])
+def test_real_sdk_stream_requires_terminal_response_and_preserves_error(ending, expected):
+    async def check():
+        initial = {'type': 'response.created', 'response': response([], 'in_progress').model_dump(mode='json')}
+        events = [initial]
+        if ending == 'completed':
+            events.append({'type': 'response.completed', 'response': final().model_dump(mode='json')})
+        elif ending == 'error':
+            events.append({'type': 'error', 'error': {'message': 'Invalid schema: oneOf unsupported',
+                           'type': 'invalid_request_error', 'code': 'invalid_function_parameters'}})
+        body = ''.join('data: ' + json.dumps(event) + '\n\n' for event in events) + 'data: [DONE]\n\n'
+        async def handle(request):
+            assert json.loads(request.content)['stream'] is True
+            return httpx.Response(200, headers={'Content-Type': 'text/event-stream'}, content=body)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+            async with AsyncOpenAI(api_key='fake', http_client=http) as client:
+                definition, harness, effects = setup(client)
+                result = await harness.run(definition, AgentContext(request_id='r', input_data={}))
+                assert effects == []
+                if expected:
+                    assert result.error.code == expected
+                else:
+                    assert result.output.value == 3
     asyncio.run(check())

@@ -27,7 +27,7 @@ def request_and_memory():
     return request, memory
 
 
-def test_context_preserves_mandatory_data_and_prefers_references_then_summary_sections():
+def test_context_preserves_mandatory_data_and_latest_exchange_before_optional_evidence():
     request, memory = request_and_memory()
     full, full_bytes, all_turns, all_sections = ContextBuilder(8192, 8192, 16000).build(request, 1, memory)
     assert all_turns == [2, 4, 6]
@@ -35,9 +35,8 @@ def test_context_preserves_mandatory_data_and_prefers_references_then_summary_se
     selected, measured, turns, sections = ContextBuilder(1440, 8192, 16000).build(request, 1, memory)
     assert measured == full_bytes
     assert selected.context_bytes() <= 1440
-    assert turns == [2]
-    assert sections[:2] == ['verified_facts', 'pending_actions']
-    assert sections == list(selected.messages[1]['content']['rolling_summary']['sections'])
+    assert 6 in turns
+    assert sections == list(selected.messages[1]['content'].get('rolling_summary', {}).get('sections', {}))
     assert selected.messages[1]['content']['active_question'] == {'id': 'active'}
     assert selected.messages[1]['content']['content'] == 'protected user'
     assert selected.tools == request.tools
@@ -45,6 +44,22 @@ def test_context_preserves_mandatory_data_and_prefers_references_then_summary_se
     assert selected.messages[2:] == full.messages[2:]
     assert request.messages[1]['content']['history'] == []
     assert set(memory.summary.model_dump()) == set(SUMMARY_PRIORITY)
+
+
+def test_latest_exchange_survives_prompt_over_soft_target_but_respects_hard_limits():
+    request, memory = request_and_memory()
+    request.messages[0]['content'] = 'deployment prompt ' * 400
+    builder = ContextBuilder(1440, 16000, 32000)
+    selected, _, sequences, _ = builder.build(request, 1, memory)
+    assert sequences == [6]
+    assert selected.messages[1]['content']['history'] == [
+        {'role': message.role, 'content': message.content} for message in memory.recent[-1].messages]
+    assert selected.messages[0] == request.messages[0]
+    assert selected.messages[2:] == request.messages[2:]
+    base_size = request.context_bytes()
+    limited, _, sequences, _ = ContextBuilder(1440, base_size, 32000).build(request, 1, memory)
+    assert sequences == []
+    assert limited.context_bytes() <= base_size
 
 
 def test_optional_turns_are_dropped_as_pairs_when_model_limit_is_smaller_than_bytes_budget():

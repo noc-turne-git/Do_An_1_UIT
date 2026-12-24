@@ -9,7 +9,7 @@ from app.api.auth import get_current_user_id
 from app.db.session import get_session
 from shared.contracts import TripRequest, AnswerHistory, Itinerary
 from app.db.models import PlaceRecord, ConversationRecord, TripRecord, WorkflowRequestRecord, ArtifactRecord
-from app.repositories.workspace import WorkspaceRepository
+from app.repositories.workspace import WorkspaceRepository, catalog_image
 from app.models.workspace import TripCreate, TripView
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
@@ -79,11 +79,42 @@ def list_saved_trips(session: Session, user: UUID, *, limit: int, offset: int, a
         .where(TripRecord.user_id == user, ArtifactRecord.artifact_type == 'itinerary',
                TripRecord.archived_at.is_not(None) if archived else TripRecord.archived_at.is_(None))
         .order_by(TripRecord.created_at.desc(), TripRecord.trip_id).offset(offset).limit(limit))
-    return [TripView.model_validate({
-        **TripView.model_validate(trip).model_dump(),
-        'start_date': payload['days'][0]['date'] if payload['days'] else None,
-        'end_date': payload['days'][-1]['date'] if payload['days'] else None,
-    }) for trip, payload in rows]
+    entries = list(rows)
+    place_ids = list(dict.fromkeys(
+        activity.get('place_id')
+        for _, payload in entries
+        for day in payload.get('days', [])
+        for activity in day.get('activities', [])
+        if isinstance(activity.get('place_id'), str)
+    ))
+    photos = {
+        place_id: value
+        for place_id, value in session.execute(
+            select(PlaceRecord.place_id, PlaceRecord.photos).where(PlaceRecord.place_id.in_(place_ids))
+        )
+    } if place_ids else {}
+
+    trips = []
+    for trip, payload in entries:
+        fields = TripView.model_validate(trip).model_dump()
+        days = payload.get('days', [])
+        fields['start_date'] = days[0].get('date') if days else None
+        fields['end_date'] = days[-1].get('date') if days else None
+        if not fields['cover_url']:
+            cover = next((
+                (image, item.get('attributions'))
+                for day in days
+                for activity in day.get('activities', [])
+                for item in (photos.get(activity.get('place_id')) or [])
+                if (image := catalog_image([item])) is not None
+            ), None)
+            fields['cover_url'] = str(cover[0]) if cover else None
+            attributions = cover[1] if cover else None
+            fields['cover_attribution'] = ' · '.join(
+                value for value in attributions if isinstance(value, str)
+            ) if isinstance(attributions, list) else None
+        trips.append(TripView.model_validate(fields))
+    return trips
 
 
 @router.get('/trips/{trip_id}', response_model=TripView)

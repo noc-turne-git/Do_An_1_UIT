@@ -5,10 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import itinerary from '../../shared/samples/itinerary.json'
 import places from '../../shared/samples/itinerary_places.json'
 import { TripPage } from '../src/pages/TripPage'
-import { SavedMap } from '../src/features/trip/components/SavedTripTabs'
 import { TripWorkspace } from '../src/features/trip/components/TripWorkspace'
 import { getTripWorkspaceView } from '../src/features/trip/services/savedTripView'
-import type { SavedItinerary } from '../src/features/itinerary/services/itineraryService'
 
 vi.mock('../src/features/auth/store/useAuthStore', () => {
   const state = { user: { id: 'test-user' }, ready: true }
@@ -26,36 +24,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('focuses a saved stop again after the embedded map has been moved', () => {
-  const saved: SavedItinerary = {
-    place_names: { lake: 'Lake', park: 'Park', museum: 'Museum' },
-    itinerary: {
-      currency: 'VND',
-      summary: { summary_message: '', price_status: 'UNKNOWN', total_cost: null },
-      days: [{ day: 1, date: '2026-12-19', activities: ['lake', 'park', 'museum'].map((place_id) => ({
-        place_id, arrival_time: '10:00', start_time: '10:00', departure_time: '11:00',
-        travel_minutes_from_previous: null, estimated_total_cost: null, price_status: 'UNKNOWN',
-      })) }],
-    },
-    details: {
-      destination: null, travelers: null, budget_total_vnd: null, interests: [], pace: null,
-      transport_modes: [], constraints: [], place_coordinates: { lake: [11.94, 108.46], park: [11.95, 108.43] },
-    },
-  }
-  render(<SavedMap {...saved} />)
-  const scrollIntoView = vi.fn()
-  screen.getByTitle('Map of Lake').parentElement!.scrollIntoView = scrollIntoView
-  const focus = screen.getByRole('button', { name: 'Focus on Park on map' })
-  fireEvent.click(focus)
-  const firstMap = screen.getByTitle('Map of Park') as HTMLIFrameElement
-  expect(new URL(firstMap.src).searchParams.get('marker')).toBe('11.95,108.43')
-  fireEvent.click(focus)
-  expect(screen.getByTitle('Map of Park')).not.toBe(firstMap)
-  expect(scrollIntoView).toHaveBeenCalledTimes(2)
-  expect((screen.getByRole('button', { name: 'Focus on Museum on map' }) as HTMLButtonElement).disabled).toBe(true)
-  expect(screen.getAllByRole('link', { name: 'Open map' })).toHaveLength(3)
-})
-
 it('shows the same saved days, times and place names after a fresh page mount', async () => {
   const route = `/trips/${itinerary.trip_id}`
   const title = 'Đà Lạt — lịch trình mẫu 3 ngày'
@@ -64,6 +32,7 @@ it('shows the same saved days, times and place names after a fresh page mount', 
   )
   const fetch = vi.fn(async (url: string) => Response.json(
     url.includes('/itinerary?include_details=true') ? { itinerary, place_names: placeNames }
+      : url.endsWith('/workspace') ? { trip_id: itinerary.trip_id, revision: 0, activities: [], has_activity_overrides: false }
       : url.endsWith('/chat/conversations') || url.includes('/saved-places?') ? [] : { title },
   ))
   vi.stubGlobal('fetch', fetch)
@@ -102,8 +71,8 @@ it('shows the same saved days, times and place names after a fresh page mount', 
     expect(await screen.findByText(/save places from explore/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
     expect(screen.getByText(itinerary.days[0].date)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Edit workspace' }).getAttribute('href'))
-      .toBe(route + '?workspace=edit&tab=Calendar')
+    expect(screen.queryByRole('link', { name: 'Edit workspace' })).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit' }).disabled).toBe(false)
     view.unmount()
     client.clear()
   }
@@ -118,6 +87,7 @@ it('reloads an undated itinerary and shows chưa cung cấp without losing activ
   const undated = { ...itinerary, days: itinerary.days.map((day) => ({ ...day, date: null })) }
   vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(
     url.includes('/itinerary?include_details=true') ? { itinerary: undated, place_names: { p001: 'Hồ Xuân Hương' } }
+      : url.endsWith('/workspace') ? { trip_id: itinerary.trip_id, revision: 0, activities: [], has_activity_overrides: false }
       : url.endsWith('/chat/conversations') || url.includes('/saved-places?') ? [] : { title: 'Lịch chưa có ngày' },
   )))
 

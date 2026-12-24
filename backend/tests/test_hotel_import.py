@@ -3,9 +3,12 @@ import asyncio
 from contextlib import asynccontextmanager, contextmanager
 from copy import deepcopy
 import os
+from runpy import run_path
 from types import SimpleNamespace
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import create_engine, inspect, text
 
 from ai.planning.engine import CPSATPlanningEngine
@@ -63,6 +66,9 @@ def test_hotel_import_readback_and_rollback(dataset, monkeypatch):
             )
             with conn.connection.driver_connection.cursor() as cursor:
                 cursor.execute("\n".join(ddl))
+            with Operations.context(MigrationContext.configure(conn)):
+                for revision in ("20261221_meal_services", "20261222_road_access"):
+                    run_path(str(sql_dir.parent / "versions" / f"{revision}.py"))["upgrade"]()
             conn.execute(text("INSERT INTO public.places(place_id, name) VALUES ('sentinel', 'Existing place')"))
             snapshot = text("SELECT to_jsonb(p) FROM public.places p WHERE place_id = 'sentinel'")
             sentinel = conn.execute(snapshot).scalar_one()

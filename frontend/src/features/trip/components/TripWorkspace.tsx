@@ -1,23 +1,21 @@
 import { IdeaBoard } from '../../idea'
 import { TripSchedule } from '../../itinerary/components/TripSchedule'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { tripService } from '../services/tripService'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { loadWorkspace, workspaceRequest, type Workspace, type WorkspaceChanges } from '../../itinerary/services/workspaceService'
 import { TripActions, type TripAction } from './TripActions'
 import { TripNoteComposer } from './TripNoteComposer'
 import { lazy, Suspense, useState } from 'react'
-import { ChevronDown, Download, MapPin, MoreHorizontal, Plus, Share2, Users } from 'lucide-react'
+import { ChevronDown, Download, MoreHorizontal, Plus, Share2, Users } from 'lucide-react'
 import type { Trip } from '../types'
 import { Button } from '../../../components/Button'
 import { SavedIdeasBoard } from '../../idea/components/SavedIdeasBoard'
-import { CalendarBoard, ItineraryBoard, LocalItineraryBoard, PreferencesBoard } from '../../itinerary'
+import { CalendarBoard, LocalItineraryBoard, PreferencesBoard } from '../../itinerary'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 import { PlaceDetailsMap as TripMap } from '../../place/components/PlaceDetailsMap'
-import { SavedCalendar, SavedMap, SavedPreferences } from './SavedTripTabs'
-
-const SavedRoadMap = lazy(() => import('./TripMapPanel').then((module) => ({ default: module.SavedItineraryMap })))
+import { SavedTripSection } from './SavedTripSection'
 
 type Tab = 'Ideas' | 'Itinerary' | 'Trip preferences' | 'Calendar' | 'Map'
 const tabs: Tab[] = ['Itinerary', 'Ideas', 'Trip preferences', 'Calendar', 'Map']
@@ -26,14 +24,14 @@ export function TripWorkspace({ trip, savedTrip }: {
   trip: Trip
   savedTrip?: { itinerary: SavedItinerary | null; conversationId?: string | null; onPlanWithIdea?: (prompt: string) => void }
 }) {
-  const [tab, setTab] = useState<Tab>('Itinerary')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => tabs.find((name) => name === params.get('tab')) ?? 'Itinerary')
   const [noteOpen, setNoteOpen] = useState(false)
   const [note, setNote] = useState('')
   const [notes, setNotes] = useState<string[]>([])
   const [shareStatus, setShareStatus] = useState('')
   const saved = savedTrip?.itinerary
   const travelerCount = savedTrip ? saved?.details?.travelers : trip.travelers.length
-  const summary = [trip.when || trip.duration, travelerCount != null ? `${travelerCount} travelers` : '', trip.budget].filter(Boolean).join(' · ')
 
   const share = async () => {
     try {
@@ -70,7 +68,6 @@ export function TripWorkspace({ trip, savedTrip }: {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {shareStatus && <span role="status" className="text-xs text-slate-500">{shareStatus}</span>}
           {savedTrip ? <>
-            <Link to={`/trips/${trip.id}?workspace=edit&tab=${encodeURIComponent(tab)}`} className="text-xs font-medium text-slate-600 underline">Edit workspace</Link>
             <Button onClick={() => void share()} className="!h-8 !rounded-full !px-3.5 !text-xs"><Share2 size={14} /> Share</Button>
             <Button onClick={exportItinerary} disabled={!saved} className="!h-8 !rounded-full !px-3.5 !text-xs"><Download size={14} /> Export</Button>
           </> : <>
@@ -86,15 +83,6 @@ export function TripWorkspace({ trip, savedTrip }: {
           className={`shrink-0 border-b-2 py-3.5 text-sm tracking-wide transition-colors ${tab === item ? 'border-slate-900 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-500 hover:text-slate-900'}`}>{item}</button>)}
       </nav>
       <div className={`min-h-0 flex-1 overflow-y-auto ${tab === 'Map' ? 'flex flex-col p-3 sm:p-4' : 'px-5 py-6 sm:px-8'}`}>
-        {tab !== 'Map' && <div className="mb-6 flex shrink-0 items-center gap-4 rounded-2xl border border-neutral-200 p-4">
-          {trip.cover ? <img src={trip.cover} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
-            : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><MapPin size={27} /></div>}
-          <div className="min-w-0">
-            <p className="text-lg font-semibold text-neutral-900">{trip.name}</p>
-            {trip.destination !== trip.name && <p className="mt-1 text-sm text-neutral-500">{trip.destination}</p>}
-            <p className="mt-1 text-xs text-neutral-500">{summary}</p>
-          </div>
-        </div>}
         {noteOpen && <form onSubmit={(event) => {
           event.preventDefault()
           if (note.trim()) setNotes((items) => [...items, note.trim()])
@@ -106,14 +94,8 @@ export function TripWorkspace({ trip, savedTrip }: {
         </form>}
         {notes.map((item, index) => <p key={index} className="mb-3 shrink-0 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm text-slate-700">{item}</p>)}
         {tab === 'Ideas' ? <SavedIdeasBoard key={trip.id} destination={trip.destination} conversationId={savedTrip?.conversationId ?? undefined} onPlanWithIdea={savedTrip?.onPlanWithIdea} />
-          : savedTrip ? (saved ? <>
-            {tab === 'Itinerary' && <ItineraryBoard {...saved} />}
-            {tab === 'Trip preferences' && <SavedPreferences {...saved} />}
-            {tab === 'Calendar' && <SavedCalendar {...saved} />}
-            {tab === 'Map' && (saved.itinerary.routing_estimate?.provenance?.method === 'OSRM'
-              ? <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><SavedRoadMap {...saved} destination={trip.destination} /></Suspense>
-              : <SavedMap {...saved} />)}
-          </> : <p className="text-sm text-neutral-500">No saved itinerary yet.</p>)
+          : savedTrip ? (saved ? <SavedTripSection key={trip.id} trip={trip} saved={saved} tab={tab} />
+            : <p className="text-sm text-neutral-500">No saved itinerary yet.</p>)
             : <>
               {tab === 'Itinerary' && <LocalItineraryBoard duration={trip.duration} showSampleData={trip.id === 'dalat'} />}
               {tab === 'Trip preferences' && <p className="text-sm text-neutral-500">No trip preferences yet.</p>}
@@ -160,7 +142,6 @@ export function EditableTripWorkspace({ trip, generated, duration, canManage = t
     <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 sm:px-8">
       <div className="flex items-center gap-3 text-slate-400"><span className="hidden h-7 w-7 items-center justify-center rounded-full border border-slate-200 sm:flex"><ChevronDown className="h-4 w-4 -rotate-90" /></span><div className="flex -space-x-2" aria-label={`${trip.travelers.length} trip members`}>{trip.travelers.slice(0, 3).map((traveler, index) => <span key={`${traveler}-${index}`} className={`grid h-7 w-7 place-items-center rounded-full border-2 border-white text-[9px] font-bold ${['bg-amber-100 text-amber-800', 'bg-emerald-100 text-emerald-800', 'bg-indigo-100 text-indigo-800'][index % 3]}`}>{traveler.slice(0, 2)}</span>)}</div><span className="hidden items-center gap-1 text-xs font-medium text-slate-500 sm:inline-flex"><Users className="h-3.5 w-3.5" /> {trip.travelers.length}</span></div>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-        {generated && <Link to={`/trips/${tripId}`} className="text-xs font-medium text-slate-600 underline">View saved itinerary</Link>}
         {canManage && <Button onClick={() => setAction('invite')} className="!h-8 !rounded-full !border-slate-200 !px-3.5 !text-xs"><Plus className="mr-1 h-3.5 w-3.5"/>Invite</Button>}
         {canManage && <Button onClick={() => setAction('share')} className="!h-8 !rounded-full !border-slate-200 !px-3.5 !text-xs"><Share2 className="mr-1 h-3.5 w-3.5"/>Share</Button>}
         <TripNoteComposer open={noteOpen} note={note} saving={update.isPending}

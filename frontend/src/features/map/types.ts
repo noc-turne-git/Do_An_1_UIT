@@ -34,6 +34,7 @@ export interface MapRouting {
   network_mode?: string
   exclude?: readonly string[]
   roadLegKeys?: ReadonlySet<string>
+  notice?: string
 }
 
 export interface TripMapProps {

@@ -6,6 +6,7 @@ import { workspaceRequest } from '../../itinerary/services/workspaceService'
 export type StoredTrip = {
   trip_id: string; user_id?: string; title: string | null; destination: string | null
   start_date: string | null; end_date: string | null; cover_url: string | null
+  cover_attribution?: string | null
   budget: number | null; currency: string; travelers: string[]
 }
 
@@ -15,7 +16,7 @@ export function toTrip(item: StoredTrip): Trip {
     id: item.trip_id, ownerId: item.user_id, name: item.title ?? 'Trip', destination: item.destination ?? '',
     startDate: item.start_date, endDate: item.end_date,
     when, duration: when, budget: item.budget == null ? '' : `${item.budget.toLocaleString()} ${item.currency}`,
-    travelers: item.travelers ?? [], cover: item.cover_url ?? '', chats: [],
+    travelers: item.travelers ?? [], cover: item.cover_url ?? '', coverAttribution: item.cover_attribution ?? '', chats: [],
   }
 }
 
@@ -39,12 +40,13 @@ export const tripService = {
   },
   remove: (id: string) => workspaceRequest<void>('/trips/' + id, { method: 'DELETE' }),
   async get(id: string) { return toTrip(await workspaceRequest<StoredTrip>(`/trips/${id}`)) },
-  async update(id: string, changes: Partial<Pick<Trip, 'destination' | 'when' | 'budget' | 'travelers' | 'cover'>>) {
+  async update(id: string, changes: Partial<Pick<Trip, 'name' | 'destination' | 'when' | 'budget' | 'travelers' | 'cover'>>) {
     const dates = changes.when?.match(/\d{4}-\d{2}-\d{2}/g) ?? []
     if (changes.budget && !/^\d+$/.test(changes.budget)) throw new Error('Enter a numeric budget.')
     if (changes.when && !dates.length) throw new Error('Select exact dates to update this trip.')
     return toTrip(await workspaceRequest<StoredTrip>(`/trips/${id}`, {
       method: 'PATCH', body: JSON.stringify({
+        ...(changes.name === undefined ? {} : { title: changes.name }),
         ...(changes.cover === undefined ? {} : { cover_url: changes.cover || null }),
         ...(changes.destination === undefined ? {} : { destination: changes.destination || null }),
         ...(changes.when === undefined ? {} : { start_date: dates[0] ?? null, end_date: dates[1] ?? dates[0] ?? null }),
