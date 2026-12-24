@@ -188,6 +188,17 @@
     "Location": {
       "additionalProperties": false,
       "properties": {
+        "road_access": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoadAccess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "latitude": {
           "maximum": 90,
           "minimum": -90,
@@ -494,6 +505,36 @@
       "title": "PlaceSource",
       "type": "object"
     },
+    "RoadAccess": {
+      "additionalProperties": false,
+      "properties": {
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Longitude",
+          "type": "number"
+        },
+        "label": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude",
+        "label"
+      ],
+      "title": "RoadAccess",
+      "type": "object"
+    },
     "SpecialHours": {
       "additionalProperties": false,
       "properties": {
@@ -743,6 +784,43 @@
       ],
       "title": "Schema Version",
       "type": "string"
+    },
+    "dish_types": {
+      "anyOf": [
+        {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dish Types"
+    },
+    "supported_meals": {
+      "anyOf": [
+        {
+          "items": {
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supported Meals"
     },
     "place_id": {
       "title": "Place Id",
