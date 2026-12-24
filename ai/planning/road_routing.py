@@ -3,7 +3,7 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from contextlib import nullcontext
 from itertools import combinations
-from math import ceil
+from math import ceil, isfinite
 import re
 from threading import Lock
 from time import monotonic, sleep
@@ -118,6 +118,40 @@ class OSRMRoutingMatrix:
         error_code = "road_routing_failed" if (response.status_code == 429 or response.status_code >= 500) else "road_routing_block_failed"
         raise ApplicationError(error_code, f"OSRM Table unavailable (HTTP {response.status_code})",
                                retryable=True)
+
+    def route_geometry(self, origin: Coordinates, destination: Coordinates):
+        """Return OSRM's actual road geometry when this profile has a graph."""
+        if self.base_url is None or not valid_coordinates(origin) or not valid_coordinates(destination):
+            return None
+        # Geometry is optional. Keep route lookup bounded so the estimate can
+        # still return through the existing Haversine fallback promptly.
+        route_timeout = min(self.timeout_seconds, 2.0)
+        deadline = monotonic() + route_timeout
+        coordinates = f"{origin[1]:.6f},{origin[0]:.6f};{destination[1]:.6f},{destination[0]:.6f}"
+        try:
+            _wait_for_slot(self.base_url, deadline)
+        except ApplicationError:
+            return None
+        manager = nullcontext(self.client) if self.client is not None else httpx.Client(headers={"User-Agent": "TravelWeb/1.0"})
+        with manager as client:
+            try:
+                response = client.get(f"{self.base_url}/route/v1/{self.provenance.profile}/{coordinates}",
+                    params={"overview": "full", "geometries": "geojson", "steps": "false"},
+                    timeout=min(route_timeout, max(.01, deadline - monotonic())))
+                body = response.json()
+            except (httpx.HTTPError, ValueError):
+                return None
+        routes = body.get("routes") if isinstance(body, dict) and body.get("code") == "Ok" else None
+        geometry = routes[0].get("geometry") if isinstance(routes, list) and routes else None
+        coordinates = geometry.get("coordinates") if isinstance(geometry, dict) else None
+        if not isinstance(coordinates, list) or len(coordinates) < 2:
+            return None
+        if any(not isinstance(point, list) or len(point) < 2 or
+               type(point[0]) not in (int, float) or not isfinite(point[0]) or abs(point[0]) > 180 or
+               type(point[1]) not in (int, float) or not isfinite(point[1]) or abs(point[1]) > 90
+               for point in coordinates):
+            return None
+        return coordinates
 
     def build(self, locations: Mapping[str, Coordinates]) -> RoutingMatrices:
         validate_routing_locations(locations, allow_invalid_coordinates=True)

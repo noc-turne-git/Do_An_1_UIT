@@ -56,14 +56,20 @@ class ContextBuilder:
 
         picked_turns, picked_sections = [], {}
         current = project(picked_turns, picked_sections)
-        if memory.recent and current.context_bytes() >= self.target_bytes:
-            # Mandatory fields already consume the soft budget. Keep the latest
-            # complete exchange when the provider request still fits its limits.
-            latest = memory.recent[-1].end_sequence
+        # Reserve the latest complete exchange before optional evidence/summary: a short
+        # reply answers it. Mandatory fields may already exceed the soft target, so then
+        # only the hard byte/token limits apply. Message text is never rewritten.
+        if turns:
+            latest = max(turns)
             option = project([latest], picked_sections)
-            if self.fits_limits(option, option.context_bytes()):
-                return option, full.context_bytes(), [latest], []
+            size = option.context_bytes()
+            if ((size <= self.target_bytes or current.context_bytes() >= self.target_bytes)
+                    and self.fits_limits(option, size)):
+                picked_turns.append(latest)
+                current = option
         for seq in important:
+            if seq in picked_turns:
+                continue
             option = project([*picked_turns, seq], picked_sections)
             if self.fits(option):
                 picked_turns.append(seq)
@@ -75,7 +81,7 @@ class ContextBuilder:
                     picked_sections[key] = sections[key]
                     current = option
         for seq in reversed(turns):
-            if seq in important:
+            if seq in important or seq in picked_turns:
                 continue
             option = project([*picked_turns, seq], picked_sections)
             if self.fits(option):

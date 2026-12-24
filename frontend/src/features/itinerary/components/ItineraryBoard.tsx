@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { BedDouble, CalendarDays, MapPin, Route, Utensils } from 'lucide-react'
 import type { ItineraryPrice, SavedItinerary, SourcePrice } from '../services/itineraryService'
 import { PlaceDetailPanel, type PlaceDetailSelection } from '../../place/components/PlaceDetailPanel'
@@ -54,7 +54,7 @@ function PriceSource({ source }: { source: SourcePrice }) {
   )
 }
 
-export function ItineraryBoard({ itinerary, place_names: placeNames, cost_breakdown: costs }: SavedItinerary) {
+export function ItineraryBoard({ itinerary, place_names: placeNames, cost_breakdown: costs, actions }: SavedItinerary & { actions?: ReactNode }) {
   const [showTravel, setShowTravel] = useState(true)
   const [selectedPlace, setSelectedPlace] = useState<PlaceDetailSelection | null>(null)
   const excludesTransport = itinerary.budget_cost_categories != null
@@ -69,10 +69,13 @@ export function ItineraryBoard({ itinerary, place_names: placeNames, cost_breakd
           <h2 className="text-3xl font-semibold tracking-tight text-neutral-950">Itinerary</h2>
           <p className="mt-1.5 text-sm text-neutral-500">{itinerary.days.length} days · {itinerary.days.reduce((sum, day) => sum + day.activities.length, 0)} scheduled activities</p>
         </div>
-        <button type="button" aria-pressed={showTravel} onClick={() => setShowTravel((value) => !value)}
-          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${showTravel ? 'bg-neutral-950 text-white' : 'bg-white text-neutral-600'}`}>
-          <Route size={16} /> Travel details
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {actions}
+          <button type="button" aria-pressed={showTravel} onClick={() => setShowTravel((value) => !value)}
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${showTravel ? 'bg-neutral-950 text-white' : 'bg-white text-neutral-600'}`}>
+            <Route size={16} /> Travel details
+          </button>
+        </div>
       </header>
       <div className="space-y-2 rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
       <p className="text-sm font-medium text-neutral-800">

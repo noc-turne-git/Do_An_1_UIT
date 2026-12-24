@@ -9,7 +9,7 @@ from ai.agents.budget.contracts import PublishedPrice
 from ai.agents.llm import MockLLMAdapter
 from ai.orchestration.context import TurnContext
 from ai.schemas.trip_tools import PlanTripArgs
-from ai.orchestration.planning_answers import model_question
+from ai.workflows.planning.answers import model_question
 from orchestrator_support import chat, planning_call
 from test_budget_prices import published_payload
 from test_interaction_graph import TODAY, start

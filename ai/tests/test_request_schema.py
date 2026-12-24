@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from ai.agents.llm import MockLLMAdapter
-from ai.orchestration.request_schema import InvalidTripValue, request_guide, validate_model_value
+from ai.schemas.request_schema import InvalidTripValue, request_guide, validate_model_value
 from ai.workflows.request_updates import RequestPatch, apply_changes
 from orchestrator_support import change, chat, planning_call
 from shared.contracts import TripRequest

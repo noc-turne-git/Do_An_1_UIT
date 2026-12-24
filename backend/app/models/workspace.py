@@ -71,6 +71,7 @@ class TripView(BaseModel):
     travelers: list[str]
     cover_url: str | None
     suggested_cover_url: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    cover_attribution: str | None = None
     archived_at: datetime | None
     created_at: datetime
     updated_at: datetime
@@ -169,3 +170,4 @@ class WorkspacePatch(Workspace):
 class WorkspaceView(Workspace):
     revision: int
     trip_id: UUID
+    has_activity_overrides: bool = False

@@ -53,6 +53,12 @@ flowchart TD
     Registry -->|plan_trip| Plan[PlanTripService]
     Plan -->|Chọn điểm đến trước khi lập lịch| Consult
     Registry -->|get_place_details| PlaceRead[Tra danh tính và đọc catalog]
+    Registry -->|estimate_route| Route[Resolve stop và định tuyến]
+    Registry -->|get_travel_information| TravelInfo[Open-Meteo miễn phí / Tavily basic]
+    TravelInfo --> Result
+    TravelInfo -->|brief_weather: dự báo một ngày| WeatherReply[Router render Markdown từ facts]
+    Route --> RouteReply[Dữ liệu tuyến có cấu trúc]
+    RouteReply --> Router
     PlaceRead --> Router[Response Router]
     Structured[HTTP /run] --> Plan
     Plan --> Graph[Graph nhận TripRequest]
@@ -80,8 +86,8 @@ flowchart TD
     Result -->|Cần dừng| Router
     LLM -->|Kết thúc| Router
     Router -->|NEEDS_INPUT| Builder[Question Builder hiển thị nhóm đã lưu]
-    Router -->|Trò chuyện| Direct[Phản hồi trực tiếp từ Orchestrator]
-    Router -->|Kết quả hoặc tư vấn thông tin| Composer[LLM Composer]
+    Router -->|Trò chuyện / kiến thức chung / context| Direct[Phản hồi trực tiếp từ Orchestrator]
+    Router -->|Kết quả có facts và response_instruction| Composer[LLM Composer]
     Router -->|Chi tiết hoặc hỏi thêm về địa điểm| PlaceReply[Hiển thị dữ kiện catalog]
     PlaceReply -->|Có câu hỏi cụ thể| Composer
     Router -->|Lỗi hoặc chờ dữ liệu hệ thống| Notice[Thông báo bằng code]
@@ -104,11 +110,13 @@ lịch thuộc workflow và episode.
 | Thành phần | Đầu ra và trách nhiệm |
 | --- | --- |
 | Context Manager | Kiểm tra quyền, phiên bản và liên kết câu trả lời trước lượt model. Chiếu lịch sử, form, yêu cầu, ngày và câu hỏi đang mở. |
-| LLM Orchestrator | Chọn tool và tham số hoặc trả FinishDecision. Với câu trả lời khớp chính xác câu hỏi đang mở, có thể tiếp tục `plan_trip` ngay từ bước đầu. AgentHarness giữ lịch sử tool, giới hạn và kiểm soát gọi lặp. |
+| LLM Orchestrator | Chọn tool và tham số hoặc trả FinishDecision `{kind, response_instruction, reply}`. Trả trực tiếp conversation/information dựa trên kiến thức chung hoặc context. response_instruction mang đầy đủ nội dung, ngôn ngữ, định dạng và phạm vi yêu cầu ngay trong lượt có sẵn. Với câu trả lời khớp chính xác câu hỏi đang mở, có thể tiếp tục `plan_trip` ngay từ bước đầu. AgentHarness giữ lịch sử tool, giới hạn và kiểm soát gọi lặp. |
 | recommend_destination | Trước khi có workflow, Orchestrator xếp hạng tối đa ba ID từ catalog. `destination_consultation.consult` kiểm tra lựa chọn, ràng buộc và tạo câu hỏi. Agent A vẫn xếp hạng khi cần tư vấn phức tạp hoặc được ủy quyền. |
 | get_place_details | Đọc một địa điểm theo PK đã xác thực, theo tên hoặc theo tham chiếu hội thoại. Resolver thuộc backend. Router hiển thị kết quả terminal bằng dữ kiện catalog. |
+| estimate_route | Resolve 2–5 điểm theo thứ tự qua `PlaceIdentityResolver` và `CatalogPlaceReader`, rồi dùng `AISettings.build_routing_provider()` cho từng phương tiện đường bộ. Trả từng chặng, tổng quãng đường/thời gian, provenance ước tính và geometry OSRM nếu có. Chat Router gửi payload có cấu trúc để khung bản đồ bên phải hiển thị; fallback Haversine không có geometry và không vẽ đường chim bay. Không gọi planning workflow. |
 | plan_trip | Kiểm tra các thay đổi có cấu trúc, gộp với TripRequest cũ, tiếp tục graph hoặc đọc kết quả. |
-| Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. Trò chuyện dùng nguyên văn FinishDecision.reply sau khi kiểm tra schema. Composer dùng dữ kiện đã kiểm tra khi tổng hợp kết quả nghiệp vụ. Nhánh `information` dùng Context Builder để chọn history và summary từ snapshot sau compaction. |
+| Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. conversation/information dùng nguyên văn FinishDecision.reply sau kiểm tra schema. Composer chỉ nhận purpose, response_instruction, status, facts, warnings. History, rolling summary và Context Builder tiếp tục thuộc Orchestrator. Question Builder và các nhánh phản hồi code giữ trách nhiệm hiện có. |
+| get_travel_information | Tool đọc weather qua Open-Meteo và web_search qua Tavily basic. Địa điểm cụ thể tái sử dụng PlaceDetailsTool/PlaceIdentityResolver; thành phố chuẩn hóa bằng catalog và geocoding Open-Meteo. Kết quả có nguồn, ngày truy xuất, warnings; timeout/quota/thiếu dữ liệu trả lỗi hoặc yêu cầu làm rõ. Không tạo Agent, database hay embedding. |
 | Destination Agent A | Resolve địa danh, đề xuất candidate hoặc trả điểm đến đã chọn theo intent/authority. Một candidate không tự cấp quyền chọn thay user. |
 | Constraint Planner | Dùng request và defaults tường minh để tạo TimeConstraints; không gọi LLM để tối ưu lịch hoặc tự nới ràng buộc cứng. |
 | Place Agent B | Code lập nhóm từ ý định đã lưu, truy vấn catalog, lọc và xếp hạng. LLM chỉ đọc bằng chứng cho điều kiện địa điểm bắt buộc chưa xác minh được bằng dữ liệu cấu trúc. |
@@ -256,6 +264,7 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 | `ai/orchestration/llm_orchestrator.py`, `ai/tools/registry.py`, `ai/orchestration/tool_policy.py`, `ai/agents/tools/__init__.py` | `orchestrate`, đăng ký `ToolDefinition`/`ToolSpec`, `ChatToolPolicy`, `ToolRegistry` và `ToolExecutor`. `ai/schemas/trip_tools.py` chứa schema tool lập lịch/tư vấn. |
 | `ai/tools/itinerary/plan_trip.py`, `ai/tools/destination/recommend_destination.py`, `ai/tools/itinerary/result.py` | Handler lập lịch, handler tư vấn dùng Agent A, và `project_result` chiếu dữ kiện đã kiểm tra. Binding theo lượt giữ kết quả có thẩm quyền cho router và `read_result`. |
 | `ai/workflows/planning/service.py`, `ai/workflows/request_updates.py` | `PlanTripService.update/run/solve` và `apply_changes`, dùng chung cho lập lịch, sửa lịch qua action và API có cấu trúc. |
+| `ai/schemas/request_schema.py`, `ai/workflows/planning/answers.py` | Schema và từ vựng cho giá trị mới do model gửi; chiếu câu hỏi tương tác và kiểm tra câu trả lời theo option/action đã phát hành. Không sửa giá trị model để vượt kiểm tra. |
 | `ai/orchestration/response_router.py`, `ai/workflows/clarification/clarification_questions.py`, `ai/orchestration/composer.py` | `route_response`, `prepare_question`, `render_question` và `compose`. |
 | `ai/tools/places/get_place_details.py`, `ai/schemas/place_contracts.py`, `ai/orchestration/place_response.py` | Xác thực selector theo context, nhận kết quả đọc typed và hiển thị dữ kiện cùng trường thiếu, nguồn, trạng thái xác minh. |
 | `backend/app/services/catalog_place_reader.py`, `place_identity_resolver.py`, `chat_context.py` | Reader mở phiên đọc riêng và dùng đường đọc PK chung với API catalog. Resolver tra đúng danh tính trong catalog. Chat giữ tham chiếu và nhóm lựa chọn trong JSON receipt của hội thoại. |
@@ -347,13 +356,13 @@ Với lỗi theo một run cụ thể, dùng quy trình trace trong `AGENTS.md` 
 
 Khi người dùng chọn Save as trip, API khóa hội thoại, đối chiếu revision và ID artifact của lịch hiện hành, rồi ghi `trips.saved_itinerary_id`. Danh sách Trips dùng `GET /trips?scope=library` để lấy chuyến tạo thủ công, chuyến đã lưu và chuyến người dùng tham gia. Danh sách bỏ qua bản nháp tự tạo trong Chat (`is_chat_draft`). Bộ lọc `saved_only=true` vẫn chỉ lấy lịch đã lưu của chủ sở hữu. Khi tải lại một Trip đã lưu, API dùng artifact được tham chiếu để đọc lịch và tên địa điểm lịch sử. Lịch mới do workflow tạo có thể tiếp tục xuất hiện trong Chat, người dùng chọn Save updated itinerary để cập nhật tham chiếu của Trip. API hội thoại cho phép đổi tiêu đề và xóa cuộc hội thoại cùng tin nhắn, giữ Trip đã lưu và các artifact của workflow.
 
-Chủ chuyến mở bản đã lưu theo mặc định và chuyển sang chỉnh sửa qua `?workspace=edit&tab=…`. Thành viên mở workspace trực tiếp. Khi chưa có hoạt động chỉnh tay, workspace, bản đồ và liên kết xem dùng lịch đã lưu nếu có. Chỉnh tay và lưu lịch từ Chat là hai thao tác riêng.
+Chủ chuyến mở bản đã lưu theo mặc định. `SavedTripSection` mở trình sửa ngay trong từng tab Itinerary, Calendar và Trip preferences bằng nút Edit của tab; không có chế độ Edit workspace chung. Thành viên mở workspace trực tiếp. `WorkspaceView.has_activity_overrides` cho biết đã có lịch chỉnh tay, kể cả khi người dùng xóa hết hoạt động. Calendar, Itinerary và Map đọc lịch chỉnh tay sau khi lưu và khi tải lại; khi chưa chỉnh tay, chúng hiển thị lịch đã lưu. Chỉnh tay và lưu lịch từ Chat là hai thao tác riêng.
 
 Frontend dùng React, TypeScript, Vite, React Router, TanStack Query và Zustand. `app/` giữ router/providers; `pages/` ghép feature; `features/` giữ UI và nghiệp vụ theo domain; `components/` và `hooks/` ở gốc dành cho phần dùng chung; `services/api/` là HTTP client. Giữ trạng thái UI cục bộ ở component, dữ liệu server trong TanStack Query và trạng thái client chia sẻ trong store khi cần. Feature gọi API qua service/hook; phần dùng chung không phụ thuộc ngược vào page/feature. Đây là nguyên tắc điều hướng, không phải bảo đảm mọi file hiện tại đều tuân thủ.
 
 Tab Map dùng chung component MapLibre/OpenFreeMap cho kết quả thật và dữ liệu mẫu. `SavedItineraryMap` dựng điểm từ tên/tọa độ của artifact đã lưu, giữ ngày trống, điểm ghé lại, điểm thiếu tọa độ và các đầu ngày thực; không đọc thay bằng lịch chỉnh tay. `SavedTripMap` nhóm điểm theo ngày thực trong workspace cho màn hình chỉnh sửa. Truy vấn catalog và tùy chọn lịch mẫu chỉ áp dụng cho `TripMapPanel` khi thiếu dữ liệu chuyến đi. `TripMap` sở hữu tương tác bản đồ, bộ lọc và selection. Dữ liệu `trip.mapData` được caller cung cấp ưu tiên hơn catalog mặc định. Component bản đồ không gọi agent/LLM hoặc tự lập lịch.
 
-`TripMapPanel` dùng `features/trip/map/useTripRoutes.ts` để tải và lưu tạm hình học tuyến. `roadRoutes.ts` dùng tọa độ `roadAccess` cho yêu cầu tuyến và giữ tọa độ gốc của ghim. Nếu artifact có dữ liệu theo chặng, bản đồ chỉ tải hình học cho chặng OSRM đã lưu theo máy chủ, profile và các tùy chọn trong provenance. Các điểm ghé của chặng Haversine vẫn hiển thị. Trình duyệt giới hạn khoảng một yêu cầu mỗi giây trong mỗi tab. Máy chủ OSRM cần hỗ trợ CORS. `VITE_OSRM_BASE_URL` ở thư mục gốc áp dụng cho bản đồ chưa có provenance, mặc định là máy chủ demo công cộng. Số liệu di chuyển của lịch đã lưu lấy từ artifact. [OSRM Route](https://project-osrm.org/docs/v5.24.0/api/#route-service)
+`TripMapPanel` dùng `features/trip/map/useTripRoutes.ts` để tải và lưu tạm hình học tuyến. `roadRoutes.ts` dùng tọa độ `roadAccess` cho yêu cầu tuyến và giữ tọa độ gốc của ghim. Nếu artifact có dữ liệu theo chặng, bản đồ chỉ tải hình học cho chặng OSRM đã lưu theo máy chủ, profile và các tùy chọn trong provenance. Chặng Haversine giữ nét chấm nối thẳng hai điểm kèm chú thích ước tính, không gọi OSRM để vẽ. Trình duyệt giới hạn khoảng một yêu cầu mỗi giây trong mỗi tab. Máy chủ OSRM cần hỗ trợ CORS. `VITE_OSRM_BASE_URL` ở thư mục gốc áp dụng cho bản đồ chưa có provenance, mặc định là máy chủ demo công cộng. Số liệu di chuyển của lịch đã lưu lấy từ artifact. [OSRM Route](https://project-osrm.org/docs/v5.24.0/api/#route-service)
 
 `features/place/components/PlaceDetailsMap.tsx` ghép `TripMap` với `PlaceDetailPanel` trên Map của chuyến đi. `TripMap` hiển thị thẻ xem nhanh trên ghim và phát `onOpenPlaceDetails`. `ExploreView` giữ một khung chi tiết chung cho thẻ trong danh sách và thẻ xem nhanh trên ghim. Khung nằm ở cột danh sách để bản đồ bên phải giữ trạng thái khi mở hoặc đóng chi tiết. Khung chi tiết đọc catalog theo đúng ID qua `features/place/services/mapPlaceService.ts:fetchPlaceDetail`.
 
@@ -361,6 +370,8 @@ Explore dùng cùng `public.places`, bộ đọc `features/place/services/mapPla
 
 ## Tài liệu chi tiết
 
+- [TRAVEL_INFORMATION.md](../ai/TRAVEL_INFORMATION.md): tool thời tiết/web, hợp đồng Composer và cấu hình miễn phí.
+- [llm_orchestrator_version1.md](../ai/llm_orchestrator_version1.md): baseline Orchestrator/Composer trước thay đổi.
 - [CLARIFICATION_POLICY.md](../ai/CLARIFICATION_POLICY.md): provenance, thẩm quyền chọn destination, bộ đếm, lifecycle và tương thích.
 - [CHAT.md](../api/CHAT.md): API hội thoại, identity, idempotency và log.
 - [WORKSPACE.md](../api/WORKSPACE.md): API chuyến đi và payload `/run` → `/solve`.

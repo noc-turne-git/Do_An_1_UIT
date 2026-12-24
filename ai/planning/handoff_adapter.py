@@ -389,6 +389,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
 
     travel_time_matrix = solver_matrix(travel_time_matrix)
     travel_distance_matrix = solver_matrix(travel_distance_matrix)
+    modeled = {item.place_id for item in [*activities, *hotels]}
     if (transport_mode(travel_time_matrix.mode) != selected or transport_mode(travel_distance_matrix.mode) != selected
             or any(not transport_mode_allowed(day, travel_time_matrix.mode) for day in times.days)):
         raise ApplicationError("unsupported_transport_mode", "Routing data does not cover the requested transport mode")

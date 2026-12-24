@@ -76,6 +76,40 @@ def workflow_db():
 
 
 @pytest.mark.postgres
+def test_checkpoint_restores_the_conversations_own_latest_completed_itinerary(workflow_db):
+    from app.api.auth import ChatPrincipal
+    from app.api.chat import current_checkpoint
+    from app.db.models import ConversationTurnRecord, MessageRecord
+    from app.services.conversations import ConversationRepository
+
+    user, _, _ = seed(workflow_db)
+    principal = ChatPrincipal(user_id=user)
+    itinerary = fixture("itinerary")
+    first, second, foreign = (str(uuid4()) for _ in range(3))
+    with workflow_db.sessions.begin() as session:
+        repo = ConversationRepository(session, principal)
+        chat, other, empty = repo.create(), repo.create(), repo.create()
+        completed = lambda key: {"planning_outcome": "completed", "itinerary": itinerary, "itinerary_id": key}
+        for conversation, payload in (
+            (chat, completed(first)), (chat, completed(second)), (other, completed(foreign)),
+            (chat, {"planning_outcome": "infeasible", "itinerary": None, "itinerary_id": None}),
+            (chat, {"assistant": {"route_result": {"status": "COMPLETED"}}}), (chat, None),
+        ):
+            message = MessageRecord(message_id=uuid4(), conversation_id=conversation.conversation_id,
+                                    role="user", content="turn")
+            session.add(message)
+            session.flush()
+            session.add(ConversationTurnRecord(input_id=uuid4(), conversation_id=conversation.conversation_id,
+                                               message_id=message.message_id, input_payload={}, response_payload=payload))
+        session.flush()
+        restored = {row.conversation_id: current_checkpoint(row.conversation_id, principal, session).latest_itinerary
+                    for row in (chat, other, empty)}
+        assert str(restored[chat.conversation_id].itinerary_id) == second
+        assert str(restored[other.conversation_id].itinerary_id) == foreign
+        assert restored[empty.conversation_id] is None
+
+
+@pytest.mark.postgres
 def test_child_age_question_history_follows_conversation_not_workflow(workflow_db):
     from app.api.auth import ChatPrincipal
     from app.db.models import ConversationTurnRecord
@@ -907,7 +941,6 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
     import json
     from fastapi.testclient import TestClient
     from sqlalchemy import text
-    from ortools.sat.python import cp_model
 
     from ai.agents.budget.agent import BudgetAgent
     from ai.agents.budget.prices import load_metadata
@@ -966,14 +999,16 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         day["rest_minutes"] = {"value": 0, "is_hard": False}
         day["start_location_id"] = day["end_location_id"] = None
     components.constraint_planner.build = AsyncMock(return_value=TimeConstraints.model_validate(windows))
+    # Count planning attempts. One attempt may run several native CP-SAT phases
+    # (main search, then the exact budget phase).
     solves = []
-    native_solve = cp_model.CpSolver.solve
+    engine_solve = engine.CPSATPlanningEngine.solve
 
-    def count_solve(solver, *args, **kwargs):
-        solves.append(solver)
-        return native_solve(solver, *args, **kwargs)
+    def count_solve(planning_engine, *args, **kwargs):
+        solves.append(planning_engine)
+        return engine_solve(planning_engine, *args, **kwargs)
 
-    monkeypatch.setattr(cp_model.CpSolver, "solve", count_solve)
+    monkeypatch.setattr(engine.CPSATPlanningEngine, "solve", count_solve)
     budget = BudgetAgent(settings, catalog, metadata, llm=MockLLMAdapter([TimeoutError()] * 12))
     app = create_app(Settings(_env_file=None, database_url=None))
     app.dependency_overrides[get_current_user_id] = lambda: user
@@ -1215,8 +1250,36 @@ def test_account_chat_solves_saves_and_replans_hotel_itinerary(workflow_db, monk
         assert recovered.json()["planning_outcome"] == "completed"
         assert client.post(route, json=body).json() == recovered.json()
         assert len(solves) == 9
-        saved_before_delete = client.get(trip_url).json()
+        # A failed turn keeps the unsaved itinerary on display, and that exact version stays savable.
+        displayed = recovered.json()
+        displayed_budget = changed.budget.amount
+        monkeypatch.setattr(engine, "build_model", infeasible_model)
+        changed.budget.amount += 100_000
+        failed = edit(displayed, changed)
+        monkeypatch.setattr(engine, "build_model", build_model)
+        assert failed["planning_outcome"] == "infeasible"
+        assert failed["trip_request"]["budget"]["amount"] == displayed_budget + 100_000
+        checkpoint = client.get(checkpoint_url).json()
+        assert checkpoint["itinerary"] is None
+        assert checkpoint["latest_itinerary"]["itinerary_id"] == displayed["itinerary_id"]
+        displayed_body = {"itinerary_id": displayed["itinerary_id"], "expected_revision": failed["revision"]}
+        for stale in ({"itinerary_id": turn["saved_itinerary_id"]}, {"itinerary_id": str(accepted_id)},
+                      {"expected_revision": displayed["revision"]}):
+            assert client.post(save_url, json=displayed_body | stale).status_code == 409
         other, _, _ = seed(workflow_db)
+        app.dependency_overrides[get_current_user_id] = lambda: other
+        assert client.post(save_url, json=displayed_body).status_code == 404
+        app.dependency_overrides[get_current_user_id] = lambda: user
+        assert client.get(trip_url).json()["itinerary"] == last_accepted
+        saved = client.post(save_url, json=displayed_body)
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["saved_itinerary_id"] == displayed["itinerary_id"]
+        assert saved.json() == client.get(checkpoint_url).json()
+        assert client.post(save_url, json=displayed_body).json() == saved.json()
+        assert client.get(trip_url).json()["itinerary"] == displayed["itinerary"]
+        # Trip metadata comes from the saved version, not from the failed edit.
+        assert client.get(f"/api/v1/trips/{itinerary['trip_id']}").json()["budget"] == displayed_budget
+        saved_before_delete = client.get(trip_url).json()
         app.dependency_overrides[get_current_user_id] = lambda: other
         assert client.patch(chat_url, json={"title": "Forbidden"}).status_code == 404
         assert client.delete(chat_url).status_code == 404

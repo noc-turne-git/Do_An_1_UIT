@@ -8,7 +8,7 @@ from ai.workflows.date_normalization import DATE_PATHS, InvalidCalendarDate, nor
 from ai.agents.destination.resolution import clear_region_fields
 from ai.agents.destination.catalog import area_key
 from ai.agents.destination.timezone import timezone_or_none
-from ai.orchestration.request_schema import validate_model_value
+from ai.schemas.request_schema import validate_model_value
 from shared.budget_scope import ALIASES, budget_category
 
 

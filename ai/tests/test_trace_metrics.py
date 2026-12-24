@@ -45,7 +45,7 @@ def test_real_harness_records_retry_durations_usage_and_keeps_raw_payloads(tmp_p
     old.parent.mkdir(parents=True)
     old.write_bytes(b'{"legacy": true}\n')
     llm = MockLLMAdapter([TransientLLMError('retry'), dict(kind='final',
-        output=dict(kind='information', focus='x' * 500),
+        output=dict(kind='information', response_instruction='x' * 500, reply='OK'),
         token_usage=dict(input_tokens=10, output_tokens=2, total_tokens=12))])
     definition = AgentDefinition(name='llm_orchestrator', description='test', system_prompt='test',
         output_schema=FinishDecision, limits=dict(max_retries=1, retry_backoff=0))
@@ -62,7 +62,7 @@ def test_real_harness_records_retry_durations_usage_and_keeps_raw_payloads(tmp_p
     events = [resolve(json.loads(line), path.parent) for line in path.read_text(encoding='utf-8').splitlines()]
     assert [e['sequence'] for e in events] == list(range(1, len(events) + 1))
     response = next(e for e in events if e['event_type'] == 'llm.response' and e['phase'] == 'received')
-    assert response['result']['output']['focus'] == 'x' * 500
+    assert response['result']['output']['response_instruction'] == 'x' * 500
     assert old.read_bytes() == b'{"legacy": true}\n'
 
 

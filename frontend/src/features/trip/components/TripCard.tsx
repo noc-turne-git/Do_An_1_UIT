@@ -307,6 +307,12 @@ export function TripCard({ trip }: { trip: Trip }) {
           <span className="mt-1 block text-xs text-white/75">
             {trip.duration}
           </span>
+
+          {trip.coverAttribution && (
+            <span className="mt-1 block truncate text-[9px] text-white/70" title={trip.coverAttribution}>
+              {trip.coverAttribution}
+            </span>
+          )}
         </span>
 
         {/* Travelers */}

@@ -1,0 +1,166 @@
+"""Provider failures and chat boundaries without network or paid requests."""
+import asyncio
+from datetime import date
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
+from ai.config import AISettings
+from ai.agents.llm import MockLLMAdapter
+from ai.schemas.travel_information import TravelInformationArgs
+from ai.schemas.place_contracts import PlaceDetailsResult
+from ai.tools.travel_information import TravelInformationTool, FORECAST, GEOCODE, SEARCH
+from orchestrator_support import chat, finish
+from test_graph_workflow import workflow
+
+
+def weather(**kwargs):
+    return TravelInformationArgs(kind='weather', city='Đà Lạt',
+        start_date=date(2026, 11, 4), end_date=date(2026, 11, 4), **kwargs)
+
+
+def tool(handler, **kwargs):
+    return TravelInformationTool(SimpleNamespace(current_date=date(2026, 11, 4)),
+        AISettings(_env_file=None, **kwargs), transport=httpx.MockTransport(handler))
+
+
+def forecast(request):
+    if str(request.url).startswith(GEOCODE):
+        return httpx.Response(200, json={'results': [dict(name='Đà Lạt', country_code='VN', latitude=11.94, longitude=108.44)]})
+    assert str(request.url).startswith(FORECAST)
+    return httpx.Response(200, json={'timezone': 'Asia/Ho_Chi_Minh', 'daily_units': {
+        'temperature_2m_max': '°C', 'temperature_2m_min': '°C', 'precipitation_probability_max': '%'},
+        'daily': dict(time=['2026-11-04'], temperature_2m_max=[24], temperature_2m_min=[16],
+                      weather_code=[3], precipitation_probability_max=[60])})
+
+
+def test_weather_sources_and_exact_dates():
+    result = asyncio.run(tool(forecast).execute(weather()))
+    assert result.status == 'COMPLETED'
+    assert result.facts['daily'][0]['temperature_2m_max'] == 24
+    assert len(result.facts['sources']) == 2
+    assert 'start_date=2026-11-04' in result.facts['sources'][-1]['url']
+
+
+@pytest.mark.parametrize('status,code', [(429, 'QUOTA_EXCEEDED'), (432, 'QUOTA_EXCEEDED'), (503, 'PROVIDER_UNAVAILABLE')])
+def test_provider_errors(status, code):
+    result = asyncio.run(tool(lambda request: httpx.Response(status)).execute(weather()))
+    assert result.error_code == code and not result.facts
+
+
+def test_timeout_and_no_data():
+    def timeout(request):
+        raise httpx.ReadTimeout('timeout', request=request)
+    assert asyncio.run(tool(timeout).execute(weather())).error_code == 'TRAVEL_INFORMATION_TIMEOUT'
+    assert asyncio.run(tool(lambda r: httpx.Response(200, json={})).execute(weather())).status == 'NEEDS_INPUT'
+    args = weather().model_copy(update={'end_date': date(2026, 12, 1)})
+    assert asyncio.run(tool(lambda r: pytest.fail('outside forecast horizon')).execute(args)).error_code == 'FORECAST_RANGE_UNAVAILABLE'
+
+
+def test_search_is_basic_and_sourced():
+    import json
+    def handler(request):
+        assert str(request.url) == SEARCH
+        body = json.loads(request.content)
+        assert body['search_depth'] == 'basic' and body['auto_parameters'] is False
+        assert body['include_answer'] is False and body['include_raw_content'] is False
+        return httpx.Response(200, json={'results': [dict(title='Festival', url='https://example.org/event', content='Event announced')]})
+    args = TravelInformationArgs(kind='web_search', query='Festival Đà Lạt 2026')
+    assert asyncio.run(tool(handler, tavily_api_key='test').execute(args)).facts['sources'][0]['excerpt'] == 'Event announced'
+    assert asyncio.run(tool(lambda r: pytest.fail('missing key'), tavily_api_key=None).execute(args)).error_code == 'TAVILY_NOT_CONFIGURED'
+    assert asyncio.run(tool(lambda r: httpx.Response(200, json={'results': []}), tavily_api_key='test').execute(args)).error_code == 'NO_DATA'
+
+
+def test_catalog_coordinates_are_reused():
+    reader = SimpleNamespace(read_details=AsyncMock(return_value=PlaceDetailsResult(status='FOUND', requested_fields=['coordinates'],
+        place=dict(place_id='p1', name='Venue', latitude=11.94, longitude=108.44))))
+    instance = tool(lambda r: forecast(r) if str(r.url).startswith(FORECAST) else pytest.fail('geocoding venue'))
+    from ai.tools.places.get_place_details import PlaceDetailsTool
+    resolver = SimpleNamespace(resolve=AsyncMock(return_value=dict(place_id='p1')))
+    context = SimpleNamespace(place_refs=(), content='Venue')
+    instance.places = PlaceDetailsTool(context, reader, resolver)
+    args = TravelInformationArgs(kind='weather', place=dict(place_name='Venue'),
+        start_date=date(2026, 11, 4), end_date=date(2026, 11, 4))
+    result = asyncio.run(instance.execute(args))
+    assert result.status == 'COMPLETED'
+    reader.read_details.assert_awaited_once()
+
+
+def test_chat_passes_only_composer_contract(monkeypatch):
+    import ai.orchestration.llm_orchestrator as module
+    monkeypatch.setattr(module, 'TravelInformationTool', lambda context, settings, *a:
+        TravelInformationTool(context, settings, transport=httpx.MockTransport(forecast)))
+    decision = finish('compose_results')
+    instruction = 'So sánh nhiệt độ và khả năng mưa trong bảng Markdown, bằng tiếng Việt.'
+    decision['output']['response_instruction'] = instruction
+    composer = MockLLMAdapter([dict(kind='final', output={'text': 'Dự báo có nguồn'})])
+    call = dict(kind='tools', tool_calls=[dict(id='weather', name='get_travel_information',
+                arguments=weather().model_dump(mode='json'))])
+    result = chat(workflow(), 'Thời tiết Đà Lạt hôm nay?', call, decision, composer=composer)
+    assert result.reply == 'Dự báo có nguồn' and result.error is None
+    payload = composer.requests[0].messages[1]['content']
+    assert set(payload) == {'purpose', 'response_instruction', 'status', 'facts', 'warnings'}
+    assert payload['response_instruction'] == instruction
+    assert payload['facts']['sources']
+
+
+def test_chat_failure_does_not_compose(monkeypatch):
+    import ai.orchestration.llm_orchestrator as module
+    monkeypatch.setattr(module, 'TravelInformationTool', lambda context, settings, *a:
+        TravelInformationTool(context, settings, transport=httpx.MockTransport(lambda r: httpx.Response(429))))
+    composer = MockLLMAdapter([])
+    call = dict(kind='tools', tool_calls=[dict(id='weather', name='get_travel_information',
+                arguments=weather().model_dump(mode='json'))])
+    from ai.workflows.turns import DestinationConsultation
+    consultation = DestinationConsultation()
+    result = chat(workflow(), 'Thời tiết Đà Lạt hôm nay?', call, composer=composer,
+                  consultation=consultation)
+    assert result.error == 'QUOTA_EXCEEDED' and composer.requests == []
+    assert result.consultation == consultation
+
+
+def test_bad_weather_payload_is_not_used():
+    def handler(request):
+        if str(request.url).startswith(GEOCODE):
+            return forecast(request)
+        return httpx.Response(200, json={'daily': {'time': ['2026-11-04']}})
+    assert asyncio.run(tool(handler).execute(weather())).error_code == 'NO_DATA'
+    assert asyncio.run(tool(lambda r: httpx.Response(200, json=[])).execute(weather())).error_code == 'INVALID_PROVIDER_DATA'
+
+
+def test_brief_weather_ends_after_one_model_call(monkeypatch):
+    import ai.orchestration.llm_orchestrator as module
+    monkeypatch.setattr(module, 'TravelInformationTool', lambda context, settings, *a:
+        TravelInformationTool(context, settings, transport=httpx.MockTransport(forecast)))
+    args = weather(response_mode='brief_weather')
+    call = dict(kind='tools', tool_calls=[dict(id='weather', name='get_travel_information',
+                arguments=args.model_dump(mode='json'))])
+    llm, composer = MockLLMAdapter([call]), MockLLMAdapter([])
+    turn = chat(workflow(), 'Thời tiết Đà Lạt hôm nay?', llm=llm, composer=composer)
+    assert turn.error is None and turn.tool_status == 'COMPLETED'
+    assert len(llm.requests) == 1 and composer.requests == []
+    assert '**Thấp nhất:** 16°C' in turn.reply
+    assert '**Cao nhất:** 24°C' in turn.reply
+    assert '**Xác suất mưa cao nhất trong ngày:** 60%' in turn.reply
+    assert '04/11/2026' in turn.reply and 'Open-Meteo' in turn.reply
+    assert 'WMO' not in turn.reply
+    assert '\n\n- **Thấp nhất:**' in turn.reply
+
+
+def test_brief_weather_rejects_incompatible_mode_and_keeps_missing_values():
+    from pydantic import ValidationError
+    from ai.orchestration.weather_response import render_weather
+    with pytest.raises(ValidationError):
+        TravelInformationArgs(kind='web_search', query='festival', response_mode='brief_weather')
+    with pytest.raises(ValidationError):
+        TravelInformationArgs(kind='weather', city='Đà Lạt', response_mode='brief_weather',
+            start_date=date(2026, 11, 4), end_date=date(2026, 11, 5))
+    result = asyncio.run(tool(forecast).execute(weather(response_mode='brief_weather')))
+    result.facts['daily'][0]['temperature_2m_min'] = None
+    result.facts['daily'][0]['weather_code'] = 1234
+    before = result.model_dump()
+    text = render_weather(result)
+    assert '**Thấp nhất:** Chưa có dữ liệu' in text
+    assert 'Chưa có mô tả thời tiết' in text
+    assert result.model_dump() == before

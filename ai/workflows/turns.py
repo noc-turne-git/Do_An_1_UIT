@@ -39,6 +39,7 @@ class TurnResult:
     diagnostic_run_id: str | None = None
     consultation: DestinationConsultation | None = None
     place_lookup: PlaceTurnState | None = None
+    route_result: object | None = None
     memory_update: SummaryUpdate | None = None
     memory_catalog_evidence: tuple[ReceiptEvidence, ...] = ()
     planning_turn: bool = False

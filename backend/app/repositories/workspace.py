@@ -11,7 +11,7 @@ from sqlalchemy import delete, exists, func, or_, select
 from ai.agents.destination.catalog import AREA_CITIES, area_key
 from app.db.models import (ConversationRecord, PlaceRecord, TripLinkRecord, TripMemberRecord,
                            TripRecord, WorkflowRequestRecord)
-from app.models.workspace import Activity, CatalogPrice, Workspace, WorkspaceView
+from app.models.workspace import Activity, CatalogPrice, Workspace, WorkspaceView, validate_photo
 from app.repositories.artifacts import ArtifactRepository
 from app.repositories.workflows import TripRepository, try_chat_turn_lock
 from shared.contracts import Itinerary
@@ -35,18 +35,32 @@ def resolve_link(session, token, kind):
     return link
 
 
-def catalog_image(photos):
+def catalog_photo(photos):
+    """First displayable catalog photo as (url, attribution)."""
     for photo in photos if isinstance(photos, list) else [photos]:
         if not isinstance(photo, dict) or not isinstance(photo.get('url'), str):
             continue
+        credits = photo.get('attributions')
+        attribution = (' · '.join(value for value in credits if isinstance(value, str)) or None
+                       if isinstance(credits, list) else None)
+        if photo['url'].startswith('data:'):
+            try:
+                return validate_photo(photo['url']), attribution
+            except ValueError:
+                continue
         try:
             url = HttpUrl(photo['url'])
         except ValidationError:
             continue
         host = (url.host or '').rstrip('.')
         if host != 'googleapis.com' and not host.endswith('.googleapis.com'):
-            return url
+            return url, attribution
     return None
+
+
+def catalog_image(photos):
+    photo = catalog_photo(photos)
+    return photo[0] if photo else None
 
 
 def itinerary_cover_urls(session, trips):
@@ -68,8 +82,8 @@ def itinerary_cover_urls(session, trips):
     photos = {}
     area_places = {}
     for row in rows:
-        if url := catalog_image(row.photos):
-            photos[row.place_id] = str(url)
+        if photo := catalog_photo(row.photos):
+            photos[row.place_id] = str(photo[0]), photo[1]
             area_places.setdefault(row.area_id, set()).add(row.place_id)
     covers = {}
     for trip_id, (stops, areas) in candidates_by_trip.items():
@@ -139,7 +153,8 @@ def workspace_view(session, trip):
                         start_time=activity.start_time, end_time=activity.departure_time))
     fill_place_details(session, data, generated=generated)
     data.activities.sort(key=lambda item: (item.day, item.start_time or ''))
-    return WorkspaceView(**data.model_dump(), trip_id=trip.trip_id, revision=trip.workspace_revision)
+    return WorkspaceView(**data.model_dump(), trip_id=trip.trip_id, revision=trip.workspace_revision,
+                         has_activity_overrides=not generated)
 
 
 class WorkspaceRepository(TripRepository):
@@ -212,7 +227,7 @@ class WorkspaceRepository(TripRepository):
         data = workspace_view(self.session, trip)
         return self.create(title=trip.title, destination=trip.destination, start_date=trip.start_date,
             end_date=trip.end_date, travelers=trip.travelers, budget=trip.budget, currency=trip.currency,
-            cover_url=trip.cover_url, workspace=data.model_dump(mode='json', exclude={'revision', 'trip_id'}))
+            cover_url=trip.cover_url, workspace=data.model_dump(mode='json', include=set(Workspace.model_fields)))
 
     def remove(self, trip_id):
         trip = self.accessible(trip_id, edit=True, owner_only=True)

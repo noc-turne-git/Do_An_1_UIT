@@ -138,6 +138,7 @@ it('confirms removal without opening place details', () => {
   fireEvent.click(remove)
   const confirmation = screen.getByRole('dialog', { name: 'Remove from saved places?' })
   expect(toggleSaved).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog', { name: 'Lake' })).toBeNull()
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Keep place' }))
   expect(toggleSaved).not.toHaveBeenCalled()
   fireEvent.click(remove)

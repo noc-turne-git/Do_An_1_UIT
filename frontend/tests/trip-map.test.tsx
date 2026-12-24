@@ -593,6 +593,73 @@ it('draws fallback chat itinerary legs by day and labels them as straight-line e
   expect(source.data.features).toMatchObject([{ properties: { color: DAY_COLORS[0] } }])
 })
 
+it.each(['HAVERSINE', 'missing'] as const)('opens the shared map for %s routing, retaining saved stops and empty days', async (method) => {
+  const saved = savedItinerary(['hotel', 'missing', 'cafe', 'hotel'])
+  if (method === 'HAVERSINE') {
+    saved.itinerary.routing_estimate = { mode: 'car', total_distance_m: 2000, provenance: { method } }
+  } else {
+    delete saved.itinerary.routing_estimate
+  }
+  if (method === 'missing') vi.mocked(roadRoutes.fetchRoadRoutes).mockRejectedValueOnce(new Error('Offline'))
+  const before = JSON.stringify(saved)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const view = render(<QueryClientProvider client={client}><MemoryRouter>
+    <TripWorkspace trip={getTripWorkspaceView('trip', 'Saved trip', saved)} savedTrip={{ itinerary: saved }} />
+  </MemoryRouter></QueryClientProvider>)
+  fireEvent.click(screen.getByRole('tab', { name: 'Map' }))
+  await screen.findByRole('navigation', { name: 'Lọc ngày tham quan' })
+  const map = await loadMap()
+  if (method === 'HAVERSINE') {
+    expect(roadRoutes.fetchRoadRoutes).not.toHaveBeenCalled()
+    expect(map.getSource('trip-order')!.data.features).toMatchObject([
+      { geometry: { coordinates: [[108.1, 16.1], [108, 16]] }, properties: { estimated: true } },
+    ])
+    expect(screen.getByText(/Nét chấm biểu thị chặng ước tính đường chim bay/)).toBeTruthy()
+  } else {
+    await waitFor(() => expect(roadRoutes.fetchRoadRoutes).toHaveBeenCalledWith(
+      ['108.100000,16.100000', '108.000000,16.000000'], expect.any(AbortSignal)))
+    expect(map.getSource('trip-order')!.data.features).toHaveLength(0)
+  }
+  expect(map.getSource('trip-places')!.data.features.map(feature => feature.properties.placeId)).toEqual(['hotel', 'cafe'])
+  expect(screen.getByRole('searchbox')).toBeTruthy()
+  expect(screen.getByLabelText('Lọc loại địa điểm')).toBeTruthy()
+  expect(view.container.querySelector('iframe')).toBeNull()
+  expect(engine.fetchPlaces).not.toHaveBeenCalled()
+  expect(screen.queryByLabelText('Thử lịch trình mẫu theo ngày')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn địa điểm Quán mẫu UI' }))
+  expect(await screen.findByRole('heading', { name: 'Quán mẫu UI' })).toBeTruthy()
+  expect(map.easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [108.1, 16.1] }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ngày 2' }))
+  expect(map.getSource('trip-places')!.data.features).toHaveLength(0)
+  expect(JSON.stringify(saved)).toBe(before)
+  view.unmount()
+  client.clear()
+})
+
+it('draws straight estimates per day for an estimated motorbike itinerary without changing the saved itinerary', async () => {
+  const saved = savedItinerary()
+  saved.itinerary.routing_estimate = { mode: 'motorbike', total_distance_m: 2000, provenance: { method: 'HAVERSINE' } }
+  saved.itinerary.days[1].activities = saved.itinerary.days[0].activities.slice(1)
+  saved.itinerary.days.push({ day: 3, date: '2026-12-22', activities: [] })
+  const before = JSON.stringify(saved)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const view = render(<QueryClientProvider client={client}>
+    <SavedItineraryMap {...saved} destination="Đà Lạt" />
+  </QueryClientProvider>)
+  const map = await loadMap()
+  expect(map.getSource('trip-order')!.data.features).toHaveLength(3)
+  expect(roadRoutes.fetchRoadRoutes).not.toHaveBeenCalled()
+  expect(screen.getByText(/Nét chấm biểu thị chặng ước tính đường chim bay/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Ngày 2' }))
+  expect(map.getSource('trip-order')!.data.features).toMatchObject([
+    { geometry: { coordinates: [[108.1, 16.1], [108, 16]] }, properties: { color: DAY_COLORS[1], estimated: true } }])
+  fireEvent.click(screen.getByRole('button', { name: 'Ngày 3' }))
+  expect(map.getSource('trip-order')!.data.features).toHaveLength(0)
+  expect(JSON.stringify(saved)).toBe(before)
+  view.unmount()
+  client.clear()
+})
+
 it('preserves missing saved stops and shows no straight connector when road routing fails', async () => {
   vi.mocked(roadRoutes.fetchRoadRoutes).mockRejectedValueOnce(new Error('No route'))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })

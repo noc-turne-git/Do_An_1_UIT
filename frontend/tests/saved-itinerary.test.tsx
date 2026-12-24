@@ -86,6 +86,7 @@ it('shows the same saved days, times and place names after a fresh page mount', 
   )
   const fetch = vi.fn(async (url: string) => Response.json(
     url.includes('/itinerary?include_details=true') ? { itinerary, place_names: placeNames }
+      : url.endsWith('/workspace') ? { trip_id: itinerary.trip_id, revision: 0, activities: [], has_activity_overrides: false }
       : url.endsWith('/chat/conversations') || url.includes('/saved-places?') ? [] : { title },
   ))
   vi.stubGlobal('fetch', fetch)
@@ -124,8 +125,8 @@ it('shows the same saved days, times and place names after a fresh page mount', 
     expect(await screen.findByText(/save places from explore/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
     expect(screen.getByText(itinerary.days[0].date)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Edit workspace' }).getAttribute('href'))
-      .toBe(route + '?workspace=edit&tab=Calendar')
+    expect(screen.queryByRole('link', { name: 'Edit workspace' })).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit' }).disabled).toBe(false)
     view.unmount()
     client.clear()
   }
@@ -133,6 +134,44 @@ it('shows the same saved days, times and place names after a fresh page mount', 
   expect(itineraryCalls).toHaveLength(2)
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining(`/api/v1${route}/itinerary?include_details=true`),
     expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer test-token' }) }))
+})
+
+it('reloads an undated itinerary and shows chưa cung cấp without losing activities', async () => {
+  const route = `/trips/${itinerary.trip_id}`
+  const undated = { ...itinerary, days: itinerary.days.map((day) => ({ ...day, date: null })) }
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(
+    url.includes('/itinerary?include_details=true') ? { itinerary: undated, place_names: { p001: 'Hồ Xuân Hương' } }
+      : url.endsWith('/workspace') ? { trip_id: itinerary.trip_id, revision: 0, activities: [], has_activity_overrides: false }
+      : url.endsWith('/chat/conversations') || url.includes('/saved-places?') ? [] : { title: 'Lịch chưa có ngày' },
+  )))
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } })
+    const view = render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[route]}>
+          <Routes><Route path="/trips/:tripId" element={<TripPage />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByRole('heading', { name: 'Lịch chưa có ngày' })
+    const days = screen.getAllByRole('heading', { level: 3 })
+    expect(days).toHaveLength(undated.days.length)
+    days.forEach((heading, index) => {
+      const day = heading.closest('section')!
+      expect(within(day).getByText('chưa cung cấp')).toBeTruthy()
+      expect(within(day).getAllByRole('listitem')).toHaveLength(undated.days[index].activities.length)
+      expect(day.querySelector('time[datetime]')).toBeNull()
+    })
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
+    const calendarDays = screen.getAllByText(/^Day \d+$/)
+    expect(calendarDays).toHaveLength(undated.days.length)
+    calendarDays.forEach((day) => {
+      expect(within(day.closest('header')!).getByText('chưa cung cấp')).toBeTruthy()
+    })
+    view.unmount()
+    client.clear()
+  }
 })
 
 it('limits the saved places and types in Ideas to the current trip destinations', async () => {
@@ -197,41 +236,4 @@ it('limits the saved places and types in Ideas to the current trip destinations'
   expect(screen.getByText('0 saved place')).toBeTruthy()
   view.unmount()
   client.clear()
-})
-
-it('reloads an undated itinerary and shows chưa cung cấp without losing activities', async () => {
-  const route = `/trips/${itinerary.trip_id}`
-  const undated = { ...itinerary, days: itinerary.days.map((day) => ({ ...day, date: null })) }
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(
-    url.includes('/itinerary?include_details=true') ? { itinerary: undated, place_names: { p001: 'Hồ Xuân Hương' } }
-      : url.endsWith('/chat/conversations') || url.includes('/saved-places?') ? [] : { title: 'Lịch chưa có ngày' },
-  )))
-
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } })
-    const view = render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[route]}>
-          <Routes><Route path="/trips/:tripId" element={<TripPage />} /></Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-    await screen.findByRole('heading', { name: 'Lịch chưa có ngày' })
-    const days = screen.getAllByRole('heading', { level: 3 })
-    expect(days).toHaveLength(undated.days.length)
-    days.forEach((heading, index) => {
-      const day = heading.closest('section')!
-      expect(within(day).getByText('chưa cung cấp')).toBeTruthy()
-      expect(within(day).getAllByRole('listitem')).toHaveLength(undated.days[index].activities.length)
-      expect(day.querySelector('time[datetime]')).toBeNull()
-    })
-    fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
-    const calendarDays = screen.getAllByText(/^Day \d+$/)
-    expect(calendarDays).toHaveLength(undated.days.length)
-    calendarDays.forEach((day) => {
-      expect(within(day.closest('header')!).getByText('chưa cung cấp')).toBeTruthy()
-    })
-    view.unmount()
-    client.clear()
-  }
 })

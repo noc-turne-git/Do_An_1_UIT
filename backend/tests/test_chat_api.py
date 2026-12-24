@@ -24,15 +24,17 @@ def setup_client(settings=None):
     session = MagicMock()
     session.bind = None
     session.get.return_value = None
+    session.execute.return_value.first.return_value = None
     user = uuid4()
     app.dependency_overrides[get_current_user_id] = lambda: user
     app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[get_graph_orchestrator] = lambda: MagicMock()
     def fill_defaults():
-        for call in session.add.call_args_list:
+        for sequence, call in enumerate(session.add.call_args_list, 1):
             row = call.args[0]
             if isinstance(row, MessageRecord):
                 row.created_at = datetime.now(timezone.utc)
+                row.memory_seq = sequence
     session.flush.side_effect = fill_defaults
     return app, session, user
 

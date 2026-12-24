@@ -8,6 +8,7 @@ from ai.planning import road_routing
 from ai.planning.road_routing import OSRMRoutingMatrix
 from ai.planning.routing_matrix import HaversineRoutingMatrix
 from shared.contracts import Itinerary, RoadRoutingProvenance, RoutingEstimate, TravelMatrix
+from shared.errors import ApplicationError
 
 LOCATIONS = {"b": (11.94, 108.448), "a": (11.942, 108.442)}
 
@@ -44,6 +45,33 @@ def test_no_segment_identifies_only_a_valid_coordinate_in_request_order(monkeypa
     assert result.time.provenance.method == 'HAVERSINE'
     assert result.time.values[0][1] > 0
     assert trace[-1]['output']['unsnapped_ids'] == unsnapped
+def test_no_segment_isolates_a_valid_coordinate_before_using_estimates():
+    routes, calls = provider({"code": "NoSegment", "message": "Could not find a matching segment for coordinate 1"})
+    assert routes.build(LOCATIONS) == HaversineRoutingMatrix(mode='car').build(LOCATIONS)
+    assert len(calls) == 1
+    routes, calls = provider({"code": "NoSegment", "message": "Could not find a matching segment for coordinate 2"})
+    assert routes.build(LOCATIONS) == HaversineRoutingMatrix(mode='car').build(LOCATIONS)
+    assert len(calls) > 1
+
+
+def test_route_geometry_uses_osrm_route_api_and_returns_no_fake_geometry_on_error():
+    def handle(request):
+        return {"code": "Ok", "routes": [{"geometry": {"type": "LineString",
+            "coordinates": [[108.442, 11.942], [108.445, 11.941], [108.448, 11.94]]}}]}
+    routes, calls = provider(handler=handle)
+    geometry = routes.route_geometry(LOCATIONS['a'], LOCATIONS['b'])
+    assert geometry == [[108.442, 11.942], [108.445, 11.941], [108.448, 11.94]]
+    assert calls[0].url.path.endswith('/route/v1/driving/108.442000,11.942000;108.448000,11.940000')
+    assert calls[0].url.params['geometries'] == 'geojson'
+    broken, _ = provider({'code': 'NoRoute'})
+    assert broken.route_geometry(LOCATIONS['a'], LOCATIONS['b']) is None
+
+
+def test_optional_geometry_rate_limit_failure_uses_estimate_fallback(monkeypatch):
+    routes, _ = provider(response())
+    monkeypatch.setattr(road_routing, '_wait_for_slot', lambda *_: (_ for _ in ()).throw(
+        ApplicationError('road_routing_failed', 'busy', retryable=True)))
+    assert routes.route_geometry(LOCATIONS['a'], LOCATIONS['b']) is None
 
 
 def test_road_matrices_preserve_direction_and_provider_units_and_cache_valid_results():
@@ -250,3 +278,6 @@ def test_solver_and_validator_use_road_values_and_keep_their_provenance():
     leg = next(leg for leg in legs if leg.method == 'HAVERSINE')
     leg.method = 'OSRM'
     assert not asyncio.run(ItineraryValidator().validate(itinerary, planning)).is_valid
+    assert itinerary.road_access_points
+    itinerary.road_access_points.clear()
+    assert not ItineraryValidator().check(itinerary, planning).validation.is_valid

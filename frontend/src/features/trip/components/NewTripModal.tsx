@@ -1,7 +1,8 @@
-import { useState } from 'react'
 import { Button } from '../../../components/Button'
 import { Modal } from '../../../components/Modal'
 import { TripFieldModals } from './TripFieldModals'
+import { useAuthStore } from '../../auth/store/useAuthStore'
+import { clearSessionDraft, sessionDraftKey, useSessionDraft } from '../../../hooks/useSessionDraft'
 
 export type NewTripInput = { name: string; destination: string; when: string; budget: string; travelers: number; prompt: string }
 
@@ -11,16 +12,27 @@ export function NewTripModal({ open, onClose, onCreate, isPending = false }: {
   onCreate: (input: NewTripInput) => void
   isPending?: boolean
 }) {
-  const [prompt, setPrompt] = useState('')
-  const [destination, setDestination] = useState('')
-  const [when, setWhen] = useState('')
-  const [travelers, setTravelers] = useState(1)
-  const [budget, setBudget] = useState('Any budget')
-  const [field, setField] = useState<'Where' | 'When' | 'Who' | 'Budget' | null>(null)
+  const userId = useAuthStore((state) => state.user?.id ?? 'anonymous')
+  const draftKey = sessionDraftKey(userId, 'new-trip')
+  const [prompt, setPrompt] = useSessionDraft(`${draftKey}:prompt`, '')
+  const [destination, setDestination] = useSessionDraft(`${draftKey}:destination`, '')
+  const [when, setWhen] = useSessionDraft(`${draftKey}:when`, '')
+  const [travelers, setTravelers] = useSessionDraft(`${draftKey}:travelers`, 1)
+  const [budget, setBudget] = useSessionDraft(`${draftKey}:budget`, 'Any budget')
+  const [field, setField] = useSessionDraft<'Where' | 'When' | 'Who' | 'Budget' | null>(`${draftKey}:field`, null)
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const place = destination.trim()
     onCreate({ name: place ? `${place} trip` : 'New trip', destination: place || 'Destination to be decided', when: when || 'Dates flexible', budget, travelers, prompt: prompt.trim() })
+    if (!isPending) {
+      setPrompt('')
+      setDestination('')
+      setWhen('')
+      setTravelers(1)
+      setBudget('Any budget')
+      setField(null)
+      clearSessionDraft(draftKey)
+    }
   }
 
   const saveField = (changes: { destination?: string; when?: string; budget?: string; travelers?: number }) => {
@@ -28,6 +40,7 @@ export function NewTripModal({ open, onClose, onCreate, isPending = false }: {
     if (changes.when !== undefined) setWhen(changes.when)
     if (changes.budget !== undefined) setBudget(changes.budget)
     if (changes.travelers !== undefined) setTravelers(changes.travelers)
+    setField(null)
   }
   return <>
   <Modal open={open && field === null} onClose={onClose}>
@@ -38,6 +51,6 @@ export function NewTripModal({ open, onClose, onCreate, isPending = false }: {
       <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4"><Button type="button" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" disabled={isPending || (!destination.trim() && !prompt.trim())}>{isPending ? 'Creating...' : 'Start planning'}</Button></div>
     </form>
   </Modal>
-  <TripFieldModals field={open ? field : null} destination={destination} when={when} budget={budget} travelerCount={travelers} onClose={() => setField(null)} onSave={saveField}/>
+  <TripFieldModals draftKey={`${draftKey}:fields`} field={open ? field : null} destination={destination} when={when} budget={budget} travelerCount={travelers} onClose={() => setField(null)} onSave={saveField}/>
   </>
 }

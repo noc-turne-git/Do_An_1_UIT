@@ -61,6 +61,18 @@ export type ChatMessage = {
   itinerary_id?: string | null
   itinerary_display?: string | null
   itinerary_budget?: ChatItineraryBudget | null
+  route_result?: RouteResult | null
+}
+
+export type RouteResult = {
+  status: 'COMPLETED' | 'NEEDS_INPUT' | 'NEEDS_CHOICE' | 'FAILED'
+  stops: Array<{ place_id: string; name: string; latitude: number | null; longitude: number | null }>
+  options: Array<{ mode: 'car' | 'motorbike' | 'bicycle' | 'walking'; distance_m: number; duration_minutes: number;
+    estimated: boolean; legs: Array<{ from_place_id: string; to_place_id: string; distance_m: number;
+      duration_minutes: number; method: 'OSRM' | 'HAVERSINE'; geometry: [number, number][] | null }> }>
+  message?: string | null
+  error_code?: string | null
+  choices: Array<Record<string, unknown>>
 }
 
 export type PlanningAction =
@@ -117,6 +129,12 @@ export type ChatTripRequest = {
   meta: { field_sources: Record<string, string>; field_decisions: Record<string, string> }
 }
 
+export type CompletedItinerary = {
+  itinerary: SavedItinerary['itinerary']
+  itinerary_preview?: Omit<SavedItinerary, 'itinerary'> | null
+  itinerary_id: string
+}
+
 export type ChatCheckpoint = {
   revision: number
   trip_request?: ChatTripRequest | null
@@ -134,6 +152,7 @@ export type ChatCheckpoint = {
   itinerary_display?: string | null
   saved_itinerary_id?: string | null
   trip_id?: string | null
+  latest_itinerary?: CompletedItinerary | null
 }
 
 export type ConversationListItem = {

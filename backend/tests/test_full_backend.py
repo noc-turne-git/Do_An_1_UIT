@@ -145,7 +145,7 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
     from shared.contracts import TripRequest
     from support import confirmed_trip_request
     from app.api.auth import ChatPrincipal, get_chat_principal
-    from app.db.models import ConversationRecord
+    from app.db.models import ConversationRecord, MessageRecord
     from app.db.session import get_session
     from app.services.conversations import ConversationRepository
 
@@ -154,6 +154,11 @@ def test_chat_progress_reports_only_the_active_turn(monkeypatch):
     user_id = uuid4()
     session = MagicMock(bind=None)
     session.get.return_value = None
+    def fill_sequences():
+        for sequence, call in enumerate(session.add.call_args_list, 1):
+            if isinstance(call.args[0], MessageRecord):
+                call.args[0].memory_seq = sequence
+    session.flush.side_effect = fill_sequences
     from app.services.workflow_factory import get_graph_orchestrator
     from types import SimpleNamespace
 

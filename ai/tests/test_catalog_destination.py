@@ -49,7 +49,7 @@ def test_greeting_uses_one_llm_and_never_reads_the_catalog():
     catalog.list_areas.side_effect = AssertionError('Greeting must not read catalog')
     components.destination_agent = CatalogDestinationAgent(AISettings(_env_file=None), catalog)
     reply = 'Chào bạn! Mình có thể giúp bạn lên kế hoạch du lịch.'
-    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', focus='chào hỏi', reply=reply))])
+    llm = MockLLMAdapter([dict(kind='final', output=dict(kind='conversation', response_instruction='chào hỏi', reply=reply))])
     composer = MockLLMAdapter([])
     result = chat(workflow(components), 'hello, bạn giúp gì được', llm=llm, composer=composer)
     assert result.reply == reply and result.run is None and result.error is None

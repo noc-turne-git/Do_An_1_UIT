@@ -6,6 +6,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { buildMapModel, buildRouteLines, CATEGORY_META, dayColor } from '../model'
 import type { MapPlace, MapPlaceCategory, MapView, TripMapProps } from '../types'
+import { isInlineImage } from '../../place/services/inlineImage'
 import './TripMap.css'
 
 setWorkerUrl(workerUrl)
@@ -51,6 +52,7 @@ function markerContent(category: MapPlaceCategory, orders: number[]) {
 
 function safeImageUrl(value?: string) {
   if (!value) return null
+  if (isInlineImage(value)) return value
   try {
     const url = new URL(value, window.location.origin)
     return ['http:', 'https:'].includes(url.protocol) ? url.href : null
@@ -74,7 +76,7 @@ function PlacePreview({ place, onOpenDetails }: { place: MapPlace; onOpenDetails
   </article>
 }
 
-export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, legProvenance, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, onOpenPlaceDetails, showPlaceList = true, className = '' }: TripMapProps) {
+export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, legProvenance, routeMode = 'car', destination = 'Bản đồ du lịch', destinationControl, initialView = DEFAULT_VIEW, selectedPlaceId, onSelectPlace, onOpenPlaceDetails, showPlaceList = true, fitBoundsOnRoutes = false, className = '' }: TripMapProps) {
   const section = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -221,7 +223,8 @@ export function TripMap({ places = EMPTY_PLACES, days = EMPTY_DAYS, routes, legP
     if (!ready) return
     const source = mapRef.current?.getSource('trip-order') as GeoJSONSource | undefined
     source?.setData(lines)
-  }, [lines, ready])
+    if (fitBoundsOnRoutes) fitRef.current()
+  }, [fitBoundsOnRoutes, lines, ready])
 
   useEffect(() => {
     const map = mapRef.current

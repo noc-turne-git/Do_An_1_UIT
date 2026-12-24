@@ -115,7 +115,7 @@ def test_approximate_departure_is_saved_without_asking_for_exact_dates(timing, i
     assert trip.start_date is None and trip.end_date is None
 
     second = chat(graph, 'chốt đi ngày 14/11/2026', planning_call(
-        change('trip.start_date', '2026-11-14'), change('trip.timing_note', None, 'DEFERRED')),
+        change('trip.start_date', '2026-11-14'), change('trip.timing_note', None, 'DEFERRED'), action='itinerary_modification'),
         finish(), previous=saved)
     assert not second.error
     assert second.request.trip.start_date.isoformat() == '2026-11-14'
@@ -133,6 +133,12 @@ def test_unknown_departure_without_duration_does_not_trigger_an_end_date_questio
     assert not turn.error and turn.tool_status == 'NEEDS_INPUT'
     assert turn.run.state.pending_fields == ['trip.duration_days']
     assert turn.run.answers_history[-1].declared_unknown_fields == ['trip.start_date']
+    previous = execute(graph, data)
+    turn = chat(graph, 'chưa chốt ngày đi', planning_call(change('trip.start_date', None, 'DECLINED')),
+                previous=previous)
+    assert not turn.error and turn.tool_status == 'NEEDS_INPUT'
+    assert turn.run.state.pending_fields == ['trip.duration_days']
+    assert turn.request.trip.start_date is None and turn.request.trip.end_date is None
 
 
 @pytest.mark.parametrize('date_text,value,error,notice', [
@@ -617,33 +623,33 @@ def test_model_pace_requires_a_scheduling_profile_before_saving():
 
     llm = MockLLMAdapter([invalid, planning_call(change('preferences.pace', 'relaxed'), call_id='retry'), finish()])
     corrected = chat(graph, text, llm=llm, seed=seed)
-    assert 'preferences.pace must use a scheduling profile' in llm.requests[1].messages[-1]['output']['validation_error']
+    feedback = json.loads(llm.requests[1].messages[-1]['output']['validation_error'])
+    assert feedback['code'] == 'invalid_trip_value' and feedback['field'] == 'preferences.pace'
     assert corrected.request.preferences.pace == 'relaxed'
     assert corrected.run.outputs['constraint_planner'].days[0].pace.value == 'relaxed'
 
 
 def test_repairs_a_saved_pace_while_answering_a_different_question():
-    graph = workflow()
+    graph = workflow(stop_after='constraint_planner')
     data = confirmed_trip_request()
-    data['trip'].update(start_date=None, end_date=None, duration_days=3)
+    data['trip'].update(start_date=None, end_date=None, duration_days=None)
     data['preferences']['pace'] = 'thư thả, lịch trình không quá dày'
     data['meta']['field_sources']['preferences.pace'] = 'user'
     first = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(data))
-    previous = issue_legacy_departure_question(first.run)
-    question, = previous.pending_questions
-    assert question.fields == ['trip.start_date']
+    question, = first.run.pending_questions
+    assert question.fields == ['trip.duration_days']
 
-    text = '14/11/2026'
-    llm = MockLLMAdapter([planning_call(change('trip.start_date', '2026-11-14'),
+    text = '3 ngày'
+    llm = MockLLMAdapter([planning_call(change('trip.duration_days', 3),
         change('preferences.pace', 'relaxed'),
-        bindings=[dict(item_no=1, paths=['trip.start_date'], evidence=text)]), finish()])
-    resumed = chat(graph, text, llm=llm, previous=previous)
+        bindings=[dict(item_no=1, paths=['trip.duration_days'], evidence=text)]), finish()])
+    resumed = chat(graph, text, llm=llm, previous=first.run)
     model_input = next(message['content'] for message in llm.requests[0].messages if message['role'] == 'user')
     if isinstance(model_input, str):
         model_input = json.loads(model_input)
     assert model_input['saved_pace_requires_profile']['saved_value'] == data['preferences']['pace']
     assert set(model_input['saved_pace_requires_profile']['allowed_values']) == {'relaxed', 'balanced', 'active'}
-    assert resumed.run.answers_history[-1].resolved_fields == ['trip.start_date']
+    assert resumed.run.answers_history[-1].resolved_fields == ['trip.duration_days']
     assert not resumed.error and not resumed.run.pending_questions
     assert resumed.request.preferences.pace == 'relaxed'
     assert all(day.pace.value == 'relaxed' for day in resumed.run.outputs['constraint_planner'].days)

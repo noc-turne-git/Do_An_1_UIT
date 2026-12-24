@@ -70,7 +70,8 @@ def list_saved_trips(session: Session, user: UUID, *, limit: int, offset: int, a
     covers = itinerary_cover_urls(session, rows)
     return [TripView.model_validate({
         **TripView.model_validate(trip).model_dump(),
-        'suggested_cover_url': covers.get(trip.trip_id),
+        'suggested_cover_url': covers[trip.trip_id][0] if trip.trip_id in covers else None,
+        'cover_attribution': covers[trip.trip_id][1] if trip.trip_id in covers and not trip.cover_url else None,
         'start_date': payload['days'][0]['date'] if payload['days'] else None,
         'end_date': payload['days'][-1]['date'] if payload['days'] else None,
     }) for trip, payload in rows]

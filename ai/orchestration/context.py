@@ -12,8 +12,8 @@ from ai.workflows.request_updates import empty_request
 from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
 from shared.contracts import (AnswerHistory, CONSTRAINT_SCOPES, PendingQuestion, SCHEDULING_PACES,
                               SUPPORTED_SCHEDULING_PACES, TripRequest)
-from ai.orchestration.request_schema import request_guide
-from ai.orchestration.planning_answers import model_question
+from ai.schemas.request_schema import request_guide
+from ai.workflows.planning.answers import model_question
 
 
 def _field_guide():

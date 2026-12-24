@@ -7,8 +7,10 @@ import {
   X,
 } from 'lucide-react'
 import { actionClass, closeClass } from './tripFieldModalTypes'
+import { useSessionDraft } from '../../../hooks/useSessionDraft'
 
 type Props = {
+  draftKey?: string
   when: string
   onClose: () => void
   onSave: (when: string) => void
@@ -19,6 +21,7 @@ function formatDate(year: number, month: number, day: number) {
 }
 
 export function TripWhenFields({
+  draftKey,
   when,
   onClose,
   onSave,
@@ -26,7 +29,7 @@ export function TripWhenFields({
   const [today] = useState(() => new Date())
   const savedDates = when.match(/\d{4}-\d{2}-\d{2}/g) ?? []
 
-  const [tab, setTab] = useState<'dates' | 'flexible'>(
+  const [tab, setTab] = useSessionDraft<'dates' | 'flexible'>(draftKey && `${draftKey}:tab`,
     /\d+ days/.test(when) ? 'flexible' : 'dates',
   )
 
@@ -39,11 +42,11 @@ export function TripWhenFields({
       ),
   )
 
-  const [dates, setDates] = useState<string[]>(() => savedDates.slice(0, 2).sort())
-  const [days, setDays] = useState(() => Number(when.match(/^(\d+) days/)?.[1]) || 5)
+  const [dates, setDates] = useSessionDraft<string[]>(draftKey && `${draftKey}:dates`, savedDates.slice(0, 2).sort())
+  const [days, setDays] = useSessionDraft(draftKey && `${draftKey}:days`, Number(when.match(/^(\d+) days/)?.[1]) || 5)
 
   const [monthOffset, setMonthOffset] = useState(0)
-  const [months, setMonths] = useState<string[]>(() => /\d+ days, /.test(when) ? when.split(' days, ')[1].split(', ').filter((name) => name !== 'Anytime') : [])
+  const [months, setMonths] = useSessionDraft<string[]>(draftKey && `${draftKey}:months`, /\d+ days, /.test(when) ? when.split(' days, ')[1].split(', ').filter((name) => name !== 'Anytime') : [])
 
   const [showDatePicker, setShowDatePicker] =
     useState(false)

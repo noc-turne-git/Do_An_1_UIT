@@ -7,7 +7,6 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-from ortools.sat.python import cp_model
 from pydantic import ValidationError
 
 from ai.agents.budget.agent import BudgetAgent
@@ -554,14 +553,15 @@ def test_explicit_departure_leg_can_change_the_selected_hotel(dataset, snapshot,
     params["travel_distance_matrix"] = TravelMatrix(
         locations=ids, mode="motorbike", unit="m", values=[[v * 100 for v in row] for row in values])
     params["weights"] = dict(alpha=0, beta=1, gamma=0, delta=0, normalized=True)
+    # Count planning attempts; the exact budget phase adds a native solve within one attempt.
     solves = []
-    native_solve = cp_model.CpSolver.solve
+    engine_solve = CPSATPlanningEngine.solve
 
-    def count_solve(solver, *args, **kwargs):
-        solves.append(solver)
-        return native_solve(solver, *args, **kwargs)
+    def count_solve(planning_engine, *args, **kwargs):
+        solves.append(planning_engine)
+        return engine_solve(planning_engine, *args, **kwargs)
 
-    monkeypatch.setattr(cp_model.CpSolver, "solve", count_solve)
+    monkeypatch.setattr(CPSATPlanningEngine, "solve", count_solve)
     itinerary, validation = asyncio.run(plan_handoff(handoff, **params))
     assert validation.is_valid, validation
     assert len(solves) == 1

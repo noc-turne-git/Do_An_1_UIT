@@ -2,6 +2,8 @@
 from ai.tools.places.get_place_details import TOOL_NAME
 from ai.schemas.travel_preferences import TOOL_NAME as PREFERENCES
 from ai.schemas.favorite_places import TOOL_NAME as FAVORITES
+from ai.tools.routing.estimate_route import TOOL_NAME as ROUTE
+from ai.tools.travel_information import TOOL_NAME as TRAVEL
 
 
 class ChatToolPolicy:
@@ -12,6 +14,8 @@ class ChatToolPolicy:
         self.place_rejection = None
         self.favorite_rejection = None
         self.preference_rejection = None
+        self.route_rejection = None
+        self.travel_rejection = None
 
     def tools_for_step(self, available):
         # Profile results are terminal and validated locally. Their UI schema is not model input.
@@ -19,30 +23,42 @@ class ChatToolPolicy:
                      if tool['name'] == PREFERENCES else tool for tool in available]
         if self.preference_rejection is not None:
             return [tool for tool in available if tool['name'] == PREFERENCES]
+        if self.travel_rejection is not None:
+            return [tool for tool in available if tool['name'] == TRAVEL]
         if self.place_rejection is not None:
             return [tool for tool in available if tool['name'] == TOOL_NAME]
         if self.favorite_rejection is not None:
             return [tool for tool in available if tool['name'] == FAVORITES]
+        if self.route_rejection is not None:
+            return [tool for tool in available if tool['name'] == ROUTE]
         return available
 
     def on_validation_retry(self, result):
         if result.tool_name == PREFERENCES:
             self.preference_rejection = result
+        if result.tool_name == TRAVEL:
+            self.travel_rejection = result
         if result.tool_name == TOOL_NAME:
             self.place_rejection = result
         if result.tool_name == FAVORITES:
             self.favorite_rejection = result
+        if result.tool_name == ROUTE:
+            self.route_rejection = result
 
     def check_batch(self, calls, executed):
         if len(calls) != 1:
             return 'MULTIPLE_TOOL_CALLS'
         call = calls[0]
+        if self.travel_rejection is not None and call.name != TRAVEL:
+            return 'TRAVEL_INFORMATION_RETRY_REQUIRED'
         if self.place_rejection is not None and call.name != TOOL_NAME:
             return 'PLACE_DETAILS_RETRY_REQUIRED'
         if self.favorite_rejection is not None and call.name != FAVORITES:
             return 'FAVORITES_RETRY_REQUIRED'
         if self.preference_rejection is not None and call.name != PREFERENCES:
             return 'PREFERENCES_RETRY_REQUIRED'
+        if self.route_rejection is not None and call.name != ROUTE:
+            return 'ROUTE_RETRY_REQUIRED'
         if call.id in executed:
             return None  # The harness checks argument equality and replays the result.
         writers = {'plan_trip', 'recommend_destination'}
@@ -68,4 +84,7 @@ class ChatToolPolicy:
         return bool(result.output.get('validation_error'))
 
     def stop_after(self, result):
-        return bool(result.tool_name in {TOOL_NAME, FAVORITES, PREFERENCES} or result.error or result.output['status'] != 'COMPLETED')
+        if result.tool_name == TRAVEL and result.output.get('response_mode') == 'brief_weather':
+            return True
+        return bool(result.tool_name in {TOOL_NAME, FAVORITES, PREFERENCES, ROUTE} or result.error
+                    or result.output['status'] != 'COMPLETED')

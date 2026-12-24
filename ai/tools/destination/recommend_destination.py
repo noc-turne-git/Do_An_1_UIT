@@ -31,4 +31,3 @@ async def recommend_destination(context, catalog, args: RecommendDestinationArgs
         turn = TurnResult(context.request, error=exc.code, planning=False, consultation=context.consultation)
     result = project_result(turn)
     return turn, result
-

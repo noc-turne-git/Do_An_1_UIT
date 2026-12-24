@@ -35,6 +35,7 @@ HTMLElement.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   vi.resetAllMocks()
   useAuthStore.setState({ user: null })
 })
@@ -77,6 +78,28 @@ it.each(['main', 'trip', 'new trip'] as const)('allows a new draft while %s chat
   expect(await screen.findByText('Agent reply')).toBeTruthy()
   await waitFor(() => expect(send().disabled).toBe(false))
   expect(input().value).toBe('Follow-up message')
+})
+
+it.each(['main', 'trip'] as const)('restores the unsent draft after refreshing %s chat', async (view) => {
+  vi.mocked(chatApi.history).mockResolvedValue([])
+  vi.mocked(chatApi.list).mockResolvedValue([])
+  vi.mocked(chatApi.checkpoint).mockResolvedValue(reply)
+  vi.mocked(chatApi.conversation).mockResolvedValue({ ...conversation, trip_details: {} })
+  vi.mocked(workspaceRequest).mockResolvedValue([conversation])
+  const mount = () => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[view === 'main' ? '/chats?conversation_id=chat' : '/trips/trip?chatId=chat']}>
+        {view === 'main' ? <ChatsHome /> : <TripDetailRedesign trip={trip} tripId="trip" userId="user"
+          workspace={{ trip_id: 'trip', revision: 0, activities: [] }} />}
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const first = mount()
+  fireEvent.change(await first.findByRole('textbox'), { target: { value: 'Tôi đang nhập, chưa gửi' } })
+  first.unmount()
+  const refreshed = mount()
+  await waitFor(() => expect((refreshed.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Tôi đang nhập, chưa gửi'))
+  expect(chatApi.send).not.toHaveBeenCalled()
 })
 
 it('restores grouped question references, retries one receipt, and advances after success', async () => {

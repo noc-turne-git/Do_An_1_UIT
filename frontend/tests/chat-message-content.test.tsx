@@ -23,6 +23,18 @@ it('renders undated itinerary days and activities in saved chat messages', () =>
   expect(screen.getByText(/khoảng cách đường chim bay/)).toBeTruthy()
 })
 
+it('reads an itinerary from the message content only when the caller allows it', () => {
+  render(<ChatItinerary allowItineraryFromContent content={[
+    'Lịch trình chuyến đi',
+    'Ngày 1 · chưa cung cấp',
+    '• 09:00–10:00 · Tham quan tại Hồ Xuân Hương · Chi phí: Miễn phí',
+    'Ngày 2 · chưa cung cấp',
+    'Không có hoạt động được xếp lịch.',
+  ].join('\n')} />)
+  expect(screen.getByRole('region', { name: 'Ngày 1 · chưa cung cấp' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'Ngày 2 · chưa cung cấp' })).toBeTruthy()
+})
+
 it('formats the trip introduction and questions without rewriting the reply', () => {
   const { container } = render(<ChatItinerary content={[
     'Mình sẽ lên kế hoạch cho chuyến đi **Đà Lạt** mà bạn đã chọn nhé!',

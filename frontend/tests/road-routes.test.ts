@@ -30,15 +30,17 @@ it('splits at missing or repeated coordinates, preserving visit indices and a sh
   expect(routeBatches(places, [day(['0']), day(['1'])])).toEqual([])
 })
 
-it('uses saved road legs only and does not fill estimated transfers with road geometry', () => {
-  const estimate = itineraryRouting({
+it('requests geometry for saved road legs only while preserving their source data', () => {
+  const saved = {
     mode: 'motorbike', total_distance_m: 300,
-    provenance: { method: 'OSRM', profile: 'driving', source_url: 'https://motorbike.example' },
+    provenance: { method: 'OSRM', profile: 'motorcycle', source_url: 'https://motorbike.example' },
     legs: [
-      { day: 1, from_place_id: '0', to_place_id: '1', method: 'OSRM', duration_minutes: 1, distance_m: 100 },
-      { day: 1, from_place_id: '1', to_place_id: '2', method: 'HAVERSINE', duration_minutes: 2, distance_m: 200 },
+      { day: 1, from_place_id: '0', to_place_id: '1', method: 'OSRM' as const, duration_minutes: 1, distance_m: 100 },
+      { day: 1, from_place_id: '1', to_place_id: '2', method: 'HAVERSINE' as const, duration_minutes: 2, distance_m: 200 },
     ],
-  })
+  }
+  const before = JSON.stringify(saved)
+  const estimate = itineraryRouting(saved)
   const days = [day(['0', '1', '2', '1', '0'])]
   const island = { ...places[1], roadAccess: { latitude: 12.2, longitude: 109.2, label: 'Pier' } }
   const routed = routeBatches([places[0], island, places[2]], days, estimate?.roadLegKeys)
@@ -48,8 +50,21 @@ it('uses saved road legs only and does not fill estimated transfers with road ge
   expect(island).toMatchObject({ latitude: 16, longitude: 108.01 })
   expect(estimate?.source_url).toBe('https://motorbike.example')
   expect(estimate?.straightLegKeys).toEqual(new Set([JSON.stringify(['1', '1', '2'])]))
+  expect(estimate).toMatchObject({ source_url: 'https://motorbike.example', profile: 'motorcycle' })
+  expect(JSON.stringify(saved)).toBe(before)
+})
+
+it.each(['car', 'motorbike', 'walking', 'bicycle'] as const)('keeps an estimated %s itinerary on straight legs without road requests', (mode) => {
+  const estimate = itineraryRouting({
+    mode, total_distance_m: 300, provenance: { method: 'HAVERSINE' },
+  })
+  expect(estimate?.straightLegKeys).toBe('all')
+  expect(routeBatches(places, [day(['0', '1', '2'])], estimate?.roadLegKeys)).toEqual([])
+})
+
+it('does not substitute car routes for public transport', () => {
   const fallback = itineraryRouting({ mode: 'public_transport', total_distance_m: 300, provenance: { method: 'HAVERSINE' } })
-  expect(routeBatches(places, days, fallback?.roadLegKeys)).toEqual([])
+  expect(routeBatches(places, [day(['0', '1', '2'])], fallback?.roadLegKeys)).toEqual([])
 })
 
 it('joins OSRM steps by leg, deduplicates turn points and rejects disconnected step geometry', async () => {

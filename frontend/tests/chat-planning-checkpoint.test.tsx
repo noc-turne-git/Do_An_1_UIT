@@ -882,3 +882,116 @@ it.each(['Xác nhận', 'Chưa biết'])('shows the simplified room question and
   await screen.findByRole('alert')
   client.clear()
 })
+
+const panelItinerary = (placeId: string, name: string) => ({
+  itinerary_id: `plan-${placeId}`,
+  itinerary_preview: { place_names: { [placeId]: name } },
+  itinerary: {
+    currency: 'VND', summary: { price_status: 'UNKNOWN' as const, total_cost: null, summary_message: '' },
+    days: [{ day: 1, date: '2027-01-03', activities: [{
+      place_id: placeId, start_time: '09:00', departure_time: '10:00', arrival_time: '09:00',
+      price_status: 'UNKNOWN' as const, estimated_total_cost: null, travel_minutes_from_previous: null,
+    }] }],
+  },
+})
+const panelBase: ChatCheckpoint = { revision: 1, workflow_id: 'workflow', episode_id: 'episode', transitions: 1, questions: [] }
+const routeMessage = (conversationId: string) => ({
+  message_id: `route-${conversationId}`, conversation_id: conversationId, role: 'assistant' as const, content: 'Ô tô: khoảng 5 phút', created_at: '',
+  route_result: { status: 'COMPLETED', stops: [{ place_id: 'a', name: 'A', latitude: 11.9, longitude: 108.4 }, { place_id: 'b', name: 'B', latitude: 11.8, longitude: 108.5 }],
+    options: [{ mode: 'car', distance_m: 1000, duration_minutes: 5, estimated: true, legs: [
+      { from_place_id: 'a', to_place_id: 'b', distance_m: 1000, duration_minutes: 5, method: 'HAVERSINE', geometry: null }] }] },
+}) as unknown as Awaited<ReturnType<typeof chatApi.history>>[number]
+
+function openPanel(id: string) {
+  auth.ready = true
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  vi.mocked(chatApi.list).mockResolvedValue([])
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
+  const view = render(<QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={[`/chats?conversation_id=${id}`]}><ChatsHome /></MemoryRouter>
+  </QueryClientProvider>)
+  return { client, view }
+}
+
+it('keeps the last completed itinerary and open tab until a newer itinerary completes', async () => {
+  const first = panelItinerary('first', 'First place')
+  vi.mocked(chatApi.history).mockResolvedValue([])
+  vi.mocked(chatApi.checkpoint).mockResolvedValue({ ...panelBase, planning_outcome: 'completed', ...first })
+  const { client } = openPanel('conversation')
+  expect(await screen.findByRole('heading', { name: 'First place' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
+
+  const reply = async (text: string, changes: Partial<ChatTurn>) => {
+    let complete!: (turn: ChatTurn) => void
+    vi.mocked(chatApi.send).mockImplementationOnce(() => new Promise((resolve) => { complete = resolve }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask anything else' }), { target: { value: text } })
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Ask anything else' }).closest('form')!)
+    expect(screen.getByRole('tab', { name: 'Calendar', selected: true })).toBeTruthy()
+    const revision = client.getQueryData<ChatCheckpoint>(['chat', 'checkpoint', 'test-user', 'conversation'])!.revision + 1
+    const message = { conversation_id: 'conversation', created_at: '' }
+    await act(async () => complete({ ...panelBase, ...message, message_id: `u${revision}`, role: 'user', content: text, revision,
+      trip_summary: null, assistant: { ...message, message_id: `a${revision}`, role: 'assistant', content: 'Reply' }, ...changes } as ChatTurn))
+  }
+  const place = (name: string) => screen.queryByRole('button', { name: `View details for ${name}` })
+  for (const [text, changes] of [
+    ['failed plan', { planning_outcome: 'infeasible', itinerary: null, itinerary_id: null }],
+    ['missing data', { planning_outcome: null }],
+    ['route', { assistant: routeMessage('conversation') }],
+  ] as [string, Partial<ChatTurn>][]) {
+    await reply(text, changes)
+    expect(place('First place')).toBeTruthy()
+    expect(screen.queryByText('Ước tính tuyến đường')).toBeNull()
+    expect(screen.queryByText('Jump back in')).toBeNull()
+  }
+  await reply('new plan', { planning_outcome: 'completed', ...panelItinerary('second', 'Second place') })
+  expect(place('Second place')).toBeTruthy()
+  expect(place('First place')).toBeNull()
+  expect(screen.getByRole('tab', { name: 'Calendar', selected: true })).toBeTruthy()
+  client.clear()
+})
+
+it('restores the last completed itinerary on reload and never shares it with another conversation', async () => {
+  vi.mocked(chatApi.history).mockImplementation(async (id) => [routeMessage(id)])
+  vi.mocked(chatApi.checkpoint).mockImplementation(async (id) => id === 'planned'
+    ? { ...panelBase, planning_outcome: 'infeasible', latest_itinerary: panelItinerary('first', 'First place') } : panelBase)
+  const planned = openPanel('planned')
+  expect(await screen.findByRole('heading', { name: 'First place' })).toBeTruthy()
+  expect(screen.queryByText('Ước tính tuyến đường')).toBeNull()
+  planned.view.unmount()
+  const other = openPanel('other')
+  expect(await screen.findByText('Ước tính tuyến đường')).toBeTruthy()
+  expect(screen.queryByText('First place')).toBeNull()
+  other.client.clear(); planned.client.clear()
+})
+
+it('saves the displayed itinerary after the latest turn failed', async () => {
+  const displayed = { ...panelBase, revision: 4, trip_id: 'trip-1', planning_outcome: 'infeasible' as const,
+    saved_itinerary_id: null, latest_itinerary: panelItinerary('first', 'First place') }
+  vi.mocked(chatApi.history).mockResolvedValue([])
+  vi.mocked(chatApi.checkpoint).mockResolvedValue(displayed)
+  vi.mocked(chatApi.saveTrip).mockClear()
+  vi.mocked(chatApi.saveTrip).mockResolvedValueOnce({ ...displayed, saved_itinerary_id: 'plan-first' })
+  vi.mocked(getSavedTrip).mockResolvedValueOnce({ title: 'Da Lat', conversationId: 'conversation',
+    saved: { ...displayed.latest_itinerary.itinerary_preview, itinerary: displayed.latest_itinerary.itinerary } })
+  const { client } = openPanel('conversation')
+  expect(await screen.findByRole('heading', { name: 'First place' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Save as trip' }))
+  expect(await screen.findByRole('link', { name: 'Saved · View trip' })).toBeTruthy()
+  expect(chatApi.saveTrip).toHaveBeenCalledExactlyOnceWith('conversation', 'plan-first', 4)
+  expect(screen.queryByRole('button', { name: 'Save as trip' })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'First place' })).toBeTruthy()
+  client.clear()
+})
+
+it('shows discovery only when the conversation has no completed itinerary', async () => {
+  vi.mocked(chatApi.history).mockResolvedValue([])
+  vi.mocked(chatApi.checkpoint).mockResolvedValueOnce(panelBase)
+  const empty = openPanel('empty')
+  expect(await screen.findByText('Jump back in')).toBeTruthy()
+  empty.view.unmount()
+  vi.mocked(chatApi.checkpoint).mockRejectedValueOnce(new Error('Offline'))
+  const unknown = openPanel('unknown')
+  expect(await screen.findByText('Could not check the trip linked to this chat.')).toBeTruthy()
+  expect(screen.queryByText('Jump back in')).toBeNull()
+  empty.client.clear(); unknown.client.clear()
+})

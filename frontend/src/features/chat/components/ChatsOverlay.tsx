@@ -4,6 +4,8 @@ import { useConversations } from '../services/useConversations'
 import { useTrips } from '../../trip'
 import { useSearchParams } from 'react-router-dom'
 import { ConversationActions } from './ConversationActions'
+import { TripManagementActions } from '../../trip/components/TripManagementActions'
+import { useAuthStore } from '../../auth/store/useAuthStore'
 
 export function ChatsOverlay({
   onNavigate,
@@ -15,6 +17,7 @@ export function ChatsOverlay({
   // =========================
 
   const [query, setQuery] = useState('')
+  const userId = useAuthStore((state) => state.user?.id)
 
   // =========================
   // 2. Get trips
@@ -112,10 +115,10 @@ export function ChatsOverlay({
       </h2>
 
       {visibleTrips.map((trip) => (
+        <div key={trip.id} className="flex items-center rounded-xl pr-2 hover:bg-neutral-200">
         <button
-          key={trip.id}
           onClick={() => onNavigate(`/trips/${trip.id}`)}
-          className="group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-md font-semibold text-neutral-900 transition-colors hover:bg-neutral-200"
+          className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2 text-left text-md font-semibold text-neutral-900 transition-colors hover:bg-neutral-200"
         >
           {/* Trip image */}
 
@@ -125,8 +128,12 @@ export function ChatsOverlay({
 
           {/* Trip name */}
 
-          <span>{trip.name}</span>
+          <span className="truncate">{trip.name}</span>
         </button>
+        {trip.ownerId === userId && userId && <TripManagementActions trip={trip} onDeleted={() => {
+          if (conversations.some((chat) => chat.trip_id === trip.id && chat.conversation_id === activeConversation)) onNavigate('/chats')
+        }} />}
+        </div>
       ))}
       {tripsError && <p role="alert" className="px-3 py-2 text-xs text-red-600">Could not load trips.</p>}
       {tripsLoading && <p role="status" className="px-3 py-2 text-xs text-neutral-500">Loading trips…</p>}

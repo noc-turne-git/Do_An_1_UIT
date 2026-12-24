@@ -1,7 +1,7 @@
 ﻿
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowUp,
   AudioWaveform,
@@ -34,7 +34,9 @@ import { PlanningFactForm } from './PlanningFactForm'
 import { asksForBasicGardenTicket } from '../services/planningFacts'
 import { DiscoverPanel } from './DiscoverPanel'
 import { ChatTripOverview, ChatDestinationChoices, ChatBudgetChart } from './ChatRichCards'
-import { tripFacts, tripOverviewKey, tripOverviewLabels, tripOverviewUpdates } from '../services/tripFacts'
+import { ChatRouteMapPanel } from './ChatRouteMapPanel'
+import { completedItinerary, tripFacts, tripOverviewKey, tripOverviewLabels, tripOverviewUpdates } from '../services/tripFacts'
+import { readSessionDraft, sessionDraftKey, useSessionDraft, writeSessionDraft } from '../../../hooks/useSessionDraft'
 
 const roomQuestionText = 'Bạn dự định phân bao nhiêu khách trong từng phòng khi ở khách sạn'
 const previousRoomQuestion = /^Bạn dự định phân số khách trong từng phòng(?: tại [^\n]+? thế nào để ước tính chi phí\?[^\n]*)?(?=\n|$)/
@@ -86,9 +88,11 @@ const stageLabels: Record<ChatPlanningStage, string> = {
 
 export function ChatsHome() {
   const firstName = useAuthStore((state) => state.user?.firstName.trim() || state.user?.lastName.trim() || '')
-  const location = useLocation()
-  const draftPrompt = (location.state as { draftPrompt?: string } | null)?.draftPrompt
-  const [prompt, setPrompt] = useState(draftPrompt ?? '')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const conversationId = searchParams.get('conversation_id') ?? searchParams.get('chatTrip') ?? undefined
+  const authUserId = useAuthStore((state) => state.user?.id ?? 'anonymous')
+  const draftKey = sessionDraftKey(authUserId, 'chat', conversationId ?? 'new')
+  const [prompt, setPrompt] = useSessionDraft(draftKey, '')
   const queryClient = useQueryClient()
   const [pendingMessage, setPendingMessage] = useState<ChatMessage | null>(null)
   const mounted = useRef(true)
@@ -96,11 +100,8 @@ export function ChatsHome() {
   const [chatWidth, setChatWidth] = useState(50)
   const [resizing, setResizing] = useState(false)
   const resizeChat = (width: number) => setChatWidth(Math.min(70, Math.max(30, width)))
-  const [createTripOpen, setCreateTripOpen] = useState(false)
-  const [tripField, setTripField] = useState<TripField | null>(null)
-  const [searchParams, setSearchParams] = useSearchParams()
-  const conversationId = searchParams.get('conversation_id') ?? searchParams.get('chatTrip') ?? undefined
-  const authUserId = useAuthStore((state) => state.user?.id ?? 'anonymous')
+  const [createTripOpen, setCreateTripOpen] = useSessionDraft(`${draftKey}:create-trip-open`, false)
+  const [tripField, setTripField] = useSessionDraft<TripField | null>(`${draftKey}:field`, null)
   const [sending, setSending] = useState(false)
   const [planningProgress, setPlanningProgress] = useState<(ChatPlanningProgress & {
     authUserId: string; conversationId?: string
@@ -131,6 +132,7 @@ export function ChatsHome() {
   const favoriteCards = favoriteCardsByMessage(history.data ?? [])
   const preferenceCards = travelPreferenceCards(history.data ?? [])
   const travelMemoryEnabled = useAuthStore(state => !Object.hasOwn(state.preferences ?? {}, 'longTermMemory') || state.preferences?.longTermMemory === true)
+  const routeResult = [...(history.data ?? [])].reverse().find((message) => message.route_result?.status === 'COMPLETED')?.route_result
   const pendingTrip = activeProgress?.trip_request
   const pendingTripKey = tripOverviewKey(pendingTrip)
   const showTripPreview = pendingTrip && pendingTripKey !== tripOverviewKey(checkpoint.data?.trip_request)
@@ -149,16 +151,19 @@ export function ChatsHome() {
   const completedItineraryId = checkpoint.data?.planning_outcome === 'completed' && checkpoint.data.itinerary
     ? checkpoint.data.itinerary_id : null
   const savedItineraryId = checkpoint.data?.saved_itinerary_id
+  // Failed, incomplete and information-only turns keep the last completed itinerary on screen.
+  const latestItinerary = completedItinerary(checkpoint.data)
+  const displayedItineraryId = latestItinerary?.itinerary_id ?? null
   const itineraryActionMessageId = (history.data ?? []).find((message) =>
-    message.role === 'assistant' && message.itinerary_id && message.itinerary_id === (completedItineraryId ?? savedItineraryId))?.message_id
+    message.role === 'assistant' && message.itinerary_id && message.itinerary_id === (displayedItineraryId ?? savedItineraryId))?.message_id
   const savedTripId = savedItineraryId && checkpoint.data?.trip_id
     ? checkpoint.data.trip_id
     : linkedConversation?.saved_itinerary_id ? linkedConversation.trip_id ?? undefined : undefined
   const savedTrip = useSavedTrip(savedTripId)
-  const currentItinerary = completedItineraryId ? checkpoint.data?.itinerary : null
-  const isDraftItinerary = Boolean(currentItinerary && completedItineraryId !== savedItineraryId)
-  const chatItinerary = currentItinerary && (isDraftItinerary || checkpoint.data?.itinerary_preview)
-    ? { place_names: {}, ...checkpoint.data?.itinerary_preview, itinerary: currentItinerary } : null
+  const isDraftItinerary = Boolean(latestItinerary
+    && latestItinerary.itinerary_id !== (savedItineraryId ?? linkedConversation?.saved_itinerary_id))
+  const chatItinerary = latestItinerary && (isDraftItinerary || latestItinerary.itinerary_preview)
+    ? { place_names: {}, ...latestItinerary.itinerary_preview, itinerary: latestItinerary.itinerary } : null
   const workspaceTripId = savedTripId ?? checkpoint.data?.trip_id ?? conversationId
   const savedItinerary = savedTrip.isFetching ? null : savedTrip.data?.saved
   const workspace = {
@@ -170,7 +175,7 @@ export function ChatsHome() {
   const workspaceTitle = isDraftItinerary ? itineraryDestination ?? null
     : savedTrip.data?.title ?? linkedConversation?.trip_title ?? itineraryDestination ?? null
   const findingTrip = Boolean(conversationId && !savedTripId && (checkpoint.isPending || conversations.isLoading))
-  const tripLookupFailed = Boolean(conversationId && !savedTripId && checkpoint.isError && conversations.isError)
+  const tripLookupFailed = Boolean(conversationId && !savedTripId && checkpoint.isError && !checkpoint.data)
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -181,7 +186,7 @@ export function ChatsHome() {
     return () => { mounted.current = false }
   }, [])
 
-  const [tripDetails, setTripDetails] = useState({
+  const [tripDetails, setTripDetails] = useSessionDraft(`${draftKey}:trip-details`, {
     destination: '',
     when: '',
     budget: 'Any budget',
@@ -287,13 +292,16 @@ export function ChatsHome() {
       if (message.travel_preferences_changed && useAuthStore.getState().user?.id === authUserId) void useAuthStore.getState().refreshProfile()
       if (favoriteAnswer || preferenceAction || preferenceAnswer || suggestionAnswer || nextTripAnswer) void queryClient.invalidateQueries({ queryKey: ['chat', 'messages', authUserId, message.conversation_id] })
       queryClient.setQueryData<ChatCheckpoint>(['chat', 'checkpoint', authUserId, message.conversation_id],
-        (current) => current && current.revision > message.revision ? current : message)
-      if (message.trip_request === null) {
+        (current) => current && current.revision > message.revision ? current
+          : { ...message, latest_itinerary: completedItinerary(message) ?? completedItinerary(current) })
+      if (message.trip_request === null || (conversationId && !active)) {
         void queryClient.invalidateQueries({ queryKey: ['chat', 'checkpoint', authUserId, message.conversation_id] })
       }
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations', authUserId] })
       setBudgetAmount('')
       if (!conversationId && mounted.current) {
+        writeSessionDraft(sessionDraftKey(authUserId, 'chat', message.conversation_id), readSessionDraft(draftKey, ''))
+        writeSessionDraft(draftKey, '')
         const next = new URLSearchParams(searchParams)
         next.delete('chatTrip')
         next.set('conversation_id', message.conversation_id)
@@ -333,15 +341,18 @@ export function ChatsHome() {
 
   const saveTrip = (input: NewTripInput) => {
     setCreateTripOpen(false)
-    navigate('/chats', { state: { draftPrompt: buildTripPrompt(input) } })
+    const nextPrompt = buildTripPrompt(input)
+    writeSessionDraft(sessionDraftKey(authUserId, 'chat', 'new'), nextPrompt)
+    if (!conversationId) setPrompt(nextPrompt)
+    navigate('/chats')
   }
 
-  const itineraryActions = !sending && conversationId && checkpoint.data && (completedItineraryId || savedItineraryId) && (
+  const itineraryActions = !sending && conversationId && checkpoint.data && (displayedItineraryId || savedItineraryId) && (
     <section className="flex flex-wrap items-center gap-3 pl-11">
-      {completedItineraryId && savedItineraryId !== completedItineraryId && (
+      {displayedItineraryId && savedItineraryId !== displayedItineraryId && (
         <button type="button" disabled={saveItinerary.isPending || checkpoint.isFetching || authUserId === 'anonymous'}
           onClick={() => saveItinerary.mutate({
-            id: conversationId, itineraryId: completedItineraryId, revision: checkpoint.data!.revision,
+            id: conversationId, itineraryId: displayedItineraryId, revision: checkpoint.data!.revision,
           })}
           className="inline-flex items-center gap-2 rounded-full bg-neutral-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
           <CalendarPlus size={16} aria-hidden="true" />
@@ -351,7 +362,7 @@ export function ChatsHome() {
       {authUserId === 'anonymous' && <p className="text-sm text-neutral-500">Sign in to save your trip.</p>}
       {savedItineraryId && checkpoint.data.trip_id && (
         <Link to={`/trips/${checkpoint.data.trip_id}`} className="text-sm font-medium text-emerald-700 underline">
-          {savedItineraryId === completedItineraryId ? 'Saved · View trip' : 'View saved trip'}
+          {savedItineraryId === displayedItineraryId ? 'Saved · View trip' : 'View saved trip'}
         </Link>
       )}
       {saveItinerary.isError && <p role="alert" className="text-sm text-red-600">{saveItinerary.error.message}</p>}
@@ -660,7 +671,7 @@ export function ChatsHome() {
         {workspaceTripId && (chatItinerary || savedTripId) ? (
           <div className="flex min-h-0 min-w-0 flex-1 max-[900px]:min-h-[650px]">
             {chatItinerary || savedTrip.data ? <TripWorkspace
-              key={workspaceTripId}
+              key={conversationId}
               trip={getTripWorkspaceView(workspaceTripId, workspaceTitle, workspace.itinerary)}
               draftTrip={isDraftItinerary ? workspace : undefined}
               savedTrip={isDraftItinerary ? undefined : workspace}
@@ -683,7 +694,10 @@ export function ChatsHome() {
               }} className="mt-3 rounded-full border border-slate-200 px-4 py-2 text-sm">Try again</button>
             </>}
           </div>
-        ) : <DiscoverPanel />}
+        ) : routeResult ? <ChatRouteMapPanel
+          key={routeResult.options.map((option) => option.mode).join(',') + routeResult.stops.map((stop) => stop.place_id).join(',')}
+          result={routeResult} />
+          : <DiscoverPanel />}
       </div>
 
       {/* Create trip */}
@@ -695,18 +709,20 @@ export function ChatsHome() {
 
       {/* Trip fields */}
       <TripFieldModals
+        draftKey={`${draftKey}:fields`}
         field={tripField}
         destination={tripDetails.destination}
         when={tripDetails.when}
         budget={tripDetails.budget}
         travelerCount={tripDetails.travelers}
         onClose={() => setTripField(null)}
-        onSave={(changes) =>
+        onSave={(changes) => {
           setTripDetails((current) => ({
             ...current,
             ...changes,
           }))
-        }
+          setTripField(null)
+        }}
       />
     </div>
   )

@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatTripRequest } from './chatApi'
+import type { ChatMessage, ChatTripRequest, ChatCheckpoint, CompletedItinerary } from './chatApi'
 
 export function tripFacts(request: ChatTripRequest) {
   const { destination, trip, travelers, budget, preferences, additional_constraints, meta } = request
@@ -74,4 +74,12 @@ export function tripOverviewLabels(request: ChatTripRequest) {
   if (pace) labels.add('Nhịp độ:')
   if (transport.length) labels.add('Di chuyển:')
   return labels
+}
+
+/** The checkpoint's own completed itinerary, or the last one completed earlier in the conversation. */
+export function completedItinerary(checkpoint?: ChatCheckpoint): CompletedItinerary | null {
+  if (checkpoint?.planning_outcome === 'completed' && checkpoint.itinerary && checkpoint.itinerary_id) {
+    return { itinerary: checkpoint.itinerary, itinerary_preview: checkpoint.itinerary_preview, itinerary_id: checkpoint.itinerary_id }
+  }
+  return checkpoint?.latest_itinerary ?? null
 }

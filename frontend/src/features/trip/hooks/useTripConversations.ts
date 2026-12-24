@@ -6,11 +6,12 @@ import { chatApi, type ChatMessage, type ConversationSummary, type FavoriteAnswe
 import { favoriteLabels } from '../../chat/services/favoriteInteraction'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 import { workspaceRequest } from '../../itinerary/services/workspaceService'
+import { sessionDraftKey, useSessionDraft } from '../../../hooks/useSessionDraft'
 
 export function useTripConversations(tripId: string, userId: string, enabled: boolean) {
   const client = useQueryClient()
   const [params, setParams] = useSearchParams()
-  const [draftValue, setDraft] = useState('')
+  const [draftValue, setDraft] = useSessionDraft(sessionDraftKey(userId, 'trip-chat', tripId), '')
   const draft = typeof draftValue === 'string' ? draftValue : ''
   const [error, setError] = useState('')
   const [preferenceRetry, setPreferenceRetry] = useState<{ interaction: PreferenceInteraction; revision: number; chatId: string } | null>(null)

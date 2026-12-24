@@ -69,4 +69,3 @@ class PlanTripResult(Model):
     validation_error: str | None = None
     handoff_id: str | None = None
     accepted_itinerary_id: str | None = None
-

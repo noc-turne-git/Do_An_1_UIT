@@ -21,7 +21,7 @@
           "is_hard": false
         },
         "target": {
-          "value": 2,
+          "value": 3,
           "is_hard": false
         },
         "max": {
@@ -82,8 +82,8 @@
         "start": "08:00",
         "end": "22:00"
       },
-      "visit_target": 2,
-      "preferred_visit_max": 3,
+      "visit_target": 3,
+      "preferred_visit_max": 4,
       "preferred_busy_minutes": 360
     },
     {
@@ -159,7 +159,7 @@
         "end": "12:00"
       },
       "visit_target": 1,
-      "preferred_visit_max": 3,
+      "preferred_visit_max": 4,
       "preferred_busy_minutes": 360
     },
     {
@@ -181,7 +181,7 @@
           "is_hard": false
         },
         "target": {
-          "value": 2,
+          "value": 3,
           "is_hard": false
         },
         "max": {
@@ -242,8 +242,8 @@
         "start": "08:00",
         "end": "22:00"
       },
-      "visit_target": 2,
-      "preferred_visit_max": 3,
+      "visit_target": 3,
+      "preferred_visit_max": 4,
       "preferred_busy_minutes": 360
     }
   ]

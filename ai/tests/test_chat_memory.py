@@ -129,7 +129,7 @@ def test_context_pressure_triggers_one_compaction_below_threshold():
 
 
 @pytest.mark.parametrize('compacts', [False, True])
-def test_information_composer_receives_memory_after_compaction_attempt(compacts):
+def test_information_orchestrator_receives_memory_after_compaction_attempt(compacts):
     from orchestrator_support import chat, finish
     from test_graph_workflow import workflow
 
@@ -151,12 +151,16 @@ def test_information_composer_receives_memory_after_compaction_attempt(compacts)
         LLMResponse(kind='final', output=valid) if compacts else TimeoutError(),
     ])
     composer = MockLLMAdapter([LLMResponse(kind='final', output={'text': preference})])
-    turn = chat(workflow(), 'Mình muốn ở đâu và vì sao?', finish('information'),
+    decision = finish('information')
+    decision['output']['reply'] = preference
+    orchestrator = MockLLMAdapter([decision])
+    turn = chat(workflow(), 'Mình muốn ở đâu và vì sao?', llm=orchestrator,
                 composer=composer, summarizer_llm=summary_model, memory=memory)
 
     assert summary_model.requests[1].messages[-1]['content']['previous_output'] == rejected
     assert turn.reply == preference
-    payload = composer.requests[0].messages[1]['content']
+    assert composer.requests == []
+    payload = orchestrator.requests[0].messages[1]['content']
     history = [message['content'] for message in payload['history']]
     if compacts:
         assert turn.memory_update.summary.model_dump(mode='json') == valid

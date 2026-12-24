@@ -33,6 +33,7 @@ from ai.schemas.travel_preferences import ManagementAction, ManagementAnswer, Ma
 from ai.orchestration.response_router import preference_turn
 from app.services.chat_travel_preferences import ChatTravelPreferences, CARD as PREF_CARD, RESOLUTION as PREF_RESOLUTION, PRIVATE_TURN as PREF_PRIVATE
 from ai.schemas.favorite_places import FavoriteAnswer, FavoriteCard, ListFavorites
+from ai.schemas.route_tools import EstimateRouteResult
 from ai.schemas.interaction_contracts import InteractionAnswer, InteractionQuestion
 from ai.workflows.planning.planning_handoff import PlanningHandoff
 from ai.workflows.planning.progress import PlanningStage, planning_progress
@@ -169,6 +170,7 @@ class ChatAssistantView(MessageView):
     itinerary_budget: ItineraryBudgetView | None = None
     previous_trip_snapshot: TripRequest | None = None
     planning_turn: bool | None = None
+    route_result: EstimateRouteResult | None = None
 
 
 class HistoryMessageView(ChatAssistantView):
@@ -691,6 +693,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     assistant_view.travel_preferences_card = turn.travel_preferences_card if turn.error != 'MEMORY_DISABLED' else None
     assistant_view.trip_preference_suggestion_card = SuggestionCardView.from_card(suggestion_card or suggestions.card) if suggestion_card or suggestions.card else None
     assistant_view.next_trip_offer = next_trip_card or turn.next_trip_offer
+    assistant_view.route_result = turn.route_result
     if turn.planning and run is not None and run.planning_outcome == "completed" and run.final_result is not None:
         itinerary_id = run.state.artifacts.itinerary_id
         if itinerary_id is not None and itinerary_id != previous_itinerary_id:
@@ -805,6 +808,7 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
             payload['assistant']['previous_trip_snapshot'].astext.label('turn_baseline'),
             assistant['planning_turn'].as_boolean().label('planning_turn'),
             assistant['favorite_card'].label('favorite_card'),
+            assistant['route_result'].label('route_result'),
             payload[RESOLUTION].label('favorite_resolution'),
             payload[PREF_CARD].label('preference_card'),
             payload[PREF_RESOLUTION].label('preference_resolution'),
@@ -847,6 +851,9 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
         if turn is not None:
             message.trip_snapshot = TripRequest.model_validate(turn.trip_snapshot)
             message.planning_turn = turn.planning_turn
+            route_result = getattr(turn, 'route_result', None)
+            if route_result is not None:
+                message.route_result = EstimateRouteResult.model_validate(route_result)
             if turn.favorite_card is not None:
                 card = FavoriteCard.model_validate(turn.favorite_resolution or turn.favorite_card)
                 if card.status == 'pending':
@@ -945,6 +952,12 @@ class ConversationView(BaseModel):
         return value or 0
 
 
+class CompletedItineraryView(BaseModel):
+    itinerary: Itinerary
+    itinerary_preview: ItineraryPresentation | None = None
+    itinerary_id: UUID
+
+
 class ChatCheckpointView(BaseModel):
     revision: int
     trip_request: TripRequest | None = None
@@ -962,12 +975,60 @@ class ChatCheckpointView(BaseModel):
     itinerary_display: str | None = None
     saved_itinerary_id: UUID | None = None
     trip_id: UUID | None = None
+    # Display only: set when the current run has no completed itinerary of its own.
+    latest_itinerary: CompletedItineraryView | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+def _latest_completed_itinerary(session, conversation_id):
+    """The newest itinerary this conversation completed, read from its own turn receipts."""
+    payload = ConversationTurnRecord.response_payload
+    row = session.execute(select(payload['itinerary'], payload['itinerary_preview'], payload['itinerary_id'])
+        .join(MessageRecord, MessageRecord.message_id == ConversationTurnRecord.message_id)
+        .where(ConversationTurnRecord.conversation_id == conversation_id,
+               payload['planning_outcome'].astext == 'completed',
+               payload['itinerary_id'].astext.is_not(None),
+               func.jsonb_typeof(payload['itinerary']) == 'object')
+        .order_by(MessageRecord.memory_seq.desc()).limit(1)).first()
+    return CompletedItineraryView(itinerary=row[0], itinerary_preview=row[1], itinerary_id=row[2]) if row else None
+
+
+def _displayed_itinerary_source(session, principal, conversation):
+    """Return (itinerary_id, TripRequest that produced it) for the itinerary the checkpoint displays."""
+    from app.services.persistence import WorkflowPersistence
+    persistence = WorkflowPersistence(session, principal.user_id)
+    if conversation.request_id is not None and persistence.request(conversation.request_id).graph_snapshot is not None:
+        run = persistence.load_graph(conversation.request_id, read_only=True)
+        if run.planning_outcome == 'completed' and run.final_result is not None:
+            return run.state.artifacts.itinerary_id, run.outputs['request_parser']
+    latest = _latest_completed_itinerary(session, conversation.conversation_id)
+    if latest is None:
+        return None, None
+    # Later turns may already carry an edited request, so read the turn that first returned this version.
+    payload = ConversationTurnRecord.response_payload
+    request = session.scalar(select(payload['trip_request'])
+        .join(MessageRecord, MessageRecord.message_id == ConversationTurnRecord.message_id)
+        .where(ConversationTurnRecord.conversation_id == conversation.conversation_id,
+               payload['planning_outcome'].astext == 'completed',
+               payload['itinerary_id'].astext == str(latest.itinerary_id))
+        .order_by(MessageRecord.memory_seq).limit(1))
+    return latest.itinerary_id, TripRequest.model_validate(request)
 
 
 @router.get('/conversations/{conversation_id}/checkpoint', response_model=ChatCheckpointView)
 def current_checkpoint(conversation_id: UUID, principal: ChatPrincipal = Depends(get_chat_principal),
                        session: Session = Depends(get_session)):
     conversation = ConversationRepository(session, principal).get(conversation_id, share=principal.is_authenticated)
+    return _displayed_checkpoint(session, principal, conversation)
+
+
+def _displayed_checkpoint(session, principal, conversation):
+    view = _checkpoint_view(session, principal, conversation)
+    if view.itinerary is None:
+        view.latest_itinerary = _latest_completed_itinerary(session, conversation.conversation_id)
+    return view
+
+
+def _checkpoint_view(session, principal, conversation):
     trip_request = conversation.trip_request
     consultation = load_consultation(conversation)
     if consultation:
@@ -1066,20 +1127,20 @@ def save_conversation_trip(conversation_id: UUID, body: SaveTripInput,
     if not principal.is_authenticated:
         raise HTTPException(401, 'Sign in to save a trip')
     conversation = ConversationRepository(session, principal).get(conversation_id, lock=True)
-    if conversation.revision != body.expected_revision or conversation.request_id is None:
+    if conversation.revision != body.expected_revision or conversation.trip_id is None:
         raise StaleTurn('The itinerary has changed. Reload the conversation before saving.')
-    from app.services.persistence import WorkflowPersistence
-    persistence = WorkflowPersistence(session, principal.user_id)
-    run = persistence.load_graph(conversation.request_id, read_only=True)
-    if (run.planning_outcome != 'completed' or run.final_result is None or not run.final_result.days
-            or run.state.artifacts.itinerary_id != body.itinerary_id):
+    displayed_id, request = _displayed_itinerary_source(session, principal, conversation)
+    if displayed_id != body.itinerary_id:
         raise StaleTurn('The itinerary is no longer available to save.')
     repo = ArtifactRepository(session, principal.user_id)
-    if repo.accepted_itinerary_for_trip(conversation.trip_id, artifact_id=body.itinerary_id) is None:
+    accepted = repo.accepted_itinerary_for_trip(conversation.trip_id, artifact_id=body.itinerary_id)
+    if accepted is None:
         raise StaleTurn('The itinerary has not passed validation.')
+    days = Itinerary.model_validate(accepted[0].payload).days
+    if not days:
+        raise StaleTurn('The itinerary is no longer available to save.')
     from app.repositories.workspace import WorkspaceRepository
     trip = WorkspaceRepository(session, principal.user_id).accessible(conversation.trip_id, edit=True, owner_only=True)
-    request = run.outputs['request_parser']
     if trip.saved_itinerary_id != body.itinerary_id:
         if 'activities' not in trip.workspace:
             trip.workspace_revision += 1
@@ -1087,18 +1148,13 @@ def save_conversation_trip(conversation_id: UUID, body: SaveTripInput,
             trip.title = request.destination.city or trip.title
         trip.is_chat_draft = False
         trip.saved_itinerary_id = body.itinerary_id
-        trip.start_date = run.final_result.days[0].date
-        trip.end_date = run.final_result.days[-1].date
+        trip.start_date = days[0].date
+        trip.end_date = days[-1].date
         trip.destination = request.destination.city
         trip.budget = request.budget.amount
         trip.currency = request.budget.currency
     session.flush()
-    return ChatCheckpointView(
-        revision=conversation.revision, trip_request=conversation.trip_request, workflow_id=run.state.request_id,
-        itinerary_display=_itinerary_display(run),
-        episode_id=conversation.active_episode_id, transitions=run.transitions,
-        questions=run.pending_questions, **_planning_projection(run),
-        **_saved_trip_projection(session, conversation))
+    return _displayed_checkpoint(session, principal, conversation)
 
 
 @router.get('/conversations/{conversation_id}/workflows')

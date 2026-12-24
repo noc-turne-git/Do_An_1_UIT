@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useSessionDraft } from '../../../hooks/useSessionDraft'
 import { actionClass, budgetOptions, closeClass, type Budget } from './tripFieldModalTypes'
 
-type Props = { currency?: string; budget: string; onClose: () => void; onSave: (budget: string) => void }
+type Props = { draftKey?: string; currency?: string; budget: string; onClose: () => void; onSave: (budget: string) => void }
 
-export function TripBudgetFields({ currency, budget, onClose, onSave }: Props) {
-  const [draft, setDraft] = useState<Budget>(() => budgetOptions.find((item) => item.label === budget || item.symbols === budget)?.id ?? 'any')
-  const [amount, setAmount] = useState(currency && /^\d+$/.test(budget) ? budget : '')
+export function TripBudgetFields({ draftKey, currency, budget, onClose, onSave }: Props) {
+  const [draft, setDraft] = useSessionDraft<Budget>(draftKey && `${draftKey}:range`, budgetOptions.find((item) => item.label === budget || item.symbols === budget)?.id ?? 'any')
+  const [amount, setAmount] = useSessionDraft(draftKey && `${draftKey}:amount`, currency && /^\d+$/.test(budget) ? budget : '')
 
   return <div className="space-y-5">
     <div className="flex items-center justify-between"><button onClick={onClose} className={closeClass} aria-label="Close">×</button><div className="text-center"><h2 className="text-xl font-semibold">Budget</h2><p className="text-sm text-neutral-500">Select your budget range</p></div><span className="w-9" /></div>

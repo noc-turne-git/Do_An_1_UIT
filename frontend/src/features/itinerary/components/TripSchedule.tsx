@@ -16,6 +16,9 @@ type Props = {
   tab: 'Calendar' | 'Itinerary'
   initialWorkspace?: Workspace
   generated?: SavedItinerary | null
+  startEditing?: boolean
+  onStartEditing?: () => void
+  onFinishEditing?: () => void
 }
 
 const isPersisted = (id: string) => /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id)
@@ -25,7 +28,7 @@ const clock = (value: number) => {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
 
-export function TripSchedule({ tripId, title, destination, when = '', tab, initialWorkspace, generated }: Props) {
+export function TripSchedule({ tripId, title, destination, when = '', tab, initialWorkspace, generated, startEditing, onStartEditing, onFinishEditing }: Props) {
   const userId = useAuthStore((state) => state.user?.id)
   const client = useQueryClient()
   const navigate = useNavigate()
@@ -38,8 +41,9 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
     retry: false,
     initialData: initialWorkspace,
   })
-  const [draft, setDraft] = useState<Activity[] | null>(null)
-  const [revision, setRevision] = useState(0)
+  const [draft, setDraft] = useState<Activity[] | null>(() => startEditing && initialWorkspace
+    ? initialWorkspace.activities.map((item) => ({ ...item })) : null)
+  const [revision, setRevision] = useState(initialWorkspace?.revision ?? 0)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -68,6 +72,7 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
     visit: `Day ${item.day} · ${item.start_time ? `${item.start_time} – ${item.end_time}` : 'All day'}`,
   })
   const edit = () => {
+    onStartEditing?.()
     setRevision(saved.revision)
     setDraft(saved.activities.map((item) => ({ ...item })))
     setError('')
@@ -97,6 +102,7 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
       void client.invalidateQueries({ queryKey: ['trip-map', id] })
       setDraft(null)
       setMessage('Saved. Itinerary is up to date.')
+      if (!itinerary) onFinishEditing?.()
       if (!persisted) navigate(`/trips/${id}?tab=${itinerary ? 'Itinerary' : 'Calendar'}`)
     } catch (cause) {
       if (itinerary) {
@@ -130,6 +136,7 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
       setDraft(null)
       setConflict(false)
       setError('')
+      onFinishEditing?.()
     } catch {
       setError('Could not reload. Your draft is kept. Please try again.')
     } finally { setSaving(false) }
@@ -154,7 +161,7 @@ export function TripSchedule({ tripId, title, destination, when = '', tab, initi
         }}
         actions={<div className="ml-auto flex gap-2">
           {draft === null ? <button type="button" onClick={edit} className="rounded-lg border px-4 py-2 text-sm">Edit</button> : <>
-            <button type="button" disabled={saving || conflict} onClick={() => { setDraft(null); setError('') }} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-40">Cancel</button>
+            <button type="button" disabled={saving || conflict} onClick={() => { setDraft(null); setError(''); onFinishEditing?.() }} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-40">Cancel</button>
             <button type="button" disabled={saving || conflict} onClick={() => void save()} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-40">{saving ? 'Saving…' : 'Save'}</button>
             {conflict && <button type="button" disabled={saving} onClick={() => void reload()} className="rounded-lg border px-4 py-2 text-sm">Discard draft & reload</button>}
           </>}

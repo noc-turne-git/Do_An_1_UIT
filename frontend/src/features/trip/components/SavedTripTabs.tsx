@@ -1,14 +1,19 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { CalendarDays, Clock3, LocateFixed, MapPin } from 'lucide-react'
 import type { SavedItinerary } from '../../itinerary/services/itineraryService'
 import { PlaceDetailPanel, type PlaceDetailSelection } from '../../place/components/PlaceDetailPanel'
 
-export function SavedCalendar({ itinerary, place_names: names }: SavedItinerary) {
+export function SavedCalendar({ itinerary, place_names: names, actions }: SavedItinerary & { actions?: ReactNode }) {
   const [selectedPlace, setSelectedPlace] = useState<PlaceDetailSelection | null>(null)
   return (
     <section>
-      <h2 className="text-2xl font-semibold tracking-tight">Calendar</h2>
-      <p className="mt-1 text-sm text-neutral-500">{itinerary.days.length} days</p>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">Calendar</h2>
+          <p className="mt-1 text-sm text-neutral-500">{itinerary.days.length} days</p>
+        </div>
+        {actions}
+      </header>
       <div className="mt-6 overflow-x-auto rounded-2xl border border-neutral-200">
         <div className="grid min-w-max" style={{ gridTemplateColumns: `repeat(${Math.max(1, itinerary.days.length)}, minmax(175px, 1fr))` }}>
           {itinerary.days.map((day) => (
@@ -41,7 +46,7 @@ export function SavedCalendar({ itinerary, place_names: names }: SavedItinerary)
     </section>
   )
 }
-export function SavedPreferences({ details }: SavedItinerary) {
+export function SavedPreferences({ details, actions }: SavedItinerary & { actions?: ReactNode }) {
   const preferences = [
     { title: 'Interests', values: details?.interests ?? [] },
     { title: 'Pace', values: details?.pace ? [details.pace] : [] },
@@ -50,7 +55,10 @@ export function SavedPreferences({ details }: SavedItinerary) {
   ]
   return (
     <section className="max-w-3xl space-y-5">
-      <h2 className="text-2xl font-semibold tracking-tight">Trip preferences</h2>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-2xl font-semibold tracking-tight">Trip preferences</h2>
+        {actions}
+      </header>
       {preferences.map(({ title, values }) => (
         <section key={title} className="rounded-2xl border border-neutral-200 p-4">
           <h3 className="mb-3 font-semibold">{title}</h3>

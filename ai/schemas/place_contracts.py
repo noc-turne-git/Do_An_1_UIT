@@ -24,7 +24,7 @@ class PlaceDetailField(StrEnum):
 
 PlaceKey = Annotated[NonEmpty, Field(max_length=256)]
 DetailFields = Annotated[list[PlaceDetailField], Field(min_length=1, max_length=10)]
-PlaceAnswerFocus = Annotated[NonEmpty, Field(max_length=500)]
+PlaceAnswerFocus = Annotated[NonEmpty, Field(max_length=4000)]
 DEFAULT_FIELDS = list(PlaceDetailField)
 CHOICE_LIMIT = 5
 BATCH_LIMIT = 5

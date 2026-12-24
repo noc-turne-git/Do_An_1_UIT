@@ -23,6 +23,7 @@ export type SaveWorkspace = (changes: WorkspaceChanges, options?: { onSuccess: (
 
 export type Workspace = {
   trip_id: string; revision: number; activities: Activity[]
+  has_activity_overrides?: boolean
   ideas?: TripIdea[]
   notes?: { id: string; text: string }[]
   preferences?: { id: string; text: string; status: string }[]

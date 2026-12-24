@@ -6,8 +6,8 @@ from pydantic import ValidationError
 
 from ai.agents.destination.catalog import area_key
 from ai.logging import log_execution, trace_span
-from ai.orchestration.planning_answers import bind_planning_response
-from ai.orchestration.request_schema import InvalidTripValue
+from ai.workflows.planning.answers import bind_planning_response
+from ai.schemas.request_schema import InvalidTripValue
 from ai.workflows.clarification.clarification_answers import (
     InvalidAnswer, option_request, validate_bindings, proposal_decision,
 )
@@ -16,6 +16,9 @@ from ai.workflows.destination.consultation import consult
 from ai.workflows.request_updates import InvalidBudgetCategories, apply_changes, recommendation_request
 from ai.workflows.turns import StaleTurn
 from ai.schemas.trip_tools import PlanTripArgs
+from ai.schemas.request_schema import InvalidTripValue
+from ai.workflows.planning.answers import bind_planning_response
+from ai.workflows.turns import StaleTurn
 from shared.contracts import AnswerHistory
 
 

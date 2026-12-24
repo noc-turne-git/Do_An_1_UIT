@@ -37,25 +37,26 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert set(scripts.get_heads()) == {'0001', '20261223_merge_memory_solver'}
-    assert head.revision == '20261223_merge_memory_solver'
-    assert set(head.down_revision) == {'20261222_trip_pref_ledger', '20261223_optional_dates'}
+    assert set(scripts.get_heads()) == {'0001', '20261224_merge_tool_memory'}
+    assert head.revision == '20261224_merge_tool_memory'
+    assert set(head.down_revision) == {'20261222_tool_merge', '20261223_merge_memory_solver'}
+    assert set(scripts.get_revision('20261222_tool_merge').down_revision) == {
+        '20261223_optional_dates', '20261221_saved_place_notes'}
+    assert set(scripts.get_revision('20261223_merge_memory_solver').down_revision) == {
+        '20261222_trip_pref_ledger', '20261223_optional_dates'}
     profiles = scripts.get_revision(scripts.get_revision('20261222_trip_pref_ledger').down_revision)
     assert profiles.revision == '20261222_profile_preferences'
-    favorites = scripts.get_revision(profiles.down_revision)
-    assert favorites.revision == '20261221_saved_place_notes'
-    memory = scripts.get_revision(favorites.down_revision)
-    assert memory.revision == '20261221_chat_memory'
-    trip_library = scripts.get_revision(memory.down_revision)
-    assert trip_library.revision == '20261219_trip_library'
-    title = scripts.get_revision(trip_library.down_revision)
+    assert profiles.down_revision == '20261221_saved_place_notes'
     road_access = scripts.get_revision(scripts.get_revision('20261223_optional_dates').down_revision)
     assert road_access.revision == '20261222_road_access'
     meals = scripts.get_revision(road_access.down_revision)
     assert meals.revision == '20261221_meal_services'
+    notes = scripts.get_revision('20261221_saved_place_notes')
+    memory = scripts.get_revision(notes.down_revision)
+    assert memory.revision == '20261221_chat_memory'
+    assert memory.down_revision == meals.down_revision == '20261219_trip_library'
     library = scripts.get_revision(meals.down_revision)
-    assert library.revision == '20261219_trip_library'
-    assert library == trip_library
+    title = scripts.get_revision(library.down_revision)
     assert title.revision == '20261219_conversation_title'
     joined = scripts.get_revision(title.down_revision)
     assert joined.revision == '20261219_merge_workspace_planner'

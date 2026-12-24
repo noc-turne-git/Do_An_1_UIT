@@ -6,6 +6,7 @@ from ai.agents.contracts import AgentStatus
 from ai.workflows.clarification.clarification_questions import LABELS, render_question
 from ai.workflows.planning.budget_interactions import CHILD_AGES_FIELD, CHILD_AGES_PENDING_REPLY
 from ai.orchestration.composer import compose
+from ai.orchestration.weather_response import render_weather
 from ai.workflows.destination.response import render_confirmation
 from ai.schemas.place_contracts import PlaceBatchResult
 from ai.schemas.travel_preferences import ManagementResult, TOOL_NAME as PREFERENCES
@@ -15,6 +16,8 @@ from ai.schemas.favorite_places import (
 )
 from ai.orchestration.place_response import memory_catalog_evidence, place_turn
 from ai.tools.places.get_place_details import TOOL_NAME
+from ai.tools.routing.estimate_route import TOOL_NAME as ROUTE_TOOL
+from ai.schemas.route_tools import EstimateRouteResult
 from ai.workflows.turns import TurnResult
 from ai.logging import log_execution, trace_span
 
@@ -190,13 +193,59 @@ def preference_turn(request, previous, consultation, outcome):
 
 
 async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
-                         favorite_rejection=None, preference_rejection=None):
+                         favorite_rejection=None, preference_rejection=None, travel_result=None):
     terminal = agent.terminal_tool_result
     if (terminal and terminal.tool_name == PREFERENCES) or (terminal is None and preference_rejection is not None):
         result = terminal or preference_rejection
         outcome = (ManagementResult(status='FAILED', error_code=result.error.code) if result.error
                    else ManagementResult.model_validate(result.output))
         return preference_turn(context.request, context.previous, context.consultation, outcome)
+    if (terminal and terminal.tool_name == 'get_travel_information' and travel_result is not None
+            and travel_result.status == 'COMPLETED' and travel_result.response_mode == 'brief_weather'):
+        turn = TurnResult(context.request, run=context.previous, consultation=context.consultation,
+                          planning=False, tool_status='COMPLETED')
+        turn.reply = render_weather(travel_result)
+        _route('weather_template', 'brief_weather', composer_skipped=True)
+        return turn
+    if travel_result is not None and travel_result.status != 'COMPLETED':
+        turn = TurnResult(context.request, run=context.previous, planning=False,
+                          consultation=context.consultation,
+                          tool_status=travel_result.status, error=travel_result.error_code)
+        turn.reply = travel_result.message
+        _route('travel_information_notice', travel_result.error_code, composer_skipped=True)
+        return turn
+    if terminal and terminal.tool_name == ROUTE_TOOL:
+        turn = TurnResult(context.request, run=context.previous, consultation=context.consultation,
+                          planning=False, tool_status='FAILED')
+        if terminal.error:
+            turn.error = turn.tool_status = terminal.error.code
+            turn.reply = _error_message(turn.error)
+            _route('estimate_route', turn.error)
+            return turn
+        try:
+            route = EstimateRouteResult.model_validate(terminal.output)
+        except Exception:
+            route = EstimateRouteResult(status='FAILED', error_code='INVALID_TOOL_OUTPUT')
+        turn.route_result = route if route.status == 'COMPLETED' else None
+        turn.tool_status = route.status
+        turn.error = route.error_code if route.status == 'FAILED' else None
+        if route.status == 'COMPLETED':
+            labels = {'car': 'Ô tô', 'motorbike': 'Xe máy', 'bicycle': 'Xe đạp', 'walking': 'Đi bộ'}
+            turn.reply = '\n'.join(
+                f"{labels.get(option.mode, option.mode)}: khoảng {option.duration_minutes} phút, "
+                f"{option.distance_m / 1000:.2f} km."
+                + (' Có chặng dùng ước tính Haversine.' if option.estimated else '')
+                for option in route.options)
+            turn.reply += '\nThời gian tham khảo, không bao gồm tình hình giao thông trực tiếp.'
+        elif route.status == 'NEEDS_CHOICE' and route.choices:
+            choices = '\n'.join(f"{index}. {choice.get('name', 'Địa điểm')}"
+                + (f" ({choice.get('area_id')})" if choice.get('area_id') else '')
+                for index, choice in enumerate(route.choices, 1))
+            turn.reply = f"{route.message or 'Bạn chọn đúng địa điểm giúp mình nhé.'}\n{choices}"
+        else:
+            turn.reply = route.message or 'Mình cần thêm thông tin địa điểm để ước tính tuyến.'
+        _route('estimate_route', route.status, structured_route=route.status == 'COMPLETED')
+        return turn
     if (terminal and terminal.tool_name == FAVORITES) or (terminal is None and favorite_rejection is not None):
         turn = favorite_turn(context, terminal or favorite_rejection)
         _route('favorite_places', turn.error or turn.tool_status, composer_skipped=True)
@@ -216,7 +265,8 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
                 answer = 'Mình đã lấy được thông tin địa điểm ở trên, nhưng chưa thể trả lời câu hỏi cụ thể. Bạn thử lại nhé.'
             turn.reply += '\n\n---\n\n' + answer
         return turn
-    turn = tool.turn or TurnResult(context.request, run=context.previous, planning=False)
+    turn = tool.turn or TurnResult(context.request, run=context.previous,
+                                  consultation=context.consultation, planning=False)
     result = tool.result
     if turn.error in {'PAST_DATE', 'INVALID_DATE'}:
         _route('notice', turn.error)
@@ -292,12 +342,14 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         _route('question_builder', 'destination_next_step', composer_skipped=True)
         turn.reply = DESTINATION_NEXT_STEP
         return turn
-    elif decision and decision.kind == 'conversation':
+    elif travel_result is not None and decision and decision.kind == 'compose_results':
+        purpose = 'travel_information'
+        result = travel_result
+        turn.tool_status = result.status
+    elif decision and decision.kind in {'conversation', 'information'}:
         _route('orchestrator_reply', 'conversation', composer_skipped=True)
         turn.reply = decision.reply
         return turn
-    elif decision and decision.kind == 'information':
-        purpose = decision.kind
     else:
         _route('notice', agent.error.code if agent.error else 'NO_VERIFIED_TOOL_RESULT')
         turn.error = agent.error.code if agent.error else 'NO_VERIFIED_TOOL_RESULT'
@@ -306,9 +358,9 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
 
     _route('llm_composer', purpose)
     turn.reply = await compose(settings, context, purpose=purpose, result=result,
-                               focus=decision.focus if decision else '', llm=composer_llm)
+                               response_instruction=decision.response_instruction if decision else '', llm=composer_llm)
     if not turn.reply:
-        if result:
+        if result and purpose == 'compose_results':
             turn.reply = 'Lịch trình đã được kiểm tra và chấp nhận.'
         else:
             turn.error = 'COMPOSER_FAILED'

@@ -52,7 +52,7 @@ export function PlaceCard({ place, saved, saving, onToggleSaved, onAddToTrip, on
       {place.mentions && <p className="mt-3 text-xs text-neutral-500">{place.mentions}</p>}
     </div>
     {saved && onToggleSaved && (
-      <dialog ref={removeDialog} aria-labelledby={titleId} aria-describedby={descriptionId}
+      <dialog ref={removeDialog} aria-labelledby={titleId} aria-describedby={descriptionId} onClick={(event) => event.stopPropagation()}
         className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-3xl border border-neutral-200 bg-white p-0 text-neutral-950 shadow-2xl backdrop:bg-slate-950/45 backdrop:backdrop-blur-[2px]"
       >
         <div className="p-5 sm:p-7">

@@ -6,6 +6,8 @@ import os
 from types import SimpleNamespace
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import create_engine, inspect, text
 
 from ai.planning.engine import CPSATPlanningEngine

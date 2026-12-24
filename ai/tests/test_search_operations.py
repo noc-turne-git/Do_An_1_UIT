@@ -5,7 +5,7 @@ from uuid import UUID
 import httpx
 import pytest
 
-from ai.agents.budget.contracts import Group, Unit
+from ai.agents.budget.contracts import BudgetDiagnostic, Group, Unit
 from ai.agents.destination.catalog import area_key
 from ai.agents.recommendation.agent import (
     GoogleRecommendationAgent, RecommendationResult, initial_recommendation,
@@ -283,6 +283,48 @@ def test_optional_unpriced_meal_does_not_repeat_search_when_covered(snapshot):
     assert any(t.target.role == "breakfast" and t.target.required for t in targets)
     assert not any(t.target.role == "meal" and t.target.purpose == SearchPurpose.PRICED_ALTERNATIVE
                    for t in targets)
+
+
+@pytest.mark.parametrize("dated", [False, True])
+@pytest.mark.parametrize("code,purpose", [
+    ("MISSING_CANDIDATES", SearchPurpose.COVERAGE),
+    ("PRICE_UNAVAILABLE", SearchPurpose.PRICED_ALTERNATIVE),
+    ("REFERENCE_OVERRUN_RISK", SearchPurpose.WITHIN_REFERENCE),
+])
+def test_search_targets_support_duration_only_trips(snapshot, batch_payload, dated, code, purpose):
+    data = input_for(place("meal", "restaurant"), includes=("food",))
+    if not dated:
+        data.request.trip.start_date = data.request.trip.end_date = None
+        for day in data.time_constraints.days:
+            day.date = None
+    evaluation, _ = run(snapshot, data)
+    reference = next(ref for ref in evaluation.trip_budget.references if ref.role == "lunch")
+    diagnostic = BudgetDiagnostic(
+        code=code, severity="WARNING", required=False, group=Group.FOOD, role="lunch",
+        date=data.time_constraints.days[0].date, window_minutes=(690, 750),
+        missing_slots=1, reference_vnd=reference.reference_budget,
+    )
+    evaluation = evaluation.model_copy(update={"diagnostics": [diagnostic]})
+    before = evaluation.model_dump(mode="json"), data.model_dump(mode="json")
+    area = SearchArea(destination_artifact_id=ID, area_id="fixture", region=data.destination.selected_region,
+                      timezone="Asia/Ho_Chi_Minh")
+
+    opportunity, = build_search_targets(evaluation, data, area, 0, {(purpose, "lunch")})
+    target = opportunity.target
+    batch = SupplementalSearchRequest.model_validate(batch_payload | {
+        "request": data.request, "destination": data.destination, "time_constraints": data.time_constraints,
+        "targets": [target],
+    })
+
+    assert opportunity.supported and target.purpose == purpose
+    assert target.date == diagnostic.date
+    assert target.window_minutes == ((690, 750) if dated else None)
+    assert target.requested_count == 1
+    assert target.excluded_place_ids == ["meal"]
+    if purpose == SearchPurpose.WITHIN_REFERENCE:
+        assert (target.reference_vnd, target.comparison_unit) == (reference.reference_budget, reference.price_unit)
+    assert SupplementalSearchRequest.model_validate_json(batch.model_dump_json()) == batch
+    assert (evaluation.model_dump(mode="json"), data.model_dump(mode="json")) == before
 
 
 @pytest.mark.parametrize(("service_minutes", "lunch_purpose"), [
