@@ -22,7 +22,10 @@ def test_custom_endpoint_real_sdk_multistep(monkeypatch, base_url):
         script = iter([response([call('a'), call('b', 2)]), response([call('c', 3)]), final()])
         async def handle(request):
             seen.append(request)
-            return httpx.Response(200, json=next(script).model_dump(mode='json'))
+            item = next(script)
+            event = {'type': 'response.completed', 'response': item.model_dump(mode='json')}
+            body = 'data: ' + json.dumps(event) + '\n\n' + 'data: [DONE]\n\n'
+            return httpx.Response(200, headers={'Content-Type': 'text/event-stream'}, content=body)
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
             def sdk(**kwargs):
                 return AsyncOpenAI(http_client=http, **kwargs)
