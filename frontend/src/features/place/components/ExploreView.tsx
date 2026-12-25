@@ -23,6 +23,7 @@ import { getDestinationAreaIds, getDestinationView } from '../../map/destination
 import { hasCoordinates, normalizeMapSearch } from '../../map/model'
 import { PlaceDetailPanel } from './PlaceDetailPanel'
 import type { Place } from '../types'
+import { CardCover } from '../../trip/components/CardCover'
 import './ExploreView.css'
 
 const categories = [
@@ -509,7 +510,13 @@ function SaveToTripModal({
                 onClick={() => save.mutate(trip)}
                 className="group flex w-full items-center gap-4 rounded-2xl p-3 text-left transition hover:bg-neutral-50"
               >
-                {trip.cover && <img src={trip.cover} alt="" className="h-[68px] w-[68px] shrink-0 rounded-xl object-cover" />}
+                <span className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl bg-emerald-50 text-emerald-700">
+                  <CardCover
+                    trip={trip}
+                    className="h-full w-full object-cover"
+                    fallback={<span className="grid h-full w-full place-items-center"><MapPin size={22} aria-hidden="true" /></span>}
+                  />
+                </span>
 
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[16px] font-semibold text-neutral-900">

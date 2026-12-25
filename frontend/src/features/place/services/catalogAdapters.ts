@@ -62,6 +62,25 @@ export function catalogCategory(row: Pick<CatalogMapRow, 'primary_taxonomy' | 'c
   return categoryFromTypes([row.primary_taxonomy ?? '', row.category ?? '', ...(row.taxonomy_tags ?? []), ...(row.types ?? [])].filter(Boolean))
 }
 
+export type PlaceAddressParts = {
+  full: string
+  houseNumber: string | null
+  street: string | null
+}
+
+/** Extract only an explicit house number and street from the catalog address. */
+export function placeAddressParts(address: string | null | undefined): PlaceAddressParts {
+  const full = address?.trim() ?? ''
+  if (!full) return { full, houseNumber: null, street: null }
+
+  const match = full.match(/^\s*(?<houseNumber>\d+[A-Za-z]?(?:\s*[-–]\s*\d+[A-Za-z]?)?(?:\s*\/\s*\d+[A-Za-z]?)?(?:\s*\([^)]*\))?)\s+(?<street>[^,]+)/u)
+  return {
+    full,
+    houseNumber: match?.groups?.houseNumber?.trim() ?? null,
+    street: match?.groups?.street?.trim() ?? null,
+  }
+}
+
 export function catalogToMapPlace(row: CatalogMapRow): MapPlace {
   return { id: row.place_id, name: row.name, latitude: row.latitude, longitude: row.longitude,
     roadAccess: row.routing_latitude != null && row.routing_longitude != null && row.routing_label

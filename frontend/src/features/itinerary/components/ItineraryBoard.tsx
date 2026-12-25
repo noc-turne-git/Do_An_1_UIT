@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { BedDouble, CalendarDays, MapPin, Route, Utensils } from 'lucide-react'
 import type { ItineraryPrice, SavedItinerary, SourcePrice } from '../services/itineraryService'
 import { PlaceDetailPanel, type PlaceDetailSelection } from '../../place/components/PlaceDetailPanel'
+import { CardCover } from '../../trip/components/CardCover'
 
 const amountFormat = new Intl.NumberFormat('vi-VN')
 
@@ -54,7 +55,7 @@ function PriceSource({ source }: { source: SourcePrice }) {
   )
 }
 
-export function ItineraryBoard({ itinerary, place_names: placeNames, cost_breakdown: costs, actions }: SavedItinerary & { actions?: ReactNode }) {
+export function ItineraryBoard({ itinerary, place_names: placeNames, place_images: placeImages, cost_breakdown: costs, actions }: SavedItinerary & { actions?: ReactNode }) {
   const [showTravel, setShowTravel] = useState(true)
   const [selectedPlace, setSelectedPlace] = useState<PlaceDetailSelection | null>(null)
   const excludesTransport = itinerary.budget_cost_categories != null
@@ -135,8 +136,12 @@ export function ItineraryBoard({ itinerary, place_names: placeNames, cost_breakd
                 }} className="relative cursor-pointer rounded-2xl border border-neutral-200 p-4">
                   <span className="absolute -left-[31px] top-8 h-3 w-3 rounded-full border-[3px] border-white bg-neutral-400 shadow-sm" />
                   <div className="flex gap-4">
-                    <div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-                      <Icon size={25} />
+                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-emerald-50 text-emerald-700">
+                      <CardCover
+                        image={placeImages?.[activity.place_id]}
+                        className="h-full w-full object-cover"
+                        fallback={<span className="grid h-full w-full place-items-center"><Icon size={25} aria-hidden="true" /></span>}
+                      />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <h4 className="break-words font-semibold"><button type="button" aria-label={`View details for ${placeNames[activity.place_id] ?? activity.place_id}`} aria-haspopup="dialog" onClick={openDetails} className="cursor-pointer text-left hover:text-[#087f8c]">{placeNames[activity.place_id] ?? activity.place_id}</button></h4>

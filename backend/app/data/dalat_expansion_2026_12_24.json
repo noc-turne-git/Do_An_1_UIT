@@ -1,0 +1,5704 @@
+{
+  "version": 1,
+  "area_id": "da_lat",
+  "target": "BichNgan only",
+  "expected_new_places": 71,
+  "expected_existing_real_places": 79,
+  "source_license": "ODbL 1.0; © OpenStreetMap contributors",
+  "source_license_url": "https://www.openstreetmap.org/copyright",
+  "coordinate_policy": "Use source coordinates; never move a venue to fit a cluster",
+  "entries": [
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-407699702",
+        "name": "Dalat Palace Hotel",
+        "area_id": "da_lat",
+        "primary_taxonomy": "hotel",
+        "taxonomy_tags": [
+          "hotel"
+        ],
+        "category": "hotel",
+        "types": [
+          "hotel",
+          "lodging"
+        ],
+        "latitude": 11.937531876470588,
+        "longitude": 108.44037490588235,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Khách sạn Dalat Palace Hotel tại Đà Lạt. Giá phòng và tình trạng phòng cần xác nhận theo ngày lưu trú.",
+        "business_status": "OPERATIONAL",
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 15,
+          "typical_minutes": 30,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "hotel",
+      "photo_pool_key": "hotel",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/407699702"
+      ],
+      "source_tags": {
+        "building": "yes",
+        "building:architecture": "french_colonial",
+        "name": "Dalat Palace Hotel",
+        "note": "Formerly the Sofitel.",
+        "tourism": "hotel"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu dê Ngân",
+        "distance_m": 25
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13799888704",
+        "name": "Colline Dalat",
+        "area_id": "da_lat",
+        "primary_taxonomy": "hotel",
+        "taxonomy_tags": [
+          "hotel"
+        ],
+        "category": "hotel",
+        "types": [
+          "hotel",
+          "lodging"
+        ],
+        "latitude": 11.94397,
+        "longitude": 108.438126,
+        "address": "10 Phan Bội Châu, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Khách sạn Colline Dalat tại Đà Lạt. Giá phòng và tình trạng phòng cần xác nhận theo ngày lưu trú.",
+        "business_status": "OPERATIONAL",
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 15,
+          "typical_minutes": 30,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "hotel",
+      "photo_pool_key": "hotel",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13799888704"
+      ],
+      "source_tags": {
+        "addr:housenumber": "10",
+        "addr:street": "Phan Bội Châu",
+        "name": "Colline Dalat",
+        "tourism": "hotel"
+      },
+      "nearest_existing_place": {
+        "name": "Chợ đêm Đà Lạt",
+        "distance_m": 27
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-1152351891",
+        "name": "Du Parc",
+        "area_id": "da_lat",
+        "primary_taxonomy": "hotel",
+        "taxonomy_tags": [
+          "hotel"
+        ],
+        "category": "hotel",
+        "types": [
+          "hotel",
+          "lodging"
+        ],
+        "latitude": 11.9367083,
+        "longitude": 108.4390234,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Khách sạn Du Parc tại Đà Lạt. Giá phòng và tình trạng phòng cần xác nhận theo ngày lưu trú.",
+        "business_status": "OPERATIONAL",
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 15,
+          "typical_minutes": 30,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "hotel",
+      "photo_pool_key": "hotel",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/1152351891",
+        "http://www.dalathotelduparc.com/"
+      ],
+      "source_tags": {
+        "name": "Du Parc",
+        "tourism": "hotel",
+        "website": "http://www.dalathotelduparc.com/"
+      },
+      "nearest_existing_place": {
+        "name": "Bánh căn Nhà Chung",
+        "distance_m": 61
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-521510828",
+        "name": "Saphir Dalat Hotel",
+        "area_id": "da_lat",
+        "primary_taxonomy": "hotel",
+        "taxonomy_tags": [
+          "hotel"
+        ],
+        "category": "hotel",
+        "types": [
+          "hotel",
+          "lodging"
+        ],
+        "latitude": 11.9421266,
+        "longitude": 108.4344156,
+        "address": "22-24 Phan Như Thạch, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Khách sạn Saphir Dalat Hotel tại Đà Lạt. Giá phòng và tình trạng phòng cần xác nhận theo ngày lưu trú.",
+        "business_status": "OPERATIONAL",
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 15,
+          "typical_minutes": 30,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "hotel",
+      "photo_pool_key": "hotel",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/521510828"
+      ],
+      "source_tags": {
+        "addr:city": "Da Lat",
+        "addr:housenumber": "22-24",
+        "addr:postcode": "02633",
+        "addr:province": "Lam Dong",
+        "addr:street": "Phan Như Thạch",
+        "building": "yes",
+        "name": "Saphir Dalat Hotel agoda",
+        "stars": "4",
+        "tourism": "hotel"
+      },
+      "nearest_existing_place": {
+        "name": "Bánh ướt lòng gà Trần Phú",
+        "distance_m": 65
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-9864008602",
+        "name": "Nature Boutique Hotel",
+        "area_id": "da_lat",
+        "primary_taxonomy": "hotel",
+        "taxonomy_tags": [
+          "hotel"
+        ],
+        "category": "hotel",
+        "types": [
+          "hotel",
+          "lodging"
+        ],
+        "latitude": 11.9488368,
+        "longitude": 108.440868,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Khách sạn Nature Boutique Hotel tại Đà Lạt. Giá phòng và tình trạng phòng cần xác nhận theo ngày lưu trú.",
+        "business_status": "OPERATIONAL",
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 15,
+          "typical_minutes": 30,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "hotel",
+      "photo_pool_key": "hotel",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/9864008602"
+      ],
+      "source_tags": {
+        "name": "Nature Boutique Hotel",
+        "tourism": "hotel"
+      },
+      "nearest_existing_place": {
+        "name": "Bánh mì xíu mại Hoàng Diệu",
+        "distance_m": 23
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1320611044",
+        "name": "La Pente",
+        "area_id": "da_lat",
+        "primary_taxonomy": "hotel",
+        "taxonomy_tags": [
+          "hotel"
+        ],
+        "category": "hotel",
+        "types": [
+          "hotel",
+          "lodging"
+        ],
+        "latitude": 11.941210483333334,
+        "longitude": 108.4352672,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Khách sạn La Pente tại Đà Lạt. Giá phòng và tình trạng phòng cần xác nhận theo ngày lưu trú.",
+        "business_status": "OPERATIONAL",
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 15,
+          "typical_minutes": 30,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "hotel",
+      "photo_pool_key": "hotel",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1320611044"
+      ],
+      "source_tags": {
+        "building": "yes",
+        "name": "La Pente",
+        "tourism": "hotel"
+      },
+      "nearest_existing_place": {
+        "name": "Arapang Hotel",
+        "distance_m": 71
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-11921008601",
+        "name": "Pontus Hotel",
+        "area_id": "da_lat",
+        "primary_taxonomy": "hotel",
+        "taxonomy_tags": [
+          "hotel"
+        ],
+        "category": "hotel",
+        "types": [
+          "hotel",
+          "lodging"
+        ],
+        "latitude": 11.9408709,
+        "longitude": 108.4360186,
+        "address": "11 Nam Kỳ Khởi Nghĩa, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Khách sạn Pontus Hotel tại Đà Lạt. Giá phòng và tình trạng phòng cần xác nhận theo ngày lưu trú.",
+        "business_status": "OPERATIONAL",
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 15,
+          "typical_minutes": 30,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "hotel",
+      "photo_pool_key": "hotel",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/11921008601"
+      ],
+      "source_tags": {
+        "addr:city": "Đà Lạt",
+        "addr:housenumber": "11",
+        "addr:province": "Lam Dong",
+        "addr:street": "Nam Kỳ Khởi Nghĩa",
+        "addr:subdistrict": "Phường 1",
+        "name": "Pontus Hotel",
+        "tourism": "hotel"
+      },
+      "nearest_existing_place": {
+        "name": "Arapang Hotel",
+        "distance_m": 35
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4097274371",
+        "name": "White Star Hotel",
+        "area_id": "da_lat",
+        "primary_taxonomy": "hotel",
+        "taxonomy_tags": [
+          "hotel"
+        ],
+        "category": "hotel",
+        "types": [
+          "hotel",
+          "lodging"
+        ],
+        "latitude": 11.9412813,
+        "longitude": 108.435745,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Khách sạn White Star Hotel tại Đà Lạt. Giá phòng và tình trạng phòng cần xác nhận theo ngày lưu trú.",
+        "business_status": "OPERATIONAL",
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 15,
+          "typical_minutes": 30,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "hotel",
+      "photo_pool_key": "hotel",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4097274371"
+      ],
+      "source_tags": {
+        "name": "White Star Hotel",
+        "tourism": "hotel"
+      },
+      "nearest_existing_place": {
+        "name": "Arapang Hotel",
+        "distance_m": 23
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-14302845302",
+        "name": "Cô Huyền Bánh Bèo Chén Nóng",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.9398895,
+        "longitude": 108.4358933,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn Cô Huyền Bánh Bèo Chén Nóng tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "06:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "06:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "06:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "06:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "06:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "06:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "06:00",
+              "close": "20:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/14302845302"
+          ],
+          "meal_basis": "osm_opening_hours_overlap_estimate",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 06:00-20:00"
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/14302845302"
+      ],
+      "source_tags": {
+        "air_conditioning": "no",
+        "amenity": "restaurant",
+        "check_date": "2026-10-21",
+        "check_date:opening_hours": "2026-10-20",
+        "cuisine": "vietnamese;cake",
+        "indoor_seating": "yes",
+        "name": "Cô Huyền Bánh Bèo Chén Nóng",
+        "opening_hours": "Mo-Su 06:00-20:00",
+        "outdoor_seating": "no",
+        "phone": "+84-0396-607-636",
+        "takeaway": "yes"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu cá tầm Tuyên 2",
+        "distance_m": 17
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-12657833701",
+        "name": "Bếp Chay Thiên Bình",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.9398369,
+        "longitude": 108.434728,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn Bếp Chay Thiên Bình tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "09:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "09:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "09:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "09:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "09:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "09:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "09:00",
+              "close": "21:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/12657833701"
+          ],
+          "meal_basis": "osm_opening_hours_overlap_estimate",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 09:00-21:00"
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/12657833701"
+      ],
+      "source_tags": {
+        "amenity": "restaurant",
+        "check_date": "2026-02-26",
+        "cuisine": "vietnamese",
+        "diet:vegan": "yes",
+        "diet:vegetarian": "yes",
+        "name": "Bếp Chay Thiên Bình",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "self_service": "partially"
+      },
+      "nearest_existing_place": {
+        "name": "Quán cơm Linh Đà Lạt",
+        "distance_m": 32
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-5091233026",
+        "name": "Cơm niêu Như Ngọc",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.941942,
+        "longitude": 108.4372563,
+        "address": "6 Nguyễn Thị Minh Khai, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn Cơm niêu Như Ngọc tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/5091233026"
+          ],
+          "meal_basis": "unknown",
+          "externally_verified": false,
+          "opening_hours_raw": null
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/5091233026"
+      ],
+      "source_tags": {
+        "addr:housenumber": "6",
+        "addr:street": "Nguyễn Thị Minh Khai",
+        "amenity": "restaurant",
+        "cuisine": "local",
+        "name": "Cơm niêu Như Ngọc",
+        "name:vi": "Cơm niêu Như Ngọc",
+        "phone": "063 3833 777"
+      },
+      "nearest_existing_place": {
+        "name": "TTC Hotel Dalat",
+        "distance_m": 36
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-5470270058",
+        "name": "Brew and Breakfast",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.9357221,
+        "longitude": 108.4415459,
+        "address": "2 Trần Hưng Đạo, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn Brew and Breakfast tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "08:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "08:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "08:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "08:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "08:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "08:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "08:00",
+              "close": "21:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/5470270058"
+          ],
+          "meal_basis": "osm_opening_hours_overlap_estimate",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 08:00-21:00"
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/5470270058"
+      ],
+      "source_tags": {
+        "addr:city": "Da Lat",
+        "addr:housenumber": "2",
+        "addr:postcode": "670000",
+        "addr:province": "Lam Dong",
+        "addr:street": "Trần Hưng Đạo",
+        "addr:subdistrict": "Phuong 3",
+        "amenity": "restaurant",
+        "bar": "yes",
+        "brand": "Brew & Breakfast",
+        "brewery": "no",
+        "contact:facebook": "https://www.facebook.com/brewandbreakfast",
+        "cuisine": "coffee_shop;british;mexican;american",
+        "delivery": "yes",
+        "description": "Brew and Breakfast is a Specialty coffee shop, Western restaurant and hostel in the cool mountain town of Da Lat, Vietnam.",
+        "diet:dairy_free": "yes",
+        "diet:egg_free": "yes",
+        "diet:kosher": "yes",
+        "diet:lactose_free": "yes",
+        "diet:vegan": "yes",
+        "diet:vegetarian": "yes",
+        "internet_access": "wlan",
+        "name": "Brew and Breakfast",
+        "opening_hours": "Mo-Su 08:00-21:00",
+        "outdoor_seating": "yes",
+        "payment:cash": "yes",
+        "payment:credit_cards": "yes",
+        "payment:mastercard": "yes",
+        "payment:visa": "yes",
+        "phone": "+84 96 9308533",
+        "rooms": "5",
+        "smoking": "outside",
+        "start_date": "2017",
+        "takeaway": "yes"
+      },
+      "nearest_existing_place": {
+        "name": "Nhà thờ Con Gà",
+        "distance_m": 64
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13765523201",
+        "name": "Pho hien",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.9410444,
+        "longitude": 108.429357,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn Pho hien tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "06:00",
+              "close": "12:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "06:00",
+              "close": "12:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "06:00",
+              "close": "12:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "06:00",
+              "close": "12:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "06:00",
+              "close": "12:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "06:00",
+              "close": "12:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "06:00",
+              "close": "12:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [
+          "breakfast",
+          "lunch"
+        ],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/13765523201"
+          ],
+          "meal_basis": "osm_opening_hours_overlap_estimate",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 06:00-12:00"
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13765523201"
+      ],
+      "source_tags": {
+        "amenity": "restaurant",
+        "name": "Pho hien",
+        "opening_hours": "Mo-Su 06:00-12:00"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu gà lá é Tao Ngộ",
+        "distance_m": 85
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-5389380922",
+        "name": "Pho Tuyen",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.9518989,
+        "longitude": 108.432449,
+        "address": "429/4 Phan Dinh Phung, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn Pho Tuyen tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "05:30",
+              "close": "13:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "05:30",
+              "close": "13:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "05:30",
+              "close": "13:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "05:30",
+              "close": "13:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "05:30",
+              "close": "13:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "05:30",
+              "close": "13:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "05:30",
+              "close": "13:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 1,
+              "open": "15:30",
+              "close": "19:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "15:30",
+              "close": "19:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "15:30",
+              "close": "19:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "15:30",
+              "close": "19:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "15:30",
+              "close": "19:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "15:30",
+              "close": "19:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "15:30",
+              "close": "19:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/5389380922"
+          ],
+          "meal_basis": "osm_opening_hours_overlap_estimate",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 05:30-13:00, 15:30-19:00"
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/5389380922"
+      ],
+      "source_tags": {
+        "addr:housenumber": "429/4",
+        "addr:street": "Phan Dinh Phung",
+        "amenity": "restaurant",
+        "cuisine": "vietnamese",
+        "name": "Pho Tuyen",
+        "opening_hours": "Mo-Su 05:30-13:00, 15:30-19:00"
+      },
+      "nearest_existing_place": {
+        "name": "Tiệm nướng Our Memory",
+        "distance_m": 94
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4749866721",
+        "name": "Quán nướng số 1 - Đà Lạt",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.9349081,
+        "longitude": 108.4327446,
+        "address": "01 (cuối hẻm) Lê Hồng Phong, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn Quán nướng số 1 - Đà Lạt tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "16:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "16:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "16:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "16:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "16:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "16:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "16:00",
+              "close": "23:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [
+          "dinner"
+        ],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/4749866721"
+          ],
+          "meal_basis": "osm_opening_hours_overlap_estimate",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 16:00-23:00"
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4749866721",
+        "http://www.quannuongso1.com"
+      ],
+      "source_tags": {
+        "addr:housenumber": "01 (cuối hẻm)",
+        "addr:street": "Lê Hồng Phong",
+        "amenity": "restaurant",
+        "cuisine": "chicken;deli;grill;barbecue;fish;seafood;diner",
+        "internet_access": "wlan",
+        "name": "Quán nướng số 1 - Đà Lạt",
+        "name:en": "BBQ NO 1 DALAT",
+        "name:vi": "Quán nướng số 1 - Đà Lạt",
+        "opening_hours": "Mo-Su 16:00-23:00",
+        "phone": "0941669996",
+        "website": "http://www.quannuongso1.com"
+      },
+      "nearest_existing_place": {
+        "name": "Gia Khanh Hotel",
+        "distance_m": 117
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-8113305933",
+        "name": "Bánh mì xíu mại Bé Linh",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.942854,
+        "longitude": 108.4286629,
+        "address": "28 Hoàng Diệu, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn Bánh mì xíu mại Bé Linh tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "06:00",
+              "close": "10:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "06:00",
+              "close": "10:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "06:00",
+              "close": "10:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "06:00",
+              "close": "10:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "06:00",
+              "close": "10:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "06:00",
+              "close": "10:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "06:00",
+              "close": "10:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [
+          "breakfast"
+        ],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/8113305933"
+          ],
+          "meal_basis": "osm_opening_hours_overlap_estimate",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 06:00-10:00"
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/8113305933"
+      ],
+      "source_tags": {
+        "addr:housenumber": "28",
+        "addr:street": "Hoàng Diệu",
+        "amenity": "fast_food",
+        "name": "Bánh mì xíu mại Bé Linh",
+        "name:en": "Baguette with meatball",
+        "opening_hours": "Mo-Su 06:00-10:00"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu gà lá é Tao Ngộ",
+        "distance_m": 148
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-12762075701",
+        "name": "An Lạc Tâm Chay",
+        "area_id": "da_lat",
+        "primary_taxonomy": "local_food",
+        "taxonomy_tags": [
+          "local_food"
+        ],
+        "category": "local_food",
+        "types": [
+          "restaurant",
+          "food"
+        ],
+        "latitude": 11.9477513,
+        "longitude": 108.4400669,
+        "address": "104 Bùi Thị Xuân, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán ăn An Lạc Tâm Chay tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "07:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "07:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "07:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "07:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "07:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "07:00",
+              "close": "20:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "07:00",
+              "close": "20:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/12762075701"
+          ],
+          "meal_basis": "osm_opening_hours_overlap_estimate",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 07:00-20:00"
+        }
+      },
+      "need_group": "food",
+      "photo_pool_key": "food",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/12762075701"
+      ],
+      "source_tags": {
+        "addr:housenumber": "104",
+        "addr:street": "Bùi Thị Xuân",
+        "amenity": "restaurant",
+        "check_date": "2026-12-11",
+        "check_date:opening_hours": "2026-12-11",
+        "cuisine": "vietnamese",
+        "diet:vegan": "only",
+        "internet_access": "wlan",
+        "name": "An Lạc Tâm Chay",
+        "opening_hours": "Mo-Su 07:00-20:00"
+      },
+      "nearest_existing_place": {
+        "name": "Bánh mì xíu mại Hoàng Diệu",
+        "distance_m": 172
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-5921839185",
+        "name": "Cà phê nguyên chất TRANG - Capuchino Đà Lạt",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9431264,
+        "longitude": 108.4324587,
+        "address": "34 Hai Bà Trưng, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê Cà phê nguyên chất TRANG - Capuchino Đà Lạt tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "06:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "06:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "06:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "06:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "06:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "06:00",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "06:00",
+              "close": "21:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/5921839185"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 06:00-21:00"
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/5921839185"
+      ],
+      "source_tags": {
+        "addr:housenumber": "34",
+        "addr:street": "Hai Bà Trưng",
+        "amenity": "cafe",
+        "cuisine": "coffee_shop",
+        "email": "huydateh00@gmail.com",
+        "internet_access": "wlan",
+        "name": "Cà phê nguyên chất TRANG - Capuchino Đà Lạt",
+        "name:en": "Coffee TRANG - Capuchino Da Lat",
+        "opening_hours": "Mo-Su 06:00-21:00",
+        "operator": "Trang Co.Ltd",
+        "phone": "84966567839"
+      },
+      "nearest_existing_place": {
+        "name": "Bánh ướt lòng gà Long Chuyên",
+        "distance_m": 11
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4398906395",
+        "name": "Len's Cafe",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9415297,
+        "longitude": 108.4365897,
+        "address": "07 Nguyễn Chí Thanh, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê Len's Cafe tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "10:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "10:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "10:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "10:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "10:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "10:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "10:00",
+              "close": "22:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/4398906395"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 10:00-22:00"
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4398906395"
+      ],
+      "source_tags": {
+        "addr:housenumber": "07",
+        "addr:street": "Nguyễn Chí Thanh",
+        "amenity": "cafe",
+        "cuisine": "vietnamese;international",
+        "email": "lenscoffeedalat@gmail.com",
+        "internet_access": "wlan",
+        "name": "Len's Cafe",
+        "name:en": "Len's Cafe",
+        "name:vi": "Len's Cafe",
+        "opening_hours": "Mo-Su 10:00-22:00",
+        "phone": "+84633835737"
+      },
+      "nearest_existing_place": {
+        "name": "Nậm Nướng Đà Lạt",
+        "distance_m": 53
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1304439984",
+        "name": "Highlands Coffee",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9426533,
+        "longitude": 108.43122632,
+        "address": "01-03 Hai Bà Trưng, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê Highlands Coffee tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "07:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "07:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "07:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "07:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "07:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "07:00",
+              "close": "23:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "07:00",
+              "close": "23:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/way/1304439984"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 07:00-23:00"
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1304439984",
+        "https://fb.highlandscoffee.com.vn/"
+      ],
+      "source_tags": {
+        "addr:housenumber": "01-03",
+        "addr:street": "Hai Bà Trưng",
+        "amenity": "cafe",
+        "brand": "Highlands Coffee",
+        "brand:wikidata": "Q5759361",
+        "building": "yes",
+        "cuisine": "coffee_shop;vietnamese",
+        "internet_access": "wlan",
+        "name": "Highlands Coffee",
+        "name:en": "Highlands Coffee",
+        "opening_hours": "Mo-Su 07:00-23:00",
+        "phone": "(8426)33582777",
+        "takeaway": "yes",
+        "website": "https://fb.highlandscoffee.com.vn/"
+      },
+      "nearest_existing_place": {
+        "name": "Fungi Chingu Chợ Đêm",
+        "distance_m": 61
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4394491091",
+        "name": "Coffee One Day",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9412923,
+        "longitude": 108.4384368,
+        "address": "05 Trần Quốc Toản, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê Coffee One Day tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/4394491091"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 06:00-24:00"
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4394491091"
+      ],
+      "source_tags": {
+        "addr:housenumber": "05",
+        "addr:street": "Trần Quốc Toản",
+        "amenity": "cafe",
+        "name": "Coffee One Day",
+        "name:vi": "Coffee One Day",
+        "opening_hours": "Mo-Su 06:00-24:00"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu bò Dìn",
+        "distance_m": 69
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-8427516522",
+        "name": "Kyoudai Coffee",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9518328,
+        "longitude": 108.4324474,
+        "address": "427/7 Phan Đình Phùng, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê Kyoudai Coffee tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "07:30",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "07:30",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "07:30",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "07:30",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "07:30",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "07:30",
+              "close": "21:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "07:30",
+              "close": "21:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/8427516522"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": "Mo-Su 07:30-21:00"
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/8427516522",
+        "https://kyoudai-coffee.business.site/?m=true"
+      ],
+      "source_tags": {
+        "addr:city": "Đà Lạt",
+        "addr:housenumber": "427/7",
+        "addr:postcode": "670000",
+        "addr:province": "Lâm Đồng",
+        "addr:street": "Phan Đình Phùng",
+        "addr:subdistrict": "2",
+        "amenity": "cafe",
+        "internet_access": "yes",
+        "internet_access:fee": "no",
+        "name": "Kyoudai Coffee",
+        "opening_hours": "Mo-Su 07:30-21:00",
+        "outdoor_seating": "yes",
+        "phone": "+84 86810046",
+        "takeaway": "yes",
+        "website": "https://kyoudai-coffee.business.site/?m=true"
+      },
+      "nearest_existing_place": {
+        "name": "Tiệm nướng Our Memory",
+        "distance_m": 101
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-11836880038",
+        "name": "Mình Có Hẹn ở Đây - Coffee",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9346459,
+        "longitude": 108.4507217,
+        "address": "18/2 Khởi Nghĩa Bắc Sơn, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê Mình Có Hẹn ở Đây - Coffee tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/11836880038"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": null
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/11836880038"
+      ],
+      "source_tags": {
+        "addr:city": "Dalat",
+        "addr:housenumber": "18/2",
+        "addr:postcode": "66000",
+        "addr:province": "Lâm Đồng",
+        "addr:street": "Khởi Nghĩa Bắc Sơn",
+        "addr:subdistrict": "10",
+        "amenity": "cafe",
+        "cuisine": "coffee_shop",
+        "name": "Mình Có Hẹn ở Đây - Coffee",
+        "phone": "+84 911 229 393"
+      },
+      "nearest_existing_place": {
+        "name": "Dinh I",
+        "distance_m": 106
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4285739390",
+        "name": "Windmill Coffee",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9429682,
+        "longitude": 108.4354973,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê Windmill Coffee tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/4285739390"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": null
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4285739390"
+      ],
+      "source_tags": {
+        "amenity": "cafe",
+        "cuisine": "coffee_shop",
+        "name": "Windmill Coffee"
+      },
+      "nearest_existing_place": {
+        "name": "Cơm Niêu Ba Mẹ Con",
+        "distance_m": 111
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13423057901",
+        "name": "HOG Specialty Coffee",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9354171,
+        "longitude": 108.4299458,
+        "address": "15A Huỳnh Thúc Kháng, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê HOG Specialty Coffee tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/13423057901"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": null
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13423057901"
+      ],
+      "source_tags": {
+        "addr:housenumber": "15A",
+        "addr:street": "Huỳnh Thúc Kháng",
+        "amenity": "cafe",
+        "internet_access": "wlan",
+        "name": "HOG Specialty Coffee"
+      },
+      "nearest_existing_place": {
+        "name": "Biệt thự Hằng Nga",
+        "distance_m": 80
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-12770400401",
+        "name": "Là Việt Coffee Kiosk",
+        "area_id": "da_lat",
+        "primary_taxonomy": "restaurant",
+        "taxonomy_tags": [
+          "restaurant"
+        ],
+        "category": "cafe",
+        "types": [
+          "cafe",
+          "coffee_shop",
+          "food"
+        ],
+        "latitude": 11.9433406,
+        "longitude": 108.4358554,
+        "address": "Khu Hòa Bình, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Quán cà phê Là Việt Coffee Kiosk tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 60,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": [],
+        "dish_types": null,
+        "meal_service_evidence": {
+          "source_urls": [
+            "https://www.openstreetmap.org/node/12770400401"
+          ],
+          "meal_basis": "non_main_meal_venue",
+          "externally_verified": false,
+          "opening_hours_raw": null
+        }
+      },
+      "need_group": "cafe",
+      "photo_pool_key": "coffee",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/12770400401"
+      ],
+      "source_tags": {
+        "addr:street": "Khu Hòa Bình",
+        "amenity": "cafe",
+        "cuisine": "coffee_shop",
+        "name": "Là Việt Coffee Kiosk"
+      },
+      "nearest_existing_place": {
+        "name": "Cơm Niêu Ba Mẹ Con",
+        "distance_m": 94
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1427022861",
+        "name": "Vườn hoa Trần Hưng Đạo",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.936830867272727,
+        "longitude": 108.44403063818181,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Vườn hoa Trần Hưng Đạo tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1427022861"
+      ],
+      "source_tags": {
+        "leisure": "park",
+        "name": "Vườn hoa Trần Hưng Đạo"
+      },
+      "nearest_existing_place": {
+        "name": "Ngoc Phat Dalat Hotel",
+        "distance_m": 104
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-99660966",
+        "name": "Công viên Ánh Sáng",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.938993696296295,
+        "longitude": 108.43660954074075,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Công viên Ánh Sáng tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/99660966"
+      ],
+      "source_tags": {
+        "leisure": "park",
+        "name": "Công viên Ánh Sáng",
+        "name:en": "Anh Sang Park"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu cá tầm Tuyên 2",
+        "distance_m": 143
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1427020840",
+        "name": "Công viên Golf Valley",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.946299400000001,
+        "longitude": 108.441752052,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Công viên Golf Valley tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1427020840"
+      ],
+      "source_tags": {
+        "leisure": "park",
+        "name": "Công viên Golf Valley"
+      },
+      "nearest_existing_place": {
+        "name": "Tiệm nướng Thương Thương",
+        "distance_m": 151
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-99661190",
+        "name": "Nguyen Du Park",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.945284205555556,
+        "longitude": 108.45802377777778,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Nguyen Du Park tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/99661190"
+      ],
+      "source_tags": {
+        "leisure": "park",
+        "name": "Nguyen Du Park"
+      },
+      "nearest_existing_place": {
+        "name": "Mercure Da Lat Resort",
+        "distance_m": 160
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1355661170",
+        "name": "Đồi Tỉnh Trưởng",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.94599269375,
+        "longitude": 108.43785566041667,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Đồi Tỉnh Trưởng tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1355661170"
+      ],
+      "source_tags": {
+        "leisure": "park",
+        "name": "Đồi Tỉnh Trưởng"
+      },
+      "nearest_existing_place": {
+        "name": "Chợ đêm Đà Lạt",
+        "distance_m": 203
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-473540518",
+        "name": "Công viên Nguyễn Lương Bằng",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.951965512500001,
+        "longitude": 108.436252325,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Công viên Nguyễn Lương Bằng tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/473540518"
+      ],
+      "source_tags": {
+        "leisure": "park",
+        "name": "Công viên Nguyễn Lương Bằng"
+      },
+      "nearest_existing_place": {
+        "name": "Chùa Linh Sơn",
+        "distance_m": 220
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-99661160",
+        "name": "Vườn hoa Hữu nghị Việt-Nhật",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.948273541509435,
+        "longitude": 108.45260291509435,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Vườn hoa Hữu nghị Việt-Nhật tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/99661160"
+      ],
+      "source_tags": {
+        "leisure": "park",
+        "name": "Vườn hoa Hữu nghị Việt-Nhật"
+      },
+      "nearest_existing_place": {
+        "name": "Vườn hoa Thành phố Đà Lạt",
+        "distance_m": 275
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1355663200",
+        "name": "Rừng Ái Ân",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.929886254117646,
+        "longitude": 108.42834699411765,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Rừng Ái Ân tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1355663200"
+      ],
+      "source_tags": {
+        "name": "Rừng Ái Ân",
+        "natural": "wood"
+      },
+      "nearest_existing_place": {
+        "name": "Dinh Bảo Đại",
+        "distance_m": 205
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-14409148035",
+        "name": "Sunset Viewpoint",
+        "area_id": "da_lat",
+        "primary_taxonomy": "nature_scenery",
+        "taxonomy_tags": [
+          "nature_scenery"
+        ],
+        "category": "nature_scenery",
+        "types": [
+          "park",
+          "tourist_attraction"
+        ],
+        "latitude": 11.9279264,
+        "longitude": 108.4416132,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm phong cảnh Sunset Viewpoint tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "nature",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/14409148035"
+      ],
+      "source_tags": {
+        "name": "Sunset Viewpoint",
+        "tourism": "viewpoint"
+      },
+      "nearest_existing_place": {
+        "name": "Dalat Home",
+        "distance_m": 233
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-9644488565",
+        "name": "3D World",
+        "area_id": "da_lat",
+        "primary_taxonomy": "museum",
+        "taxonomy_tags": [
+          "museum"
+        ],
+        "category": "museum",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9429755,
+        "longitude": 108.4380122,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật 3D World tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 60,
+          "max_minutes": 120,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/9644488565"
+      ],
+      "source_tags": {
+        "name": "3D World",
+        "tourism": "museum"
+      },
+      "nearest_existing_place": {
+        "name": "Chợ Đà Lạt",
+        "distance_m": 22
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4956621222",
+        "name": "Ngộ quán",
+        "area_id": "da_lat",
+        "primary_taxonomy": "museum",
+        "taxonomy_tags": [
+          "museum"
+        ],
+        "category": "museum",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.940827,
+        "longitude": 108.430796,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật Ngộ quán tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 60,
+          "max_minutes": 120,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4956621222"
+      ],
+      "source_tags": {
+        "name": "Ngộ quán",
+        "name:vi": "Ngộ quán",
+        "tourism": "museum"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu gà lá é Tao Ngộ",
+        "distance_m": 178
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-11505397854",
+        "name": "Yersin",
+        "area_id": "da_lat",
+        "primary_taxonomy": "culture_history",
+        "taxonomy_tags": [
+          "culture_history"
+        ],
+        "category": "culture_history",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9393025,
+        "longitude": 108.4468763,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật Yersin tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 10,
+          "typical_minutes": 20,
+          "max_minutes": 40,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/11505397854"
+      ],
+      "source_tags": {
+        "historic": "monument",
+        "name": "Yersin"
+      },
+      "nearest_existing_place": {
+        "name": "GO! Đà Lạt",
+        "distance_m": 182
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13118850665",
+        "name": "Dốc Nhà Làng",
+        "area_id": "da_lat",
+        "primary_taxonomy": "photo_spot",
+        "taxonomy_tags": [
+          "photo_spot"
+        ],
+        "category": "photo_spot",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9437619,
+        "longitude": 108.4343118,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật Dốc Nhà Làng tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 60,
+          "max_minutes": 120,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13118850665"
+      ],
+      "source_tags": {
+        "artwork_type": "mural",
+        "name": "Dốc Nhà Làng",
+        "tourism": "artwork"
+      },
+      "nearest_existing_place": {
+        "name": "Bánh ướt lòng gà Trần Phú",
+        "distance_m": 210
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-6165224585",
+        "name": "Khu du lịch Lá Phong",
+        "area_id": "da_lat",
+        "primary_taxonomy": "photo_spot",
+        "taxonomy_tags": [
+          "photo_spot"
+        ],
+        "category": "photo_spot",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9289112,
+        "longitude": 108.4515958,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật Khu du lịch Lá Phong tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 60,
+          "max_minutes": 120,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/6165224585"
+      ],
+      "source_tags": {
+        "name": "Khu du lịch Lá Phong",
+        "tourism": "artwork"
+      },
+      "nearest_existing_place": {
+        "name": "Cáp treo Đà Lạt",
+        "distance_m": 212
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-361692317",
+        "name": "Museum Madam De Dalat",
+        "area_id": "da_lat",
+        "primary_taxonomy": "museum",
+        "taxonomy_tags": [
+          "museum"
+        ],
+        "category": "museum",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.94630662,
+        "longitude": 108.42623011999999,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật Museum Madam De Dalat tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 60,
+          "max_minutes": 120,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/361692317"
+      ],
+      "source_tags": {
+        "building": "yes",
+        "name": "Museum Madam De Dalat",
+        "tourism": "museum"
+      },
+      "nearest_existing_place": {
+        "name": "Chùa Linh Quang",
+        "distance_m": 431
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13953793101",
+        "name": "Memories +84 Gallery",
+        "area_id": "da_lat",
+        "primary_taxonomy": "culture_history",
+        "taxonomy_tags": [
+          "culture_history"
+        ],
+        "category": "culture_history",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9550571,
+        "longitude": 108.4424408,
+        "address": "17 Phù Đổng Thiên Vương, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật Memories +84 Gallery tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 60,
+          "max_minutes": 120,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13953793101"
+      ],
+      "source_tags": {
+        "addr:housenumber": "17",
+        "addr:street": "Phù Đổng Thiên Vương",
+        "check_date": "2026-06-20",
+        "check_date:opening_hours": "2026-06-20",
+        "name": "Memories +84 Gallery",
+        "opening_hours": "Mo-Su 07:30-22:00",
+        "tourism": "gallery"
+      },
+      "nearest_existing_place": {
+        "name": "Bánh mì xíu mại Hoàng Diệu",
+        "distance_m": 692
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-7368312544",
+        "name": "Đài Đức Mẹ",
+        "area_id": "da_lat",
+        "primary_taxonomy": "photo_spot",
+        "taxonomy_tags": [
+          "photo_spot"
+        ],
+        "category": "photo_spot",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9364727,
+        "longitude": 108.4211912,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật Đài Đức Mẹ tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 10,
+          "typical_minutes": 20,
+          "max_minutes": 40,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/7368312544"
+      ],
+      "source_tags": {
+        "artwork_type": "statue",
+        "name": "Đài Đức Mẹ",
+        "name:en": "Cabin of Our Lady",
+        "tourism": "artwork"
+      },
+      "nearest_existing_place": {
+        "name": "Biệt thự Hằng Nga",
+        "distance_m": 978
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4919732121",
+        "name": "Bùng binh Chợ Mới",
+        "area_id": "da_lat",
+        "primary_taxonomy": "photo_spot",
+        "taxonomy_tags": [
+          "photo_spot"
+        ],
+        "category": "photo_spot",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9402485,
+        "longitude": 108.4376119,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm văn hóa và nghệ thuật Bùng binh Chợ Mới tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 10,
+          "typical_minutes": 20,
+          "max_minutes": 40,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "culture",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4919732121"
+      ],
+      "source_tags": {
+        "name": "Bùng binh Chợ Mới",
+        "tourism": "artwork"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu bò Dìn",
+        "distance_m": 138
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-12880524484",
+        "name": "Đình An Hòa",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.9423545,
+        "longitude": 108.434075,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Đình An Hòa tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/12880524484"
+      ],
+      "source_tags": {
+        "amenity": "place_of_worship",
+        "name": "Đình An Hòa",
+        "religion": "vietnamese_folk"
+      },
+      "nearest_existing_place": {
+        "name": "Bánh ướt lòng gà Trần Phú",
+        "distance_m": 108
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1516075211",
+        "name": "Ni Viện Tuệ Quang",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.953134416666666,
+        "longitude": 108.43011493333334,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Ni Viện Tuệ Quang tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1516075211"
+      ],
+      "source_tags": {
+        "amenity": "place_of_worship",
+        "building": "yes",
+        "name": "Ni Viện Tuệ Quang",
+        "religion": "buddhist"
+      },
+      "nearest_existing_place": {
+        "name": "Mì Quảng Nhà Shin",
+        "distance_m": 114
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1303678473",
+        "name": "Chùa Tâm Ấn",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.94550124,
+        "longitude": 108.44243157999999,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Chùa Tâm Ấn tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1303678473"
+      ],
+      "source_tags": {
+        "amenity": "place_of_worship",
+        "building": "yes",
+        "name": "Chùa Tâm Ấn",
+        "religion": "buddhist"
+      },
+      "nearest_existing_place": {
+        "name": "Tiệm nướng Thương Thương",
+        "distance_m": 141
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4259838689",
+        "name": "Tịnh xá Ngọc Đà",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.959179,
+        "longitude": 108.42486,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Tịnh xá Ngọc Đà tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4259838689"
+      ],
+      "source_tags": {
+        "amenity": "place_of_worship",
+        "name": "Tịnh xá Ngọc Đà",
+        "name:en": "Ngoc Da Monastery",
+        "religion": "buddhist"
+      },
+      "nearest_existing_place": {
+        "name": "Bảo tàng Sinh học Tây Nguyên",
+        "distance_m": 180
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1458406745",
+        "name": "Chùa Quan Thế Âm",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.945086823076924,
+        "longitude": 108.4505067923077,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Chùa Quan Thế Âm tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1458406745"
+      ],
+      "source_tags": {
+        "amenity": "place_of_worship",
+        "building": "temple",
+        "name": "Chùa Quan Thế Âm",
+        "religion": "buddhist"
+      },
+      "nearest_existing_place": {
+        "name": "Trường Cao đẳng Sư phạm Đà Lạt",
+        "distance_m": 243
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-515193537",
+        "name": "Chùa Lộc Uyển",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.932659476923078,
+        "longitude": 108.43501066153847,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Chùa Lộc Uyển tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/515193537"
+      ],
+      "source_tags": {
+        "amenity": "place_of_worship",
+        "building": "yes",
+        "building:levels": "2",
+        "name": "Chùa Lộc Uyển",
+        "name:ru": "Храм Друкпа Кагью",
+        "religion": "buddhist"
+      },
+      "nearest_existing_place": {
+        "name": "Gia Khanh Hotel",
+        "distance_m": 297
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-361851889",
+        "name": "Nhà thờ Thánh Tâm",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.93745406,
+        "longitude": 108.43062754,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Nhà thờ Thánh Tâm tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/361851889"
+      ],
+      "source_tags": {
+        "amenity": "place_of_worship",
+        "building": "church",
+        "denomination": "catholic",
+        "name": "Nhà thờ Thánh Tâm",
+        "religion": "christian"
+      },
+      "nearest_existing_place": {
+        "name": "Biệt thự Hằng Nga",
+        "distance_m": 314
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-463866440",
+        "name": "Nhà thờ An Bình",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.9221733,
+        "longitude": 108.43637586,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Nhà thờ An Bình tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/463866440"
+      ],
+      "source_tags": {
+        "amenity": "place_of_worship",
+        "building": "yes",
+        "name": "Nhà thờ An Bình",
+        "religion": "christian",
+        "source": "Bing 2016"
+      },
+      "nearest_existing_place": {
+        "name": "Thác Camly",
+        "distance_m": 348
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-11277717735",
+        "name": "Chùa Phước Đức",
+        "area_id": "da_lat",
+        "primary_taxonomy": "temple_religious",
+        "taxonomy_tags": [
+          "temple_religious"
+        ],
+        "category": "temple_religious",
+        "types": [
+          "place_of_worship",
+          "tourist_attraction"
+        ],
+        "latitude": 11.9312992,
+        "longitude": 108.4595501,
+        "address": "26 Khe Sanh, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm tâm linh Chùa Phước Đức tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 40,
+          "max_minutes": 60,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "religious",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/11277717735"
+      ],
+      "source_tags": {
+        "addr:city": "Thành phố Đà Lạt",
+        "addr:housenumber": "26",
+        "addr:province": "Lâm Đồng",
+        "addr:street": "Khe Sanh",
+        "addr:subdistrict": "Phường 10",
+        "amenity": "place_of_worship",
+        "name": "Chùa Phước Đức",
+        "religion": "buddhist"
+      },
+      "nearest_existing_place": {
+        "name": "Nhà thờ Domaine de Marie",
+        "distance_m": 356
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13810749802",
+        "name": "Labata handmade shop",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.9435418,
+        "longitude": 108.4351726,
+        "address": "20 Trương Công Định, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm Labata handmade shop tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "08:00",
+              "close": "22:30",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "08:00",
+              "close": "22:30",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "08:00",
+              "close": "22:30",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "08:00",
+              "close": "22:30",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "08:00",
+              "close": "22:30",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "08:00",
+              "close": "22:30",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "08:00",
+              "close": "22:30",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13810749802"
+      ],
+      "source_tags": {
+        "addr:housenumber": "20",
+        "addr:street": "Trương Công Định",
+        "check_date": "2026-05-09",
+        "check_date:opening_hours": "2026-05-09",
+        "contact:facebook": "labatahandmadeshop",
+        "email": "labatahandmade@gmail.com",
+        "name": "Labata handmade shop",
+        "opening_hours": "Mo-Su 08:00-22:30",
+        "phone": "+84918361890",
+        "shop": "gift"
+      },
+      "nearest_existing_place": {
+        "name": "Cơm Niêu Ba Mẹ Con",
+        "distance_m": 168
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1304439975",
+        "name": "Chợ Mỹ Thành",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.94265326,
+        "longitude": 108.42806376000001,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm Chợ Mỹ Thành tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1304439975"
+      ],
+      "source_tags": {
+        "amenity": "marketplace",
+        "name": "Chợ Mỹ Thành",
+        "name:en": "My Thanh market"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu gà lá é Tao Ngộ",
+        "distance_m": 183
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-6887828286",
+        "name": "Goc Nha Gom",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.937869,
+        "longitude": 108.4291014,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm Goc Nha Gom tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/6887828286"
+      ],
+      "source_tags": {
+        "name": "Goc Nha Gom",
+        "name:ru": "Магазин посуды ручной работы Goc Nha Gom",
+        "shop": "gift"
+      },
+      "nearest_existing_place": {
+        "name": "Biệt thự Hằng Nga",
+        "distance_m": 366
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-971577581",
+        "name": "Chợ Phan Chu Trinh",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.947166759999998,
+        "longitude": 108.46292960000001,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm Chợ Phan Chu Trinh tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/971577581"
+      ],
+      "source_tags": {
+        "amenity": "marketplace",
+        "building": "house",
+        "name": "Chợ Phan Chu Trinh"
+      },
+      "nearest_existing_place": {
+        "name": "Mercure Da Lat Resort",
+        "distance_m": 434
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-1308816301",
+        "name": "Chợ Chi Lăng",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.95515408,
+        "longitude": 108.46891736,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm Chợ Chi Lăng tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/1308816301"
+      ],
+      "source_tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Chợ Chi Lăng"
+      },
+      "nearest_existing_place": {
+        "name": "Đồi Đa Phú",
+        "distance_m": 454
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-6066240085",
+        "name": "lyly’s house",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.9613419,
+        "longitude": 108.434932,
+        "address": "126 Xô Viết Nghệ Tĩnh, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm lyly’s house tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "09:00",
+              "close": "18:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "09:00",
+              "close": "18:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "09:00",
+              "close": "18:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "09:00",
+              "close": "18:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "09:00",
+              "close": "18:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "09:00",
+              "close": "18:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "09:00",
+              "close": "18:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/6066240085"
+      ],
+      "source_tags": {
+        "addr:housenumber": "126",
+        "addr:postcode": "67000",
+        "addr:street": "Xô Viết Nghệ Tĩnh",
+        "email": "lylyl2202@gmail.com",
+        "internet_access": "wlan",
+        "name": "lyly’s house",
+        "opening_hours": "Mo-Su 09:00-18:00",
+        "phone": "0926733646",
+        "shop": "gift"
+      },
+      "nearest_existing_place": {
+        "name": "Tiệm nướng Our Memory",
+        "distance_m": 1019
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-12992069112",
+        "name": "Tiệm Gốm Việt",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.9590524,
+        "longitude": 108.4387978,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm Tiệm Gốm Việt tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/12992069112"
+      ],
+      "source_tags": {
+        "name": "Tiệm Gốm Việt",
+        "shop": "pottery"
+      },
+      "nearest_existing_place": {
+        "name": "Tiệm nướng Our Memory",
+        "distance_m": 1027
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-9901665702",
+        "name": "WinMart",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.942655,
+        "longitude": 108.428769,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm WinMart tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/9901665702"
+      ],
+      "source_tags": {
+        "brand": "WinMart",
+        "brand:wikidata": "Q60245505",
+        "name": "WinMart",
+        "shop": "supermarket"
+      },
+      "nearest_existing_place": {
+        "name": "Lẩu gà lá é Tao Ngộ",
+        "distance_m": 124
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4265455437",
+        "name": "Book Cafe",
+        "area_id": "da_lat",
+        "primary_taxonomy": "shopping_market",
+        "taxonomy_tags": [
+          "shopping_market"
+        ],
+        "category": "shopping_market",
+        "types": [
+          "store"
+        ],
+        "latitude": 11.9435802,
+        "longitude": 108.4356558,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm mua sắm Book Cafe tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 20,
+          "typical_minutes": 45,
+          "max_minutes": 90,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "shopping",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4265455437"
+      ],
+      "source_tags": {
+        "name": "Book Cafe",
+        "shop": "books"
+      },
+      "nearest_existing_place": {
+        "name": "Cơm Niêu Ba Mẹ Con",
+        "distance_m": 128
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4589456390",
+        "name": "Cafe Đường Lên Trăng",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9446106,
+        "longitude": 108.4375604,
+        "address": "57 Phan Bội Châu, Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm Cafe Đường Lên Trăng tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4589456390"
+      ],
+      "source_tags": {
+        "addr:housenumber": "57",
+        "addr:street": "Phan Bội Châu",
+        "air_conditioning": "no",
+        "amenity": "bar",
+        "name": "100 Roofs Café",
+        "name:en": "Maze Bar",
+        "name:ru": "Кафе «Сто крыш»",
+        "name:vi": "Cafe Đường Lên Trăng",
+        "opening_hours": "Mo-Su 20:00-24:00",
+        "tourism": "attraction"
+      },
+      "nearest_existing_place": {
+        "name": "Chợ đêm Đà Lạt",
+        "distance_m": 83
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-5330468303",
+        "name": "Paddle Boat Rental",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9413714,
+        "longitude": 108.4412206,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm Paddle Boat Rental tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/5330468303"
+      ],
+      "source_tags": {
+        "amenity": "boat_rental",
+        "attraction": "amusement_ride",
+        "name": "Paddle Boat Rental"
+      },
+      "nearest_existing_place": {
+        "name": "Hồ Xuân Hương",
+        "distance_m": 107
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13826605501",
+        "name": "Oh Mykids Indoor Playground",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.935638,
+        "longitude": 108.4354974,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm Oh Mykids Indoor Playground tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "08:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "08:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "08:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "08:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "08:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "07:00",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "07:00",
+              "close": "22:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13826605501"
+      ],
+      "source_tags": {
+        "check_date": "2026-05-14",
+        "check_date:opening_hours": "2026-05-14",
+        "internet_access": "wlan",
+        "leisure": "indoor_play",
+        "name": "Oh Mykids Indoor Playground",
+        "opening_hours": "Mo-Fr 08:00-22:00; Sa-Su 07:00-22:00",
+        "phone": "0937705879"
+      },
+      "nearest_existing_place": {
+        "name": "Gia Khanh Hotel",
+        "distance_m": 195
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-way-99661171",
+        "name": "Sân Golf Đà Lạt",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.947607795138888,
+        "longitude": 108.4449796611111,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm Sân Golf Đà Lạt tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/way/99661171"
+      ],
+      "source_tags": {
+        "leisure": "golf_course",
+        "name": "Sân Golf Đà Lạt",
+        "name:en": "Dalat Golf Course",
+        "name:es": "Campo de golf de Dalat",
+        "sport": "golf"
+      },
+      "nearest_existing_place": {
+        "name": "Tiệm nướng Thương Thương",
+        "distance_m": 233
+      },
+      "coordinate_source": "Mean of mapped OSM way vertices",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13810170401",
+        "name": "Dalat Sport Pickleball Bong Ban",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9431531,
+        "longitude": 108.4588105,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm Dalat Sport Pickleball Bong Ban tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13810170401"
+      ],
+      "source_tags": {
+        "check_date": "2026-05-09",
+        "leisure": "sports_centre",
+        "name": "Dalat Sport Pickleball Bong Ban",
+        "phone": "0868501186"
+      },
+      "nearest_existing_place": {
+        "name": "Mercure Da Lat Resort",
+        "distance_m": 238
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-3377406129",
+        "name": "Ga Trại Mát",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9460777,
+        "longitude": 108.502033,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm Ga Trại Mát tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/3377406129"
+      ],
+      "source_tags": {
+        "name": "Ga Trại Mát",
+        "name:en": "Trại Mát Railway Station",
+        "railway": "station",
+        "tourism": "attraction",
+        "train": "yes"
+      },
+      "nearest_existing_place": {
+        "name": "Chùa Linh Phước",
+        "distance_m": 390
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-1152319817",
+        "name": "Hồ Bơi Phù Đổng",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9509837,
+        "longitude": 108.447068,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm Hồ Bơi Phù Đổng tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/1152319817"
+      ],
+      "source_tags": {
+        "leisure": "swimming_pool",
+        "name": "Hồ Bơi Phù Đổng",
+        "name:en": "Phu Dong Swimming Pool",
+        "sport": "swimming"
+      },
+      "nearest_existing_place": {
+        "name": "Vườn hoa Thành phố Đà Lạt",
+        "distance_m": 485
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-4299365893",
+        "name": "Coffee weasels plantation",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9348406,
+        "longitude": 108.4672653,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm Coffee weasels plantation tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": {
+          "timezone": "Asia/Ho_Chi_Minh",
+          "weekly_schedule": [
+            {
+              "weekday": 1,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 2,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 3,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 4,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 5,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 6,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            },
+            {
+              "weekday": 7,
+              "open": "07:30",
+              "close": "22:00",
+              "is_closed": false
+            }
+          ],
+          "special_hours": []
+        },
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/4299365893"
+      ],
+      "source_tags": {
+        "name": "Coffee weasels plantation",
+        "opening_hours": "Mo-Su 07:30-22:00",
+        "tourism": "attraction"
+      },
+      "nearest_existing_place": {
+        "name": "Nhà thờ Domaine de Marie",
+        "distance_m": 1208
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unverified OSM tags"
+      }
+    },
+    {
+      "place": {
+        "place_id": "osm-da_lat-node-13651417101",
+        "name": "An Hy - the horse farm",
+        "area_id": "da_lat",
+        "primary_taxonomy": "theme_park_entertainment",
+        "taxonomy_tags": [
+          "theme_park_entertainment"
+        ],
+        "category": "theme_park_entertainment",
+        "types": [
+          "tourist_attraction"
+        ],
+        "latitude": 11.9781239,
+        "longitude": 108.439656,
+        "address": "Đà Lạt, Lâm Đồng, Việt Nam",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "source": "© OpenStreetMap contributors · ODbL",
+        "description": "Điểm vui chơi và trải nghiệm An Hy - the horse farm tại Đà Lạt. Giá và thông tin phục vụ cần xác nhận khi sử dụng.",
+        "business_status": null,
+        "opening_hours": null,
+        "opening_hours_verified": false,
+        "visit_duration": {
+          "min_minutes": 30,
+          "typical_minutes": 90,
+          "max_minutes": 180,
+          "source": "estimated",
+          "confidence": 0.35,
+          "reason": "Ước lượng thời lượng theo loại hoạt động, chưa xác minh tại địa điểm."
+        },
+        "price": {
+          "min": null,
+          "max": null,
+          "currency": "VND",
+          "price_status": "UNKNOWN"
+        },
+        "supported_meals": null,
+        "dish_types": null,
+        "meal_service_evidence": null
+      },
+      "need_group": "entertainment",
+      "photo_pool_key": "da_lat",
+      "source_urls": [
+        "https://www.openstreetmap.org/node/13651417101"
+      ],
+      "source_tags": {
+        "leisure": "sports_centre",
+        "name": "An Hy - the horse farm"
+      },
+      "nearest_existing_place": {
+        "name": "Thung lũng Tình Yêu",
+        "distance_m": 1376
+      },
+      "coordinate_source": "OSM node coordinates",
+      "verification": {
+        "name_and_location": "OSM snapshot",
+        "live_business_status": "not_checked",
+        "prices": "unknown",
+        "rating": "unknown",
+        "hours": "unknown"
+      }
+    }
+  ]
+}

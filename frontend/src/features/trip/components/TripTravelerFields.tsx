@@ -4,8 +4,9 @@ import { actionClass, closeClass, type Party } from './tripFieldModalTypes'
 type Props = {
   draftKey?: string
   travelerCount: number
+  initialParty?: Party
   onClose: () => void
-  onSave: (travelers: number) => void
+  onSave: (party: Party) => void
 }
 
 const partyFields = [
@@ -18,14 +19,15 @@ const partyFields = [
 export function TripTravelerFields({
   draftKey,
   travelerCount,
+  initialParty,
   onClose,
   onSave,
 }: Props) {
   const [party, setParty] = useSessionDraft<Party>(draftKey && `${draftKey}:party`, {
-    adults: Math.max(1, travelerCount),
-    children: 0,
-    infants: 0,
-    pets: 0,
+    adults: Math.max(1, initialParty?.adults ?? travelerCount),
+    children: initialParty?.children ?? 0,
+    infants: initialParty?.infants ?? 0,
+    pets: initialParty?.pets ?? 0,
   })
 
   const totalTravelers = party.adults + party.children
@@ -131,7 +133,7 @@ export function TripTravelerFields({
 
       <div className="flex justify-end">
         <button
-          onClick={() => onSave(Math.max(1, totalTravelers))}
+          onClick={() => onSave({ ...party, adults: Math.max(1, party.adults) })}
           className={actionClass}
         >
           Update

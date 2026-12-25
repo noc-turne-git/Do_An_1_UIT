@@ -84,6 +84,7 @@ export type SavedItinerary = {
     budget_cost_categories?: ('food' | 'accommodation' | 'attraction_tickets' | 'local_transport')[] | null
   }
   place_names: Record<string, string>
+  place_images?: Record<string, string>
   details?: TripWorkspaceDetails
 }
 

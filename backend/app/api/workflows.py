@@ -9,7 +9,7 @@ from app.api.auth import get_current_user_id
 from app.db.session import get_session
 from shared.contracts import TripRequest, AnswerHistory, Itinerary
 from app.db.models import PlaceRecord, ConversationRecord, TripRecord, WorkflowRequestRecord, ArtifactRecord
-from app.repositories.workspace import WorkspaceRepository, itinerary_cover_urls
+from app.repositories.workspace import WorkspaceRepository, catalog_image, itinerary_cover_urls
 from app.models.workspace import ItineraryPresentation, TripCreate, TripView, TripWorkspaceDetails
 from app.repositories.workflows import TripRepository, RequestRepository
 from app.repositories.artifacts import ArtifactRepository
@@ -138,6 +138,17 @@ def get_trip_itinerary(trip_id: UUID, user: UUID = Depends(get_current_user_id),
         rows = session.execute(select(PlaceRecord.place_id, PlaceRecord.name)
                                .where(PlaceRecord.place_id.in_(remaining)))
         names.update(rows.tuples().all())
+    place_images = {}
+    if place_ids:
+        rows = session.execute(select(PlaceRecord.place_id, PlaceRecord.photos)
+                               .where(PlaceRecord.place_id.in_(place_ids),
+                                      PlaceRecord.source.is_distinct_from('mock'),
+                                      PlaceRecord.photos.is_not(None)))
+        place_images = {
+            row.place_id: str(photo)
+            for row in rows
+            if (photo := catalog_image(row.photos))
+        }
     details = None
     if include_details:
         request = handoff.get('request') or {}
@@ -170,7 +181,7 @@ def get_trip_itinerary(trip_id: UUID, user: UUID = Depends(get_current_user_id),
                          *(item['description'] for item in request.get('additional_constraints') or [])],
             place_coordinates=coordinates,
         )
-    return TripItineraryView(itinerary=itinerary, place_names=names, details=details,
+    return TripItineraryView(itinerary=itinerary, place_names=names, place_images=place_images, details=details,
                              cost_breakdown=project_itinerary_costs(itinerary) or None)
 
 

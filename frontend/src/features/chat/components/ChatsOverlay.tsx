@@ -5,6 +5,7 @@ import { useTrips } from '../../trip'
 import { useSearchParams } from 'react-router-dom'
 import { ConversationActions } from './ConversationActions'
 import { TripManagementActions } from '../../trip/components/TripManagementActions'
+import { CardCover } from '../../trip/components/CardCover'
 import { useAuthStore } from '../../auth/store/useAuthStore'
 
 export function ChatsOverlay({
@@ -122,8 +123,12 @@ export function ChatsOverlay({
         >
           {/* Trip image */}
 
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
-            <MapPin size={18} aria-hidden="true" />
+          <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-emerald-50 text-emerald-700">
+            <CardCover
+              trip={trip}
+              className="h-full w-full object-cover"
+              fallback={<span className="grid h-full w-full place-items-center"><MapPin size={18} aria-hidden="true" /></span>}
+            />
           </span>
 
           {/* Trip name */}

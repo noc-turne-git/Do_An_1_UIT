@@ -3,7 +3,7 @@ import { TripBudgetFields } from './TripBudgetFields'
 import { TripTravelerFields } from './TripTravelerFields'
 import { TripWhenFields } from './TripWhenFields'
 import { TripWhereFields } from './TripWhereFields'
-import type { TripField, TripFieldChanges } from './tripFieldModalTypes'
+import type { Party, TripField, TripFieldChanges } from './tripFieldModalTypes'
 import { clearSessionDraft } from '../../../hooks/useSessionDraft'
 
 type Props = {
@@ -14,6 +14,7 @@ type Props = {
   currency?: string
   budget: string
   travelerCount: number
+  travelerParty?: Party
   onClose: () => void
   onSave: (values: TripFieldChanges) => void
 }
@@ -26,6 +27,7 @@ export function TripFieldModals({
   budget,
   currency,
   travelerCount,
+  travelerParty,
   onClose,
   onSave,
 }: Props) {
@@ -44,7 +46,7 @@ export function TripFieldModals({
     <Modal open onClose={close} className={field === 'When' ? 'sm:max-w-4xl sm:p-7' : field === 'Where' ? 'sm:max-w-2xl sm:p-7' : ''}>
       {field === 'Where' && <TripWhereFields key={destination} draftKey={fieldDraftKey} destination={destination} onClose={close} onSave={(value) => save({ destination: value })} />}
       {field === 'When' && <TripWhenFields draftKey={fieldDraftKey} when={when} onClose={close} onSave={(value) => save({ when: value })} />}
-      {field === 'Who' && <TripTravelerFields key={travelerCount} draftKey={fieldDraftKey} travelerCount={travelerCount} onClose={close} onSave={(value) => save({ travelers: value })} />}
+      {field === 'Who' && <TripTravelerFields key={`${travelerCount}:${travelerParty?.adults ?? ''}:${travelerParty?.children ?? ''}:${travelerParty?.infants ?? ''}:${travelerParty?.pets ?? ''}`} draftKey={fieldDraftKey} travelerCount={travelerCount} initialParty={travelerParty} onClose={close} onSave={(party) => save({ travelers: party.adults + party.children, adults: party.adults, children: party.children, infants: party.infants, pets: party.pets })} />}
       {field === 'Budget' && <TripBudgetFields draftKey={fieldDraftKey} currency={currency} budget={budget} onClose={close} onSave={(value) => save({ budget: value })} />}
     </Modal>
   )

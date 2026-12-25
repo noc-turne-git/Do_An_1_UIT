@@ -53,6 +53,22 @@ it('restores new trip text and an unsaved traveler modal, then starts a fresh dr
   expect(screen.getByRole('button', { name: /Who\s*1 traveler/ })).toBeTruthy()
 })
 
+it('passes adult and child counts from the traveler form to trip creation', () => {
+  const onCreate = vi.fn()
+  render(<NewTripModal open onClose={vi.fn()} onCreate={onCreate} />)
+
+  fireEvent.change(screen.getByRole('textbox', { name: /Trip ideas or requests/ }), { target: { value: 'Gia đình đi Đà Lạt' } })
+  fireEvent.click(screen.getByRole('button', { name: /Who/ }))
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Adults count' }), { target: { value: '1' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add children' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add infants' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add pets' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start planning' }))
+
+  expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ travelers: 2, adults: 1, children: 1, infants: 1, pets: 1 }))
+})
+
 it('ignores malformed saved draft data', () => {
   const key = sessionDraftKey('user', 'chat', 'first')
   sessionStorage.setItem(key, '{broken')

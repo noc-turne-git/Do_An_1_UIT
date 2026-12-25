@@ -40,6 +40,8 @@ PROFILE_KEYS = ("DATABASE_URL", "PLACE_EMBEDDING_MODEL", "PLACE_EMBEDDING_BASE_U
                 "PLACE_EMBEDDING_API_KEY", "PLACE_EMBEDDING_DIMENSIONS")
 OUTPUT = ROOT / "logs/agent-b-qwen"
 STATE = OUTPUT / "state.json"
+MERGED_APPLY = ROOT / "logs/catalog-merge-apply.json"
+MERGED_SNAPSHOT = OUTPUT / "catalog-merged.json"
 VECTOR_FIELDS = {"embedding", "embedding_model", "embedding_hash", "embedded_at"}
 LOCAL_UPDATED_FIELDS = VECTOR_FIELDS | {"updated_at"}
 
@@ -237,6 +239,82 @@ def local_places():
     }]
 
 
+def merged_catalog_count():
+    """Return the explicitly applied merge size for this local target, if any."""
+    if not MERGED_APPLY.exists():
+        return None
+    try:
+        report = json.loads(MERGED_APPLY.read_text(encoding="utf-8"))
+        target = report.get("sources", {}).get("docker_qwen", {}).get("target", {})
+        if (report.get("mode") != "applied_with_backups"
+                or target.get("host") != "127.0.0.1"
+                or target.get("port") != 55437
+                or target.get("database") != DB_NAME):
+            return None
+        count = report.get("apply", {}).get("merged_place_ids")
+        return count if isinstance(count, int) and count > 0 else None
+    except (OSError, json.JSONDecodeError, TypeError):
+        return None
+
+
+def merged_catalog_snapshot(engine):
+    """Adopt the intentionally merged catalog as the document baseline once."""
+    if MERGED_SNAPSHOT.exists():
+        return json.loads(MERGED_SNAPSHOT.read_text(encoding="utf-8"))
+    expected_count = merged_catalog_count()
+    if expected_count is None:
+        return None
+    with engine.connect() as connection:
+        rows = connection.execute(text("""
+            SELECT to_jsonb(p) - ARRAY[
+                'embedding', 'embedding_model', 'embedding_hash', 'embedded_at'
+            ] AS row
+            FROM public.places p ORDER BY place_id
+        """)).scalars().all()
+    if len(rows) != expected_count:
+        return None
+    digest = sha256(json.dumps(rows, sort_keys=True, ensure_ascii=False,
+                               separators=(",", ":")).encode()).hexdigest()
+    snapshot = {"captured_at": now(), "catalog_kind": "merged", "sha256": digest, "rows": rows}
+    save(MERGED_SNAPSHOT, snapshot)
+    return snapshot
+
+
+def invalidate_embeddings_needing_regeneration(engine):
+    """Clear vectors whose document or metadata no longer matches the Qwen contract."""
+    from math import isfinite
+
+    with engine.connect() as connection:
+        rows = connection.execute(text("""
+            SELECT place_id, name, types, primary_taxonomy, taxonomy_tags, address, description,
+                   embedding, embedding_model, embedding_hash, embedded_at
+            FROM public.places ORDER BY place_id
+        """)).mappings().all()
+    stale_ids = []
+    for row in rows:
+        vector = row["embedding"]
+        if isinstance(vector, str):
+            try:
+                vector = json.loads(vector)
+            except json.JSONDecodeError:
+                vector = None
+        valid = (vector is not None and row["embedding_model"] == MODEL
+                 and row["embedded_at"] is not None
+                 and row["embedding_hash"] == sha256(place_text(row).encode()).hexdigest()
+                 and len(vector) == 1024 and all(isfinite(value) for value in vector)
+                 and any(vector))
+        if not valid:
+            stale_ids.append(row["place_id"])
+    if stale_ids:
+        with engine.begin() as connection:
+            connection.execute(text("""
+                UPDATE public.places
+                SET embedding=NULL, embedding_model=NULL, embedding_hash=NULL, embedded_at=NULL
+                WHERE place_id=:place_id
+            """), [{"place_id": place_id} for place_id in stale_ids])
+    return len(stale_ids)
+
+
 def reviewed_locations():
     """Apply only the two reviewed corrections to the old Nha Trang snapshot."""
     original = {
@@ -295,7 +373,10 @@ def clone_catalog(engine):
     with engine.begin() as connection:
         count = connection.execute(text("SELECT count(*) FROM public.places")).scalar_one()
         if count:
-            if not len(snapshot["rows"]) <= count <= len(snapshot["rows"]) + len(local_places()):
+            merged_count = merged_catalog_count()
+            source_count_ok = len(snapshot["rows"]) <= count <= len(snapshot["rows"]) + len(local_places())
+            merged_count_ok = merged_count is not None and count == merged_count
+            if not source_count_ok and not merged_count_ok:
                 raise RuntimeError("Clone count differs from the saved snapshot; refusing to overwrite")
             return snapshot
         columns = set(connection.execute(text("SELECT column_name FROM information_schema.columns "
@@ -354,16 +435,20 @@ async def generate(engine, state, batch_size):
 def verify(engine, *, allow_missing=False):
     from math import isfinite
 
-    snapshot = json.loads((OUTPUT / "source-catalog.json").read_text(encoding="utf-8"))
+    snapshot = merged_catalog_snapshot(engine)
+    merged = snapshot is not None
+    if snapshot is None:
+        snapshot = json.loads((OUTPUT / "source-catalog.json").read_text(encoding="utf-8"))
     expected = {row["place_id"]: row for row in snapshot["rows"]}
-    for key, original, corrected in reviewed_locations():
-        row = expected.get(key)
-        if row and (row["latitude"], row["longitude"], row["address"]) == original:
-            expected[key] = {**row, **corrected}
-    for place in local_places():
-        if place["place_id"] in expected:
-            raise RuntimeError("Local addition conflicts with source snapshot")
-        expected[place["place_id"]] = place
+    if not merged:
+        for key, original, corrected in reviewed_locations():
+            row = expected.get(key)
+            if row and (row["latitude"], row["longitude"], row["address"]) == original:
+                expected[key] = {**row, **corrected}
+        for place in local_places():
+            if place["place_id"] in expected:
+                raise RuntimeError("Local addition conflicts with source snapshot")
+            expected[place["place_id"]] = place
     with engine.connect() as connection:
         rows = connection.execute(text("SELECT to_jsonb(p) FROM public.places p ORDER BY place_id")).scalars().all()
     if {row["place_id"] for row in rows} != expected.keys():
@@ -388,7 +473,8 @@ def verify(engine, *, allow_missing=False):
                 or not all(isfinite(value) for value in vector) or not any(vector)
                 or row["embedding_hash"] != sha256(place_text(row).encode()).hexdigest() or not row["embedded_at"]):
             raise RuntimeError(f"Invalid Qwen vector metadata: {row['place_id']}")
-    return {"verified": len(rows), "areas": areas, "model": MODEL, "dimensions": 1024, "verified_at": now()}
+    return {"verified": len(rows), "areas": areas, "model": MODEL, "dimensions": 1024,
+            "catalog_kind": "merged" if merged else "source_clone", "verified_at": now()}
 
 
 async def prepare(batch_size):
@@ -404,8 +490,10 @@ async def prepare(batch_size):
         add_local_places(engine)
         from scripts.backfill_meal_catalog import backfill
         backfill(engine)
+        invalidated = invalidate_embeddings_needing_regeneration(engine)
         count = verify(engine, allow_missing=True)["verified"]
-        state.update(status="embedding", total=count, source_sha256=snapshot["sha256"])
+        state.update(status="embedding", total=count, invalidated_embeddings=invalidated,
+                     source_sha256=snapshot["sha256"])
         save(STATE, state)
         await generate(engine, state, batch_size)
         state.update(verification=verify(engine), status="verifying_source")
@@ -450,9 +538,12 @@ def main():
                     add_local_places(engine)
                     from scripts.backfill_meal_catalog import backfill
                     backfill(engine)
+                    invalidated = invalidate_embeddings_needing_regeneration(engine)
                     count = verify(engine, allow_missing=True)["verified"]
                     state = json.loads(STATE.read_text(encoding="utf-8"))
                     state["total"] = count
+                    state["invalidated_embeddings"] = invalidated
+                    save(STATE, state)
                     asyncio.run(generate(engine, state, args.batch_size))
                     verification = verify(engine)
                     state["verification"] = verification

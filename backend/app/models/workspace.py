@@ -92,6 +92,7 @@ class TripWorkspaceDetails(BaseModel):
 
 class ItineraryPresentation(BaseModel):
     place_names: dict[str, str]
+    place_images: dict[str, str] = Field(default_factory=dict, exclude_if=lambda value: not value)
     details: TripWorkspaceDetails | None = Field(default=None, exclude_if=lambda value: value is None)
     cost_breakdown: dict | None = Field(default=None, exclude_if=lambda value: value is None)
 

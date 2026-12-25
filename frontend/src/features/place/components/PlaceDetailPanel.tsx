@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Clock, ExternalLink, MapPin, Star, Wallet, X } from 'lucide-react'
 import { fetchPlaceDetail } from '../services/mapPlaceService'
-import { catalogToPlace } from '../services/catalogAdapters'
+import { catalogToPlace, placeAddressParts } from '../services/catalogAdapters'
 import type { Place } from '../types'
 import './PlaceDetailPanel.css'
 
@@ -39,6 +39,7 @@ export function PlaceDetailPanel({ selection, onClose, loadPlaceDetail, placemen
   const name = place?.name ?? selection.name
   const image = place?.image || selection.image
   const address = place?.location || selection.location
+  const addressParts = placeAddressParts(address)
   const mapQuery = map?.latitude != null && map.longitude != null
     ? `${map.latitude},${map.longitude}` : [name, address].filter(Boolean).join(', ')
 
@@ -90,7 +91,14 @@ export function PlaceDetailPanel({ selection, onClose, loadPlaceDetail, placemen
         <h2 id={titleId} className="break-words text-3xl font-semibold tracking-tight text-neutral-950">{name}</h2>
         {place?.rating && <p className="mt-3 flex items-center gap-2 text-sm text-neutral-700"><Star size={16} className="fill-amber-400 text-amber-400" />{place.rating}{map?.reviewCount != null && <span className="text-neutral-500">({map.reviewCount.toLocaleString()} reviews)</span>}</p>}
         <dl className="mt-6 divide-y divide-neutral-100 rounded-2xl border border-neutral-200 px-5">
-          <div className="py-4"><dt className="mb-1.5 flex items-center gap-2 text-sm font-semibold"><MapPin size={16} />Location</dt><dd className="whitespace-pre-wrap text-sm leading-6 text-neutral-500">{address || 'Address unavailable'}</dd></div>
+          <div className="py-4"><dt className="mb-1.5 flex items-center gap-2 text-sm font-semibold"><MapPin size={16} />Address</dt><dd className="text-sm leading-6 text-neutral-500">
+            {address ? <>
+              {addressParts.houseNumber && <p><span className="font-medium text-neutral-700">House number:</span> {addressParts.houseNumber}</p>}
+              {addressParts.street && <p><span className="font-medium text-neutral-700">Street:</span> {addressParts.street}</p>}
+              <p className={addressParts.houseNumber && addressParts.street ? 'mt-1 whitespace-pre-wrap' : 'whitespace-pre-wrap'}>{address}</p>
+              {!addressParts.houseNumber && <p className="mt-1 text-xs text-neutral-400">Specific house number is not available in the catalog.</p>}
+            </> : 'Address unavailable'}
+          </dd></div>
           <div className="py-4"><dt className="mb-1.5 flex items-center gap-2 text-sm font-semibold"><Clock size={16} />Opening hours</dt><dd className="whitespace-pre-wrap text-sm leading-6 text-neutral-500">{map?.openingHours || 'Opening hours unavailable'}</dd></div>
           <div className="py-4"><dt className="mb-1.5 flex items-center gap-2 text-sm font-semibold"><Wallet size={16} />Price</dt><dd className="text-sm leading-6 text-neutral-500">{map?.cost || 'Price unavailable'}</dd></div>
         </dl>

@@ -7,6 +7,7 @@ import { ItineraryBoard } from '../src/features/itinerary/components/ItineraryBo
 import { SavedCalendar } from '../src/features/trip/components/SavedTripTabs'
 import { TripSchedule } from '../src/features/itinerary/components/TripSchedule'
 import { CalendarBoardRefactored } from '../src/features/itinerary/components/CalendarBoard'
+import { PlaceDetailPanel } from '../src/features/place/components/PlaceDetailPanel'
 import { MemoryRouter } from 'react-router-dom'
 import { fetchPlaceDetail, type CatalogMapRow } from '../src/features/place/services/mapPlaceService'
 import type { ReactNode } from 'react'
@@ -196,6 +197,20 @@ it('loads catalog details by exact ID for a saved itinerary and keeps travel con
   await finishClose()
   expect(screen.getByRole('button', { name: 'Travel details' }).getAttribute('aria-pressed')).toBe('false')
   expect(screen.getByRole('heading', { name: 'Day 1' })).toBeTruthy()
+})
+
+it('shows the catalog house number and street separately when the address contains both', async () => {
+  vi.mocked(fetchPlaceDetail).mockResolvedValue({
+    place_id: 'lake-id', name: 'Lake', address: '50 Hàng Bạc, Hoàn Kiếm, Hà Nội', rating: null,
+    user_rating_count: null, latitude: null, longitude: null, category: 'attraction', photos: [],
+    opening_hours: null, opening_hours_verified: null, price: null, description: null,
+  } as unknown as CatalogMapRow & { description: string | null })
+  setup(<PlaceDetailPanel selection={{ placeId: 'lake-id', name: 'Lake' }} onClose={vi.fn()} />)
+  const dialog = screen.getByRole('dialog')
+  const houseNumber = await within(dialog).findByText('House number:')
+  expect(houseNumber.parentElement?.textContent).toContain('50')
+  const street = within(dialog).getByText('Street:')
+  expect(street.parentElement?.textContent).toContain('Hàng Bạc')
 })
 
 it('keeps available place data on a lookup error and supports retry', async () => {

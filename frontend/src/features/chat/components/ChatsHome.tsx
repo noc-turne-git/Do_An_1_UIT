@@ -99,6 +99,7 @@ export function ChatsHome() {
   const splitRef = useRef<HTMLDivElement>(null)
   const [chatWidth, setChatWidth] = useState(50)
   const [resizing, setResizing] = useState(false)
+  const promptInputRef = useRef<HTMLTextAreaElement>(null)
   const resizeChat = (width: number) => setChatWidth(Math.min(70, Math.max(30, width)))
   const [createTripOpen, setCreateTripOpen] = useSessionDraft(`${draftKey}:create-trip-open`, false)
   const [tripField, setTripField] = useSessionDraft<TripField | null>(`${draftKey}:field`, null)
@@ -186,6 +187,14 @@ export function ChatsHome() {
   }, [sending, history.data, pendingMessage, activeProgress?.stage, pendingTripKey])
 
   useEffect(() => {
+    const input = promptInputRef.current
+    if (!input) return
+    input.style.height = 'auto'
+    input.style.height = `${Math.min(input.scrollHeight, 220)}px`
+    input.style.overflowY = input.scrollHeight > 220 ? 'auto' : 'hidden'
+  }, [prompt])
+
+  useEffect(() => {
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
@@ -195,6 +204,10 @@ export function ChatsHome() {
     when: '',
     budget: 'Any budget',
     travelers: 1,
+    adults: 1,
+    children: 0,
+    infants: 0,
+    pets: 0,
   })
 
   const navigate = useNavigate()
@@ -611,6 +624,7 @@ export function ChatsHome() {
               className="flex items-end gap-2 rounded-[18px] border border-[#ddd] bg-white p-2 shadow-[0_2px_12px_#0000000a]"
             >
               <textarea
+                ref={promptInputRef}
                 aria-label="Ask anything else"
                 placeholder="Ask anything else..."
                 rows={2}
@@ -623,7 +637,7 @@ export function ChatsHome() {
                     event.currentTarget.form?.requestSubmit()
                   }
                 }}
-                className="min-w-0 flex-1 resize-none border-0 p-2.5 text-[15px] outline-none"
+                className="min-h-[38px] min-w-0 flex-1 resize-none overflow-hidden border-0 p-2.5 text-[15px] leading-6 outline-none"
               />
 
               <button
@@ -729,6 +743,7 @@ export function ChatsHome() {
         when={tripDetails.when}
         budget={tripDetails.budget}
         travelerCount={tripDetails.travelers}
+        travelerParty={{ adults: tripDetails.adults ?? tripDetails.travelers, children: tripDetails.children ?? 0, infants: tripDetails.infants ?? 0, pets: tripDetails.pets ?? 0 }}
         onClose={() => setTripField(null)}
         onSave={(changes) => {
           setTripDetails((current) => ({

@@ -42,6 +42,18 @@ test('labels a saved total that excludes transport', () => {
   expect(screen.getByText(/Estimated in-scope cost \(excluding transport\)/)).toBeTruthy()
 })
 
+test('uses a place image when the saved itinerary provides one', () => {
+  render(<ItineraryBoard place_names={{ park: 'A park' }} place_images={{ park: 'https://example.com/park.jpg' }} itinerary={{
+    currency: 'VND',
+    summary: { summary_message: '', price_status: 'ESTIMATED', total_cost: { min: 0, max: 0 } },
+    days: [{ day: 1, date: null, activities: [{
+      place_id: 'park', kind: 'visit', arrival_time: '10:00', start_time: '10:00', departure_time: '11:00',
+      price_status: 'ESTIMATED', estimated_total_cost: null, travel_minutes_from_previous: null,
+    }] }],
+  }} />)
+  expect(document.querySelector('img[src="https://example.com/park.jpg"]')).not.toBeNull()
+})
+
 
 test('shows a verified source beside a trip estimate and labels transit estimates', () => {
   render(<ItineraryBoard place_names={{ hotel: 'A hotel', park: 'A park', gallery: 'A gallery' }} itinerary={{
