@@ -1,0 +1,1 @@
+[{"$payload": "9b21f3ac4624e6f1acaa0b501921f20516b007126dc40af340fd15890b384d12"}, {"field": "state.clarification_round", "old_value": 0, "new_value": 1}, {"field": "state.pending_fields", "old_value": [], "new_value": ["destination.selection_mode"]}, {"field": "state.status", "old_value": "parsing", "new_value": "clarifying"}]

@@ -1,0 +1,1 @@
+{"path": "meal_requirements", "value_json": "[{\"role\":\"lunch\",\"first_day\":1,\"last_day\":1,\"minimum_count\":1,\"is_hard\":true,\"provenance\":{\"source\":\"user\",\"evidence\":\"Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa\"}}]", "decision": "SPECIFIED"}

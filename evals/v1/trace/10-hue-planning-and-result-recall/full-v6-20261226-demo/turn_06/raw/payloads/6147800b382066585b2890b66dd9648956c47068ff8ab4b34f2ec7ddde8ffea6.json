@@ -1,0 +1,1 @@
+{"name": "estimate_route", "parameters": {"$payload": "e8d15edb753caa242c80e93494caed7532817aedb45506475f0d96228a59a33f"}, "strict": true, "type": "function", "allowed_callers": null, "async_": null, "defer_loading": null, "description": "Ước tính tuyến theo thứ tự giữa 2–5 địa điểm bằng ô tô, xe máy, xe đạp, đi bộ hoặc so sánh.", "output_schema": null}

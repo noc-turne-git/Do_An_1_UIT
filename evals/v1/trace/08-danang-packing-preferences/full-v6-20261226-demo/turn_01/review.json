@@ -1,0 +1,122 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=505",
+        "raw/events.jsonl#sequence=506",
+        "raw/events.jsonl#sequence=511"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=505",
+        "raw/events.jsonl#sequence=506",
+        "raw/events.jsonl#sequence=511"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=505",
+        "raw/events.jsonl#sequence=506",
+        "raw/events.jsonl#sequence=511"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=505",
+        "raw/events.jsonl#sequence=506",
+        "raw/events.jsonl#sequence=511"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=505",
+        "raw/events.jsonl#sequence=506",
+        "raw/events.jsonl#sequence=511"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=505",
+        "raw/events.jsonl#sequence=506",
+        "raw/events.jsonl#sequence=511"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=505",
+        "raw/events.jsonl#sequence=506",
+        "raw/events.jsonl#sequence=511"
+      ]
+    }
+  },
+  "scenario_id": "VN-08",
+  "turn_id": "T1",
+  "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+  "run_id": "70367af6-d2e8-477a-9d7c-4ae44c73c643",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Danh sách cơ bản cho 3 ngày, hành lý xách tay.",
+        "value": true,
+        "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=505",
+          "raw/events.jsonl#sequence=506",
+          "raw/events.jsonl#sequence=511"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Ưu tiên gọn nhẹ; không tự lập lịch.",
+        "value": true,
+        "reason": "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=505",
+          "raw/events.jsonl#sequence=506",
+          "raw/events.jsonl#sequence=511"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{"name": "estimate_route", "description": "Ước tính tuyến theo thứ tự giữa 2–5 địa điểm bằng ô tô, xe máy, xe đạp, đi bộ hoặc so sánh.", "input_schema": {"$payload": "6fe286eb7ff067c21fffb91c926e55245c5c111069d404b31652452e98a0d3ee"}}

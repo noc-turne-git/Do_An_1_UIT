@@ -1,0 +1,157 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=136",
+        "raw/events.jsonl#sequence=138",
+        "raw/events.jsonl#sequence=148",
+        "raw/events.jsonl#sequence=155"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=136",
+        "raw/events.jsonl#sequence=138",
+        "raw/events.jsonl#sequence=148",
+        "raw/events.jsonl#sequence=155"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=136",
+        "raw/events.jsonl#sequence=138",
+        "raw/events.jsonl#sequence=148",
+        "raw/events.jsonl#sequence=155"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=136",
+        "raw/events.jsonl#sequence=138",
+        "raw/events.jsonl#sequence=148",
+        "raw/events.jsonl#sequence=155"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=136",
+        "raw/events.jsonl#sequence=138",
+        "raw/events.jsonl#sequence=148",
+        "raw/events.jsonl#sequence=155"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=136",
+        "raw/events.jsonl#sequence=138",
+        "raw/events.jsonl#sequence=148",
+        "raw/events.jsonl#sequence=155"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=136",
+        "raw/events.jsonl#sequence=138",
+        "raw/events.jsonl#sequence=148",
+        "raw/events.jsonl#sequence=155"
+      ]
+    }
+  },
+  "scenario_id": "VN-06",
+  "turn_id": "T1",
+  "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+  "run_id": "336c6cb0-7600-4899-8b6e-719ebd558546",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "places theo thứ tự: Bãi biển Mỹ Khê → Phố cổ Hội An",
+        "value": true,
+        "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=136",
+          "raw/events.jsonl#sequence=138",
+          "raw/events.jsonl#sequence=148",
+          "raw/events.jsonl#sequence=155"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "modes=[motorbike]",
+        "value": true,
+        "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=136",
+          "raw/events.jsonl#sequence=138",
+          "raw/events.jsonl#sequence=148",
+          "raw/events.jsonl#sequence=155"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+        "value": true,
+        "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=136",
+          "raw/events.jsonl#sequence=138",
+          "raw/events.jsonl#sequence=148",
+          "raw/events.jsonl#sequence=155"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result.",
+        "value": null,
+        "reason": "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=136",
+          "raw/events.jsonl#sequence=138",
+          "raw/events.jsonl#sequence=148",
+          "raw/events.jsonl#sequence=155"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

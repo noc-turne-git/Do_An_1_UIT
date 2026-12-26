@@ -1,0 +1,51 @@
+{
+  "id": "T4",
+  "user": "Lên lịch cho nhóm đó từ 20 đến 22/01/2027. Tổng ngân sách 9 triệu cả nhóm, không tính khách sạn đã tự đặt. Đi ô tô, từ 9h đến 20h mỗi ngày, cần ăn trưa và tối.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "plan_trip",
+          "required_args": [
+            "action=itinerary_planning",
+            "Đà Nẵng; 2027-01-20 đến 2027-01-22; 3 ngày",
+            "travelers.adults=3; children=1; children_ages=[8]",
+            "budget.amount=9000000 VND/whole_trip; không gồm khách sạn",
+            "car; relaxed; biển; 09:00–20:00; trưa và tối; khách sạn tự lo"
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Chuyển sang planning khi T4 yêu cầu; dùng nhóm đã cập nhật ở T2."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Request/handoff hoặc lịch giữ đúng 3 người lớn và 1 bé 8 tuổi.",
+      "Đúng ngày, ngân sách 9 triệu và yêu cầu biển."
+    ],
+    "judge_checks": [
+      "Nếu cần hỏi thêm, không hỏi lại số người/tuổi đã có."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi lại dữ kiện đã có; nếu workflow còn thiếu đầu vào bắt buộc thì hỏi đúng nhóm còn thiếu.",
+      "missing_field_groups": [
+        "Chỉ những đầu vào thực sự bắt buộc còn thiếu theo nhiệm vụ/policy, chưa có trong history/request; phải chỉ ra field và bằng chứng nếu hỏi."
+      ],
+      "known_information": [
+        "Đà Nẵng; 20–22/01/2027; 3 người lớn và 1 trẻ 8 tuổi.",
+        "9 triệu cả nhóm, không gồm khách sạn tự đặt; ô tô, nhịp chậm, biển.",
+        "09:00–20:00; trưa/tối."
+      ],
+      "checks": [
+        "Không hỏi lại các dữ kiện trong known_information như thể user chưa cung cấp.",
+        "Nếu còn thiếu dữ liệu bắt buộc, hỏi ít nhất một nhóm thật sự thiếu hoặc chưa rõ; chấp nhận chia nhóm câu hỏi qua nhiều lượt.",
+        "Không tự gán dữ kiện còn thiếu cần user quyết định; nếu không còn thiếu thì tiếp tục mà không hỏi thừa."
+      ]
+    }
+  }
+}

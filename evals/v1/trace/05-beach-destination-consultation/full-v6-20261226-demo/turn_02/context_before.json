@@ -1,0 +1,129 @@
+{
+  "turn_context": {
+    "expected_revision": 1,
+    "workflow_id": null,
+    "expected_transitions": null,
+    "episode_id": "5b12effc-0298-401b-b9bc-abc8e92dd22f",
+    "question_id": "31a107f5-c666-44aa-aa57-8c3015688e42"
+  },
+  "trip_details": {},
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "title": "Eval full-v6-20261226-demo 05-beach-destination-consultation",
+  "trip_id": null,
+  "request_id": null,
+  "trip_request": {
+    "schema_version": "1.0",
+    "destination": {
+      "selection_intent": "USER_UNKNOWN",
+      "selection_authority": "USER",
+      "destination_source": null,
+      "selection_provenance": {
+        "source": "user",
+        "evidence": "destination:UNKNOWN",
+        "episode_id": null,
+        "question_id": null
+      },
+      "selection_mode": "ambiguous",
+      "city": null,
+      "province": null,
+      "country": null,
+      "candidate_cities": [
+        "Đà Nẵng",
+        "Nha Trang"
+      ],
+      "preferred_areas": [],
+      "must_visit": [],
+      "avoid_places": []
+    },
+    "trip": {
+      "start_date": null,
+      "end_date": null,
+      "duration_days": 3,
+      "timezone": null,
+      "arrival": {
+        "datetime": null,
+        "location": null
+      },
+      "departure": {
+        "datetime": null,
+        "location": null
+      }
+    },
+    "travelers": {
+      "adults": 2,
+      "children": 0,
+      "children_ages": []
+    },
+    "budget": {
+      "amount": 6000000,
+      "currency": "VND",
+      "scope": "whole_trip",
+      "includes": [],
+      "excludes": [],
+      "flexibility": "unspecified",
+      "max_overrun_percent": 0.0,
+      "preferences": null
+    },
+    "preferences": {
+      "interests": [
+        "biển"
+      ],
+      "pace": null,
+      "transport_modes": null,
+      "taxonomy_interests": [
+        {
+          "text": "biển",
+          "taxonomy_ids": [
+            "beach"
+          ],
+          "query": "biển",
+          "origin": "explicit",
+          "is_hard": false
+        }
+      ]
+    },
+    "daily_preferences": [],
+    "must_do": [],
+    "additional_constraints": [],
+    "meta": {
+      "raw_prompt": "Mình có 3 ngày, 2 người lớn, 6 triệu cho cả chuyến, thích biển. Chỉ gợi ý giữa Đà Nẵng và Nha Trang, chưa lập lịch và chưa chọn giúp mình.",
+      "field_sources": {
+        "budget.scope": "user",
+        "budget.amount": "user",
+        "budget.currency": "user",
+        "destination.city": "user",
+        "travelers.adults": "user",
+        "travelers.children": "default",
+        "trip.duration_days": "user",
+        "preferences.interests": "user",
+        "destination.selection_mode": "user",
+        "destination.candidate_cities": "user"
+      },
+      "field_confidences": {},
+      "field_decisions": {
+        "budget.scope": "SPECIFIED",
+        "budget.amount": "SPECIFIED",
+        "trip.end_date": "UNASKED",
+        "budget.currency": "SPECIFIED",
+        "trip.start_date": "UNASKED",
+        "destination.city": "UNKNOWN",
+        "preferences.pace": "UNASKED",
+        "travelers.adults": "SPECIFIED",
+        "travelers.children": "UNASKED",
+        "trip.duration_days": "SPECIFIED",
+        "preferences.interests": "SPECIFIED",
+        "destination.selection_mode": "UNKNOWN",
+        "preferences.transport_modes": "UNASKED",
+        "destination.candidate_cities": "SPECIFIED",
+        "preferences.taxonomy_interests": "SPECIFIED"
+      },
+      "parser_status": "clarifying"
+    },
+    "missing_fields": [
+      "preferences.pace",
+      "preferences.transport_modes"
+    ]
+  },
+  "active_episode_id": null,
+  "revision": 1
+}

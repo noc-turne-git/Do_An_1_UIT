@@ -1,0 +1,1 @@
+{"agent": "llm_orchestrator", "agent_step": 1, "tool_name": "plan_trip", "call_id": "call_77d82e2fc28b4c8086f32e312be8c17b", "arguments": {"changes": [], "action": "read_result", "destination_action": "none", "bindings": [], "selected_option_id": null, "proposal_response": null, "planning_response": null, "keep": [], "replace": []}}

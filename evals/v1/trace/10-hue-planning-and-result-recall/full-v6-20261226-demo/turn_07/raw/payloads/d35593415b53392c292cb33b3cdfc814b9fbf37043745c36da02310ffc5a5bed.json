@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["conversation_turns"], "statement": {"$payload": "063d25da63cc5528d7c6c3313d0c6b5aa808b2531e4771b4f0f51bc7741bbc8d"}, "parameters": {"$payload": "4cd1dfe36e48828053877032934f9f71516f276d6e851fb05a28a1a39070514e"}, "executemany": false}

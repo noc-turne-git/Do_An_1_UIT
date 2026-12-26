@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "run_id": "b1c89ac7-98e2-40ed-bf17-57cc67564cf0",
+  "workflow_id": null,
+  "trip_id": null,
+  "last_sequence": 198,
+  "updated_at": "2026-12-26T14:04:53.821844+00:00",
+  "status": "completed",
+  "duration_ms": 7562.827,
+  "error": null,
+  "stop_reason": "completed",
+  "http_status": 201,
+  "finalized": true,
+  "llm": {
+    "calls": 1,
+    "retries": 0,
+    "calls_with_usage": 1,
+    "tokens": {
+      "input_tokens": 14599,
+      "cached_input_tokens": 13056,
+      "output_tokens": 124,
+      "reasoning_tokens": 0,
+      "total_tokens": 14723
+    },
+    "known_tokens": {
+      "input_tokens": 14599,
+      "cached_input_tokens": 13056,
+      "output_tokens": 124,
+      "reasoning_tokens": 0,
+      "total_tokens": 14723
+    }
+  },
+  "by_agent": {
+    "llm_orchestrator": {
+      "calls": 1,
+      "retries": 0,
+      "calls_with_usage": 1,
+      "tokens": {
+        "input_tokens": 14599,
+        "cached_input_tokens": 13056,
+        "output_tokens": 124,
+        "reasoning_tokens": 0,
+        "total_tokens": 14723
+      },
+      "known_tokens": {
+        "input_tokens": 14599,
+        "cached_input_tokens": 13056,
+        "output_tokens": 124,
+        "reasoning_tokens": 0,
+        "total_tokens": 14723
+      }
+    }
+  },
+  "llm_calls": [
+    {
+      "agent": "llm_orchestrator",
+      "model": "cx/gpt-6-astra",
+      "provider": "openai-compatible",
+      "agent_step": 1,
+      "retry": 0,
+      "started_at": "2026-12-26T14:04:47.712541+00:00",
+      "sequence": 49,
+      "status": "completed",
+      "duration_ms": 6031.467,
+      "usage": {
+        "input_tokens": 14599,
+        "cached_input_tokens": 13056,
+        "output_tokens": 124,
+        "reasoning_tokens": 0,
+        "total_tokens": 14723
+      },
+      "error": null,
+      "response_sequence": 181
+    }
+  ],
+  "tools": [],
+  "spans": [
+    {
+      "component": "context_manager",
+      "span_id": "b26f3043-ee17-4224-bf20-7edf87d5f0c7",
+      "parent_span_id": "2f85a357-a496-4d4f-a431-5e7e537e8762",
+      "status": "completed",
+      "duration_ms": 16.262800025288016,
+      "sequence": 42
+    },
+    {
+      "component": "llm.provider",
+      "span_id": "ee523f1c-8e00-44ea-947a-b8888851325d",
+      "parent_span_id": "31534487-f43c-497a-9efd-410376bd555b",
+      "status": "completed",
+      "duration_ms": 6025.972500036005,
+      "sequence": 179
+    },
+    {
+      "component": "agent",
+      "span_id": "31534487-f43c-497a-9efd-410376bd555b",
+      "parent_span_id": "36dbb9ad-cc5d-4574-a032-43420dfe55c7",
+      "status": "SUCCESS",
+      "duration_ms": 6261.6017999826,
+      "sequence": 184
+    },
+    {
+      "component": "llm_orchestrator",
+      "span_id": "36dbb9ad-cc5d-4574-a032-43420dfe55c7",
+      "parent_span_id": "2f85a357-a496-4d4f-a431-5e7e537e8762",
+      "status": "completed",
+      "duration_ms": 6264.173200004734,
+      "sequence": 185
+    },
+    {
+      "component": "response_router",
+      "span_id": "22cf86c7-f4b1-44e6-b1f7-573ec4f2083c",
+      "parent_span_id": "2f85a357-a496-4d4f-a431-5e7e537e8762",
+      "status": "completed",
+      "duration_ms": 2.294600009918213,
+      "sequence": 188
+    }
+  ],
+  "memory": {
+    "contexts": [
+      {
+        "agent": "llm_orchestrator",
+        "candidate_bytes": 60020,
+        "selected_bytes": 60020,
+        "conversation_bytes": 5543,
+        "estimated_input_tokens": 32603,
+        "token_estimator": "fallback",
+        "reserved_output_tokens": 4096,
+        "target_bytes": 49152,
+        "hard_bytes": 262144,
+        "model_context_tokens": 131072,
+        "selected_history_sequences": [],
+        "dropped_history_turns": 0,
+        "summary_sections": [],
+        "soft_budget_exceeded": false,
+        "status": "selected",
+        "sequence": 47,
+        "duration_ms": 0,
+        "error": null
+      }
+    ],
+    "compactions": [],
+    "persistence": [],
+    "compaction_attempts": 0,
+    "peak_context_bytes": 60020
+  },
+  "duration_note": "Nested span durations overlap. Use turn duration for total elapsed time."
+}

@@ -1,0 +1,147 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=226",
+        "raw/events.jsonl#sequence=227",
+        "raw/events.jsonl#sequence=232"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=226",
+        "raw/events.jsonl#sequence=227",
+        "raw/events.jsonl#sequence=232"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=226",
+        "raw/events.jsonl#sequence=227",
+        "raw/events.jsonl#sequence=232"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=226",
+        "raw/events.jsonl#sequence=227",
+        "raw/events.jsonl#sequence=232"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=226",
+        "raw/events.jsonl#sequence=227",
+        "raw/events.jsonl#sequence=232"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=226",
+        "raw/events.jsonl#sequence=227",
+        "raw/events.jsonl#sequence=232"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=226",
+        "raw/events.jsonl#sequence=227",
+        "raw/events.jsonl#sequence=232"
+      ]
+    }
+  },
+  "scenario_id": "VN-06",
+  "turn_id": "T4",
+  "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+  "run_id": "7360cbed-a50a-4e4a-bc5d-4e7a779d5355",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=226",
+          "raw/events.jsonl#sequence=227",
+          "raw/events.jsonl#sequence=232"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Phố cổ Hội An → Bãi biển Mỹ Khê.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=226",
+          "raw/events.jsonl#sequence=227",
+          "raw/events.jsonl#sequence=232"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Ô tô và xe máy.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=226",
+          "raw/events.jsonl#sequence=227",
+          "raw/events.jsonl#sequence=232"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=226",
+          "raw/events.jsonl#sequence=227",
+          "raw/events.jsonl#sequence=232"
+        ]
+      }
+    ]
+  }
+}

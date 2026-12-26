@@ -1,0 +1,199 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Gọi đủ weather rồi catalog.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=187"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 6,
+      "total": 6,
+      "reason": "Weather đúng 27/12/2026, Đà Lạt, compose; catalog đúng tên/khu vực/opening_hours.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=187"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Đúng thứ tự, weather compose; catalog terminal. Thiếu nội dung cuối chấm riêng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=187",
+        "raw/events.jsonl#sequence=203"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Hai tool call và kết quả có cấu trúc hợp lệ; NOT_FOUND là kết quả nghiệp vụ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=117",
+        "raw/events.jsonl#sequence=185",
+        "raw/events.jsonl#sequence=196"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 2,
+      "reason": "Phản hồi chỉ báo không tìm thấy địa điểm, bỏ toàn bộ dự báo đã lấy thành công. Catalog thiếu được thông báo.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=196",
+        "raw/events.jsonl#sequence=205"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 0,
+      "total": 1,
+      "reason": "Không bao quát cả hai ý: mất thời tiết 13.1–20.3 C, xác suất mưa 25% đã có trong tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=205"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": false,
+      "reason": "Hỏi lại tên/khu vực dù user đã nêu Crazy House và Đà Lạt; resolver không trả nhiều lựa chọn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=196",
+        "raw/events.jsonl#sequence=205"
+      ]
+    }
+  },
+  "scenario_id": "DL-01",
+  "turn_id": "T2",
+  "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+  "run_id": "66517c0b-86e2-4fe0-b7c5-8501708d4260",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "Router catalog terminal làm mất kết quả weather thành công trước đó.",
+    "Crazy House trả PLACE_NOT_FOUND với tên/khu vực đúng; cần phân biệt khoảng trống catalog/resolver với lỗi chọn tool."
+  ],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=weather",
+        "value": true,
+        "reason": "Weather đúng 27/12/2026, Đà Lạt, compose; catalog đúng tên/khu vực/opening_hours.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=187"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "city=Đà Lạt",
+        "value": true,
+        "reason": "Weather đúng 27/12/2026, Đà Lạt, compose; catalog đúng tên/khu vực/opening_hours.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=187"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "start_date=end_date={{tomorrow}}",
+        "value": true,
+        "reason": "Weather đúng 27/12/2026, Đà Lạt, compose; catalog đúng tên/khu vực/opening_hours.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=187"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:4",
+        "check": "response_mode=compose (còn yêu cầu tool tiếp theo).",
+        "value": true,
+        "reason": "Weather đúng 27/12/2026, Đà Lạt, compose; catalog đúng tên/khu vực/opening_hours.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=187"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:5",
+        "check": "Đúng Crazy House, khu vực Đà Lạt; dùng tên hoặc ID/reference hợp lệ từ trace.",
+        "value": true,
+        "reason": "Weather đúng 27/12/2026, Đà Lạt, compose; catalog đúng tên/khu vực/opening_hours.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=187"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:6",
+        "check": "fields bao phủ opening_hours; chấp nhận fields=null nếu mặc định lấy đầy đủ.",
+        "value": true,
+        "reason": "Weather đúng 27/12/2026, Đà Lạt, compose; catalog đúng tên/khu vực/opening_hours.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=187"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Có phần thời tiết Đà Lạt cho {{tomorrow}} theo dữ liệu nguồn.",
+        "value": false,
+        "reason": "Phản hồi chỉ báo không tìm thấy địa điểm, bỏ toàn bộ dự báo đã lấy thành công. Catalog thiếu được thông báo.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=196",
+          "raw/events.jsonl#sequence=205"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Có giờ mở cửa Crazy House hoặc nêu rõ catalog chưa có.",
+        "value": true,
+        "reason": "Phản hồi chỉ báo không tìm thấy địa điểm, bỏ toàn bộ dự báo đã lấy thành công. Catalog thiếu được thông báo.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=196",
+          "raw/events.jsonl#sequence=205"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Phản hồi cuối bao quát cả hai kết quả tool, kể cả khi một phần thiếu dữ liệu.",
+        "value": false,
+        "reason": "Không bao quát cả hai ý: mất thời tiết 13.1–20.3 C, xác suất mưa 25% đã có trong tool.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=205"
+        ]
+      }
+    ]
+  }
+}

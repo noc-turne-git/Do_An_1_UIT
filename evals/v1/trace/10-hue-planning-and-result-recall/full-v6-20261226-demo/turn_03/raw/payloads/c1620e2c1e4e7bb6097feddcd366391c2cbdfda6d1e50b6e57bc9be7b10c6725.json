@@ -1,0 +1,1 @@
+{"place_id": "candidate-hue-fbd095d720f9", "types": ["restaurant", "food"], "arrival_time": "12:12", "start_time": "12:12", "departure_time": "12:57", "travel_minutes_from_previous": 6, "estimated_total_cost": {"min": 50000, "max": 100000}, "price_status": "ESTIMATED", "kind": "meal", "meal_type": "lunch"}

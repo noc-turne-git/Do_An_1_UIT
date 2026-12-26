@@ -1,0 +1,1 @@
+{"role": "tool", "call_id": "call_77d82e2fc28b4c8086f32e312be8c17b", "tool_name": "plan_trip", "output": {"$payload": "78c98899f4a3ea4e4d6989d34d5ce96401583b650099e01632c4c085be4a6865"}, "error": null, "duration": 0.002722500008530915}

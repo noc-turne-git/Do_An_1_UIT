@@ -1,0 +1,1 @@
+{"role": "tool", "call_id": "call_e7241912244c468f8bc5a61a0c7764d1", "tool_name": "get_travel_information", "output": {"$payload": "7726aea5520b1f3281f8e1f91a52b19c079ecf743b5c25ffb9ecf3e30bcd3518"}, "error": null, "duration": 2.2811670000082813}

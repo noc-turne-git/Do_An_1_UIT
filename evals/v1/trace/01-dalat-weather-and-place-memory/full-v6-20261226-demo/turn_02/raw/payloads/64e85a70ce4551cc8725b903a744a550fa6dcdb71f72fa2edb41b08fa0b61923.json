@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["conversation_turns"], "statement": {"$payload": "4da4a35a4ac1670e306df2e42746202a9a1d1b8e3f3c3bbc384765492e8ffe9a"}, "parameters": {"$payload": "7b66c6773f215dbc82e7bdb13cc52507712e4e3aa3c35dc4608ea0b08623d8bc"}, "executemany": false}

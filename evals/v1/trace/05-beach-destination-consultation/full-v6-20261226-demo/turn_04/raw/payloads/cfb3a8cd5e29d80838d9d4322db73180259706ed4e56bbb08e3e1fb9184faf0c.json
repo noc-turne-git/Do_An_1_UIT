@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"item_no": {"maximum": 3, "minimum": 1, "type": "integer"}, "paths": {"items": {"minLength": 1, "pattern": "\\S", "type": "string"}, "minItems": 1, "type": "array"}, "evidence": {"minLength": 1, "pattern": "\\S", "type": "string"}}, "required": ["item_no", "paths", "evidence"], "type": "object"}

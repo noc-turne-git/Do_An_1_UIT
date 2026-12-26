@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["places"], "statement": {"$payload": "cca7c795f245d91a2fc3eb3c36bffc63c0842d960d0e8a84ff94715dc87015d4"}, "parameters": {"source_1": "mock", "place_id_1_1": "curated-hoi_an-a2d74bdd9f23", "place_id_1_2": "curated-da_nang-b36fc9337da8", "place_id_2_1": "__VIRTUAL_START__", "place_id_2_2": "__VIRTUAL_END__"}, "executemany": false}

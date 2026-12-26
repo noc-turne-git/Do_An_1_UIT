@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "c61f3265db36d9d2ee4615b789b941b78f1f6274b7b88e42ad6ce042425fa2f2"}, "required": ["constraint_id", "place_id", "status", "evidence_ids"], "title": "FeatureCheck", "type": "object"}

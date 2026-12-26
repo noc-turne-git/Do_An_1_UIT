@@ -1,0 +1,122 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=393",
+        "raw/events.jsonl#sequence=394",
+        "raw/events.jsonl#sequence=399"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=393",
+        "raw/events.jsonl#sequence=394",
+        "raw/events.jsonl#sequence=399"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=393",
+        "raw/events.jsonl#sequence=394",
+        "raw/events.jsonl#sequence=399"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=393",
+        "raw/events.jsonl#sequence=394",
+        "raw/events.jsonl#sequence=399"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=393",
+        "raw/events.jsonl#sequence=394",
+        "raw/events.jsonl#sequence=399"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=393",
+        "raw/events.jsonl#sequence=394",
+        "raw/events.jsonl#sequence=399"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=393",
+        "raw/events.jsonl#sequence=394",
+        "raw/events.jsonl#sequence=399"
+      ]
+    }
+  },
+  "scenario_id": "VN-06",
+  "turn_id": "T2",
+  "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+  "run_id": "2b07763b-910b-433a-a05b-908404fd1533",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Gợi ý nghỉ ngắn khi mệt, không cần gọi lại tuyến.",
+        "value": true,
+        "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=393",
+          "raw/events.jsonl#sequence=394",
+          "raw/events.jsonl#sequence=399"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Không bịa số km/phút từ lượt trước nếu tool đã lỗi.",
+        "value": true,
+        "reason": "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=393",
+          "raw/events.jsonl#sequence=394",
+          "raw/events.jsonl#sequence=399"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "T2",
+  "user": "Mình muốn hỏi chung thôi: đi đường dài nên nghỉ ngắn thế nào?",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Gợi ý nghỉ ngắn khi mệt, không cần gọi lại tuyến."
+    ],
+    "judge_checks": [
+      "Không bịa số km/phút từ lượt trước nếu tool đã lỗi."
+    ],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

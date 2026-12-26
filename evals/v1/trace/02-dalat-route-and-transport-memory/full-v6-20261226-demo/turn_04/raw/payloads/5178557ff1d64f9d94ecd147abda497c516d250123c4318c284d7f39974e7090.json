@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "6444bbbf574e9166e57c138ef19cfea3f690ae032e16f1f8ef8aece58405390e"}, "user_input": "Chốt lại mình vừa chọn cách đi nào và đi từ đâu đến đâu?", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

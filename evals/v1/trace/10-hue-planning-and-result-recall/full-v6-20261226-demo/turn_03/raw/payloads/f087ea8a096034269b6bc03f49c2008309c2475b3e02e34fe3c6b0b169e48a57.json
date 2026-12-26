@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"place_reference": {"minLength": 1, "pattern": "\\S", "title": "Place Reference", "type": "string"}, "occurrences": {"default": 2, "maximum": 14, "minimum": 2, "title": "Occurrences", "type": "integer"}}, "required": ["place_reference"], "title": "PlaceRevisit", "type": "object"}

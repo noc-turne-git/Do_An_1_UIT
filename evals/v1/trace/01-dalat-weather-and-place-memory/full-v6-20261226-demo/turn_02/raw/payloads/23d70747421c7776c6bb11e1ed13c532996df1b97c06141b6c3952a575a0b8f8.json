@@ -1,0 +1,1 @@
+{"arguments": "{\"kind\":\"weather\",\"city\":\"Đà Lạt\",\"country_code\":\"VN\",\"place\":null,\"start_date\":\"2026-12-27\",\"end_date\":\"2026-12-27\",\"query\":null,\"response_mode\":\"compose\"}", "item_id": "fc_046e2a70c6f4b96a016b2fc462536887d097e3c6b8f131f1df", "output_index": 0, "sequence_number": 53, "type": "response.function_call_arguments.done"}

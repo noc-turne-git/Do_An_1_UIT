@@ -1,0 +1,1 @@
+{"taxonomies": ["beach", "culture_history", "local_food", "nature_scenery", "photo_spot"], "exclude_ids": {"$payload": "29f79bddd6531bc99e04733bf9590f4a608e8d786ae0379c4d079f54c161968b"}, "legacy_ids": {"$payload": "b30128edeee0dcb02e76db4a512b303850206f43d7abfa5b8db8b835fd33f5a3"}}

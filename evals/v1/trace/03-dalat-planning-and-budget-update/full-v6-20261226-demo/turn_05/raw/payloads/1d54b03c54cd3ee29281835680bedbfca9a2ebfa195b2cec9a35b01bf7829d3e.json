@@ -1,0 +1,1 @@
+{"message_id": "5450fac3-cd08-4f61-b817-e23b0dc4d9dc", "status": "clarifying", "missing_fields": ["destination.selection_mode"], "trip_request": {"$payload": "bfb3d6cd0018e712d20f1054e2caeaee0e0667122b25607c5598b0c244674f93"}}

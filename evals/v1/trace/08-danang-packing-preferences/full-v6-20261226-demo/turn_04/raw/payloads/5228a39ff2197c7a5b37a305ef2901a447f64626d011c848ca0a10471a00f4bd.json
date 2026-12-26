@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["LATERAL", "conversation_turns", "messages"], "statement": {"$payload": "2b19132902bda79eb343b6e325d3659a5e05df3033da33837b48181f73a46ef7"}, "parameters": {"$payload": "e6aa7bee609daf46758357266d5637e7a168eb63cb979142674c64f98dfc7cb6"}, "executemany": false}

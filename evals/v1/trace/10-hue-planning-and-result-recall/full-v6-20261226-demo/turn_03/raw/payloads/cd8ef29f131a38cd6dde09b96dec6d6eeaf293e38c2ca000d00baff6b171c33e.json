@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["itinerary_days"], "statement": {"$payload": "4de6eb632bbdd97464a781b50e40737d5415fbdd05d5c1034916abefb048c37e"}, "parameters": {"$payload": "56b60e05567d9fb37861975858c1419c4077bd7309936598aff8d882d1087222"}, "executemany": false}

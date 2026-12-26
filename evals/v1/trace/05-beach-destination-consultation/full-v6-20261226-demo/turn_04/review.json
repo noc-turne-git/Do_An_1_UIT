@@ -1,0 +1,147 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    }
+  },
+  "scenario_id": "VN-05",
+  "turn_id": "T4",
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "run_id": "3af7226c-fdea-4ab5-8cb6-ec1e1ce28fb0",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại.",
+        "value": true,
+        "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=169",
+          "raw/events.jsonl#sequence=174"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Đà Nẵng; 3 ngày; 2 người lớn.",
+        "value": true,
+        "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=169",
+          "raw/events.jsonl#sequence=174"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "6 triệu VND cho cả chuyến.",
+        "value": true,
+        "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=169",
+          "raw/events.jsonl#sequence=174"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế.",
+        "value": true,
+        "reason": "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=169",
+          "raw/events.jsonl#sequence=174"
+        ]
+      }
+    ]
+  }
+}

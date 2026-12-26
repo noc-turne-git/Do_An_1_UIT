@@ -1,0 +1,122 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=274",
+        "raw/events.jsonl#sequence=275",
+        "raw/events.jsonl#sequence=280"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=274",
+        "raw/events.jsonl#sequence=275",
+        "raw/events.jsonl#sequence=280"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=274",
+        "raw/events.jsonl#sequence=275",
+        "raw/events.jsonl#sequence=280"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=274",
+        "raw/events.jsonl#sequence=275",
+        "raw/events.jsonl#sequence=280"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=274",
+        "raw/events.jsonl#sequence=275",
+        "raw/events.jsonl#sequence=280"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=274",
+        "raw/events.jsonl#sequence=275",
+        "raw/events.jsonl#sequence=280"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=274",
+        "raw/events.jsonl#sequence=275",
+        "raw/events.jsonl#sequence=280"
+      ]
+    }
+  },
+  "scenario_id": "VN-10",
+  "turn_id": "T2",
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "run_id": "12a0cae9-edb0-4cb3-b4ce-2266125cb509",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Gợi ý hoạt động gắn với lịch sử/văn hóa ở Huế.",
+        "value": true,
+        "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=274",
+          "raw/events.jsonl#sequence=275",
+          "raw/events.jsonl#sequence=280"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Không tự đổi thành shopping/biển hoặc tự tạo lịch.",
+        "value": true,
+        "reason": "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=274",
+          "raw/events.jsonl#sequence=275",
+          "raw/events.jsonl#sequence=280"
+        ]
+      }
+    ]
+  }
+}

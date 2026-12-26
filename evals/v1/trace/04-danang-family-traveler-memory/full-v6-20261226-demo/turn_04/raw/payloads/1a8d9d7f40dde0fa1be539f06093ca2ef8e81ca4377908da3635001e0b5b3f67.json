@@ -1,0 +1,1 @@
+{"purpose": "compose_results", "response_instruction": {"$payload": "77c605a7a14f35567ac3f944879f4e0111786fae5ea2f2774480c63cf05ec678"}, "status": "COMPLETED", "facts": {"$payload": "993474ec29dfed5a654bea21ded0d111c45a38a4ed2d6a2a4fdb44aca59ee241"}, "warnings": {"$payload": "0ee9eabe5c628be6e4b05ebf50011d4e51ac0be371fe7fe37bc4b87df0798478"}}

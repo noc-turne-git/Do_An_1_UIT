@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"min": {"maximum": 9223372036854775807, "minimum": 0, "title": "Min", "type": "integer"}, "max": {"maximum": 9223372036854775807, "minimum": 0, "title": "Max", "type": "integer"}}, "required": ["min", "max"], "title": "CostRange", "type": "object"}

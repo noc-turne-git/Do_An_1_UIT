@@ -1,0 +1,1 @@
+"SELECT conversation_turns.input_id, conversation_turns.conversation_id, conversation_turns.input_payload, conversation_turns.response_payload, conversation_turns.request_id, conversation_turns.message_id \nFROM conversation_turns \nWHERE conversation_turns.input_id = %(pk_1)s::UUID"

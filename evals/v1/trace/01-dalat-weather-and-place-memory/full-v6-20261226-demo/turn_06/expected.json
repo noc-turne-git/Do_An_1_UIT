@@ -1,0 +1,26 @@
+{
+  "id": "T6",
+  "user": "Ok, mình chỉ cần chuẩn bị ô với áo khoác, chưa cần lên lịch. Cảm ơn nhé.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Kết thúc tư vấn ngắn gọn; không tạo lịch."
+    ],
+    "judge_checks": [
+      "Không khẳng định chắc chắn có mưa nếu nguồn thời tiết chưa xác nhận."
+    ],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

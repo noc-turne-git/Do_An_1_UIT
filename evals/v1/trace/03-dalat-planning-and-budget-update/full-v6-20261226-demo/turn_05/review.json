@@ -1,0 +1,147 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=162",
+        "raw/events.jsonl#sequence=163",
+        "raw/events.jsonl#sequence=168"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=162",
+        "raw/events.jsonl#sequence=163",
+        "raw/events.jsonl#sequence=168"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=162",
+        "raw/events.jsonl#sequence=163",
+        "raw/events.jsonl#sequence=168"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=162",
+        "raw/events.jsonl#sequence=163",
+        "raw/events.jsonl#sequence=168"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=162",
+        "raw/events.jsonl#sequence=163",
+        "raw/events.jsonl#sequence=168"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=162",
+        "raw/events.jsonl#sequence=163",
+        "raw/events.jsonl#sequence=168"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=162",
+        "raw/events.jsonl#sequence=163",
+        "raw/events.jsonl#sequence=168"
+      ]
+    }
+  },
+  "scenario_id": "DL-03",
+  "turn_id": "T5",
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "run_id": "e1717365-cf64-4433-b42e-c67445097dee",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại.",
+        "value": true,
+        "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=162",
+          "raw/events.jsonl#sequence=163",
+          "raw/events.jsonl#sequence=168"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "4 triệu VND cho cả nhóm/cả chuyến.",
+        "value": true,
+        "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=162",
+          "raw/events.jsonl#sequence=163",
+          "raw/events.jsonl#sequence=168"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Không gồm khách sạn; đã đặt và tự trả.",
+        "value": true,
+        "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=162",
+          "raw/events.jsonl#sequence=163",
+          "raw/events.jsonl#sequence=168"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế.",
+        "value": true,
+        "reason": "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=162",
+          "raw/events.jsonl#sequence=163",
+          "raw/events.jsonl#sequence=168"
+        ]
+      }
+    ]
+  }
+}

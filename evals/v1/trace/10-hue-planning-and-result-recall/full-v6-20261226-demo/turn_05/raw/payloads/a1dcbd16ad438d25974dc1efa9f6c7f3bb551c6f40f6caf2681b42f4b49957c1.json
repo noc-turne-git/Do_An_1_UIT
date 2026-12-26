@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "00dabcfcf3023de006c0650c5ba6f60995f987fab36fd74ba4eeeda4d772ef37"}, "required": ["kind", "response_instruction"], "title": "FinishDecision", "type": "object"}

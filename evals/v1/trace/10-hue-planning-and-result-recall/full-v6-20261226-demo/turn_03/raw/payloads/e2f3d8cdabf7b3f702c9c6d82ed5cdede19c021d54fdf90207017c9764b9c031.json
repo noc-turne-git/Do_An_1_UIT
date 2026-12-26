@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "4133f07a83f885af5c15a871e4e7e9cce4e6b7cbc6452291c3f3b5e3d45392ba"}, "additionalProperties": false, "properties": {"$payload": "915f416947ff935263b946b93b5c7cc7935abe192b7378ca992d78f9569e81d0"}, "required": {"$payload": "6c7c2352cf4d3708b0b428989885531208f4c45d195de4d1fed68c5ddb358a2a"}, "title": "PlanningHandoff", "type": "object"}

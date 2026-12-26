@@ -1,0 +1,1 @@
+{"agent": "llm_orchestrator", "agent_step": 1, "tool_name": "estimate_route", "call_id": "call_ef1ff2c8099748ad94a154dbe4cc25fe", "arguments": {"$payload": "ef879bb66e1219b7eb6b225e15a1db2382b0b55fa4b859c46ba51b45e76a7138"}, "output": {"$payload": "14a3b2e2e9897c9907a68c5c945caf32b7e932527a17a581a68e0015e5bcd550"}, "duration_ms": 93.887}

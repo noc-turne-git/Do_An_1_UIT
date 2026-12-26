@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "run_id": "f5e0255e-98dc-40b1-b85c-98b6d8df51b2",
+  "workflow_id": null,
+  "trip_id": null,
+  "last_sequence": 391,
+  "updated_at": "2026-12-26T13:55:38.290212+00:00",
+  "status": "completed",
+  "duration_ms": 28496.257,
+  "error": null,
+  "stop_reason": "completed",
+  "http_status": 201,
+  "finalized": true,
+  "llm": {
+    "calls": 1,
+    "retries": 0,
+    "calls_with_usage": 1,
+    "tokens": {
+      "input_tokens": 14598,
+      "cached_input_tokens": 13056,
+      "output_tokens": 312,
+      "reasoning_tokens": 0,
+      "total_tokens": 14910
+    },
+    "known_tokens": {
+      "input_tokens": 14598,
+      "cached_input_tokens": 13056,
+      "output_tokens": 312,
+      "reasoning_tokens": 0,
+      "total_tokens": 14910
+    }
+  },
+  "by_agent": {
+    "llm_orchestrator": {
+      "calls": 1,
+      "retries": 0,
+      "calls_with_usage": 1,
+      "tokens": {
+        "input_tokens": 14598,
+        "cached_input_tokens": 13056,
+        "output_tokens": 312,
+        "reasoning_tokens": 0,
+        "total_tokens": 14910
+      },
+      "known_tokens": {
+        "input_tokens": 14598,
+        "cached_input_tokens": 13056,
+        "output_tokens": 312,
+        "reasoning_tokens": 0,
+        "total_tokens": 14910
+      }
+    }
+  },
+  "llm_calls": [
+    {
+      "agent": "llm_orchestrator",
+      "model": "cx/gpt-6-astra",
+      "provider": "openai-compatible",
+      "agent_step": 1,
+      "retry": 0,
+      "started_at": "2026-12-26T13:55:11.431845+00:00",
+      "sequence": 49,
+      "status": "completed",
+      "duration_ms": 26561.16,
+      "usage": {
+        "input_tokens": 14598,
+        "cached_input_tokens": 13056,
+        "output_tokens": 312,
+        "reasoning_tokens": 0,
+        "total_tokens": 14910
+      },
+      "error": null,
+      "response_sequence": 361
+    }
+  ],
+  "tools": [
+    {
+      "tool_name": "recommend_destination",
+      "call_id": "call_0d67fdb91ec1498995d8d1f55672e95c",
+      "agent": "llm_orchestrator",
+      "started_at": "2026-12-26T13:55:38.012092+00:00",
+      "status": "returned",
+      "duration_ms": 105.101,
+      "error": null
+    }
+  ],
+  "spans": [
+    {
+      "component": "context_manager",
+      "span_id": "74aaae2c-2c76-4085-9681-7382198b1d21",
+      "parent_span_id": "30d9e65b-ce31-46bc-a6ec-b1c5db91e42d",
+      "status": "completed",
+      "duration_ms": 29.89160001743585,
+      "sequence": 42
+    },
+    {
+      "component": "llm.provider",
+      "span_id": "927bc4ec-4c3e-4e78-880b-1cb0c65dbffa",
+      "parent_span_id": "b8861ced-f19d-45a4-9799-1e63787b5ff4",
+      "status": "completed",
+      "duration_ms": 26554.981900029816,
+      "sequence": 359
+    },
+    {
+      "component": "destination_consultation",
+      "span_id": "95fa8854-572f-4d34-bd62-17cb1112a235",
+      "parent_span_id": "b7442c4b-87a8-4b99-899c-627ba54fba09",
+      "status": "completed",
+      "duration_ms": 4.495599947404116,
+      "sequence": 367
+    },
+    {
+      "component": "tool.recommend_destination",
+      "span_id": "b7442c4b-87a8-4b99-899c-627ba54fba09",
+      "parent_span_id": "b8861ced-f19d-45a4-9799-1e63787b5ff4",
+      "status": "completed",
+      "duration_ms": 115.94440002227202,
+      "sequence": 369
+    },
+    {
+      "component": "agent",
+      "span_id": "b8861ced-f19d-45a4-9799-1e63787b5ff4",
+      "parent_span_id": "60278247-2d80-4731-9dac-444c95cc634b",
+      "status": "SUCCESS",
+      "duration_ms": 26931.535899988376,
+      "sequence": 372
+    },
+    {
+      "component": "llm_orchestrator",
+      "span_id": "60278247-2d80-4731-9dac-444c95cc634b",
+      "parent_span_id": "30d9e65b-ce31-46bc-a6ec-b1c5db91e42d",
+      "status": "completed",
+      "duration_ms": 26935.341999982484,
+      "sequence": 373
+    },
+    {
+      "component": "question_builder.render",
+      "span_id": "d93fb75b-aec0-4ead-a4ea-50a4fda045e3",
+      "parent_span_id": "666de4f3-1c1a-4a51-8a4d-6b2ea378c647",
+      "status": "completed",
+      "duration_ms": 1.1226999922655523,
+      "sequence": 377
+    },
+    {
+      "component": "response_router",
+      "span_id": "666de4f3-1c1a-4a51-8a4d-6b2ea378c647",
+      "parent_span_id": "30d9e65b-ce31-46bc-a6ec-b1c5db91e42d",
+      "status": "completed",
+      "duration_ms": 11.25119999051094,
+      "sequence": 379
+    }
+  ],
+  "memory": {
+    "contexts": [
+      {
+        "agent": "llm_orchestrator",
+        "candidate_bytes": 59997,
+        "selected_bytes": 59997,
+        "conversation_bytes": 5520,
+        "estimated_input_tokens": 32583,
+        "token_estimator": "fallback",
+        "reserved_output_tokens": 4096,
+        "target_bytes": 49152,
+        "hard_bytes": 262144,
+        "model_context_tokens": 131072,
+        "selected_history_sequences": [],
+        "dropped_history_turns": 0,
+        "summary_sections": [],
+        "soft_budget_exceeded": false,
+        "status": "selected",
+        "sequence": 47,
+        "duration_ms": 0,
+        "error": null
+      }
+    ],
+    "compactions": [],
+    "persistence": [],
+    "compaction_attempts": 0,
+    "peak_context_bytes": 59997
+  },
+  "duration_note": "Nested span durations overlap. Use turn duration for total elapsed time."
+}

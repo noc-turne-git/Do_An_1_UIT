@@ -1,0 +1,147 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218",
+        "raw/events.jsonl#sequence=219",
+        "raw/events.jsonl#sequence=224"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218",
+        "raw/events.jsonl#sequence=219",
+        "raw/events.jsonl#sequence=224"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218",
+        "raw/events.jsonl#sequence=219",
+        "raw/events.jsonl#sequence=224"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218",
+        "raw/events.jsonl#sequence=219",
+        "raw/events.jsonl#sequence=224"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218",
+        "raw/events.jsonl#sequence=219",
+        "raw/events.jsonl#sequence=224"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218",
+        "raw/events.jsonl#sequence=219",
+        "raw/events.jsonl#sequence=224"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218",
+        "raw/events.jsonl#sequence=219",
+        "raw/events.jsonl#sequence=224"
+      ]
+    }
+  },
+  "scenario_id": "VN-09",
+  "turn_id": "T4",
+  "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+  "run_id": "02786310-c38f-40f4-b847-6df23f8ec274",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=218",
+          "raw/events.jsonl#sequence=219",
+          "raw/events.jsonl#sequence=224"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "500 nghìn VND dự kiến; Nha Trang.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=218",
+          "raw/events.jsonl#sequence=219",
+          "raw/events.jsonl#sequence=224"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Đang tạm dừng; chưa có xác nhận tiếp tục/nới điều kiện workflow.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=218",
+          "raw/events.jsonl#sequence=219",
+          "raw/events.jsonl#sequence=224"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=218",
+          "raw/events.jsonl#sequence=219",
+          "raw/events.jsonl#sequence=224"
+        ]
+      }
+    ]
+  }
+}

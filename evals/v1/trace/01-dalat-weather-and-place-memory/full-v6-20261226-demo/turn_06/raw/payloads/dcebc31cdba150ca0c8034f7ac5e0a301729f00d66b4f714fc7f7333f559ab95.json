@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "ff353d57b373685a2aac201e6c9fb9e51d9ad612d29b0cf7fa3b96178a4f1c24"}, "user_input": "Ok, mình chỉ cần chuẩn bị ô với áo khoác, chưa cần lên lịch. Cảm ơn nhé.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

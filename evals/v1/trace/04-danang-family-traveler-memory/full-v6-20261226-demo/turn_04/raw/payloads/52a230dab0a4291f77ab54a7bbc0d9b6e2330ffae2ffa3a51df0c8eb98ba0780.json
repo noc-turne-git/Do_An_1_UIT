@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "df23d4e7168b64377976d4ab2261e63dcfa01e245b883e592476244c1bd7d123"}, "required": ["place_id", "group", "normalized_place_score", "ratings"], "title": "PlaceScores", "type": "object"}

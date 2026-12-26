@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"reservation_required": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "title": "Reservation Required"}, "accessibility_notes": {"items": {"type": "string"}, "title": "Accessibility Notes", "type": "array"}}, "required": ["reservation_required", "accessibility_notes"], "title": "PlaceConstraints", "type": "object"}

@@ -1,0 +1,120 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": false,
+      "reason": "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=147",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=147",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=147",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=147",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 0,
+      "total": 1,
+      "reason": "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=147",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=147",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=147",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    }
+  },
+  "scenario_id": "VN-07",
+  "turn_id": "T1",
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "run_id": "d7cdc987-5b53-438c-9cde-4e610d6514ba",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "Gọi cost tool quá sớm khi user chỉ ghi nhận ngân sách, làm mất nội dung hạn mức vé 1,5 triệu.",
+    "VinWonders Nha Trang chưa resolve được; nhánh giá PARTIAL, không có tổng số để kiểm chứng."
+  ],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "VinWonders Nha Trang; 2 người lớn; trần vé tổng 1.500.000 VND.",
+        "value": false,
+        "reason": "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=147",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=154",
+          "raw/events.jsonl#sequence=161"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

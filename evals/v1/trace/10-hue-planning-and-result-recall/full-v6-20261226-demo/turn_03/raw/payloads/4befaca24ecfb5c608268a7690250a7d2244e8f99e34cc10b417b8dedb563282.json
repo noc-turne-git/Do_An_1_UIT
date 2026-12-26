@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["validation_results"], "statement": {"$payload": "13f3e2301b1472676bc22919d67460252692a31572b3d7f44a5d317e71688874"}, "parameters": {"$payload": "cc913166d809d6534bca576d14c48e682ef7df9b70345f6753b856b3dc84a940"}, "executemany": false}

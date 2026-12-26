@@ -1,0 +1,1 @@
+{"interests": ["biển", "tham quan thành phố"], "taxonomy_interests": [{"text": "biển", "taxonomy_ids": ["beach"], "query": "biển", "origin": "explicit", "is_hard": false}, {"text": "tham quan thành phố", "taxonomy_ids": [], "query": "tham quan thành phố", "origin": "explicit", "is_hard": false}]}

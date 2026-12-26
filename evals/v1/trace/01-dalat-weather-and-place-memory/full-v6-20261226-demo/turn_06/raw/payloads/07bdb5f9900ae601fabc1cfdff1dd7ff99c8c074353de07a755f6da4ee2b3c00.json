@@ -1,0 +1,1 @@
+{"operation": "recent_messages", "count": 10, "messages": {"$payload": "ff353d57b373685a2aac201e6c9fb9e51d9ad612d29b0cf7fa3b96178a4f1c24"}, "message_ids": {"$payload": "7978dd9df128d641309143ace5cc760f4ab1c109c41cf388f313a9a85aec616d"}}

@@ -1,0 +1,1 @@
+{"day": 3, "start": 540, "end": 1200, "rest": 90, "minimum": 0, "target": 3, "maximum": 4, "meal_windows": {"breakfast": [540, 600, 25], "lunch": [690, 840, 40], "dinner": [1080, 1200, 40]}, "required": [], "counted_meals": ["breakfast", "lunch", "dinner"], "hard_maximum": null}

@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "99373b3be18623d7ed7c39e542135086b1980e3c3f0aa5d1dfae0b61ce5d72fb"}, "user_input": "Chốt Đà Nẵng nhé, chỉ chọn điểm đến thôi.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "6ede351cdc7efabafac8eb1e3a4b32d83a8644045dbd9b705f0297960e8cbbdf"}, "has_previous_run": false}

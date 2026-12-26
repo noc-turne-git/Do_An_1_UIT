@@ -1,0 +1,1 @@
+{"duration_ms": 10341.681, "retry": 0, "agent": "llm_orchestrator", "agent_step": 1, "kind": "final", "token_usage": {"input_tokens": 14795, "output_tokens": 93, "total_tokens": 14888}, "tool_calls": [], "output": {"$payload": "f94a94a504950a3ecc5b075969a5d7d965496cd23d8f2c00616f45709d4d70ee"}, "pending_fields": [], "provider_items": []}

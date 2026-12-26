@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["places"], "statement": {"$payload": "99119d198fd103d5a9fe884663d1c1712a9b27b16158d5ac35f918f6d0919213"}, "parameters": {"$payload": "0934c9e889735383cc6debbbd4dafba012e4cfab5c40e31f9bcf3a6e9388e380"}, "executemany": false}

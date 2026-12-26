@@ -1,0 +1,1 @@
+{"name": "manage_travel_preferences", "parameters": {"$payload": "b2619872094f274a73ef368429990f93bad327195f4c0461bdf80c76ff791115"}, "strict": false, "type": "function", "allowed_callers": null, "async_": null, "defer_loading": null, "description": {"$payload": "8abb40a23918ad23cf92d7fb58b4bdf896a7cd9a13f235470157a2d627f3cb85"}, "output_schema": null}

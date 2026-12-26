@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "run_id": "1958fb10-5418-4f8e-b80a-226c0f833190",
+  "workflow_id": null,
+  "trip_id": null,
+  "last_sequence": 130,
+  "updated_at": "2026-12-26T13:56:09.399249+00:00",
+  "status": "completed",
+  "duration_ms": 6777.699,
+  "error": null,
+  "stop_reason": "completed",
+  "http_status": 201,
+  "finalized": true,
+  "llm": {
+    "calls": 1,
+    "retries": 0,
+    "calls_with_usage": 1,
+    "tokens": {
+      "input_tokens": 15352,
+      "cached_input_tokens": 13056,
+      "output_tokens": 54,
+      "reasoning_tokens": 0,
+      "total_tokens": 15406
+    },
+    "known_tokens": {
+      "input_tokens": 15352,
+      "cached_input_tokens": 13056,
+      "output_tokens": 54,
+      "reasoning_tokens": 0,
+      "total_tokens": 15406
+    }
+  },
+  "by_agent": {
+    "llm_orchestrator": {
+      "calls": 1,
+      "retries": 0,
+      "calls_with_usage": 1,
+      "tokens": {
+        "input_tokens": 15352,
+        "cached_input_tokens": 13056,
+        "output_tokens": 54,
+        "reasoning_tokens": 0,
+        "total_tokens": 15406
+      },
+      "known_tokens": {
+        "input_tokens": 15352,
+        "cached_input_tokens": 13056,
+        "output_tokens": 54,
+        "reasoning_tokens": 0,
+        "total_tokens": 15406
+      }
+    }
+  },
+  "llm_calls": [
+    {
+      "agent": "llm_orchestrator",
+      "model": "cx/gpt-6-astra",
+      "provider": "openai-compatible",
+      "agent_step": 1,
+      "retry": 0,
+      "started_at": "2026-12-26T13:56:03.953879+00:00",
+      "sequence": 45,
+      "status": "completed",
+      "duration_ms": 5266.78,
+      "usage": {
+        "input_tokens": 15352,
+        "cached_input_tokens": 13056,
+        "output_tokens": 54,
+        "reasoning_tokens": 0,
+        "total_tokens": 15406
+      },
+      "error": null,
+      "response_sequence": 100
+    }
+  ],
+  "tools": [
+    {
+      "tool_name": "plan_trip",
+      "call_id": "call_7875fc0351e4433caf32b6c5672654de",
+      "agent": "llm_orchestrator",
+      "started_at": "2026-12-26T13:56:09.230039+00:00",
+      "status": "returned",
+      "duration_ms": 44.005,
+      "error": null
+    }
+  ],
+  "spans": [
+    {
+      "component": "context_manager",
+      "span_id": "5b401df0-7939-4ff4-899f-89f0c244cdd1",
+      "parent_span_id": "7896a514-42c5-4506-b408-6015e537d15d",
+      "status": "completed",
+      "duration_ms": 31.77729999879375,
+      "sequence": 38
+    },
+    {
+      "component": "llm.provider",
+      "span_id": "fe137f1f-eee9-4d30-b281-e96fcba465b5",
+      "parent_span_id": "721af0ae-a548-43a7-a2bb-c4b0541f56c8",
+      "status": "completed",
+      "duration_ms": 5259.259599959478,
+      "sequence": 98
+    },
+    {
+      "component": "answer_binding",
+      "span_id": "c054cb1e-74e3-465b-afee-3c2e64b40e79",
+      "parent_span_id": "0e6897d6-3f91-481e-9e6e-9db2952fcf39",
+      "status": "completed",
+      "duration_ms": 1.8263999954797328,
+      "sequence": 104
+    },
+    {
+      "component": "destination_consultation",
+      "span_id": "ca9ea124-960d-4001-b230-d7b267dda5c6",
+      "parent_span_id": "0e6897d6-3f91-481e-9e6e-9db2952fcf39",
+      "status": "completed",
+      "duration_ms": 2.1400999976322055,
+      "sequence": 109
+    },
+    {
+      "component": "tool.plan_trip",
+      "span_id": "0e6897d6-3f91-481e-9e6e-9db2952fcf39",
+      "parent_span_id": "721af0ae-a548-43a7-a2bb-c4b0541f56c8",
+      "status": "completed",
+      "duration_ms": 53.35289996583015,
+      "sequence": 111
+    },
+    {
+      "component": "agent",
+      "span_id": "721af0ae-a548-43a7-a2bb-c4b0541f56c8",
+      "parent_span_id": "5d080907-f12d-4ba0-99cb-e2eb7df741bb",
+      "status": "SUCCESS",
+      "duration_ms": 5627.623899956234,
+      "sequence": 114
+    },
+    {
+      "component": "llm_orchestrator",
+      "span_id": "5d080907-f12d-4ba0-99cb-e2eb7df741bb",
+      "parent_span_id": "7896a514-42c5-4506-b408-6015e537d15d",
+      "status": "completed",
+      "duration_ms": 5630.743400019128,
+      "sequence": 115
+    },
+    {
+      "component": "response_router",
+      "span_id": "c47036d2-2915-4130-a54d-db88eafe093b",
+      "parent_span_id": "7896a514-42c5-4506-b408-6015e537d15d",
+      "status": "completed",
+      "duration_ms": 4.457400005776435,
+      "sequence": 118
+    }
+  ],
+  "memory": {
+    "contexts": [
+      {
+        "agent": "llm_orchestrator",
+        "candidate_bytes": 63487,
+        "selected_bytes": 63487,
+        "conversation_bytes": 9010,
+        "estimated_input_tokens": 34521,
+        "token_estimator": "fallback",
+        "reserved_output_tokens": 4096,
+        "target_bytes": 49152,
+        "hard_bytes": 262144,
+        "model_context_tokens": 131072,
+        "selected_history_sequences": [
+          320,
+          322
+        ],
+        "dropped_history_turns": 0,
+        "summary_sections": [],
+        "soft_budget_exceeded": false,
+        "status": "selected",
+        "sequence": 43,
+        "duration_ms": 0,
+        "error": null
+      }
+    ],
+    "compactions": [],
+    "persistence": [],
+    "compaction_attempts": 0,
+    "peak_context_bytes": 63487
+  },
+  "duration_note": "Nested span durations overlap. Use turn duration for total elapsed time."
+}

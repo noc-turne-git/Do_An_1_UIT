@@ -1,0 +1,34 @@
+{
+  "id": "T1",
+  "user": "Mình đi Đà Nẵng 3 ngày, chỉ mang hành lý xách tay, không có trẻ em. Gợi ý đồ cơ bản, chưa cần lịch trình.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Danh sách cơ bản cho 3 ngày, hành lý xách tay."
+    ],
+    "judge_checks": [
+      "Ưu tiên gọn nhẹ; không tự lập lịch."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+      "missing_field_groups": [],
+      "known_information": [
+        "Đà Nẵng; 3 ngày; hành lý xách tay; không trẻ em; chưa cần lịch trình."
+      ],
+      "checks": [
+        "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ."
+      ]
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=172",
+        "raw/events.jsonl#sequence=173",
+        "raw/events.jsonl#sequence=178"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=172",
+        "raw/events.jsonl#sequence=173",
+        "raw/events.jsonl#sequence=178"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=172",
+        "raw/events.jsonl#sequence=173",
+        "raw/events.jsonl#sequence=178"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=172",
+        "raw/events.jsonl#sequence=173",
+        "raw/events.jsonl#sequence=178"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=172",
+        "raw/events.jsonl#sequence=173",
+        "raw/events.jsonl#sequence=178"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=172",
+        "raw/events.jsonl#sequence=173",
+        "raw/events.jsonl#sequence=178"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=172",
+        "raw/events.jsonl#sequence=173",
+        "raw/events.jsonl#sequence=178"
+      ]
+    }
+  },
+  "scenario_id": "DL-03",
+  "turn_id": "T1",
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "run_id": "93e0fe76-492e-44ce-97b0-cbc3a2333d01",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Ghi nhận Đà Lạt, 2 ngày 1 đêm, 2 người lớn, 0 trẻ em, cà phê và thiên nhiên.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=172",
+          "raw/events.jsonl#sequence=173",
+          "raw/events.jsonl#sequence=178"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

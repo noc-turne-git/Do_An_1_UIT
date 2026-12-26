@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "e3f0d0fa230a79d958829ccfabb49b88738007e4eda1558bd177f6a096decf33"}, "user_input": "Mình muốn hỏi chung thôi: đi đường dài nên nghỉ ngắn thế nào?", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

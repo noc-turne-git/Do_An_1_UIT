@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "524ce8b6ae25f532fe5bb1e6e95e599d2b717d7f6a2d9ab9fb04ea78d83d3489"}, "user_input": "Tìm trên web giá vé mới nhất ở đó, rồi xem địa chỉ và giờ mở cửa trong catalog.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

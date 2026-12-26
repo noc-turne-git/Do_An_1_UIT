@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "979f39cb1becaf326fc56f03d5f28e02dd685d5f42588de9f8f2d231ff7b60fd"}, "items": {"$ref": "#/$defs/PlaceCandidate"}, "type": "array"}

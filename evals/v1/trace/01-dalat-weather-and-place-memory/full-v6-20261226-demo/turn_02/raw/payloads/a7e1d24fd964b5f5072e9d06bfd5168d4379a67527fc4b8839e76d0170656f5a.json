@@ -1,0 +1,1 @@
+{"additionalProperties": false, "description": "General food cost when no venue is named.", "properties": {"$payload": "8a0bca0c6ad6cff116adc6013aeef1a02bbfd22b0287d97b24e95c130d09910f"}, "type": "object", "required": ["area", "meals_per_day", "days"]}

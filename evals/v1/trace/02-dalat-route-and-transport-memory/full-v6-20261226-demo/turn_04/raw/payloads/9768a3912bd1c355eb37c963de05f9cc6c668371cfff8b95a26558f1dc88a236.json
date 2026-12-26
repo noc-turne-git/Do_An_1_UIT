@@ -1,0 +1,1 @@
+"[{place_reference?:@NonEmpty|null,taxonomy?:@Taxonomy|null,service_tag?:cafe|null,day?:@PositiveInt|null,time_slot?:morning|afternoon|evening|null,earliest_start?:@Clock|null,latest_start?:@Clock|null,latest_end?:@Clock|null,duration_minutes?:integer(>=5,<=1080)|null,minimum_count?:integer(>=1,<=14),is_hard:boolean,provenance:@RequirementProvenance}]"

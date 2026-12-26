@@ -1,0 +1,1 @@
+{"pace": null, "interests": ["biển", "tham quan thành phố"], "transport_modes": null, "taxonomy_interests": [{"text": "biển", "query": "biển", "origin": "explicit", "is_hard": false, "taxonomy_ids": ["beach"]}, {"text": "tham quan thành phố", "query": "tham quan thành phố", "origin": "explicit", "is_hard": false, "taxonomy_ids": []}]}

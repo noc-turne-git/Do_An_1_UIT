@@ -1,0 +1,1 @@
+{"arguments": {"$payload": "e2f1ed714336f486894f7435e05fc36f0552f15a4dd9e60c466985f180cf6849"}, "call_id": "call_42d84d03279d4de59bf52e3369a56708", "name": "plan_trip", "type": "function_call", "id": "fc_001dce08cf279e33016b2fc9b1344087d0b740a35db360c654", "status": "completed"}

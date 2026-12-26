@@ -1,0 +1,11 @@
+{
+  "expected_revision": 2,
+  "expected_input_revision": 0,
+  "workflow_id": "471dc133-05de-4702-a181-db8f57ae38e3",
+  "expected_transitions": 2,
+  "episode_id": "25511d5f-d2fd-4100-b132-3e2efc89f170",
+  "question_id": "0943220e-f621-484b-b245-20a0f98f9dba",
+  "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+  "input_id": "1eb0c65b-df16-4c3f-833f-1d294e25a25d",
+  "content": "Đổi ý nhé: chưa làm tiếp lịch. Nếu sau này quay lại thì ngân sách dự kiến là 500 nghìn, không còn 100 nghìn. Chỉ ghi nhớ trong chat và xác nhận giúp mình."
+}

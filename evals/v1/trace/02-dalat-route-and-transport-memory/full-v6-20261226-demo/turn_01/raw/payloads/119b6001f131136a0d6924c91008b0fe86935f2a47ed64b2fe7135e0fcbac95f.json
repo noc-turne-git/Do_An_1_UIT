@@ -1,0 +1,1 @@
+{"conversation_history": [], "user_input": "Mình chỉ muốn xem đường đi ở Đà Lạt, hai điểm là Quảng trường Lâm Viên rồi Crazy House. Chưa cần tính gì, nhớ thứ tự giúp mình.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

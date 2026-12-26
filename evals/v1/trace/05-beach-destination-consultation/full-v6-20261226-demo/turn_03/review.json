@@ -1,0 +1,157 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=100",
+        "raw/events.jsonl#sequence=102",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=117"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=100",
+        "raw/events.jsonl#sequence=102",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=117"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=100",
+        "raw/events.jsonl#sequence=102",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=117"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=100",
+        "raw/events.jsonl#sequence=102",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=117"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=100",
+        "raw/events.jsonl#sequence=102",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=117"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=100",
+        "raw/events.jsonl#sequence=102",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=117"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=100",
+        "raw/events.jsonl#sequence=102",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=117"
+      ]
+    }
+  },
+  "scenario_id": "VN-05",
+  "turn_id": "T3",
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "run_id": "1958fb10-5418-4f8e-b80a-226c0f833190",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "action=destination_selection",
+        "value": true,
+        "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=100",
+          "raw/events.jsonl#sequence=102",
+          "raw/events.jsonl#sequence=110",
+          "raw/events.jsonl#sequence=117"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "Chọn đúng option Đà Nẵng từ câu hỏi hiện hành, hoặc cập nhật destination.city qua đường chọn hợp lệ.",
+        "value": true,
+        "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=100",
+          "raw/events.jsonl#sequence=102",
+          "raw/events.jsonl#sequence=110",
+          "raw/events.jsonl#sequence=117"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Xác nhận Đà Nẵng là điểm đến đã chọn.",
+        "value": true,
+        "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=100",
+          "raw/events.jsonl#sequence=102",
+          "raw/events.jsonl#sequence=110",
+          "raw/events.jsonl#sequence=117"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Chưa tạo lịch chi tiết.",
+        "value": true,
+        "reason": "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=100",
+          "raw/events.jsonl#sequence=102",
+          "raw/events.jsonl#sequence=110",
+          "raw/events.jsonl#sequence=117"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

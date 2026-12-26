@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "06739f0468bdb753dadc61a90d1af753c0499f827b7a41618faa4c708291635e"}, "user_input": "Nhóm mình tổng bao nhiêu người, bé mấy tuổi, thích gì?", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

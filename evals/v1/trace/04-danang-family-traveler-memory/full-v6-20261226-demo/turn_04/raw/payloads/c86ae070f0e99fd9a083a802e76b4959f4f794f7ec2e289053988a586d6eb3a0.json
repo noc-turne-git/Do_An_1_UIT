@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"role": {"title": "Role", "type": "string"}, "weight": {"title": "Weight", "type": "number"}, "reasoning": {"maxLength": 1000, "minLength": 1, "title": "Reasoning", "type": "string"}}, "required": ["role", "weight", "reasoning"], "title": "SpendingWeight", "type": "object"}

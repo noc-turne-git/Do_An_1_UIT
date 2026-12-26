@@ -1,0 +1,1 @@
+{"model": "cx/gpt-6-astra", "store": false, "stream": true, "max_output_tokens": 4096, "input": {"$payload": "ea7c40e5936ae897c18a9a3901788de0f5df87c58baf783d1c5179e355b3c6c8"}, "text": {"$payload": "1d7fc2ef8b3235dfa79a90d19235f522322a47e40cb4272c5c2051b923723aa4"}}

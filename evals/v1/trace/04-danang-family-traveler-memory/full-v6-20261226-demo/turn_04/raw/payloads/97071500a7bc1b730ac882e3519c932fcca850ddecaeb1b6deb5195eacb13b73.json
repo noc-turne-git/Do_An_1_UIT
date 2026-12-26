@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "19cb290e6b74f3d1155ff4b9a8266a5dd0b4294dc309930c8294047c3c34f9d2"}, "required": ["amount", "currency", "scope", "includes", "excludes", "flexibility", "max_overrun_percent"], "title": "Budget", "type": "object"}

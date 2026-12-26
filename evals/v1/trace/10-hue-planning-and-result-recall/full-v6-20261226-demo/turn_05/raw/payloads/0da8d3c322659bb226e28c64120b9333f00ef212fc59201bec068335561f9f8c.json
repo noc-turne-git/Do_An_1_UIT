@@ -1,0 +1,1 @@
+{"kind": "meal", "types": ["restaurant", "food"], "place_id": "curated-hue-265548f06247", "meal_type": "breakfast", "start_time": "09:15", "arrival_time": "09:15", "price_status": "ESTIMATED", "departure_time": "10:00", "estimated_total_cost": {"max": 190000, "min": 110000}, "travel_minutes_from_previous": null}

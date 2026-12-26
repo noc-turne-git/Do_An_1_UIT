@@ -1,0 +1,1 @@
+{"component": "explainer", "source": "ai.workflows.planning.graph_workflow._outcome:1985", "reason": "validated StateMachine.update from ai.workflows.planning.graph_workflow._outcome:1985", "changes": [{"field": "state.status", "old_value": "validating", "new_value": "completed"}], "artifacts": {"$payload": "1c83a6ea2e11f51565f61c25fe760bebc108762fdb6a12f844a01c1d85d455d2"}}

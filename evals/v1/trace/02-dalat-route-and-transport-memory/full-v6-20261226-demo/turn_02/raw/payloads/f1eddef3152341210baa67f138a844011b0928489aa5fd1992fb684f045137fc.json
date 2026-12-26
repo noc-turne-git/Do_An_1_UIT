@@ -1,0 +1,1 @@
+{"purpose": "travel_information", "response_instruction": {"$payload": "702de2201e06efe6230e66419d67649aa958bad9348ddc099fb0bdaaeaa3af54"}, "status": "COMPLETED", "facts": {"$payload": "a9c049aeb8e71fb2fd7e81a9c5be6aab7ff449f7ceec11c6556b5b3769b0224e"}, "warnings": ["Kết quả tìm kiếm là trích đoạn; chỉ khẳng định điều được nguồn hỗ trợ."]}

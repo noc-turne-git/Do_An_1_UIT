@@ -1,0 +1,1 @@
+{"operation": "graph_snapshot", "status": "clarifying", "completed_steps": ["request_parser"], "graph_snapshot": {"$payload": "3fe2ddebbe10bd7ef705024686bd903c04b110953f1d5504805e7bfc1ec43378"}}

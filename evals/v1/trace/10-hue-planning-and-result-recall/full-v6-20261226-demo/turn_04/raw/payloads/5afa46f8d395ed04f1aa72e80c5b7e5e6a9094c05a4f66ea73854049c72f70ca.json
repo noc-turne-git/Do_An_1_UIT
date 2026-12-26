@@ -1,0 +1,1 @@
+{"agent": "llm_composer", "allowed_tools": [], "limits": {"$payload": "8924fa89e4a8599b2d24062462b9f78abd94798d9cbe1a2a8414b1e1ea08505b"}, "input_data": {"$payload": "eb53e5daa1160b6dea427f4830e94d564f69f7cdb406ba13b0dabdbc4aef241a"}, "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d"}

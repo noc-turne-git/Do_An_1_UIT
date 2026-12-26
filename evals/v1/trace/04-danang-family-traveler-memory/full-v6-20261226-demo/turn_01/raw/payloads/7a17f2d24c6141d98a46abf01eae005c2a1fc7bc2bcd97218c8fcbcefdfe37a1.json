@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "0548a518b7aeb41c79fe9b13f437a82806c7ab9a550c197308c99cce97f60a5f"}, "required": ["path", "value_json", "decision"], "title": "Change", "type": "object"}

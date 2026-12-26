@@ -1,0 +1,1 @@
+{"eligible_activity_ids": {"$payload": "f7286a6da4d6f53f10ad26368b14f3529d32bd8fcf384af6b1d7ce1786be18d8"}, "eligible_hotel_ids": [], "excluded": {"$payload": "3f5be66ee57ada4007aca6a6e2104b87ed6c8259f7c467f626154f75fc6e24c0"}}

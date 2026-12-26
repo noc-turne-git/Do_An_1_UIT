@@ -1,0 +1,1 @@
+{"arguments": {"$payload": "d8668514fbb63d50bde9f6dae3a9573988e0c0ae9d24de1b7c1c90458bff08a1"}, "call_id": "call_f6ab463350624bd7b9ce5b3c907e1283", "name": "estimate_place_cost", "type": "function_call", "id": "fc_08827b4c11c351bb016b2fcbdf1b8487d09096eeb1177981fe", "status": "completed"}

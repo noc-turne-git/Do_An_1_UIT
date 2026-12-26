@@ -1,0 +1,109 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=193",
+        "raw/events.jsonl#sequence=194",
+        "raw/events.jsonl#sequence=199"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=193",
+        "raw/events.jsonl#sequence=194",
+        "raw/events.jsonl#sequence=199"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=193",
+        "raw/events.jsonl#sequence=194",
+        "raw/events.jsonl#sequence=199"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=193",
+        "raw/events.jsonl#sequence=194",
+        "raw/events.jsonl#sequence=199"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=193",
+        "raw/events.jsonl#sequence=194",
+        "raw/events.jsonl#sequence=199"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=193",
+        "raw/events.jsonl#sequence=194",
+        "raw/events.jsonl#sequence=199"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=193",
+        "raw/events.jsonl#sequence=194",
+        "raw/events.jsonl#sequence=199"
+      ]
+    }
+  },
+  "scenario_id": "VN-08",
+  "turn_id": "T3",
+  "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+  "run_id": "5d96d908-7496-46be-aefd-86e811fc9f49",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Đà Nẵng; hành lý xách tay.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=193",
+          "raw/events.jsonl#sequence=194",
+          "raw/events.jsonl#sequence=199"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

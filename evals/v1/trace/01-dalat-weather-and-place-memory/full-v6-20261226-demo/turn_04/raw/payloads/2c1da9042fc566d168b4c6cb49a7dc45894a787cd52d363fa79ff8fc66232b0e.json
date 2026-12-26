@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "7bdd9cefe9870a5e4515460077bee9026307947e75e2bb34ea63b8094c677008"}, "required": ["kind", "response_instruction", "reply"], "type": "object"}

@@ -1,0 +1,1 @@
+"{interests:[string]|null,pace:relaxed|balanced|active|thư thả|cân bằng|khám phá nhiều|null,transport_modes:[walking|bicycle|motorbike|car|public_transport](len>=1,len<=1)|null,taxonomy_interests?:[{text:@NonEmpty,taxonomy_ids?:[@Taxonomy],service_tags?:[cafe],query?:string(len>=1,len<=400,pattern=\\S)|null,origin?:explicit|inferred|null,is_hard?:boolean}]}"

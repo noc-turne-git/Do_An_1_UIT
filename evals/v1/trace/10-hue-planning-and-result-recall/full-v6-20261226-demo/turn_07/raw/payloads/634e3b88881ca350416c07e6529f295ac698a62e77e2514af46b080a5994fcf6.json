@@ -1,0 +1,1 @@
+[{"code": "LONG_DAILY_DISTANCE", "topic": "route", "message": "Quãng đường ngày 2 khoảng 29.3 km, vượt mức ưu tiên 15 km mỗi ngày của bộ lập lịch.", "severity": "warning", "day": 2}, {"code": "BUSY_DAY", "topic": "density", "message": "Ngày 2 có 538 phút hoạt động và di chuyển, vượt mức ưu tiên 480 phút.", "severity": "warning", "day": 2}]

@@ -1,0 +1,306 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": false,
+      "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=158",
+        "raw/events.jsonl#sequence=159",
+        "raw/events.jsonl#sequence=164",
+        "raw/events.jsonl#sequence=267",
+        "raw/events.jsonl#sequence=268",
+        "raw/events.jsonl#sequence=272",
+        "raw/events.jsonl#sequence=628",
+        "raw/events.jsonl#sequence=1030"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 3,
+      "total": 5,
+      "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=158",
+        "raw/events.jsonl#sequence=159",
+        "raw/events.jsonl#sequence=164",
+        "raw/events.jsonl#sequence=267",
+        "raw/events.jsonl#sequence=268",
+        "raw/events.jsonl#sequence=272",
+        "raw/events.jsonl#sequence=628",
+        "raw/events.jsonl#sequence=1030"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": false,
+      "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=158",
+        "raw/events.jsonl#sequence=159",
+        "raw/events.jsonl#sequence=164",
+        "raw/events.jsonl#sequence=267",
+        "raw/events.jsonl#sequence=268",
+        "raw/events.jsonl#sequence=272",
+        "raw/events.jsonl#sequence=628",
+        "raw/events.jsonl#sequence=1030"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": false,
+      "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=158",
+        "raw/events.jsonl#sequence=159",
+        "raw/events.jsonl#sequence=164",
+        "raw/events.jsonl#sequence=267",
+        "raw/events.jsonl#sequence=268",
+        "raw/events.jsonl#sequence=272",
+        "raw/events.jsonl#sequence=628",
+        "raw/events.jsonl#sequence=1030"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=158",
+        "raw/events.jsonl#sequence=159",
+        "raw/events.jsonl#sequence=164",
+        "raw/events.jsonl#sequence=267",
+        "raw/events.jsonl#sequence=268",
+        "raw/events.jsonl#sequence=272",
+        "raw/events.jsonl#sequence=628",
+        "raw/events.jsonl#sequence=1030"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=158",
+        "raw/events.jsonl#sequence=159",
+        "raw/events.jsonl#sequence=164",
+        "raw/events.jsonl#sequence=267",
+        "raw/events.jsonl#sequence=268",
+        "raw/events.jsonl#sequence=272",
+        "raw/events.jsonl#sequence=628",
+        "raw/events.jsonl#sequence=1030"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=158",
+        "raw/events.jsonl#sequence=159",
+        "raw/events.jsonl#sequence=164",
+        "raw/events.jsonl#sequence=267",
+        "raw/events.jsonl#sequence=268",
+        "raw/events.jsonl#sequence=272",
+        "raw/events.jsonl#sequence=628",
+        "raw/events.jsonl#sequence=1030"
+      ]
+    }
+  },
+  "scenario_id": "DL-02",
+  "turn_id": "T2",
+  "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+  "run_id": "1309a709-7859-4c30-825e-c99823d84bee",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "Retry INVALID_TOOL_ARGUMENTS giữ danh sách tool chỉ có tool đang sửa ở bước sau, làm mất estimate_route cho yêu cầu nhiều tool.",
+    "Raw output ban đầu sai schema vẫn chấm schema_valid=false dù retry thành công."
+  ],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=web_search",
+        "value": true,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "query giữ các ý: giờ mở cửa Crazy House Đà Lạt mới nhất",
+        "value": true,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "response_mode=compose",
+        "value": true,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:4",
+        "check": "places theo thứ tự: Quảng trường Lâm Viên → Crazy House",
+        "value": false,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:5",
+        "check": "modes=[car]",
+        "value": false,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Có thông tin giờ mở cửa từ web hoặc báo chưa lấy được.",
+        "value": true,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+        "value": null,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:3",
+        "check": "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result.",
+        "value": null,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Phản hồi cuối có cả giờ mở cửa và tuyến ô tô; nêu rõ phần nào chưa có dữ liệu.",
+        "value": true,
+        "reason": "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=158",
+          "raw/events.jsonl#sequence=159",
+          "raw/events.jsonl#sequence=164",
+          "raw/events.jsonl#sequence=267",
+          "raw/events.jsonl#sequence=268",
+          "raw/events.jsonl#sequence=272",
+          "raw/events.jsonl#sequence=628",
+          "raw/events.jsonl#sequence=1030"
+        ]
+      }
+    ]
+  }
+}

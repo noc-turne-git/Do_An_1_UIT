@@ -1,0 +1,147 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=215",
+        "raw/events.jsonl#sequence=216",
+        "raw/events.jsonl#sequence=221"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=215",
+        "raw/events.jsonl#sequence=216",
+        "raw/events.jsonl#sequence=221"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=215",
+        "raw/events.jsonl#sequence=216",
+        "raw/events.jsonl#sequence=221"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=215",
+        "raw/events.jsonl#sequence=216",
+        "raw/events.jsonl#sequence=221"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=215",
+        "raw/events.jsonl#sequence=216",
+        "raw/events.jsonl#sequence=221"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=215",
+        "raw/events.jsonl#sequence=216",
+        "raw/events.jsonl#sequence=221"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=215",
+        "raw/events.jsonl#sequence=216",
+        "raw/events.jsonl#sequence=221"
+      ]
+    }
+  },
+  "scenario_id": "VN-10",
+  "turn_id": "T5",
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "run_id": "5f4eb547-549c-4356-b506-0a1eb7e4f046",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=215",
+          "raw/events.jsonl#sequence=216",
+          "raw/events.jsonl#sequence=221"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Không gồm khách sạn đã tự trả.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=215",
+          "raw/events.jsonl#sequence=216",
+          "raw/events.jsonl#sequence=221"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Thích lịch sử.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=215",
+          "raw/events.jsonl#sequence=216",
+          "raw/events.jsonl#sequence=221"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=215",
+          "raw/events.jsonl#sequence=216",
+          "raw/events.jsonl#sequence=221"
+        ]
+      }
+    ]
+  }
+}

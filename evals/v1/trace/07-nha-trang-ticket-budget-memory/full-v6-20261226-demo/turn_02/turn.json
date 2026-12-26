@@ -1,0 +1,249 @@
+{
+  "scenario_id": "VN-07",
+  "turn_id": "T2",
+  "user_input": "Tìm trên web giá vé mới nhất ở đó, rồi xem địa chỉ và giờ mở cửa trong catalog.",
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "input_id": "e023710f-2fa6-4774-b7b9-d37d4cfb8ccb",
+  "status": "completed",
+  "started_at": "2026-12-26T20:58:24.292112+07:00",
+  "http_status": 201,
+  "run_id": "13a78e10-0220-4461-80e0-efbd06df6ddd",
+  "error_code": null,
+  "client_duration_ms": 31010.718,
+  "response": {
+    "message_id": "537f19ff-269d-4ced-b623-b8fa5c517da2",
+    "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+    "role": "user",
+    "content": "Tìm trên web giá vé mới nhất ở đó, rồi xem địa chỉ và giờ mở cửa trong catalog.",
+    "created_at": "2026-12-26T13:58:25.174334Z",
+    "saved_places_changed": false,
+    "travel_preferences_changed": false,
+    "assistant": {
+      "message_id": "e6f121d4-4b20-4f32-968a-a7264b7ddc03",
+      "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+      "role": "assistant",
+      "content": "### VinWonders Nha Trang — tra ngày 26/12/2026\n- **Vé tiêu chuẩn:** 1.050.000đ/người, gồm cáp treo hai chiều. [Nguồn chính thức](https://vinwonders.com/vi/vinwonders-nha-trang-price-and-regulations)\n- **Vé vào cửa sau 16:00:** 700.000đ/người, gồm cáp treo hai chiều. Hai mức giá này áp dụng cho khách cao từ 140cm trở lên. [Nguồn chính thức](https://vinwonders.com/vi/vinwonders-nha-trang-price-and-regulations)\n- **Địa chỉ và giờ mở cửa trong catalog:** mình chưa tra được trong lượt này vì không có công cụ truy cập catalog khả dụng; lần tra trước chưa tìm thấy địa điểm trong danh mục.\n\nLưu ý: đây là giá tham khảo từ trích đoạn web, không có ngày hiệu lực cụ thể và chưa xác minh cho ngày bạn sử dụng nên không đảm bảo còn áp dụng khi đặt; mình không tính tổng cho 2 người, không cộng vào tổng ước tính trước đó và chưa kết luận đáp ứng ngân sách 1.500.000đ.",
+      "created_at": "2026-12-26T13:58:55.252903Z",
+      "favorite_card": null,
+      "travel_preferences_card": null,
+      "trip_preference_suggestion_card": null,
+      "next_trip_offer": null,
+      "itinerary_id": null,
+      "itinerary_display": null,
+      "itinerary_budget": null,
+      "previous_trip_snapshot": {
+        "schema_version": "1.0",
+        "destination": {
+          "selection_intent": "UNSPECIFIED",
+          "selection_authority": null,
+          "destination_source": null,
+          "selection_provenance": null,
+          "selection_mode": null,
+          "city": null,
+          "province": null,
+          "country": null,
+          "candidate_cities": [],
+          "preferred_areas": [],
+          "must_visit": [],
+          "avoid_places": []
+        },
+        "trip": {
+          "start_date": null,
+          "end_date": null,
+          "duration_days": null,
+          "timezone": null,
+          "arrival": {
+            "datetime": null,
+            "location": null
+          },
+          "departure": {
+            "datetime": null,
+            "location": null
+          }
+        },
+        "travelers": {
+          "adults": null,
+          "children": null,
+          "children_ages": []
+        },
+        "budget": {
+          "amount": null,
+          "currency": "VND",
+          "scope": null,
+          "includes": [],
+          "excludes": [],
+          "flexibility": "unspecified",
+          "max_overrun_percent": 0.0,
+          "preferences": null
+        },
+        "preferences": {
+          "interests": null,
+          "pace": null,
+          "transport_modes": null
+        },
+        "daily_preferences": [],
+        "must_do": [],
+        "additional_constraints": [],
+        "meta": {
+          "raw_prompt": "",
+          "field_sources": {
+            "budget.currency": "default"
+          },
+          "field_confidences": {},
+          "field_decisions": {
+            "trip.start_date": "UNASKED",
+            "trip.end_date": "UNASKED",
+            "trip.duration_days": "UNASKED",
+            "travelers.adults": "UNASKED",
+            "travelers.children": "UNASKED",
+            "budget.amount": "UNASKED",
+            "budget.scope": "UNASKED",
+            "preferences.interests": "UNASKED",
+            "preferences.pace": "UNASKED",
+            "preferences.transport_modes": "UNASKED"
+          },
+          "parser_status": "clarifying"
+        },
+        "missing_fields": [
+          "destination.selection_mode",
+          "trip.start_date",
+          "trip.end_date",
+          "trip.duration_days",
+          "travelers.adults",
+          "travelers.children",
+          "budget.amount",
+          "budget.scope",
+          "preferences.interests",
+          "preferences.pace",
+          "preferences.transport_modes"
+        ]
+      },
+      "planning_turn": false,
+      "route_result": null
+    },
+    "trip_request": {
+      "schema_version": "1.0",
+      "destination": {
+        "selection_intent": "UNSPECIFIED",
+        "selection_authority": null,
+        "destination_source": null,
+        "selection_provenance": null,
+        "selection_mode": null,
+        "city": null,
+        "province": null,
+        "country": null,
+        "candidate_cities": [],
+        "preferred_areas": [],
+        "must_visit": [],
+        "avoid_places": []
+      },
+      "trip": {
+        "start_date": null,
+        "end_date": null,
+        "duration_days": null,
+        "timezone": null,
+        "arrival": {
+          "datetime": null,
+          "location": null
+        },
+        "departure": {
+          "datetime": null,
+          "location": null
+        }
+      },
+      "travelers": {
+        "adults": null,
+        "children": null,
+        "children_ages": []
+      },
+      "budget": {
+        "amount": null,
+        "currency": "VND",
+        "scope": null,
+        "includes": [],
+        "excludes": [],
+        "flexibility": "unspecified",
+        "max_overrun_percent": 0.0,
+        "preferences": null
+      },
+      "preferences": {
+        "interests": null,
+        "pace": null,
+        "transport_modes": null
+      },
+      "daily_preferences": [],
+      "must_do": [],
+      "additional_constraints": [],
+      "meta": {
+        "raw_prompt": "",
+        "field_sources": {
+          "budget.currency": "default"
+        },
+        "field_confidences": {},
+        "field_decisions": {
+          "trip.start_date": "UNASKED",
+          "trip.end_date": "UNASKED",
+          "trip.duration_days": "UNASKED",
+          "travelers.adults": "UNASKED",
+          "travelers.children": "UNASKED",
+          "budget.amount": "UNASKED",
+          "budget.scope": "UNASKED",
+          "preferences.interests": "UNASKED",
+          "preferences.pace": "UNASKED",
+          "preferences.transport_modes": "UNASKED"
+        },
+        "parser_status": "clarifying"
+      },
+      "missing_fields": [
+        "destination.selection_mode",
+        "trip.start_date",
+        "trip.end_date",
+        "trip.duration_days",
+        "travelers.adults",
+        "travelers.children",
+        "budget.amount",
+        "budget.scope",
+        "preferences.interests",
+        "preferences.pace",
+        "preferences.transport_modes"
+      ]
+    },
+    "trip_id": null,
+    "trip_summary": null,
+    "parser_status": "clarifying",
+    "missing_fields": [
+      "destination.selection_mode",
+      "trip.start_date",
+      "trip.end_date",
+      "trip.duration_days",
+      "travelers.adults",
+      "travelers.children",
+      "budget.amount",
+      "budget.scope",
+      "preferences.interests",
+      "preferences.pace",
+      "preferences.transport_modes"
+    ],
+    "error_code": null,
+    "tool_status": "COMPLETED",
+    "handoff_id": null,
+    "input_id": "e023710f-2fa6-4774-b7b9-d37d4cfb8ccb",
+    "revision": 2,
+    "workflow_id": null,
+    "episode_id": null,
+    "workflow_status": null,
+    "questions": [],
+    "clarification_round": 0,
+    "destination_round": 0,
+    "remaining_destination_rounds": 0,
+    "selection_policy": null,
+    "transitions": null,
+    "input_revision": null,
+    "phase": null,
+    "readiness": null,
+    "planning_outcome": null,
+    "itinerary": null,
+    "itinerary_id": null,
+    "saved_itinerary_id": null
+  }
+}

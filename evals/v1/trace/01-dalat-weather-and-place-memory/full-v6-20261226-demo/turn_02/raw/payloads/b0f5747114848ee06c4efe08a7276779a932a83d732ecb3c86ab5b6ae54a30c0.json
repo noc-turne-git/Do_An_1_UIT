@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["public"], "statement": {"$payload": "1a72fd19a7c4913c26be920a553e3389edd1bd4f36811115caee285c121a44d2"}, "parameters": {"virtual_ids": ["__VIRTUAL_END__", "__VIRTUAL_START__"], "combining_marks": "[̀-ͯ]", "name": "crazy house", "area_id": "da_lat"}, "executemany": false}

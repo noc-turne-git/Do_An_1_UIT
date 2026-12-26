@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "c732abb18ed8a468e08821a8093963cd52485fbd63fce03f7aace4372837e550"}, "user_input": "Nhắc lại mình đi với ai, mấy người và đang thích hoạt động gì?", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

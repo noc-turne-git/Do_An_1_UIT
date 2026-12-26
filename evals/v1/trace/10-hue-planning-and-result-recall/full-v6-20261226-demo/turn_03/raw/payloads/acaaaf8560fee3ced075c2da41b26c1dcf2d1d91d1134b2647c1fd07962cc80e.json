@@ -1,0 +1,1 @@
+{"operation": "artifact_save", "node": "constraint_planner", "artifact_id": "64b063f7-e60f-4f0d-ac70-0fd49c74d534", "artifact_type": "time_constraints", "artifact_value": {"$payload": "c047ca8fdff06ed5a1b2d4d7396d771ab789f4effe43a12517a9eb75f99cae59"}, "run_state": {"$payload": "b0a82c8bc81d5c924a510e34cd8294dc5dc97a62e91bab54371dbdfbb643ecec"}}

@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["public"], "statement": {"$payload": "42ee92aa97496d89752f30c460a07b19080966716562dafc5dd923d2f44ac9f1"}, "parameters": {"$payload": "52b700188aeeabf46ef10700ceef718441d3b631e5fa02419a1e0e3985409585"}, "executemany": false}

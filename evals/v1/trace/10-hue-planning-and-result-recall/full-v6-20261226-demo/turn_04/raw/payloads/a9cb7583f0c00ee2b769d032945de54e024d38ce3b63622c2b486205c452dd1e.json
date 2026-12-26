@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "b36e8d82f620344279ab7e4695cd7a31b057e85d4b3fdf2d1c95134a3888ac7b"}, "required": ["action", "target", "note"], "title": "UpdateFavorite", "type": "object"}

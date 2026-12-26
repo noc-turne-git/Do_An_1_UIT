@@ -1,0 +1,1 @@
+{"additionalProperties": false, "description": "Trip facts and optional details of the service being costed.", "properties": {"$payload": "055681e7a25dd2eddcedf0560dbb84136a8b84ede1d4ae315bbc312134d2b692"}, "title": "PriceSelection", "type": "object"}

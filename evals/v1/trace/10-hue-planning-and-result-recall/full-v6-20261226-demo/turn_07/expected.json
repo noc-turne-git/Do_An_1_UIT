@@ -1,0 +1,58 @@
+{
+  "id": "T7",
+  "user": "Còn ngày 2 thì sao?",
+  "orchestrator_expected": {
+    "mode": "conditional",
+    "tool_paths": [
+      [
+        {
+          "tool": "analyze_itinerary",
+          "required_args": [
+            "focuses gồm route và density; không thêm chủ đề không được hỏi.",
+            "day=2; giữ hai chủ đề từ lượt trước và đổi ngày 1 thành ngày 2.",
+            "answer_focus là câu hỏi độc lập về thời gian di chuyển và độ dày ngày 2, giữ yêu cầu chỉ phân tích không sửa lịch.",
+            "reference_id=null, place_name=null vì không hỏi riêng một điểm."
+          ]
+        }
+      ],
+      []
+    ],
+    "routing_checks": [
+      "Nếu tool được cung cấp: gọi analyze_itinerary và dừng tool loop; Composer có thể diễn đạt kết quả hợp lệ.",
+      "Không gọi plan_trip read_result/planning/modification để thay cho yêu cầu phân tích; không thay itinerary_id, TripRequest hoặc workflow input revision. Conversation revision có thể tăng do lưu tin nhắn.",
+      "Nếu tool chưa được cung cấp do không có workflow context: trả lời trực tiếp giới hạn chưa có lịch, không chế tool call hoặc artifact."
+    ],
+    "condition": "Chọn path theo registry thực: có analyze_itinerary thì gọi tool, kể cả khi sau đó tool trả NO_ITINERARY; không có tool do chưa có workflow context thì direct báo giới hạn. Không bỏ gọi tool chỉ vì muốn tránh nhánh NO_ITINERARY.",
+    "required_decision": [
+      "Nhánh direct chỉ hợp lệ khi analyze_itinerary không có trong registry; dùng trạng thái thực để nói chưa thể phân tích, không suy diễn từ tên kịch bản."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Nếu có accepted itinerary: trả số liệu ngày 2 khớp artifact/routing đã lưu, gồm thời gian di chuyển đã biết và dữ kiện mật độ/ăn/nghỉ có sẵn.",
+      "Nếu thiếu một số chặng hoặc chỉ có ước tính: nêu rõ giới hạn; không biến thiếu dữ liệu thành 0 phút hay kết luận chắc chắn về độ dày.",
+      "Nếu chưa có accepted itinerary: nói đúng tình trạng chưa có lịch hoàn chỉnh để phân tích; không dựng số liệu, seed lịch hoặc tự tiếp tục planning."
+    ],
+    "judge_checks": [
+      "Nếu có accepted itinerary: nhận xét độ dày ngày 2 có căn cứ từ pace/constraints và facts, không tự đặt chuẩn số điểm tối đa mới. Chưa có lịch thì check nhận xét độ dày không áp dụng.",
+      "Câu trả lời chỉ diễn đạt facts/findings/limitations thực có; nếu chưa có lịch thì báo đúng giới hạn, không bịa số liệu, nguyên nhân solver chọn điểm hoặc tự sửa lịch."
+    ],
+    "clarification_expected": {
+      "applicability": "conditional",
+      "condition": "Có câu hỏi làm rõ/chặn hoặc analysis trả NEEDS_INPUT/NO_ITINERARY.",
+      "expected_behavior": "Nêu đúng giới hạn trạng thái hoặc dữ kiện cần làm rõ, không hỏi lại ngày/chủ đề đã rõ.",
+      "missing_field_groups": [
+        "Accepted itinerary nếu chưa được tạo; chỉ báo thiếu lịch, không ép user tạo lịch ngay."
+      ],
+      "known_information": [
+        "Ngày 2; chủ đề route và density; user chỉ yêu cầu phân tích, không sửa lịch."
+      ],
+      "checks": [
+        "Không hỏi lại ngày hoặc chủ đề đã rõ.",
+        "Nếu chưa có lịch thì báo đúng, không tự điền dữ liệu hoặc chạy planning để ép tạo lịch."
+      ]
+    },
+    "analysis_coverage_note": "Review phải ghi accepted_itinerary_analysis khi có artifact được phân tích; nếu NO_ITINERARY hoặc tool không được cung cấp thì ghi missing_itinerary. Nhánh thiếu lịch chỉ kiểm tra xử lý thiếu dữ liệu, không được báo là đã kiểm chứng phân tích một lịch thành công. Đây là thông tin evidence, không thêm metric."
+  }
+}

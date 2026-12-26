@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "run_id": "1716bd49-c22f-4df1-a663-d7c7137304cf",
+  "workflow_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b",
+  "trip_id": "77eadeba-c6c5-4e3f-a263-d8d97062444e",
+  "last_sequence": 967,
+  "updated_at": "2026-12-26T14:10:47.507588+00:00",
+  "status": "completed",
+  "duration_ms": 39883.69,
+  "error": null,
+  "stop_reason": "completed",
+  "http_status": 201,
+  "finalized": true,
+  "llm": {
+    "calls": 3,
+    "retries": 0,
+    "calls_with_usage": 3,
+    "tokens": {
+      "input_tokens": 42191,
+      "cached_input_tokens": 34304,
+      "output_tokens": 847,
+      "reasoning_tokens": 0,
+      "total_tokens": 43038
+    },
+    "known_tokens": {
+      "input_tokens": 42191,
+      "cached_input_tokens": 34304,
+      "output_tokens": 847,
+      "reasoning_tokens": 0,
+      "total_tokens": 43038
+    }
+  },
+  "by_agent": {
+    "llm_orchestrator": {
+      "calls": 2,
+      "retries": 0,
+      "calls_with_usage": 2,
+      "tokens": {
+        "input_tokens": 38195,
+        "cached_input_tokens": 32000,
+        "output_tokens": 428,
+        "reasoning_tokens": 0,
+        "total_tokens": 38623
+      },
+      "known_tokens": {
+        "input_tokens": 38195,
+        "cached_input_tokens": 32000,
+        "output_tokens": 428,
+        "reasoning_tokens": 0,
+        "total_tokens": 38623
+      }
+    },
+    "llm_composer": {
+      "calls": 1,
+      "retries": 0,
+      "calls_with_usage": 1,
+      "tokens": {
+        "input_tokens": 3996,
+        "cached_input_tokens": 2304,
+        "output_tokens": 419,
+        "reasoning_tokens": 0,
+        "total_tokens": 4415
+      },
+      "known_tokens": {
+        "input_tokens": 3996,
+        "cached_input_tokens": 2304,
+        "output_tokens": 419,
+        "reasoning_tokens": 0,
+        "total_tokens": 4415
+      }
+    }
+  },
+  "llm_calls": [
+    {
+      "agent": "llm_orchestrator",
+      "model": "cx/gpt-6-astra",
+      "provider": "openai-compatible",
+      "agent_step": 1,
+      "retry": 0,
+      "started_at": "2026-12-26T14:10:13.895345+00:00",
+      "sequence": 64,
+      "status": "completed",
+      "duration_ms": 7540.352,
+      "usage": {
+        "input_tokens": 18705,
+        "cached_input_tokens": 13440,
+        "output_tokens": 52,
+        "reasoning_tokens": 0,
+        "total_tokens": 18757
+      },
+      "error": null,
+      "response_sequence": 117
+    },
+    {
+      "agent": "llm_orchestrator",
+      "model": "cx/gpt-6-astra",
+      "provider": "openai-compatible",
+      "agent_step": 2,
+      "retry": 0,
+      "started_at": "2026-12-26T14:10:21.554849+00:00",
+      "sequence": 125,
+      "status": "completed",
+      "duration_ms": 12921.341,
+      "usage": {
+        "input_tokens": 19490,
+        "cached_input_tokens": 18560,
+        "output_tokens": 376,
+        "reasoning_tokens": 0,
+        "total_tokens": 19866
+      },
+      "error": null,
+      "response_sequence": 509
+    },
+    {
+      "agent": "llm_composer",
+      "model": "cx/gpt-6-astra",
+      "provider": "openai-compatible",
+      "agent_step": 1,
+      "retry": 0,
+      "started_at": "2026-12-26T14:10:34.514131+00:00",
+      "sequence": 521,
+      "status": "completed",
+      "duration_ms": 11652.917,
+      "usage": {
+        "input_tokens": 3996,
+        "cached_input_tokens": 2304,
+        "output_tokens": 419,
+        "reasoning_tokens": 0,
+        "total_tokens": 4415
+      },
+      "error": null,
+      "response_sequence": 948
+    }
+  ],
+  "tools": [
+    {
+      "tool_name": "plan_trip",
+      "call_id": "call_77d82e2fc28b4c8086f32e312be8c17b",
+      "agent": "llm_orchestrator",
+      "started_at": "2026-12-26T14:10:21.448118+00:00",
+      "status": "returned",
+      "duration_ms": 2.723,
+      "error": null
+    }
+  ],
+  "spans": [
+    {
+      "component": "context_manager",
+      "span_id": "3f293320-23ce-483c-a09b-59b452e2fec9",
+      "parent_span_id": "ca9cdeb5-344b-4062-ac25-d5635d34ad76",
+      "status": "completed",
+      "duration_ms": 38.87389996089041,
+      "sequence": 57
+    },
+    {
+      "component": "llm.provider",
+      "span_id": "76869de4-a974-405e-8b4e-98ab9767a16b",
+      "parent_span_id": "73dd8274-c3b5-4a99-9186-9573e8930712",
+      "status": "completed",
+      "duration_ms": 7531.732000003103,
+      "sequence": 115
+    },
+    {
+      "component": "tool.plan_trip",
+      "span_id": "60cb683c-27cd-4748-a6c3-773467950529",
+      "parent_span_id": "73dd8274-c3b5-4a99-9186-9573e8930712",
+      "status": "completed",
+      "duration_ms": 15.756200009491295,
+      "sequence": 121
+    },
+    {
+      "component": "llm.provider",
+      "span_id": "13f7f693-3560-4487-9c63-35135f6386a0",
+      "parent_span_id": "73dd8274-c3b5-4a99-9186-9573e8930712",
+      "status": "completed",
+      "duration_ms": 12916.540099948179,
+      "sequence": 507
+    },
+    {
+      "component": "agent",
+      "span_id": "73dd8274-c3b5-4a99-9186-9573e8930712",
+      "parent_span_id": "f6fd6d66-636d-46f6-8b6a-cc1b9649f147",
+      "status": "SUCCESS",
+      "duration_ms": 20884.758999978658,
+      "sequence": 512
+    },
+    {
+      "component": "llm_orchestrator",
+      "span_id": "f6fd6d66-636d-46f6-8b6a-cc1b9649f147",
+      "parent_span_id": "ca9cdeb5-344b-4062-ac25-d5635d34ad76",
+      "status": "completed",
+      "duration_ms": 20888.000899984036,
+      "sequence": 513
+    },
+    {
+      "component": "llm.provider",
+      "span_id": "6c00c07d-5304-45ad-999b-ae73c4a6484c",
+      "parent_span_id": "c9bf1257-6cfc-404e-be40-6fa4b53b68cc",
+      "status": "completed",
+      "duration_ms": 11646.477900038008,
+      "sequence": 946
+    },
+    {
+      "component": "agent",
+      "span_id": "c9bf1257-6cfc-404e-be40-6fa4b53b68cc",
+      "parent_span_id": "12377150-13db-43b3-888f-4b4c2b044517",
+      "status": "SUCCESS",
+      "duration_ms": 11692.229999986012,
+      "sequence": 951
+    },
+    {
+      "component": "llm_composer",
+      "span_id": "12377150-13db-43b3-888f-4b4c2b044517",
+      "parent_span_id": "e7508b11-e736-44f9-a2f1-409a275103df",
+      "status": "completed",
+      "duration_ms": 11697.803899995051,
+      "sequence": 952
+    },
+    {
+      "component": "response_router",
+      "span_id": "e7508b11-e736-44f9-a2f1-409a275103df",
+      "parent_span_id": "ca9cdeb5-344b-4062-ac25-d5635d34ad76",
+      "status": "completed",
+      "duration_ms": 11700.721299974248,
+      "sequence": 953
+    }
+  ],
+  "memory": {
+    "contexts": [
+      {
+        "agent": "llm_orchestrator",
+        "candidate_bytes": 74688,
+        "selected_bytes": 74688,
+        "conversation_bytes": 18738,
+        "estimated_input_tokens": 40404,
+        "token_estimator": "fallback",
+        "reserved_output_tokens": 4096,
+        "target_bytes": 49152,
+        "hard_bytes": 262144,
+        "model_context_tokens": 131072,
+        "selected_history_sequences": [
+          360,
+          362,
+          364
+        ],
+        "dropped_history_turns": 0,
+        "summary_sections": [],
+        "soft_budget_exceeded": false,
+        "status": "selected",
+        "sequence": 62,
+        "duration_ms": 0,
+        "error": null
+      },
+      {
+        "agent": "llm_orchestrator",
+        "candidate_bytes": 77928,
+        "selected_bytes": 77928,
+        "conversation_bytes": 21978,
+        "estimated_input_tokens": 42173,
+        "token_estimator": "fallback",
+        "reserved_output_tokens": 4096,
+        "target_bytes": 49152,
+        "hard_bytes": 262144,
+        "model_context_tokens": 131072,
+        "selected_history_sequences": [
+          360,
+          362,
+          364
+        ],
+        "dropped_history_turns": 0,
+        "summary_sections": [],
+        "soft_budget_exceeded": false,
+        "status": "selected",
+        "sequence": 123,
+        "duration_ms": 0,
+        "error": null
+      }
+    ],
+    "compactions": [],
+    "persistence": [],
+    "compaction_attempts": 0,
+    "peak_context_bytes": 77928
+  },
+  "duration_note": "Nested span durations overlap. Use turn duration for total elapsed time."
+}

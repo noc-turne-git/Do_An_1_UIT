@@ -1,0 +1,1 @@
+{"anyOf": [{"type": "string"}, {"type": "null"}], "description": "Scheduling pace: relaxed, balanced, or active; legacy approved labels thư thả, cân bằng, khám phá nhiều are also supported. Preserve original stored values; unsupported values require clarification.", "title": "Pace"}

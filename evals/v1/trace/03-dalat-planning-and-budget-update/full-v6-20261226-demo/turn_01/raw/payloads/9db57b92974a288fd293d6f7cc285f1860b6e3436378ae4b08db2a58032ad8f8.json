@@ -1,0 +1,1 @@
+{"action": {"const": "list", "title": "Action", "type": "string"}, "filter": {"$ref": "#/$defs/FavoriteFilter"}, "limit": {"default": 5, "maximum": 10, "minimum": 1, "title": "Limit", "type": "integer"}, "offset": {"default": 0, "maximum": 2147483647, "minimum": 0, "title": "Offset", "type": "integer"}}

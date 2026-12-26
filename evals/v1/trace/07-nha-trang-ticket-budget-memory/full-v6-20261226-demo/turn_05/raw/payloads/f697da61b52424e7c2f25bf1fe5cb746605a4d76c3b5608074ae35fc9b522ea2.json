@@ -1,0 +1,1 @@
+"[{description:string,type:avoid_region|require_region|avoid_place_type|lodging_requirement|place_feature,is_hard:boolean,scope?:destination|activity|meal|lodging|service|place|null,taxonomy_ids?:[@Taxonomy],service_tags?:[cafe],quantifier?:all|at_least,min_count?:@PositiveInt|null}]"

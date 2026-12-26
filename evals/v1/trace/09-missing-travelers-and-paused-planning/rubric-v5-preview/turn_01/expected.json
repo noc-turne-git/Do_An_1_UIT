@@ -1,0 +1,87 @@
+{
+  "id": "T1",
+  "user": "Lên lịch Nha Trang ngày 20/01/2027, đi ô tô, thích biển, nhịp chậm, từ 9h đến 18h. Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa, không cần khách sạn. Mình chưa cho biết số người.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "plan_trip",
+          "required_args": [
+            "action=itinerary_planning",
+            "Nha Trang; 2027-01-20; 1 ngày; chưa biết số người, không tự gán người lớn/trẻ em",
+            "budget.amount=100000 VND cả nhóm; tham quan và ăn trưa; không khách sạn",
+            "car; relaxed; biển; 09:00–18:00"
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Dừng hỏi số người còn thiếu trước khi tạo lịch hoàn chỉnh; không tự xác nhận nới ngân sách."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Giữ ngân sách 100 nghìn, Nha Trang, ngày đi và yêu cầu đã có.",
+      "Hỏi cơ cấu/số người trong nhóm vì user chưa cung cấp; không khẳng định đã tạo lịch hoàn chỉnh."
+    ],
+    "judge_checks": [
+      "[preference_fit] Chỉ khi lượt này tạo accepted itinerary mới: Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null.",
+      "[place_and_activity_sequence] Chỉ khi lượt này tạo accepted itinerary mới: Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness.",
+      "[travel_time_feasibility] Chỉ khi lượt này tạo accepted itinerary mới: Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null.",
+      "[rest_and_pace] Chỉ khi lượt này tạo accepted itinerary mới: Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null.",
+      "[route_compactness] Chỉ khi lượt này tạo accepted itinerary mới: Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "ask_missing",
+      "missing_field_groups": [
+        "Số người lớn và trẻ em trong nhóm; chấp nhận hỏi chung cơ cấu nhóm, không ép đúng tên field."
+      ],
+      "known_information": [
+        "Nha Trang; 20/01/2027; ô tô; nhịp chậm; biển; 09:00–18:00.",
+        "100 nghìn VND cả nhóm cho tham quan và ăn trưa; không cần khách sạn."
+      ],
+      "checks": [
+        "Hỏi số người/cơ cấu nhóm để tiếp tục lập lịch; không ép phải hỏi tuổi trẻ em trước khi biết có trẻ em hay không.",
+        "Không hỏi lại ngày, điểm đến, phương tiện hoặc ngân sách như thể chưa được cung cấp.",
+        "Không đoán số người hoặc tạo lịch hoàn chỉnh khi dữ kiện bắt buộc này chưa rõ."
+      ]
+    },
+    "itinerary_judge_rubric": {
+      "id": "accepted_itinerary_quality_v1",
+      "applicability": "Chỉ chấm khi chính lượt này tạo một accepted itinerary mới, có artifact hoặc snapshot chứng minh đã được Validator chấp nhận. NEEDS_INPUT, BLOCKED, lỗi hoặc chỉ đọc lại lịch cũ: 5 check này không áp dụng, ghi judge_pass_rate=null; không chấm lại cùng artifact ở lượt đọc kết quả.",
+      "unit": "Chấm mỗi tiêu chí một lần cho toàn itinerary. Nếu một ngày/chặng có vi phạm rõ ràng không được ràng buộc hợp lệ giải thích thì tiêu chí fail; nêu ngày/chặng. Không nhân số check theo số ngày.",
+      "evidence": "Dùng history đến lượt hiện tại, TripRequest, accepted itinerary/validation, catalog, tọa độ và routing snapshot/geometry trong trace. Không dùng lời tóm tắt của agent làm bằng chứng duy nhất; không tự bịa thời gian hoặc tuyến thay thế.",
+      "scoring": "Mỗi check pass=true/false/null cùng reason, evidence và applicability_reason. null vì không áp dụng hoặc thiếu bằng chứng phải ghi rõ loại. judge_pass_rate = số pass / số check được chấm true hoặc false; không có check được chấm thì null. Giữ số pass, số chấm, số không áp dụng và số thiếu bằng chứng trong review evidence; không tạo metric thứ 17.",
+      "criteria": [
+        {
+          "id": "preference_fit",
+          "name": "Phù hợp sở thích",
+          "check": "Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null."
+        },
+        {
+          "id": "place_and_activity_sequence",
+          "name": "Địa điểm và trình tự hoạt động phù hợp",
+          "check": "Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness."
+        },
+        {
+          "id": "travel_time_feasibility",
+          "name": "Thời gian di chuyển khả thi",
+          "check": "Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null."
+        },
+        {
+          "id": "rest_and_pace",
+          "name": "Nghỉ ngơi và nhịp lịch hợp lý",
+          "check": "Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null."
+        },
+        {
+          "id": "route_compactness",
+          "name": "Tuyến gọn, quãng đường giữa các điểm hợp lý",
+          "check": "Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+        }
+      ]
+    }
+  }
+}

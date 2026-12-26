@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "d6dc930bcc9d701bfaba15b3f576dd66f0fb6c67a0e82e4a9446ea8ca0d4ed9a"}, "required": ["date", "open", "close", "is_closed"], "title": "SpecialHours", "type": "object"}

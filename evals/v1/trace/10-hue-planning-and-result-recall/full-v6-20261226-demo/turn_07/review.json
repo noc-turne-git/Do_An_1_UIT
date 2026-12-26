@@ -1,0 +1,272 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=352",
+        "raw/events.jsonl#sequence=353"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 4,
+      "total": 4,
+      "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=352",
+        "raw/events.jsonl#sequence=353"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=352",
+        "raw/events.jsonl#sequence=353"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=352",
+        "raw/events.jsonl#sequence=353"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=352",
+        "raw/events.jsonl#sequence=353"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=352",
+        "raw/events.jsonl#sequence=353"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=352",
+        "raw/events.jsonl#sequence=353"
+      ]
+    }
+  },
+  "scenario_id": "VN-10",
+  "turn_id": "T7",
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "run_id": "4beefd57-a48c-4ef9-a90e-d03783f60c9e",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "accepted_itinerary_analysis: phép tính ngày 2 khớp artifact, nhưng số liệu routing đầu vào sai vị trí vẫn được phân tích tiếp như snapshot."
+  ],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "focuses gồm route và density; không thêm chủ đề không được hỏi.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "day=2; giữ hai chủ đề từ lượt trước và đổi ngày 1 thành ngày 2.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "answer_focus là câu hỏi độc lập về thời gian di chuyển và độ dày ngày 2, giữ yêu cầu chỉ phân tích không sửa lịch.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:4",
+        "check": "reference_id=null, place_name=null vì không hỏi riêng một điểm.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:5",
+        "check": "Nhánh direct chỉ hợp lệ khi analyze_itinerary không có trong registry; dùng trạng thái thực để nói chưa thể phân tích, không suy diễn từ tên kịch bản.",
+        "value": null,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Nếu có accepted itinerary: trả số liệu ngày 2 khớp artifact/routing đã lưu, gồm thời gian di chuyển đã biết và dữ kiện mật độ/ăn/nghỉ có sẵn.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu thiếu một số chặng hoặc chỉ có ước tính: nêu rõ giới hạn; không biến thiếu dữ liệu thành 0 phút hay kết luận chắc chắn về độ dày.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:3",
+        "check": "Nếu chưa có accepted itinerary: nói đúng tình trạng chưa có lịch hoàn chỉnh để phân tích; không dựng số liệu, seed lịch hoặc tự tiếp tục planning.",
+        "value": null,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Nếu có accepted itinerary: nhận xét độ dày ngày 2 có căn cứ từ pace/constraints và facts, không tự đặt chuẩn số điểm tối đa mới. Chưa có lịch thì check nhận xét độ dày không áp dụng.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      },
+      {
+        "check_id": "judge_pass_rate:2",
+        "check": "Câu trả lời chỉ diễn đạt facts/findings/limitations thực có; nếu chưa có lịch thì báo đúng giới hạn, không bịa số liệu, nguyên nhân solver chọn điểm hoặc tự sửa lịch.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=352",
+          "raw/events.jsonl#sequence=353"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"option_id": {"anyOf": [{"minLength": 1, "pattern": "\\S", "type": "string"}, {"type": "null"}]}, "action_json": {"anyOf": [{"minLength": 1, "pattern": "\\S", "type": "string"}, {"type": "null"}]}}, "type": "object", "required": ["option_id", "action_json"]}

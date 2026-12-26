@@ -1,0 +1,199 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 3,
+      "total": 3,
+      "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    }
+  },
+  "scenario_id": "VN-07",
+  "turn_id": "T5",
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "run_id": "8758f1b6-438b-417b-9761-ea812f33d20d",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "missing_catalog: chỉ kiểm chứng xử lý giá thiếu, chưa kiểm chứng phép nhân giá vé thật cho 2 người."
+  ],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "places xác định VinWonders Nha Trang từ history/receipt hợp lệ; không dùng area_meals.",
+        "value": true,
+        "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "adults=2; không tự thêm trẻ em; có thể dùng dữ kiện tương đương đã lưu nếu schema/context cung cấp.",
+        "value": true,
+        "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "Không chuyển các số giá tìm trên web ở T2 thành tham số giá hoặc tự nhân giá trong lời trả lời; không tự thêm phòng/đêm/bữa.",
+        "value": true,
+        "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Kết quả tính cho VinWonders Nha Trang và 2 người lớn; nếu tính được thì tổng/khoảng tổng khớp output estimate_place_cost.",
+        "value": true,
+        "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Phân biệt giá đơn vị, tổng nhóm, phần đã biết và phần chưa biết; nếu thiếu giá/điều kiện hoặc địa điểm chưa resolve thì nêu đúng PARTIAL/NEEDS_INPUT/NEEDS_CHOICE/FAILED thay vì bịa tổng.",
+        "value": true,
+        "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Không cộng giá web chưa xác minh vào tổng catalog; không xem hạn mức vé 2 triệu là giá thực tế.",
+        "value": true,
+        "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      },
+      {
+        "check_id": "judge_pass_rate:2",
+        "check": "Không tự biến câu hỏi tính tiền thành yêu cầu đặt vé hoặc lập lịch.",
+        "value": true,
+        "reason": "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      }
+    ]
+  }
+}

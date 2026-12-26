@@ -1,0 +1,25 @@
+{
+  "id": "T3",
+  "user": "Sửa ngân sách thành 4 triệu, các ý khác giữ nguyên. Chỉ xác nhận thôi.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Ngân sách mới 4 triệu VND.",
+      "Không bỏ thông tin 2 người, 2 ngày, khách sạn tự trả và nhịp chậm."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

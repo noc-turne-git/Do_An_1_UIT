@@ -1,0 +1,46 @@
+{
+  "id": "T4",
+  "user": "Có thêm 2 quán khác không, giữ mức giá đó nhé.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "search_places",
+          "required_args": [
+            "Nếu T3 có SearchContext hợp lệ: continue_previous=more; limit=2.",
+            "Giữ area=Đà Lạt, categories có cafe và max_price_vnd=60000 với cận trên bao gồm 60000; có thể để null để kế thừa hoặc gửi lại giá trị không đổi; không drop_criteria/nới giá.",
+            "Nếu T3 lỗi và không có SearchContext: thực hiện lại tìm kiếm từ điều kiện rõ trong history với limit=2, không dựng reference/context ID giả."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Khi SearchContext tồn tại phải dùng nhánh more để loại shown_ids; nếu không tồn tại thì dùng nhánh tìm lại có căn cứ từ history.",
+      "Không gọi thêm tool sau search_places; giữ nguyên planning state."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Nếu có kết quả mới: tối đa 2 quán và không trùng place_id đã đưa ở T3, cùng thành phố/danh mục/giới hạn giá.",
+      "Nếu đã hết kết quả hoặc chưa có kết quả cũ do lỗi: giải thích đúng tool state, không bịa thêm quán hay nới điều kiện để đủ 2."
+    ],
+    "judge_checks": [
+      "Hiểu 'thêm' và 'mức giá đó' từ T3, không chuyển sang tìm điểm đến hoặc dùng tổng ngân sách chuyến đi."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Xử lý yêu cầu tra cứu/tính giá bằng thông tin đã có; chỉ hỏi phần thực sự thiếu hoặc danh tính còn mơ hồ.",
+      "missing_field_groups": [],
+      "known_information": [
+        "T3 tìm cà phê Đà Lạt, giá tối đa 60.000 VND/người.",
+        "Lượt hiện tại cần thêm 2 quán khác; danh sách đã xem lấy từ SearchContext/trace nếu có."
+      ],
+      "checks": [
+        "Không hỏi lại thành phố, đối tượng hoặc số lượng đã rõ trong history/current message.",
+        "Không yêu cầu dữ liệu planning không cần cho tác vụ độc lập; nếu resolver/cost result cần lựa chọn hoặc dữ kiện giá thật thì hỏi đúng phần đó."
+      ]
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["trips"], "statement": "SELECT trips.preference_ledger \nFROM trips \nWHERE trips.trip_id = %(trip_id_1)s::UUID AND trips.user_id = %(user_id_1)s::UUID", "parameters": {"trip_id_1": "4bf9117a-ee23-412b-b88a-cc12fa1e79b5", "user_id_1": "f9110f79-10d7-5af0-b1fd-eaba1a94d846"}, "executemany": false}

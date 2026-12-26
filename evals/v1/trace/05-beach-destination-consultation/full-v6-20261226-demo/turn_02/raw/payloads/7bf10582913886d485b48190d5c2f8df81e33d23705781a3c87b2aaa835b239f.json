@@ -1,0 +1,1 @@
+{"fields": ["destination.city"], "items": [{"no": 1, "fields": ["destination.city"], "text": "Bạn muốn chọn điểm đến nào, nhờ mình chọn hay xem gợi ý khác?"}], "kind": "destination_choice", "options": {"$payload": "1abf298b3c88ff594a32753d1e1bdf88797447ecdb018b70ada5ccea15b4b4d2"}}

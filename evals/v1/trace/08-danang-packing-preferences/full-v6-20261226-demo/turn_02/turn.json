@@ -1,0 +1,249 @@
+{
+  "scenario_id": "VN-08",
+  "turn_id": "T2",
+  "user_input": "Mình không đi biển, chỉ dạo phố và vào bảo tàng. Bỏ đồ bơi khỏi gợi ý, vẫn mang áo khoác mỏng nhé.",
+  "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+  "input_id": "b90b08dc-7a25-4e53-a635-892a1ff6940f",
+  "status": "completed",
+  "started_at": "2026-12-26T21:01:24.934043+07:00",
+  "http_status": 201,
+  "run_id": "361f531c-0313-430e-9c93-4ddb5824bfcd",
+  "error_code": null,
+  "client_duration_ms": 11425.202,
+  "response": {
+    "message_id": "29332655-f221-4ef0-85ed-570ec967730a",
+    "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+    "role": "user",
+    "content": "Mình không đi biển, chỉ dạo phố và vào bảo tàng. Bỏ đồ bơi khỏi gợi ý, vẫn mang áo khoác mỏng nhé.",
+    "created_at": "2026-12-26T14:01:25.793030Z",
+    "saved_places_changed": false,
+    "travel_preferences_changed": false,
+    "assistant": {
+      "message_id": "fd14a8c0-6194-474b-860e-40a873e77403",
+      "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+      "role": "assistant",
+      "content": "Được nhé, mình bỏ **đồ bơi và dép đi biển**, vẫn giữ **áo khoác mỏng**. Với chuyến Đà Nẵng 3 ngày chỉ dạo phố, vào bảo tàng và mang hành lý xách tay, danh sách gọn cho mỗi người là:\n\n- **Quần áo:** 3 áo dễ phối, 2 quần hoặc váy, 1 bộ đồ ngủ, 3 bộ đồ lót và tất — tính cả đồ mặc khi đi. Chọn trang phục thoải mái, lịch sự khi tham quan.\n- **Giày và túi:** một đôi giày đi bộ êm chân, mang luôn khi di chuyển; túi đeo nhỏ đựng đồ thiết yếu.\n- **Chống nắng, mưa:** áo khoác mỏng để dùng khi cần hoặc trong phòng điều hòa, áo mưa gấp gọn, mũ và kem chống nắng.\n- **Vệ sinh, sức khỏe:** bàn chải, kem đánh răng, mỹ phẩm thiết yếu dạng nhỏ, thuốc cá nhân và vài miếng băng cá nhân.\n- **Giấy tờ, điện tử:** giấy tờ tùy thân, thông tin vé/phòng, thẻ và ít tiền mặt, điện thoại, dây sạc; pin dự phòng nếu cần.\n\nĐể nhẹ hành lý, không cần mang thêm giày nếu không có nhu cầu riêng. Cân túi trước khi đi và kiểm tra quy định hành lý xách tay của hãng/chặng bay nhé.",
+      "created_at": "2026-12-26T14:01:36.306312Z",
+      "favorite_card": null,
+      "travel_preferences_card": null,
+      "trip_preference_suggestion_card": null,
+      "next_trip_offer": null,
+      "itinerary_id": null,
+      "itinerary_display": null,
+      "itinerary_budget": null,
+      "previous_trip_snapshot": {
+        "schema_version": "1.0",
+        "destination": {
+          "selection_intent": "UNSPECIFIED",
+          "selection_authority": null,
+          "destination_source": null,
+          "selection_provenance": null,
+          "selection_mode": null,
+          "city": null,
+          "province": null,
+          "country": null,
+          "candidate_cities": [],
+          "preferred_areas": [],
+          "must_visit": [],
+          "avoid_places": []
+        },
+        "trip": {
+          "start_date": null,
+          "end_date": null,
+          "duration_days": null,
+          "timezone": null,
+          "arrival": {
+            "datetime": null,
+            "location": null
+          },
+          "departure": {
+            "datetime": null,
+            "location": null
+          }
+        },
+        "travelers": {
+          "adults": null,
+          "children": null,
+          "children_ages": []
+        },
+        "budget": {
+          "amount": null,
+          "currency": "VND",
+          "scope": null,
+          "includes": [],
+          "excludes": [],
+          "flexibility": "unspecified",
+          "max_overrun_percent": 0.0,
+          "preferences": null
+        },
+        "preferences": {
+          "interests": null,
+          "pace": null,
+          "transport_modes": null
+        },
+        "daily_preferences": [],
+        "must_do": [],
+        "additional_constraints": [],
+        "meta": {
+          "raw_prompt": "",
+          "field_sources": {
+            "budget.currency": "default"
+          },
+          "field_confidences": {},
+          "field_decisions": {
+            "trip.start_date": "UNASKED",
+            "trip.end_date": "UNASKED",
+            "trip.duration_days": "UNASKED",
+            "travelers.adults": "UNASKED",
+            "travelers.children": "UNASKED",
+            "budget.amount": "UNASKED",
+            "budget.scope": "UNASKED",
+            "preferences.interests": "UNASKED",
+            "preferences.pace": "UNASKED",
+            "preferences.transport_modes": "UNASKED"
+          },
+          "parser_status": "clarifying"
+        },
+        "missing_fields": [
+          "destination.selection_mode",
+          "trip.start_date",
+          "trip.end_date",
+          "trip.duration_days",
+          "travelers.adults",
+          "travelers.children",
+          "budget.amount",
+          "budget.scope",
+          "preferences.interests",
+          "preferences.pace",
+          "preferences.transport_modes"
+        ]
+      },
+      "planning_turn": false,
+      "route_result": null
+    },
+    "trip_request": {
+      "schema_version": "1.0",
+      "destination": {
+        "selection_intent": "UNSPECIFIED",
+        "selection_authority": null,
+        "destination_source": null,
+        "selection_provenance": null,
+        "selection_mode": null,
+        "city": null,
+        "province": null,
+        "country": null,
+        "candidate_cities": [],
+        "preferred_areas": [],
+        "must_visit": [],
+        "avoid_places": []
+      },
+      "trip": {
+        "start_date": null,
+        "end_date": null,
+        "duration_days": null,
+        "timezone": null,
+        "arrival": {
+          "datetime": null,
+          "location": null
+        },
+        "departure": {
+          "datetime": null,
+          "location": null
+        }
+      },
+      "travelers": {
+        "adults": null,
+        "children": null,
+        "children_ages": []
+      },
+      "budget": {
+        "amount": null,
+        "currency": "VND",
+        "scope": null,
+        "includes": [],
+        "excludes": [],
+        "flexibility": "unspecified",
+        "max_overrun_percent": 0.0,
+        "preferences": null
+      },
+      "preferences": {
+        "interests": null,
+        "pace": null,
+        "transport_modes": null
+      },
+      "daily_preferences": [],
+      "must_do": [],
+      "additional_constraints": [],
+      "meta": {
+        "raw_prompt": "",
+        "field_sources": {
+          "budget.currency": "default"
+        },
+        "field_confidences": {},
+        "field_decisions": {
+          "trip.start_date": "UNASKED",
+          "trip.end_date": "UNASKED",
+          "trip.duration_days": "UNASKED",
+          "travelers.adults": "UNASKED",
+          "travelers.children": "UNASKED",
+          "budget.amount": "UNASKED",
+          "budget.scope": "UNASKED",
+          "preferences.interests": "UNASKED",
+          "preferences.pace": "UNASKED",
+          "preferences.transport_modes": "UNASKED"
+        },
+        "parser_status": "clarifying"
+      },
+      "missing_fields": [
+        "destination.selection_mode",
+        "trip.start_date",
+        "trip.end_date",
+        "trip.duration_days",
+        "travelers.adults",
+        "travelers.children",
+        "budget.amount",
+        "budget.scope",
+        "preferences.interests",
+        "preferences.pace",
+        "preferences.transport_modes"
+      ]
+    },
+    "trip_id": null,
+    "trip_summary": null,
+    "parser_status": "clarifying",
+    "missing_fields": [
+      "destination.selection_mode",
+      "trip.start_date",
+      "trip.end_date",
+      "trip.duration_days",
+      "travelers.adults",
+      "travelers.children",
+      "budget.amount",
+      "budget.scope",
+      "preferences.interests",
+      "preferences.pace",
+      "preferences.transport_modes"
+    ],
+    "error_code": null,
+    "tool_status": null,
+    "handoff_id": null,
+    "input_id": "b90b08dc-7a25-4e53-a635-892a1ff6940f",
+    "revision": 2,
+    "workflow_id": null,
+    "episode_id": null,
+    "workflow_status": null,
+    "questions": [],
+    "clarification_round": 0,
+    "destination_round": 0,
+    "remaining_destination_rounds": 0,
+    "selection_policy": null,
+    "transitions": null,
+    "input_revision": null,
+    "phase": null,
+    "readiness": null,
+    "planning_outcome": null,
+    "itinerary": null,
+    "itinerary_id": null,
+    "saved_itinerary_id": null
+  }
+}

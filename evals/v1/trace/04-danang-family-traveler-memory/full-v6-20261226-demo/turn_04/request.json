@@ -1,0 +1,10 @@
+{
+  "expected_revision": 3,
+  "workflow_id": null,
+  "expected_transitions": null,
+  "episode_id": null,
+  "question_id": null,
+  "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0",
+  "input_id": "a54f61e2-5017-4787-aa7b-ce2c6ee7f1e2",
+  "content": "Lên lịch cho nhóm đó từ 20 đến 22/01/2027. Tổng ngân sách 9 triệu cả nhóm, không tính khách sạn đã tự đặt. Đi ô tô, từ 9h đến 20h mỗi ngày, cần ăn trưa và tối."
+}

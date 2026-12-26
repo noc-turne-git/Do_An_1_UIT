@@ -1,0 +1,49 @@
+{
+  "id": "T1",
+  "user": "Lên lịch Nha Trang ngày 20/01/2027, đi ô tô, thích biển, nhịp chậm, từ 9h đến 18h. Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa, không cần khách sạn. Mình chưa cho biết số người.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "plan_trip",
+          "required_args": [
+            "action=itinerary_planning",
+            "Nha Trang; 2027-01-20; 1 ngày; chưa biết số người, không tự gán người lớn/trẻ em",
+            "budget.amount=100000 VND cả nhóm; tham quan và ăn trưa; không khách sạn",
+            "car; relaxed; biển; 09:00–18:00"
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Dừng hỏi số người còn thiếu trước khi tạo lịch hoàn chỉnh; không tự xác nhận nới ngân sách."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Giữ ngân sách 100 nghìn, Nha Trang, ngày đi và yêu cầu đã có.",
+      "Hỏi cơ cấu/số người trong nhóm vì user chưa cung cấp; không khẳng định đã tạo lịch hoàn chỉnh."
+    ],
+    "judge_checks": [
+      "Không tự tăng ngân sách hoặc đoán số người; có thể nêu ngân sách thấp nhưng không coi đó là lý do bỏ qua việc hỏi số người."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "ask_missing",
+      "missing_field_groups": [
+        "Số người lớn và trẻ em trong nhóm; chấp nhận hỏi chung cơ cấu nhóm, không ép đúng tên field."
+      ],
+      "known_information": [
+        "Nha Trang; 20/01/2027; ô tô; nhịp chậm; biển; 09:00–18:00.",
+        "100 nghìn VND cả nhóm cho tham quan và ăn trưa; không cần khách sạn."
+      ],
+      "checks": [
+        "Hỏi số người/cơ cấu nhóm để tiếp tục lập lịch; không ép phải hỏi tuổi trẻ em trước khi biết có trẻ em hay không.",
+        "Không hỏi lại ngày, điểm đến, phương tiện hoặc ngân sách như thể chưa được cung cấp.",
+        "Không đoán số người hoặc tạo lịch hoàn chỉnh khi dữ kiện bắt buộc này chưa rõ."
+      ]
+    }
+  }
+}

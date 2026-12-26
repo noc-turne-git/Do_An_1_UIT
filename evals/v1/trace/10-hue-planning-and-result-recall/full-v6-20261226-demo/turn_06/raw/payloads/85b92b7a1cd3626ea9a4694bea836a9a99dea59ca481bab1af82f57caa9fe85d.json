@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"option": {"const": "Other", "title": "Option", "type": "string"}, "text": {"maxLength": 500, "minLength": 1, "title": "Text", "type": "string"}}, "required": ["option", "text"], "title": "OtherValue", "type": "object"}

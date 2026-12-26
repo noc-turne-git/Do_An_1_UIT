@@ -1,0 +1,17 @@
+{
+  "turn_context": {
+    "expected_revision": 3,
+    "workflow_id": null,
+    "expected_transitions": null,
+    "episode_id": null,
+    "question_id": null
+  },
+  "trip_details": {},
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "title": "Eval full-v6-20261226-demo 07-nha-trang-ticket-budget-memory",
+  "trip_id": null,
+  "request_id": null,
+  "trip_request": null,
+  "active_episode_id": null,
+  "revision": 3
+}

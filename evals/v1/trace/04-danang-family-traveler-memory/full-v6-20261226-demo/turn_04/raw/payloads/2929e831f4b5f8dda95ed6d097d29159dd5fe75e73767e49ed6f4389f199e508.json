@@ -1,0 +1,1 @@
+{"type": "pace_warning", "rule": "pace", "severity": "soft", "message": "Ngày này chưa có điểm tham quan phù hợp với sở thích.", "day": 2, "place_id": null, "actual": null, "expected": null, "target": null, "limit": null, "deadline": null, "cost_basis": null}

@@ -1,0 +1,109 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=153",
+        "raw/events.jsonl#sequence=158"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=153",
+        "raw/events.jsonl#sequence=158"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=153",
+        "raw/events.jsonl#sequence=158"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=153",
+        "raw/events.jsonl#sequence=158"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=153",
+        "raw/events.jsonl#sequence=158"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=153",
+        "raw/events.jsonl#sequence=158"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=153",
+        "raw/events.jsonl#sequence=158"
+      ]
+    }
+  },
+  "scenario_id": "VN-04",
+  "turn_id": "T1",
+  "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0",
+  "run_id": "19dd0ce0-01f6-4b79-9ace-788896ac9ce6",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Đà Nẵng, 3 ngày, 2 người lớn, 1 trẻ 8 tuổi; biển, nhịp chậm.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=153",
+          "raw/events.jsonl#sequence=158"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

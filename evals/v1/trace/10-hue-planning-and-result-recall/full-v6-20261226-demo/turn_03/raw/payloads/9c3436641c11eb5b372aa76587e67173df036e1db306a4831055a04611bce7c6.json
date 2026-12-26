@@ -1,0 +1,1 @@
+{"item": {"arguments": "", "call_id": "call_42d84d03279d4de59bf52e3369a56708", "name": "plan_trip", "type": "function_call", "id": "fc_001dce08cf279e33016b2fc9b1344087d0b740a35db360c654", "async_": null, "caller": null, "namespace": null, "status": "in_progress"}, "output_index": 0, "sequence_number": 2, "type": "response.output_item.added"}

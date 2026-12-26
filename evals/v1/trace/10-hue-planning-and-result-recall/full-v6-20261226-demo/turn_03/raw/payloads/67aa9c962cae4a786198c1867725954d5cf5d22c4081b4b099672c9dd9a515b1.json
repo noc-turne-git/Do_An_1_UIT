@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "4f8b66a74515961d7e1ef28be15d67ed402bf2833282d8d5415757bd6051f95f"}, "required": ["description", "type", "is_hard"], "title": "AdditionalConstraint", "type": "object"}

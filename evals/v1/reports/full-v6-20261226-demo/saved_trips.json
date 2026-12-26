@@ -1,0 +1,74 @@
+[
+  {
+    "scenario_id": "DL-01",
+    "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+    "saved": false,
+    "reason": "No accepted itinerary; conversation and workflow already persisted."
+  },
+  {
+    "scenario_id": "DL-02",
+    "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+    "saved": false,
+    "reason": "No accepted itinerary; conversation and workflow already persisted."
+  },
+  {
+    "scenario_id": "DL-03",
+    "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+    "saved": false,
+    "reason": "No accepted itinerary; conversation and workflow already persisted."
+  },
+  {
+    "scenario_id": "VN-04",
+    "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0",
+    "saved": true,
+    "trip_id": "4bf9117a-ee23-412b-b88a-cc12fa1e79b5",
+    "itinerary_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+    "request": {
+      "itinerary_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+      "expected_revision": 4
+    },
+    "http_status": 200
+  },
+  {
+    "scenario_id": "VN-05",
+    "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+    "saved": false,
+    "reason": "No accepted itinerary; conversation and workflow already persisted."
+  },
+  {
+    "scenario_id": "VN-06",
+    "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+    "saved": false,
+    "reason": "No accepted itinerary; conversation and workflow already persisted."
+  },
+  {
+    "scenario_id": "VN-07",
+    "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+    "saved": false,
+    "reason": "No accepted itinerary; conversation and workflow already persisted."
+  },
+  {
+    "scenario_id": "VN-08",
+    "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+    "saved": false,
+    "reason": "No accepted itinerary; conversation and workflow already persisted."
+  },
+  {
+    "scenario_id": "VN-09",
+    "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+    "saved": false,
+    "reason": "No accepted itinerary; conversation and workflow already persisted."
+  },
+  {
+    "scenario_id": "VN-10",
+    "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+    "saved": true,
+    "trip_id": "77eadeba-c6c5-4e3f-a263-d8d97062444e",
+    "itinerary_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+    "request": {
+      "itinerary_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+      "expected_revision": 7
+    },
+    "http_status": 200
+  }
+]

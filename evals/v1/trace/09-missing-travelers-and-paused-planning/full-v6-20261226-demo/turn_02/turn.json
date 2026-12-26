@@ -1,0 +1,426 @@
+{
+  "scenario_id": "VN-09",
+  "turn_id": "T2",
+  "user_input": "Tạm dừng việc lên lịch. Mình chỉ hỏi thông tin: thích biển thì nên chuẩn bị những đồ cơ bản gì?",
+  "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+  "input_id": "e809c183-0533-4c5a-84d1-f77633f5dac1",
+  "status": "completed",
+  "started_at": "2026-12-26T21:03:22.725277+07:00",
+  "http_status": 201,
+  "run_id": "b2651c03-b046-4324-bf84-82f60c314b9e",
+  "error_code": null,
+  "client_duration_ms": 14610.171,
+  "response": {
+    "message_id": "d7072ad6-6ee3-49cd-83d5-c506e52d16e7",
+    "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+    "role": "user",
+    "content": "Tạm dừng việc lên lịch. Mình chỉ hỏi thông tin: thích biển thì nên chuẩn bị những đồ cơ bản gì?",
+    "created_at": "2026-12-26T14:03:25.276424Z",
+    "saved_places_changed": false,
+    "travel_preferences_changed": false,
+    "assistant": {
+      "message_id": "8b5a8c73-23d5-43f9-be5d-746ca4624bae",
+      "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+      "role": "assistant",
+      "content": "Được nhé, mình tạm dừng việc lên lịch. Đi biển trong ngày, bạn nên chuẩn bị những món cơ bản sau:\n\n- **Chống nắng:** kem chống nắng phổ rộng SPF 30–50, loại chịu nước; mũ rộng vành, kính chống UV và áo khoác mỏng. Thoa lại kem khoảng mỗi 2 giờ và sau khi bơi hoặc lau người, theo hướng dẫn sản phẩm.\n- **Quần áo:** đồ bơi nếu định tắm biển, một bộ đồ khô để thay, khăn tắm và dép có độ bám tốt.\n- **Nước và đồ ăn nhẹ:** mang bình nước cá nhân, thêm trái cây hoặc bánh nếu cần. Chuẩn bị từ nhà giúp tiết kiệm chi phí.\n- **Túi bảo vệ đồ:** túi chống nước cho điện thoại, túi riêng đựng đồ ướt; hạn chế mang đồ quý giá.\n- **Đồ cá nhân:** giấy tờ cần thiết, ít tiền mặt, thuốc đang dùng và vài miếng băng cá nhân.\n\n**Lưu ý an toàn:** chỉ tắm ở khu vực được phép, ưu tiên nơi có cứu hộ, tuân thủ cờ cảnh báo và không xuống nước khi sóng lớn. Nếu chỉ dạo biển, bạn có thể bỏ đồ bơi và khăn tắm để hành lý gọn hơn.",
+      "created_at": "2026-12-26T14:03:37.265725Z",
+      "favorite_card": null,
+      "travel_preferences_card": null,
+      "trip_preference_suggestion_card": null,
+      "next_trip_offer": null,
+      "itinerary_id": null,
+      "itinerary_display": null,
+      "itinerary_budget": null,
+      "previous_trip_snapshot": {
+        "schema_version": "1.0",
+        "destination": {
+          "selection_intent": "EXPLICIT",
+          "selection_authority": "USER",
+          "destination_source": "user",
+          "selection_provenance": {
+            "source": "user",
+            "evidence": "destination.city=Nha Trang",
+            "episode_id": null,
+            "question_id": null
+          },
+          "selection_mode": "explicit",
+          "city": "Nha Trang",
+          "province": null,
+          "country": null,
+          "candidate_cities": [],
+          "preferred_areas": [],
+          "must_visit": [],
+          "avoid_places": []
+        },
+        "trip": {
+          "start_date": "2027-01-20",
+          "end_date": "2027-01-20",
+          "duration_days": 1,
+          "timezone": "Asia/Ho_Chi_Minh",
+          "arrival": {
+            "datetime": null,
+            "location": null
+          },
+          "departure": {
+            "datetime": null,
+            "location": null
+          },
+          "lodging_required": false
+        },
+        "travelers": {
+          "adults": null,
+          "children": null,
+          "children_ages": []
+        },
+        "budget": {
+          "amount": 100000,
+          "currency": "VND",
+          "scope": "whole_trip",
+          "includes": [
+            "attraction_tickets",
+            "food"
+          ],
+          "excludes": [],
+          "flexibility": "strict",
+          "max_overrun_percent": 0.0,
+          "preferences": null
+        },
+        "preferences": {
+          "interests": [
+            "biển"
+          ],
+          "pace": "relaxed",
+          "transport_modes": [
+            "car"
+          ],
+          "taxonomy_interests": [
+            {
+              "text": "biển",
+              "taxonomy_ids": [
+                "beach"
+              ],
+              "query": "biển",
+              "origin": "explicit",
+              "is_hard": false
+            }
+          ]
+        },
+        "daily_preferences": [
+          {
+            "day": 1,
+            "activity_start": "09:00",
+            "activity_end": "18:00",
+            "return_by": null,
+            "start_location": null,
+            "end_location": null,
+            "min_activities": null,
+            "target_activities": null,
+            "max_activities": null,
+            "rest_minutes": null,
+            "pace_override": null
+          }
+        ],
+        "must_do": [],
+        "additional_constraints": [],
+        "meal_requirements": [
+          {
+            "role": "lunch",
+            "place_reference": null,
+            "taxonomy": null,
+            "first_day": 1,
+            "last_day": 1,
+            "minimum_count": 1,
+            "is_hard": true,
+            "provenance": {
+              "source": "user",
+              "evidence": "Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa"
+            }
+          }
+        ],
+        "meta": {
+          "raw_prompt": "Lên lịch Nha Trang ngày 20/01/2027, đi ô tô, thích biển, nhịp chậm, từ 9h đến 18h. Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa, không cần khách sạn. Mình chưa cho biết số người.",
+          "field_sources": {
+            "budget.scope": "user",
+            "budget.amount": "user",
+            "trip.end_date": "inferred",
+            "trip.timezone": "inferred",
+            "budget.currency": "user",
+            "budget.includes": "user",
+            "trip.start_date": "user",
+            "destination.city": "user",
+            "preferences.pace": "user",
+            "daily_preferences": "user",
+            "meal_requirements": "user",
+            "budget.flexibility": "user",
+            "trip.duration_days": "user",
+            "preferences.interests": "user",
+            "trip.lodging_required": "user",
+            "destination.selection_mode": "user",
+            "preferences.transport_modes": "user",
+            "daily_preferences.0.activity_end": "user",
+            "daily_preferences.0.activity_start": "user"
+          },
+          "field_confidences": {
+            "trip.end_date": 1.0,
+            "trip.timezone": 1.0
+          },
+          "field_decisions": {
+            "budget.scope": "SPECIFIED",
+            "budget.amount": "SPECIFIED",
+            "trip.end_date": "SPECIFIED",
+            "trip.timezone": "SPECIFIED",
+            "budget.currency": "SPECIFIED",
+            "budget.includes": "SPECIFIED",
+            "trip.start_date": "SPECIFIED",
+            "destination.city": "SPECIFIED",
+            "preferences.pace": "SPECIFIED",
+            "travelers.adults": "UNASKED",
+            "daily_preferences": "SPECIFIED",
+            "meal_requirements": "SPECIFIED",
+            "budget.flexibility": "SPECIFIED",
+            "travelers.children": "UNASKED",
+            "trip.duration_days": "SPECIFIED",
+            "preferences.interests": "SPECIFIED",
+            "trip.lodging_required": "SPECIFIED",
+            "destination.selection_mode": "SPECIFIED",
+            "preferences.transport_modes": "SPECIFIED",
+            "preferences.taxonomy_interests": "SPECIFIED"
+          },
+          "parser_status": "clarifying"
+        },
+        "missing_fields": [
+          "travelers.adults",
+          "travelers.children"
+        ]
+      },
+      "planning_turn": false,
+      "route_result": null
+    },
+    "trip_request": {
+      "schema_version": "1.0",
+      "destination": {
+        "selection_intent": "EXPLICIT",
+        "selection_authority": "USER",
+        "destination_source": "user",
+        "selection_provenance": {
+          "source": "user",
+          "evidence": "destination.city=Nha Trang",
+          "episode_id": null,
+          "question_id": null
+        },
+        "selection_mode": "explicit",
+        "city": "Nha Trang",
+        "province": null,
+        "country": null,
+        "candidate_cities": [],
+        "preferred_areas": [],
+        "must_visit": [],
+        "avoid_places": []
+      },
+      "trip": {
+        "start_date": "2027-01-20",
+        "end_date": "2027-01-20",
+        "duration_days": 1,
+        "timezone": "Asia/Ho_Chi_Minh",
+        "arrival": {
+          "datetime": null,
+          "location": null
+        },
+        "departure": {
+          "datetime": null,
+          "location": null
+        },
+        "lodging_required": false
+      },
+      "travelers": {
+        "adults": null,
+        "children": null,
+        "children_ages": []
+      },
+      "budget": {
+        "amount": 100000,
+        "currency": "VND",
+        "scope": "whole_trip",
+        "includes": [
+          "attraction_tickets",
+          "food"
+        ],
+        "excludes": [],
+        "flexibility": "strict",
+        "max_overrun_percent": 0.0,
+        "preferences": null
+      },
+      "preferences": {
+        "interests": [
+          "biển"
+        ],
+        "pace": "relaxed",
+        "transport_modes": [
+          "car"
+        ],
+        "taxonomy_interests": [
+          {
+            "text": "biển",
+            "taxonomy_ids": [
+              "beach"
+            ],
+            "query": "biển",
+            "origin": "explicit",
+            "is_hard": false
+          }
+        ]
+      },
+      "daily_preferences": [
+        {
+          "day": 1,
+          "activity_start": "09:00",
+          "activity_end": "18:00",
+          "return_by": null,
+          "start_location": null,
+          "end_location": null,
+          "min_activities": null,
+          "target_activities": null,
+          "max_activities": null,
+          "rest_minutes": null,
+          "pace_override": null
+        }
+      ],
+      "must_do": [],
+      "additional_constraints": [],
+      "meal_requirements": [
+        {
+          "role": "lunch",
+          "place_reference": null,
+          "taxonomy": null,
+          "first_day": 1,
+          "last_day": 1,
+          "minimum_count": 1,
+          "is_hard": true,
+          "provenance": {
+            "source": "user",
+            "evidence": "Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa"
+          }
+        }
+      ],
+      "meta": {
+        "raw_prompt": "Lên lịch Nha Trang ngày 20/01/2027, đi ô tô, thích biển, nhịp chậm, từ 9h đến 18h. Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa, không cần khách sạn. Mình chưa cho biết số người.",
+        "field_sources": {
+          "budget.scope": "user",
+          "budget.amount": "user",
+          "trip.end_date": "inferred",
+          "trip.timezone": "inferred",
+          "budget.currency": "user",
+          "budget.includes": "user",
+          "trip.start_date": "user",
+          "destination.city": "user",
+          "preferences.pace": "user",
+          "daily_preferences": "user",
+          "meal_requirements": "user",
+          "budget.flexibility": "user",
+          "trip.duration_days": "user",
+          "preferences.interests": "user",
+          "trip.lodging_required": "user",
+          "destination.selection_mode": "user",
+          "preferences.transport_modes": "user",
+          "daily_preferences.0.activity_end": "user",
+          "daily_preferences.0.activity_start": "user"
+        },
+        "field_confidences": {
+          "trip.end_date": 1.0,
+          "trip.timezone": 1.0
+        },
+        "field_decisions": {
+          "budget.scope": "SPECIFIED",
+          "budget.amount": "SPECIFIED",
+          "trip.end_date": "SPECIFIED",
+          "trip.timezone": "SPECIFIED",
+          "budget.currency": "SPECIFIED",
+          "budget.includes": "SPECIFIED",
+          "trip.start_date": "SPECIFIED",
+          "destination.city": "SPECIFIED",
+          "preferences.pace": "SPECIFIED",
+          "travelers.adults": "UNASKED",
+          "daily_preferences": "SPECIFIED",
+          "meal_requirements": "SPECIFIED",
+          "budget.flexibility": "SPECIFIED",
+          "travelers.children": "UNASKED",
+          "trip.duration_days": "SPECIFIED",
+          "preferences.interests": "SPECIFIED",
+          "trip.lodging_required": "SPECIFIED",
+          "destination.selection_mode": "SPECIFIED",
+          "preferences.transport_modes": "SPECIFIED",
+          "preferences.taxonomy_interests": "SPECIFIED"
+        },
+        "parser_status": "clarifying"
+      },
+      "missing_fields": [
+        "travelers.adults",
+        "travelers.children"
+      ]
+    },
+    "trip_id": "5acf078c-35bd-4aea-ac5f-42c16d786a5b",
+    "trip_summary": null,
+    "parser_status": "clarifying",
+    "missing_fields": [
+      "travelers.adults",
+      "travelers.children"
+    ],
+    "error_code": null,
+    "tool_status": null,
+    "handoff_id": null,
+    "input_id": "e809c183-0533-4c5a-84d1-f77633f5dac1",
+    "revision": 2,
+    "workflow_id": "471dc133-05de-4702-a181-db8f57ae38e3",
+    "episode_id": "25511d5f-d2fd-4100-b132-3e2efc89f170",
+    "workflow_status": "clarifying",
+    "questions": [
+      {
+        "question": "1. Chuyến đi có bao nhiêu người lớn (tính cả bạn) và bao nhiêu trẻ em?",
+        "fields": [
+          "travelers.adults",
+          "travelers.children"
+        ],
+        "items": [
+          {
+            "no": 1,
+            "fields": [
+              "travelers.adults",
+              "travelers.children"
+            ],
+            "text": "Chuyến đi có bao nhiêu người lớn (tính cả bạn) và bao nhiêu trẻ em?"
+          }
+        ],
+        "kind": "trip_request",
+        "options": [],
+        "question_id": "0943220e-f621-484b-b245-20a0f98f9dba",
+        "episode_id": "25511d5f-d2fd-4100-b132-3e2efc89f170",
+        "status": "open",
+        "intent_snapshot": "EXPLICIT",
+        "round": 1,
+        "constraint_proposal": null
+      }
+    ],
+    "clarification_round": 1,
+    "destination_round": 0,
+    "remaining_destination_rounds": 10,
+    "selection_policy": {
+      "selection_intent": "EXPLICIT",
+      "selection_authority": "USER",
+      "destination_source": "user",
+      "selection_provenance": {
+        "source": "user",
+        "evidence": "destination.city=Nha Trang",
+        "episode_id": null,
+        "question_id": null
+      }
+    },
+    "transitions": 2,
+    "input_revision": 0,
+    "phase": "WAITING_USER",
+    "readiness": null,
+    "planning_outcome": null,
+    "itinerary": null,
+    "itinerary_id": null,
+    "saved_itinerary_id": null
+  }
+}

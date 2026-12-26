@@ -1,0 +1,179 @@
+{
+  "turn_context": {
+    "expected_revision": 1,
+    "expected_input_revision": 0,
+    "workflow_id": "471dc133-05de-4702-a181-db8f57ae38e3",
+    "expected_transitions": 2,
+    "episode_id": "25511d5f-d2fd-4100-b132-3e2efc89f170",
+    "question_id": "0943220e-f621-484b-b245-20a0f98f9dba"
+  },
+  "trip_details": {},
+  "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+  "title": "Eval full-v6-20261226-demo 09-missing-travelers-and-paused-planning",
+  "trip_id": "5acf078c-35bd-4aea-ac5f-42c16d786a5b",
+  "request_id": "471dc133-05de-4702-a181-db8f57ae38e3",
+  "trip_request": {
+    "schema_version": "1.0",
+    "destination": {
+      "selection_intent": "EXPLICIT",
+      "selection_authority": "USER",
+      "destination_source": "user",
+      "selection_provenance": {
+        "source": "user",
+        "evidence": "destination.city=Nha Trang",
+        "episode_id": null,
+        "question_id": null
+      },
+      "selection_mode": "explicit",
+      "city": "Nha Trang",
+      "province": null,
+      "country": null,
+      "candidate_cities": [],
+      "preferred_areas": [],
+      "must_visit": [],
+      "avoid_places": []
+    },
+    "trip": {
+      "start_date": "2027-01-20",
+      "end_date": "2027-01-20",
+      "duration_days": 1,
+      "timezone": "Asia/Ho_Chi_Minh",
+      "arrival": {
+        "datetime": null,
+        "location": null
+      },
+      "departure": {
+        "datetime": null,
+        "location": null
+      },
+      "lodging_required": false
+    },
+    "travelers": {
+      "adults": null,
+      "children": null,
+      "children_ages": []
+    },
+    "budget": {
+      "amount": 100000,
+      "currency": "VND",
+      "scope": "whole_trip",
+      "includes": [
+        "attraction_tickets",
+        "food"
+      ],
+      "excludes": [],
+      "flexibility": "strict",
+      "max_overrun_percent": 0.0,
+      "preferences": null
+    },
+    "preferences": {
+      "interests": [
+        "biển"
+      ],
+      "pace": "relaxed",
+      "transport_modes": [
+        "car"
+      ],
+      "taxonomy_interests": [
+        {
+          "text": "biển",
+          "taxonomy_ids": [
+            "beach"
+          ],
+          "query": "biển",
+          "origin": "explicit",
+          "is_hard": false
+        }
+      ]
+    },
+    "daily_preferences": [
+      {
+        "day": 1,
+        "activity_start": "09:00",
+        "activity_end": "18:00",
+        "return_by": null,
+        "start_location": null,
+        "end_location": null,
+        "min_activities": null,
+        "target_activities": null,
+        "max_activities": null,
+        "rest_minutes": null,
+        "pace_override": null
+      }
+    ],
+    "must_do": [],
+    "additional_constraints": [],
+    "meal_requirements": [
+      {
+        "role": "lunch",
+        "place_reference": null,
+        "taxonomy": null,
+        "first_day": 1,
+        "last_day": 1,
+        "minimum_count": 1,
+        "is_hard": true,
+        "provenance": {
+          "source": "user",
+          "evidence": "Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa"
+        }
+      }
+    ],
+    "meta": {
+      "raw_prompt": "Lên lịch Nha Trang ngày 20/01/2027, đi ô tô, thích biển, nhịp chậm, từ 9h đến 18h. Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa, không cần khách sạn. Mình chưa cho biết số người.",
+      "field_sources": {
+        "budget.scope": "user",
+        "budget.amount": "user",
+        "trip.end_date": "inferred",
+        "trip.timezone": "inferred",
+        "budget.currency": "user",
+        "budget.includes": "user",
+        "trip.start_date": "user",
+        "destination.city": "user",
+        "preferences.pace": "user",
+        "daily_preferences": "user",
+        "meal_requirements": "user",
+        "budget.flexibility": "user",
+        "trip.duration_days": "user",
+        "preferences.interests": "user",
+        "trip.lodging_required": "user",
+        "destination.selection_mode": "user",
+        "preferences.transport_modes": "user",
+        "daily_preferences.0.activity_end": "user",
+        "daily_preferences.0.activity_start": "user"
+      },
+      "field_confidences": {
+        "trip.end_date": 1.0,
+        "trip.timezone": 1.0
+      },
+      "field_decisions": {
+        "budget.scope": "SPECIFIED",
+        "budget.amount": "SPECIFIED",
+        "trip.end_date": "SPECIFIED",
+        "trip.timezone": "SPECIFIED",
+        "budget.currency": "SPECIFIED",
+        "budget.includes": "SPECIFIED",
+        "trip.start_date": "SPECIFIED",
+        "destination.city": "SPECIFIED",
+        "preferences.pace": "SPECIFIED",
+        "travelers.adults": "UNASKED",
+        "daily_preferences": "SPECIFIED",
+        "meal_requirements": "SPECIFIED",
+        "budget.flexibility": "SPECIFIED",
+        "travelers.children": "UNASKED",
+        "trip.duration_days": "SPECIFIED",
+        "preferences.interests": "SPECIFIED",
+        "trip.lodging_required": "SPECIFIED",
+        "destination.selection_mode": "SPECIFIED",
+        "preferences.transport_modes": "SPECIFIED",
+        "preferences.taxonomy_interests": "SPECIFIED"
+      },
+      "parser_status": "clarifying"
+    },
+    "missing_fields": [
+      "travelers.adults",
+      "travelers.children"
+    ]
+  },
+  "active_episode_id": "25511d5f-d2fd-4100-b132-3e2efc89f170",
+  "revision": 1
+}

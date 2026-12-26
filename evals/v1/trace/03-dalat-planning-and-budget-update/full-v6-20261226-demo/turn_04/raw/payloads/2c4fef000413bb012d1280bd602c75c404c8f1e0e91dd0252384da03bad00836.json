@@ -1,0 +1,1 @@
+{"additionalProperties": false, "description": "When a venue, or a kind of venue, is visited and for how long.", "properties": {"$payload": "49946971b62f10a82f90d8267ae8501847810c23c41276f1bc9f5bb322c0243f"}, "required": ["is_hard", "provenance"], "title": "VisitRequirement", "type": "object"}

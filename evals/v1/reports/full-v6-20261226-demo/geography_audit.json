@@ -1,0 +1,34 @@
+{
+  "reviewed_on": "2026-12-26",
+  "method": "Offline cross-check of immutable itinerary/catalog snapshots against independent destination sources. No itinerary, catalog, coordinates or routing output was rewritten.",
+  "VN-10": {
+    "itinerary_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+    "day": 2,
+    "from": "Đầm Lập An",
+    "to": "Vườn quốc gia Bạch Mã",
+    "departure_time": "14:41",
+    "next_start_time": "14:42",
+    "recorded_distance_m": 35,
+    "recorded_duration_minutes": 1,
+    "recorded_coordinates": {"lap_an": [16.487514, 107.66028], "bach_ma": [16.487166, 107.661409]},
+    "finding": "Khoảng chuyển điểm một phút được Validator chấp nhận dựa trên tọa độ catalog không đại diện đúng khoảng cách giữa hai địa danh. Nguồn đơn vị lưu trú tại Lăng Cô nêu khoảng cách khoảng 30 km; đây là chênh lệch rõ rệt, không phải yêu cầu buffer hoặc ngưỡng km mới.",
+    "evidence": ["response.json:itinerary.days[1].activities[3:5]", "response.json:itinerary.routing_estimate.legs[9]", "raw/events.jsonl#sequence=926", "raw/events.jsonl#sequence=1543"],
+    "sources": [
+      {"url": "https://www.banyantree.com/vietnam/lang-co/a-guide-to-visiting-lap-an-lagoon", "locator": "Essential Travel Tips; line 94 in retrieved page", "finding": "Đơn vị vận hành khu nghỉ dưỡng Lăng Cô mô tả từ Lập An tới Vườn quốc gia Bạch Mã khoảng 30 km. Chỉ dùng để chứng minh chặng không thể là 35 m/1 phút; không tự tạo routing thay thế."},
+      {"url": "https://www.vietnamairlines.com/vn/en/plan-book/travel/travel-guide/lap-an-lagoon", "locator": "How To Get To Lap An Lagoon / From Hue; line 447 in retrieved page", "finding": "Vietnam Airlines mô tả hành trình từ Huế tới Lập An khoảng 64–70 km, ô tô khoảng 1 giờ 15 phút. Hỗ trợ việc cần rà soát điểm catalog đang đặt gần Huế; không dùng như số đo chính xác của chặng từ một quán ăn cụ thể."}
+    ]
+  },
+  "VN-04": {
+    "itinerary_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+    "day": 3,
+    "place": "Cây đa ngàn năm Sơn Trà",
+    "recorded_coordinates": [16.000346, 108.260166],
+    "next_place": "Bãi biển Phạm Văn Đồng",
+    "recorded_next_coordinates": [15.994796, 108.270302],
+    "recorded_transfer_minutes": 4,
+    "finding": "Các điểm mang tên Sơn Trà/Phạm Văn Đồng được gom về cụm tọa độ gần Non Nước trong snapshot. Nguồn chính thức đặt cây đa trong khu bảo tồn Sơn Trà ở phía đông bắc thành phố. Chưa có routing theo vị trí thực đã xác minh, nên chuyển travel_time_feasibility sang thiếu bằng chứng thay vì xác nhận khả thi chỉ vì số học trong snapshot khớp.",
+    "sources": [
+      {"url": "https://danangfantasticity.com/en/heritage-landscape/the-son-tra-peninsula", "locator": "Son Tra location / Heritage Banyan Tree; lines 146 and 178–179 in retrieved page", "finding": "Cổng du lịch chính thức Đà Nẵng đặt bán đảo Sơn Trà về phía đông bắc trung tâm và cây đa di sản thuộc khu bảo tồn trên bán đảo."}
+    ]
+  }
+}

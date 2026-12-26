@@ -1,0 +1,1 @@
+{"type": "route_warning", "rule": "route", "severity": "soft", "message": "Open endpoints have unknown travel time and distance. Route totals exclude these legs.", "day": 1, "place_id": null, "actual": null, "expected": null, "target": null, "limit": null, "deadline": null, "cost_basis": null}

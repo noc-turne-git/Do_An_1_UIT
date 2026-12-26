@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "bf65e3143eb43e915577443e63e3ea0767afb64929f07189f17550b2899280e4"}, "required": ["intent", "evidence", "path", "old_value", "item_id", "expected_revision", "action", "remove_fields"], "type": "object"}

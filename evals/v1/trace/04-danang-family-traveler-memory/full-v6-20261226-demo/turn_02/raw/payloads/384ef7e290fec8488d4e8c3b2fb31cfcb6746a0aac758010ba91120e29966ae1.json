@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "df00b13b6a29c1ea5cc13b2ee9f5c7d6961ae7b09536fabddbf227823c58daef"}, "type": "object", "required": ["hasTrip", "description", "destination", "destinations", "dateMode", "startDate", "endDate", "flexibleDays", "flexibleMonths", "adults", "children", "infants", "pets"]}

@@ -1,0 +1,27 @@
+{
+  "original_record": {
+    "status": "failed",
+    "errors": 0,
+    "run_date": "2026-12-26",
+    "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+    "error": "conversation_context_unavailable"
+  },
+  "reason": "Resume never-submitted T5/T6 after a read-only context failure.",
+  "started_at": "2026-12-26T21:14:44.076437+07:00",
+  "turns": [
+    {
+      "turn_id": "T5",
+      "input_id": "9c58ec0e-c539-4bdd-b2ec-087f2c257490",
+      "run_id": "8758f1b6-438b-417b-9761-ea812f33d20d",
+      "context_http_status": 200,
+      "context_revision": 4
+    },
+    {
+      "turn_id": "T6",
+      "input_id": "04ade900-9791-4381-8905-f3b50fee7510",
+      "run_id": "2549649e-8070-4c11-89d1-4ae9e4e2e46c",
+      "context_http_status": 200,
+      "context_revision": 5
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "60d399c70310d6fd6c41be2350022450e313cbd13056d59d704e86c014da6ca2"}, "required": ["timezone", "weekly_schedule", "special_hours"], "title": "OpeningHours", "type": "object"}

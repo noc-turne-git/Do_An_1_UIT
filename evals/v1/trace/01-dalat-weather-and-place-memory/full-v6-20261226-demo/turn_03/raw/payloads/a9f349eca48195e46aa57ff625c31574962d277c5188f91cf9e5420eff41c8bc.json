@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": [], "statement": "SELECT pg_try_advisory_xact_lock(%(pg_try_advisory_xact_lock_2)s::INTEGER, %(pg_try_advisory_xact_lock_3)s::INTEGER) AS pg_try_advisory_xact_lock_1", "parameters": {"pg_try_advisory_xact_lock_2": -1732167881, "pg_try_advisory_xact_lock_3": -1156690138}, "executemany": false}

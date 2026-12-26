@@ -1,0 +1,1 @@
+{"priorities": [{"group": "FOOD", "level": "NORMAL"}, {"group": "ACCOMMODATION", "level": "NORMAL"}, {"group": "SIGHTSEEING", "level": "NORMAL"}], "days": {"$payload": "a5182a77a473947ae83f6c671ad600f92744b40913ec1ca8039f20719d5169d9"}, "lodging_nights": 0, "special_needs": {"$payload": "ccf513e2b0f088c579ee8317498e0911e0162d4130bde552a7c0488af807a70b"}}

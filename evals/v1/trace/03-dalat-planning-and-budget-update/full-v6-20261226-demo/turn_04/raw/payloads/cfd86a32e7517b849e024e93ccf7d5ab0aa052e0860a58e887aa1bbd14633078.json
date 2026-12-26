@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["trips"], "statement": {"$payload": "fa04b2f000a3fafdaa3d26cb93b953f5fea454c05bc2ba5edac339be2d7bab09"}, "parameters": {"trip_id_1": "a8d14ddc-ba61-4e4c-a7f6-280faeb5c2c8", "user_id_1": "f9110f79-10d7-5af0-b1fd-eaba1a94d846"}, "executemany": false}

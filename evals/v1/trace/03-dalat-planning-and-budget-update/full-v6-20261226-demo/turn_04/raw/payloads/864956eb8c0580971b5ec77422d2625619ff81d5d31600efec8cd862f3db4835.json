@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "ac9f03016f083b02a6c7f1dfbb2f90e87e6450a17f4af2c936e33af7d1686dce"}, "required": ["day", "activity_start", "activity_end", "return_by", "start_location", "end_location", "min_activities", "target_activities", "max_activities", "rest_minutes", "pace_override"], "title": "DailyPreference", "type": "object"}

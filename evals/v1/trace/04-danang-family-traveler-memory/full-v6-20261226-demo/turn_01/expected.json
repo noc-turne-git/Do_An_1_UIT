@@ -1,0 +1,24 @@
+{
+  "id": "T1",
+  "user": "Nhà mình đi Đà Nẵng 3 ngày, có 2 người lớn và 1 bé 8 tuổi, thích biển và đi nhẹ nhàng. Mới hỏi thông tin thôi.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Đà Nẵng, 3 ngày, 2 người lớn, 1 trẻ 8 tuổi; biển, nhịp chậm."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

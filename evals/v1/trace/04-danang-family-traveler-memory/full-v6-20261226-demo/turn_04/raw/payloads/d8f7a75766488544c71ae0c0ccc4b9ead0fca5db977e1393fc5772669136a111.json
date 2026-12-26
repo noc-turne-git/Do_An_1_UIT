@@ -1,0 +1,1 @@
+{"items": {"$payload": "7baabba1b5746b9afcac7d4ed438a110a1884bfef977bf85558df24ee333ae7f"}, "request_fields": {"instructions": {"input_tokens": 2479, "cached_tokens": 2282, "cache_write_tokens": 0, "output_tokens": 0}, "text.format": {"input_tokens": 22, "cached_tokens": 22, "cache_write_tokens": 0, "output_tokens": 0}}}

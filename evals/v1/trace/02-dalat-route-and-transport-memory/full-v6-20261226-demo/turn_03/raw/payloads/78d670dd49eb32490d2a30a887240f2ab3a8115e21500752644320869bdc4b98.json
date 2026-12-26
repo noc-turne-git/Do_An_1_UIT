@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "b6fb0e0a893f42107bb92fe12d888f39cf03da37b94e4c681b0bcaa552d3adbf"}, "required": ["item_no", "paths", "evidence"], "title": "AnswerBinding", "type": "object"}

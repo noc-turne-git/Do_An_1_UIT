@@ -1,0 +1,10 @@
+{
+  "expected_revision": 2,
+  "workflow_id": null,
+  "expected_transitions": null,
+  "episode_id": null,
+  "question_id": null,
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "input_id": "084c38ba-f7c2-4bc4-a7e5-309a22a83ef8",
+  "content": "Sửa ngân sách thành 4 triệu, các ý khác giữ nguyên. Chỉ xác nhận thôi."
+}

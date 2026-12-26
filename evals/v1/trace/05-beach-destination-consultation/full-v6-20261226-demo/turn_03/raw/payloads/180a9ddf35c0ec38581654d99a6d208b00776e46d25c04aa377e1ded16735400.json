@@ -1,0 +1,1 @@
+{"budget.scope": "user", "budget.amount": "user", "budget.currency": "user", "destination.city": "user", "travelers.adults": "user", "travelers.children": "default", "trip.duration_days": "user", "preferences.interests": "user", "destination.selection_mode": "user", "destination.candidate_cities": "user", "trip.timezone": "inferred"}

@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "9d970ba314be9d820267292a09f922806b8f1178a0dbcf7bdeb7ae45384e655a"}, "user_input": "Quay lại tuyến lúc nãy, đảo chiều và so sánh ô tô với xe máy giúp mình.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

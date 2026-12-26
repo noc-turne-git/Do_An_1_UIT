@@ -1,0 +1,1 @@
+{"arguments": {"$payload": "55d2d165b2043c07af7dcaa3494fd249b8cb5fd32175c8b24929e7e2e96bed49"}, "call_id": "call_fbf4f03a275f4386877256a6a33a8eda", "name": "analyze_itinerary", "type": "function_call", "id": "fc_063590b8c4c884c0016b2fcb66e67487d08141d095c0a45129", "async_": null, "caller": null, "namespace": null, "status": "completed"}

@@ -1,0 +1,1 @@
+{"Change": {"$payload": "e8e56f0dc59b79d18947d8958544e2a25ada385d89aa856b5958fa4a8bb7d9d5"}, "RankedArea": {"additionalProperties": false, "properties": {"area_id": {"type": "string"}, "reason": {"maxLength": 500, "minLength": 1, "type": "string"}}, "required": ["area_id", "reason"], "type": "object"}}

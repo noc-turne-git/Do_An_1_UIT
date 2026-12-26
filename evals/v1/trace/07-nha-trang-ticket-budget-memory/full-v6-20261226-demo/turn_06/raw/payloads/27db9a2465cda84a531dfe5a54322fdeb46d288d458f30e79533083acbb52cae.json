@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["LATERAL", "public", "unnest"], "statement": {"$payload": "e9c6bbb30a886e07600b078298f044a411e6ef181c0f6f6d3a75891b3051e3ce"}, "parameters": {"virtual_ids": ["__VIRTUAL_END__", "__VIRTUAL_START__"], "combining_marks": "[̀-ͯ]", "names": ["vinwonders nha trang"], "areas": ["nha_trang"], "limit": 6}, "executemany": false}

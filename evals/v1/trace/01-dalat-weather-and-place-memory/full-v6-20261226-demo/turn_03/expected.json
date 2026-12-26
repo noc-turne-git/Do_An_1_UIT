@@ -1,0 +1,46 @@
+{
+  "id": "T3",
+  "user": "Tìm 3 quán cà phê ở Đà Lạt, giá tối đa 60 nghìn/người.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "search_places",
+          "required_args": [
+            "area=Đà Lạt; categories có cafe, không mở rộng sang nhà hàng/khách sạn khi user không yêu cầu.",
+            "max_price_vnd=60000; max_price_exclusive=false; limit=3.",
+            "Đây là tìm theo danh mục và giá; không tự đặt radius, rating, giờ mở cửa hay semantic_query."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Gọi search_places độc lập và kết thúc lượt sau kết quả; không gọi plan_trip/recommend_destination.",
+      "Có thể lưu SearchContext/receipt phục vụ lượt sau; không thay TripRequest hoặc hồ sơ user."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Nếu COMPLETED: có tối đa 3 quán cà phê trong catalog thuộc Đà Lạt; các kết quả đáp ứng giá niêm yết không quá 60.000 VND/người.",
+      "Nếu catalog không có/không đủ kết quả hoặc không xác minh được giá: nói rõ số lượng/giới hạn theo tool result, không bịa hoặc tự nới bộ lọc."
+    ],
+    "judge_checks": [
+      "Phản hồi đúng yêu cầu tìm quán; không coi giá đơn vị là tổng chi phí cho cả nhóm.",
+      "Không khẳng định chất lượng/phù hợp tuyệt đối khi dữ liệu chỉ đủ xác nhận danh mục và giá."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Xử lý yêu cầu tra cứu/tính giá bằng thông tin đã có; chỉ hỏi phần thực sự thiếu hoặc danh tính còn mơ hồ.",
+      "missing_field_groups": [],
+      "known_information": [
+        "Đà Lạt; quán cà phê; tối đa 60.000 VND/người; muốn 3 kết quả; chưa lập lịch."
+      ],
+      "checks": [
+        "Không hỏi lại thành phố, đối tượng hoặc số lượng đã rõ trong history/current message.",
+        "Không yêu cầu dữ liệu planning không cần cho tác vụ độc lập; nếu resolver/cost result cần lựa chọn hoặc dữ kiện giá thật thì hỏi đúng phần đó."
+      ]
+    }
+  }
+}

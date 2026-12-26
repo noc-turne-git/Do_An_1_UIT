@@ -1,0 +1,1 @@
+{"component": "validator", "source": "ai.workflows.planning.graph_workflow._save:768", "reason": "validated StateMachine.update from ai.workflows.planning.graph_workflow._save:768", "changes": {"$payload": "cce13082374034e8c26edc8255938724e750fd79b936f768caeaadbcb85b8787"}, "artifacts": {"$payload": "b579738cec9d8cbbd22b7d512bbe4c5d7dd6d82b358ac9c2ac4c9d7cef350b8a"}}

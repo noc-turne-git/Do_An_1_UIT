@@ -1,0 +1,1 @@
+{"arguments": {"$payload": "92114c32e41835371dddfdfb9a4460d2000bdedcd48c50fbcbaf48f7fd4c4fe1"}, "call_id": "call_e41afe94fe414b16ba075e9e0b3cc85a", "name": "get_travel_information", "type": "function_call", "id": "fc_021be24b56d3ce06016b2fc4e1c70487d08cd5a1e74cd174e3", "async_": null, "caller": null, "namespace": null, "status": "completed"}

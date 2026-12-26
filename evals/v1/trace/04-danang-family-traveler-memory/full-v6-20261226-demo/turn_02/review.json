@@ -1,0 +1,121 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=133",
+        "raw/events.jsonl#sequence=134",
+        "raw/events.jsonl#sequence=139"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=133",
+        "raw/events.jsonl#sequence=134",
+        "raw/events.jsonl#sequence=139"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=133",
+        "raw/events.jsonl#sequence=134",
+        "raw/events.jsonl#sequence=139"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=133",
+        "raw/events.jsonl#sequence=134",
+        "raw/events.jsonl#sequence=139"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=133",
+        "raw/events.jsonl#sequence=134",
+        "raw/events.jsonl#sequence=139"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=133",
+        "raw/events.jsonl#sequence=134",
+        "raw/events.jsonl#sequence=139"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=133",
+        "raw/events.jsonl#sequence=134",
+        "raw/events.jsonl#sequence=139"
+      ]
+    }
+  },
+  "scenario_id": "VN-04",
+  "turn_id": "T2",
+  "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0",
+  "run_id": "938c4d96-1d32-4f21-9060-5f08a461d30e",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Cập nhật thành 3 người lớn và 1 trẻ 8 tuổi.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=133",
+          "raw/events.jsonl#sequence=134",
+          "raw/events.jsonl#sequence=139"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Giữ 3 ngày, biển và nhịp chậm.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=133",
+          "raw/events.jsonl#sequence=134",
+          "raw/events.jsonl#sequence=139"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

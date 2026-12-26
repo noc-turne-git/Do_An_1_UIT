@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"action": {"const": "delete", "title": "Action", "type": "string"}, "target": {"anyOf": [{"$ref": "#/$defs/ById"}, {"$ref": "#/$defs/ByReference"}, {"$ref": "#/$defs/ByName"}], "title": "Target"}}, "required": ["action", "target"], "title": "DeleteFavorite", "type": "object"}

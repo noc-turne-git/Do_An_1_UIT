@@ -1,0 +1,1 @@
+"INSERT INTO supplemental_operations (operation_id, request_id, input_revision, pool_artifact_id, signature, status, payload, charge, result) VALUES (%(operation_id)s::UUID, %(request_id)s::UUID, %(input_revision)s::INTEGER, %(pool_artifact_id)s::UUID, %(signature)s::VARCHAR, %(status)s::VARCHAR, %(payload)s::JSONB, %(charge)s::JSONB, %(result)s::JSONB)"

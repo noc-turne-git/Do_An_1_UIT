@@ -1,0 +1,125 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information, không tool.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "kind=information.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Chỉ nhắc lại context, không planning.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=156"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "FinishDecision hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=151"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Đúng một bạn, hai người lớn và cà phê.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Giữ thông tin mới nhất và mức giá hiện hành.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Không áp dụng; không có câu hỏi chặn phát sinh.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150"
+      ]
+    }
+  },
+  "scenario_id": "DL-01",
+  "turn_id": "T5",
+  "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+  "run_id": "67f15651-c352-4f8e-b8a4-bf576b98410c",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại.",
+        "value": true,
+        "reason": "kind=information.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Đi với một người bạn, tổng 2 người lớn.",
+        "value": true,
+        "reason": "Đúng một bạn, hai người lớn và cà phê.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Sở thích cà phê.",
+        "value": true,
+        "reason": "Đúng một bạn, hai người lớn và cà phê.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế.",
+        "value": true,
+        "reason": "Giữ thông tin mới nhất và mức giá hiện hành.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{"response_output": {"$payload": "8bef31acde9c59328275d66c831ab94319d145d2399d5285eacdda3bb9f17e25"}, "output_schema": {"additionalProperties": false, "properties": {"text": {"maxLength": 6000, "minLength": 1, "pattern": "\\S", "title": "Text", "type": "string"}}, "required": ["text"], "title": "ComposerOutput", "type": "object"}}

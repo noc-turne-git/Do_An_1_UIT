@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "33710c8c02ba5bc739d08144d4da29b624a0a4b7ca0cb021abecaec2456958ab"}, "required": ["day", "date", "activity_window", "target_activity_count", "pace", "transport_mode", "meal_windows", "rest_minutes", "preferences"], "title": "TimeDay", "type": "object"}

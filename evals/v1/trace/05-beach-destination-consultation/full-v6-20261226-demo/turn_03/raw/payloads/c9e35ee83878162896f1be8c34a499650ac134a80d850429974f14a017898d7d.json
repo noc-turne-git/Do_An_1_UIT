@@ -1,0 +1,1 @@
+{"message_id": "a9212ba1-9458-428c-abe9-cef010923b4b", "status": "clarifying", "missing_fields": ["preferences.pace", "preferences.transport_modes"], "trip_request": {"$payload": "b8da8f596792b4555db0460eb804c63802184ef8e1890471de7cf13774583ec6"}}

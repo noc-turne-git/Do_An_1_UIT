@@ -1,0 +1,1 @@
+{"operation": "UPDATE", "tables": ["destination_episodes"], "statement": "UPDATE destination_episodes SET status=%(status)s::VARCHAR WHERE destination_episodes.episode_id = %(destination_episodes_episode_id)s::UUID", "parameters": {"status": "completed", "destination_episodes_episode_id": "2684f2bb-a8c5-4275-b5e0-4a730ddff1c6"}, "executemany": false}

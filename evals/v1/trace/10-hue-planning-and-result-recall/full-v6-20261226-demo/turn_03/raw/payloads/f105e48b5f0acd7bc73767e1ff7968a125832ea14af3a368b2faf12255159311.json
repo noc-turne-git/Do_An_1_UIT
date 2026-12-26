@@ -1,0 +1,1 @@
+{"messages": {"$payload": "339d38bfaf070b1e30fd3ecf9746a551ac5cf02637c7fe8a8eeba94392d0b8da"}, "tools": [], "parallel_tool_calls": null, "output_schema": {"$payload": "dffa455415627207c5637e25283776af6171fa89dcf6d08764f623737bc19311"}, "model": "cx/gpt-6-astra", "max_output_tokens": 4096, "max_output_bytes": 65536}

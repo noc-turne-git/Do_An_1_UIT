@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["pg_extension", "pg_namespace", "public"], "statement": {"$payload": "55ee3c8ca5a8357ef0c90aca36e4a021c526392a59d91776f1d1f9b67e6b4e9a"}, "parameters": {"area_id": "da_nang", "models": ["qwen3-embedding:0.6b"]}, "executemany": false}

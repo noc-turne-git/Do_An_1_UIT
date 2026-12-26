@@ -1,0 +1,1 @@
+{"name": "estimate_place_cost", "description": "Tính chi phí của tối đa 5 địa điểm hoặc tiền ăn theo khu vực theo số người, phòng, đêm, bữa. Chỉ đọc, không lập hay sửa lịch.", "input_schema": {"$payload": "c25b8690eda924d3bfaf89609fb591dc923d73c6680f62f236411637937bfbe0"}}

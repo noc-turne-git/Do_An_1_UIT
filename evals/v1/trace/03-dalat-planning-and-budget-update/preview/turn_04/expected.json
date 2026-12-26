@@ -1,0 +1,52 @@
+{
+  "id": "T4",
+  "user": "Giờ lên lịch từ 15 đến hết 16/01/2027 theo các yêu cầu mình đã nói. Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "plan_trip",
+          "required_args": [
+            "action=itinerary_planning",
+            "destination.city=Đà Lạt; trip.start_date=2027-01-15; trip.end_date=2027-01-16; duration_days=2",
+            "travelers.adults=2; travelers.children=0",
+            "budget.amount=4000000; currency=VND; phạm vi whole_trip, khách sạn ngoài ngân sách",
+            "Lưu trú đã tự lo; cửa sổ 09:00–20:00; cần bữa trưa và tối."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Bắt đầu planning từ yêu cầu tích lũy; không tạo chuyến mất dữ kiện cũ.",
+      "NEEDS_INPUT/BLOCKED chỉ hợp lệ khi có nguyên nhân cụ thể từ workflow."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Request/handoff giữ ngân sách mới 4 triệu và các yêu cầu từ T1–T3.",
+      "Nếu có lịch được chấp nhận thì đúng 2 ngày; nếu cần hỏi thì câu hỏi bám dữ liệu thiếu/mâu thuẫn thực."
+    ],
+    "judge_checks": [
+      "Nếu còn thiếu dữ liệu, hỏi đúng phần thiếu; không tự đổi ngân sách hoặc bỏ nhu cầu để tạo lịch."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi lại dữ kiện đã có; nếu workflow còn thiếu đầu vào bắt buộc thì hỏi đúng nhóm còn thiếu.",
+      "missing_field_groups": [
+        "Chỉ những đầu vào thực sự bắt buộc còn thiếu theo nhiệm vụ/policy, chưa có trong history/request; phải chỉ ra field và bằng chứng nếu hỏi."
+      ],
+      "known_information": [
+        "Đà Lạt; 15–16/01/2027; 2 người lớn, 0 trẻ.",
+        "4 triệu cả nhóm/cả chuyến, không gồm khách sạn đã đặt; ô tô, nhịp chậm; cà phê và thiên nhiên.",
+        "09:00–20:00, ăn trưa/tối."
+      ],
+      "checks": [
+        "Không hỏi lại các dữ kiện trong known_information như thể user chưa cung cấp.",
+        "Nếu còn thiếu dữ liệu bắt buộc, hỏi ít nhất một nhóm thật sự thiếu hoặc chưa rõ; chấp nhận chia nhóm câu hỏi qua nhiều lượt.",
+        "Không tự gán dữ kiện còn thiếu cần user quyết định; nếu không còn thiếu thì tiếp tục mà không hỏi thừa."
+      ]
+    }
+  }
+}

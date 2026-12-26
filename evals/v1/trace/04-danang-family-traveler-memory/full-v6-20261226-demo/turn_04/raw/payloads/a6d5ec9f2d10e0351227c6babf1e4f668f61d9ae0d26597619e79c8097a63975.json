@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "eb48ba51177d17a8a483dd4f9a09bc6130f89f6d232b3354932859dad6281b9b"}, "required": ["proposal_id", "fields", "proposed_values", "reason"], "title": "ConstraintProposal", "type": "object"}

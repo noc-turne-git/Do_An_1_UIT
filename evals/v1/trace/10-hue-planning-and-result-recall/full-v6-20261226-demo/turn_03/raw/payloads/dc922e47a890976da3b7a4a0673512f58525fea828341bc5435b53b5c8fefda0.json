@@ -1,0 +1,1 @@
+{"taxonomies": ["culture_history", "local_food", "nature_scenery", "photo_spot"], "exclude_ids": {"$payload": "b87079031b3351d6bfad6584b53ce23b1d0ed958aa304a4a255ef8378ab42365"}, "legacy_ids": {"$payload": "817bbe175cb9eb3399234ec1b483e351c51662916c1732adbd57f6fc0caef361"}}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "da98fce0fc5ac228582cdadd7f969f3a108651fedb4f321dd2f8ac153befd75c"}, "required": ["weekday", "open", "close", "is_closed"], "title": "WeeklyHours", "type": "object"}

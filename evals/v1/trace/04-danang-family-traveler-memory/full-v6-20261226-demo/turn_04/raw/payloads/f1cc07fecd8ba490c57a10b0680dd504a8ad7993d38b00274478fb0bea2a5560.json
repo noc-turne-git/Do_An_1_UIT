@@ -1,0 +1,1 @@
+{"mode": "car", "total_distance_m": 45870, "provenance": {"status": "ESTIMATED", "method": "OSRM", "source_url": "https://router.project-osrm.org", "profile": "driving", "network_mode": "car"}, "legs": {"$payload": "4b46fabd29074dab7855659fb833f700286cd251a484bd37624d648f7a0f8bed"}}

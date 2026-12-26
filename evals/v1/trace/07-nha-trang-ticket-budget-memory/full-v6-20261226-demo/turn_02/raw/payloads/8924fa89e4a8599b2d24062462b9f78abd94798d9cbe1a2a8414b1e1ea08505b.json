@@ -1,0 +1,1 @@
+{"max_steps": 1, "max_tool_calls": 0, "max_retries": 0, "max_validation_retries": 1, "timeout": null, "llm_timeout": null, "tool_timeout": 5.0, "max_context_bytes": 262144, "max_model_context_tokens": 131072, "max_output_bytes": 65536, "max_output_tokens": 4096, "max_total_tokens": 100000, "retry_backoff": 0.1}

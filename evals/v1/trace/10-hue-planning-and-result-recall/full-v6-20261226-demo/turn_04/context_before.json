@@ -1,0 +1,207 @@
+{
+  "turn_context": {
+    "expected_revision": 3,
+    "expected_input_revision": 0,
+    "workflow_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b",
+    "expected_transitions": 7,
+    "episode_id": "2684f2bb-a8c5-4275-b5e0-4a730ddff1c6",
+    "question_id": null
+  },
+  "trip_details": {},
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "title": "Eval full-v6-20261226-demo 10-hue-planning-and-result-recall",
+  "trip_id": "77eadeba-c6c5-4e3f-a263-d8d97062444e",
+  "request_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b",
+  "trip_request": {
+    "schema_version": "1.0",
+    "destination": {
+      "selection_intent": "EXPLICIT",
+      "selection_authority": "USER",
+      "destination_source": "user",
+      "selection_provenance": {
+        "source": "user",
+        "evidence": "destination.city=Huế",
+        "episode_id": null,
+        "question_id": null
+      },
+      "selection_mode": "explicit",
+      "city": "Huế",
+      "province": null,
+      "country": null,
+      "candidate_cities": [],
+      "preferred_areas": [],
+      "must_visit": [],
+      "avoid_places": []
+    },
+    "trip": {
+      "start_date": "2027-01-15",
+      "end_date": "2027-01-16",
+      "duration_days": 2,
+      "timezone": "Asia/Ho_Chi_Minh",
+      "arrival": {
+        "datetime": null,
+        "location": null
+      },
+      "departure": {
+        "datetime": null,
+        "location": null
+      },
+      "lodging_required": false,
+      "lodging_preferences": "Khách sạn đã đặt và tự trả riêng."
+    },
+    "travelers": {
+      "adults": 2,
+      "children": 0,
+      "children_ages": []
+    },
+    "budget": {
+      "amount": 4000000,
+      "currency": "VND",
+      "scope": "whole_trip",
+      "includes": [],
+      "excludes": [
+        "accommodation"
+      ],
+      "flexibility": "unspecified",
+      "max_overrun_percent": 0.0,
+      "preferences": null
+    },
+    "preferences": {
+      "interests": [
+        "lịch sử"
+      ],
+      "pace": "balanced",
+      "transport_modes": [
+        "car"
+      ],
+      "taxonomy_interests": [
+        {
+          "text": "lịch sử",
+          "taxonomy_ids": [
+            "culture_history"
+          ],
+          "query": "lịch sử",
+          "origin": "explicit",
+          "is_hard": false
+        }
+      ]
+    },
+    "daily_preferences": [
+      {
+        "day": 1,
+        "activity_start": "09:00",
+        "activity_end": "20:00",
+        "return_by": null,
+        "start_location": null,
+        "end_location": null,
+        "min_activities": null,
+        "target_activities": null,
+        "max_activities": null,
+        "rest_minutes": null,
+        "pace_override": null
+      },
+      {
+        "day": 2,
+        "activity_start": "09:00",
+        "activity_end": "20:00",
+        "return_by": null,
+        "start_location": null,
+        "end_location": null,
+        "min_activities": null,
+        "target_activities": null,
+        "max_activities": null,
+        "rest_minutes": null,
+        "pace_override": null
+      }
+    ],
+    "must_do": [],
+    "additional_constraints": [],
+    "meal_requirements": [
+      {
+        "role": "lunch",
+        "place_reference": null,
+        "taxonomy": null,
+        "first_day": 1,
+        "last_day": 2,
+        "minimum_count": 1,
+        "is_hard": true,
+        "provenance": {
+          "source": "user",
+          "evidence": "mỗi ngày 9h–20h, cần trưa và tối"
+        }
+      },
+      {
+        "role": "dinner",
+        "place_reference": null,
+        "taxonomy": null,
+        "first_day": 1,
+        "last_day": 2,
+        "minimum_count": 1,
+        "is_hard": true,
+        "provenance": {
+          "source": "user",
+          "evidence": "mỗi ngày 9h–20h, cần trưa và tối"
+        }
+      }
+    ],
+    "meta": {
+      "raw_prompt": "Giờ lên lịch từ 15 đến 16/01/2027. Đi ô tô, nhịp vừa phải, mỗi ngày 9h–20h, cần trưa và tối; dùng các thông tin mình đã nói.",
+      "field_sources": {
+        "budget.scope": "user",
+        "budget.amount": "user",
+        "trip.end_date": "user",
+        "trip.timezone": "inferred",
+        "budget.currency": "user",
+        "budget.excludes": "user",
+        "trip.start_date": "user",
+        "destination.city": "user",
+        "preferences.pace": "user",
+        "travelers.adults": "user",
+        "daily_preferences": "user",
+        "meal_requirements": "user",
+        "travelers.children": "user",
+        "trip.duration_days": "user",
+        "preferences.interests": "user",
+        "trip.lodging_required": "user",
+        "travelers.children_ages": "user",
+        "trip.lodging_preferences": "user",
+        "destination.selection_mode": "user",
+        "preferences.transport_modes": "user",
+        "daily_preferences.0.activity_end": "user",
+        "daily_preferences.1.activity_end": "user",
+        "daily_preferences.0.activity_start": "user",
+        "daily_preferences.1.activity_start": "user"
+      },
+      "field_confidences": {
+        "trip.timezone": 1.0
+      },
+      "field_decisions": {
+        "budget.scope": "SPECIFIED",
+        "budget.amount": "SPECIFIED",
+        "trip.end_date": "SPECIFIED",
+        "trip.timezone": "SPECIFIED",
+        "budget.currency": "SPECIFIED",
+        "budget.excludes": "SPECIFIED",
+        "trip.start_date": "SPECIFIED",
+        "destination.city": "SPECIFIED",
+        "preferences.pace": "SPECIFIED",
+        "travelers.adults": "SPECIFIED",
+        "daily_preferences": "SPECIFIED",
+        "meal_requirements": "SPECIFIED",
+        "travelers.children": "SPECIFIED",
+        "trip.duration_days": "SPECIFIED",
+        "preferences.interests": "SPECIFIED",
+        "trip.lodging_required": "SPECIFIED",
+        "travelers.children_ages": "SPECIFIED",
+        "trip.lodging_preferences": "SPECIFIED",
+        "destination.selection_mode": "SPECIFIED",
+        "preferences.transport_modes": "SPECIFIED",
+        "preferences.taxonomy_interests": "SPECIFIED"
+      },
+      "parser_status": "ready"
+    },
+    "missing_fields": []
+  },
+  "active_episode_id": "2684f2bb-a8c5-4275-b5e0-4a730ddff1c6",
+  "revision": 3
+}

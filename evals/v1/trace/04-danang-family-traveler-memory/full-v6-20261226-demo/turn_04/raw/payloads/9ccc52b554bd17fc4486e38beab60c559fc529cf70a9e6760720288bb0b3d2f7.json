@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "4bb878fdfe8ab847a3b8cb0c8cb92078e155fc5ccf8bac6ef13f7145ef0e6208"}, "required": ["interests", "pace", "transport_modes"], "title": "Preferences", "type": "object"}

@@ -1,0 +1,1 @@
+{"action": "BUILD_HANDOFF", "target_ids": [], "question_id": null, "reason_code": "NO_ACTION", "operation_id": null, "input_revision": 0, "dependency_refs": {"$payload": "e94b90fd5cef7f08c94553a813cff1efe46245d8318cfe2e44c5295920172c5e"}, "diagnostic_keys": []}

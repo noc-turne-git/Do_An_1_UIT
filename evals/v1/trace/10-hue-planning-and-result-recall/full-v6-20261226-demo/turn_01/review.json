@@ -1,0 +1,121 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=181",
+        "raw/events.jsonl#sequence=182",
+        "raw/events.jsonl#sequence=187"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=181",
+        "raw/events.jsonl#sequence=182",
+        "raw/events.jsonl#sequence=187"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=181",
+        "raw/events.jsonl#sequence=182",
+        "raw/events.jsonl#sequence=187"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=181",
+        "raw/events.jsonl#sequence=182",
+        "raw/events.jsonl#sequence=187"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=181",
+        "raw/events.jsonl#sequence=182",
+        "raw/events.jsonl#sequence=187"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=181",
+        "raw/events.jsonl#sequence=182",
+        "raw/events.jsonl#sequence=187"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=181",
+        "raw/events.jsonl#sequence=182",
+        "raw/events.jsonl#sequence=187"
+      ]
+    }
+  },
+  "scenario_id": "VN-10",
+  "turn_id": "T1",
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "run_id": "b1c89ac7-98e2-40ed-bf17-57cc67564cf0",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Huế; 2 ngày; 2 người lớn; 0 trẻ; lịch sử.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=181",
+          "raw/events.jsonl#sequence=182",
+          "raw/events.jsonl#sequence=187"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "4 triệu VND cả nhóm, khách sạn tự trả.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=181",
+          "raw/events.jsonl#sequence=182",
+          "raw/events.jsonl#sequence=187"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

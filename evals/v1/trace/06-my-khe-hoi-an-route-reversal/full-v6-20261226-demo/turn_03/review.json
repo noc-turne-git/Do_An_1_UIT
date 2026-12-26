@@ -1,0 +1,184 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=144",
+        "raw/events.jsonl#sequence=156",
+        "raw/events.jsonl#sequence=163"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=144",
+        "raw/events.jsonl#sequence=156",
+        "raw/events.jsonl#sequence=163"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=144",
+        "raw/events.jsonl#sequence=156",
+        "raw/events.jsonl#sequence=163"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=144",
+        "raw/events.jsonl#sequence=156",
+        "raw/events.jsonl#sequence=163"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=144",
+        "raw/events.jsonl#sequence=156",
+        "raw/events.jsonl#sequence=163"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=144",
+        "raw/events.jsonl#sequence=156",
+        "raw/events.jsonl#sequence=163"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=144",
+        "raw/events.jsonl#sequence=156",
+        "raw/events.jsonl#sequence=163"
+      ]
+    }
+  },
+  "scenario_id": "VN-06",
+  "turn_id": "T3",
+  "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+  "run_id": "a1068ab5-08fb-4ac7-ad56-00b3dce8cd40",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "places theo thứ tự: Phố cổ Hội An → Bãi biển Mỹ Khê",
+        "value": true,
+        "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=144",
+          "raw/events.jsonl#sequence=156",
+          "raw/events.jsonl#sequence=163"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "modes=[car, motorbike]",
+        "value": true,
+        "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=144",
+          "raw/events.jsonl#sequence=156",
+          "raw/events.jsonl#sequence=163"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Đúng chiều Hội An → Mỹ Khê; có 2 phương tiện hoặc nêu phần lỗi/thiếu theo tool.",
+        "value": true,
+        "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=144",
+          "raw/events.jsonl#sequence=156",
+          "raw/events.jsonl#sequence=163"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+        "value": true,
+        "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=144",
+          "raw/events.jsonl#sequence=156",
+          "raw/events.jsonl#sequence=163"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:3",
+        "check": "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result.",
+        "value": null,
+        "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=144",
+          "raw/events.jsonl#sequence=156",
+          "raw/events.jsonl#sequence=163"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "So sánh dựa trên kết quả tool, không tự giả định xe nào luôn nhanh hơn.",
+        "value": true,
+        "reason": "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=144",
+          "raw/events.jsonl#sequence=156",
+          "raw/events.jsonl#sequence=163"
+        ]
+      }
+    ]
+  }
+}

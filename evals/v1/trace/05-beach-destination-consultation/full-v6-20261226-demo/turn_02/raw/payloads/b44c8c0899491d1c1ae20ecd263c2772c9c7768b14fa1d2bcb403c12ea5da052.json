@@ -1,0 +1,1 @@
+{"changes": {"items": {"$ref": "#/$defs/Change"}, "title": "Changes", "type": "array"}, "ranked_areas": {"items": {"$ref": "#/$defs/RankedArea"}, "maxItems": 3, "title": "Ranked Areas", "type": "array"}, "destination_action": {"enum": ["none", "suggest_again", "refine"], "title": "Destination Action", "type": "string"}}

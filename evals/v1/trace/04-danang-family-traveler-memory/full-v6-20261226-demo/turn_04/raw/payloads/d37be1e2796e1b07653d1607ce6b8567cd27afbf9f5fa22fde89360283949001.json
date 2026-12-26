@@ -1,0 +1,1 @@
+{"type": "diversity_warning", "rule": "diversity", "severity": "soft", "message": "Loại trải nghiệm Taxonomy.photo_spot xuất hiện trong 2 ngày, vượt mức ưu tiên 1.", "day": null, "place_id": null, "actual": null, "expected": null, "target": null, "limit": null, "deadline": null, "cost_basis": null}

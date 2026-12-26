@@ -1,0 +1,1 @@
+{"operation": "workflow_sync", "includes_snapshot": true, "status": "completed", "attempts": 1, "errors": 0, "pending_questions": 0, "run": {"$payload": "6d04907acf58a92a37c39caa4241749f22998339f5c8358f69b600a3fd1e2760"}}

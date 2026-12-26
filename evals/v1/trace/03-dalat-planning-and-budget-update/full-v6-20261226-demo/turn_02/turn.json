@@ -1,0 +1,249 @@
+{
+  "scenario_id": "DL-03",
+  "turn_id": "T2",
+  "user_input": "Ngân sách cả nhóm cả chuyến là 3 triệu, không tính khách sạn vì mình đã đặt và tự trả. Đi ô tô, nhịp chậm. Nhắc lại yêu cầu giúp mình trước đã.",
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "input_id": "5ccab953-79b9-48fd-8052-db39e95cfdda",
+  "status": "completed",
+  "started_at": "2026-12-26T20:47:27.607711+07:00",
+  "http_status": 201,
+  "run_id": "441c3902-5294-41bd-8841-98bbfb3bec48",
+  "error_code": null,
+  "client_duration_ms": 10282.145,
+  "response": {
+    "message_id": "f70814af-2cf5-4ab8-a30d-7697bb7f6644",
+    "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+    "role": "user",
+    "content": "Ngân sách cả nhóm cả chuyến là 3 triệu, không tính khách sạn vì mình đã đặt và tự trả. Đi ô tô, nhịp chậm. Nhắc lại yêu cầu giúp mình trước đã.",
+    "created_at": "2026-12-26T13:47:29.972987Z",
+    "saved_places_changed": false,
+    "travel_preferences_changed": false,
+    "assistant": {
+      "message_id": "092dd9cc-fc4b-4952-a81a-a04343adc07d",
+      "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+      "role": "assistant",
+      "content": "Mình nhắc lại yêu cầu của bạn nhé:\n\n- Điểm đến đang cân nhắc: Đà Lạt, chưa chốt.\n- Thời lượng: 2 ngày 1 đêm, chưa có ngày đi cụ thể.\n- Nhóm đi: 2 người lớn, không có trẻ em.\n- Ngân sách: 3.000.000 đồng cho cả nhóm, toàn bộ chuyến đi; không tính tiền khách sạn vì bạn đã đặt và tự trả riêng.\n- Phương tiện: ô tô.\n- Nhịp đi: chậm, thư thả.\n- Sở thích: cà phê và thiên nhiên.\n\nHiện mình chỉ tổng hợp yêu cầu trong cuộc trò chuyện, chưa lập lịch và chưa lưu vào hồ sơ sở thích dài hạn.",
+      "created_at": "2026-12-26T13:47:37.856032Z",
+      "favorite_card": null,
+      "travel_preferences_card": null,
+      "trip_preference_suggestion_card": null,
+      "next_trip_offer": null,
+      "itinerary_id": null,
+      "itinerary_display": null,
+      "itinerary_budget": null,
+      "previous_trip_snapshot": {
+        "schema_version": "1.0",
+        "destination": {
+          "selection_intent": "UNSPECIFIED",
+          "selection_authority": null,
+          "destination_source": null,
+          "selection_provenance": null,
+          "selection_mode": null,
+          "city": null,
+          "province": null,
+          "country": null,
+          "candidate_cities": [],
+          "preferred_areas": [],
+          "must_visit": [],
+          "avoid_places": []
+        },
+        "trip": {
+          "start_date": null,
+          "end_date": null,
+          "duration_days": null,
+          "timezone": null,
+          "arrival": {
+            "datetime": null,
+            "location": null
+          },
+          "departure": {
+            "datetime": null,
+            "location": null
+          }
+        },
+        "travelers": {
+          "adults": null,
+          "children": null,
+          "children_ages": []
+        },
+        "budget": {
+          "amount": null,
+          "currency": "VND",
+          "scope": null,
+          "includes": [],
+          "excludes": [],
+          "flexibility": "unspecified",
+          "max_overrun_percent": 0.0,
+          "preferences": null
+        },
+        "preferences": {
+          "interests": null,
+          "pace": null,
+          "transport_modes": null
+        },
+        "daily_preferences": [],
+        "must_do": [],
+        "additional_constraints": [],
+        "meta": {
+          "raw_prompt": "",
+          "field_sources": {
+            "budget.currency": "default"
+          },
+          "field_confidences": {},
+          "field_decisions": {
+            "trip.start_date": "UNASKED",
+            "trip.end_date": "UNASKED",
+            "trip.duration_days": "UNASKED",
+            "travelers.adults": "UNASKED",
+            "travelers.children": "UNASKED",
+            "budget.amount": "UNASKED",
+            "budget.scope": "UNASKED",
+            "preferences.interests": "UNASKED",
+            "preferences.pace": "UNASKED",
+            "preferences.transport_modes": "UNASKED"
+          },
+          "parser_status": "clarifying"
+        },
+        "missing_fields": [
+          "destination.selection_mode",
+          "trip.start_date",
+          "trip.end_date",
+          "trip.duration_days",
+          "travelers.adults",
+          "travelers.children",
+          "budget.amount",
+          "budget.scope",
+          "preferences.interests",
+          "preferences.pace",
+          "preferences.transport_modes"
+        ]
+      },
+      "planning_turn": false,
+      "route_result": null
+    },
+    "trip_request": {
+      "schema_version": "1.0",
+      "destination": {
+        "selection_intent": "UNSPECIFIED",
+        "selection_authority": null,
+        "destination_source": null,
+        "selection_provenance": null,
+        "selection_mode": null,
+        "city": null,
+        "province": null,
+        "country": null,
+        "candidate_cities": [],
+        "preferred_areas": [],
+        "must_visit": [],
+        "avoid_places": []
+      },
+      "trip": {
+        "start_date": null,
+        "end_date": null,
+        "duration_days": null,
+        "timezone": null,
+        "arrival": {
+          "datetime": null,
+          "location": null
+        },
+        "departure": {
+          "datetime": null,
+          "location": null
+        }
+      },
+      "travelers": {
+        "adults": null,
+        "children": null,
+        "children_ages": []
+      },
+      "budget": {
+        "amount": null,
+        "currency": "VND",
+        "scope": null,
+        "includes": [],
+        "excludes": [],
+        "flexibility": "unspecified",
+        "max_overrun_percent": 0.0,
+        "preferences": null
+      },
+      "preferences": {
+        "interests": null,
+        "pace": null,
+        "transport_modes": null
+      },
+      "daily_preferences": [],
+      "must_do": [],
+      "additional_constraints": [],
+      "meta": {
+        "raw_prompt": "",
+        "field_sources": {
+          "budget.currency": "default"
+        },
+        "field_confidences": {},
+        "field_decisions": {
+          "trip.start_date": "UNASKED",
+          "trip.end_date": "UNASKED",
+          "trip.duration_days": "UNASKED",
+          "travelers.adults": "UNASKED",
+          "travelers.children": "UNASKED",
+          "budget.amount": "UNASKED",
+          "budget.scope": "UNASKED",
+          "preferences.interests": "UNASKED",
+          "preferences.pace": "UNASKED",
+          "preferences.transport_modes": "UNASKED"
+        },
+        "parser_status": "clarifying"
+      },
+      "missing_fields": [
+        "destination.selection_mode",
+        "trip.start_date",
+        "trip.end_date",
+        "trip.duration_days",
+        "travelers.adults",
+        "travelers.children",
+        "budget.amount",
+        "budget.scope",
+        "preferences.interests",
+        "preferences.pace",
+        "preferences.transport_modes"
+      ]
+    },
+    "trip_id": null,
+    "trip_summary": null,
+    "parser_status": "clarifying",
+    "missing_fields": [
+      "destination.selection_mode",
+      "trip.start_date",
+      "trip.end_date",
+      "trip.duration_days",
+      "travelers.adults",
+      "travelers.children",
+      "budget.amount",
+      "budget.scope",
+      "preferences.interests",
+      "preferences.pace",
+      "preferences.transport_modes"
+    ],
+    "error_code": null,
+    "tool_status": null,
+    "handoff_id": null,
+    "input_id": "5ccab953-79b9-48fd-8052-db39e95cfdda",
+    "revision": 2,
+    "workflow_id": null,
+    "episode_id": null,
+    "workflow_status": null,
+    "questions": [],
+    "clarification_round": 0,
+    "destination_round": 0,
+    "remaining_destination_rounds": 0,
+    "selection_policy": null,
+    "transitions": null,
+    "input_revision": null,
+    "phase": null,
+    "readiness": null,
+    "planning_outcome": null,
+    "itinerary": null,
+    "itinerary_id": null,
+    "saved_itinerary_id": null
+  }
+}

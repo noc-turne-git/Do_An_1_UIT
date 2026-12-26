@@ -1,0 +1,1 @@
+{"q": {"anyOf": [{"maxLength": 250, "minLength": 1, "type": "string"}, {"type": "null"}]}, "area_id": {"anyOf": [{"maxLength": 250, "minLength": 1, "type": "string"}, {"type": "null"}]}, "category": {"anyOf": [{"maxLength": 250, "minLength": 1, "type": "string"}, {"type": "null"}]}}

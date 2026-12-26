@@ -1,0 +1,1 @@
+{"adults": {"anyOf": [{"minimum": 0, "type": "integer"}, {"type": "null"}], "title": "Adults"}, "children": {"anyOf": [{"minimum": 0, "type": "integer"}, {"type": "null"}], "title": "Children"}, "children_ages": {"items": {"maximum": 17, "minimum": 0, "type": "integer"}, "title": "Children Ages", "type": "array"}}

@@ -1,0 +1,1 @@
+{"area": {"anyOf": [{"maxLength": 256, "minLength": 1, "pattern": "\\S", "type": "string"}, {"type": "null"}]}, "meals_per_day": {"anyOf": [{"maximum": 100, "minimum": 1, "type": "integer"}, {"type": "null"}]}, "days": {"anyOf": [{"maximum": 100, "minimum": 1, "type": "integer"}, {"type": "null"}]}}

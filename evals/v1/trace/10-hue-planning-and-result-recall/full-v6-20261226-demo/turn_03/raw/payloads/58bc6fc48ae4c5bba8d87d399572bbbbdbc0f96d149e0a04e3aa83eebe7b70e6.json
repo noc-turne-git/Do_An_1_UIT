@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"type": {"enum": ["user_requested", "agent_suggested"], "title": "Type", "type": "string"}, "original_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Original Name"}}, "required": ["type"], "title": "PlaceSource", "type": "object"}

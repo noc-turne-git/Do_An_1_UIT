@@ -1,0 +1,1 @@
+{"code": "Ok", "distances": [[0, 25244.8], [25480.7, 0]], "destinations": {"$payload": "8b10739c3fccf5f4eb2ba959ecf2b43a2a2ac13a3e9f7702ed653c6c89c49a7b"}, "durations": [[0, 1776.3], [1817.7, 0]], "sources": {"$payload": "8b10739c3fccf5f4eb2ba959ecf2b43a2a2ac13a3e9f7702ed653c6c89c49a7b"}}

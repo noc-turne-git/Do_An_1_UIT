@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "238b8d197ba60dfba50fecfe66a55d87797f0d786860778190c74e136bd44f29"}, "required": ["nights", "check_in_date", "check_out_date", "options"], "title": "LodgingHandoff", "type": "object"}

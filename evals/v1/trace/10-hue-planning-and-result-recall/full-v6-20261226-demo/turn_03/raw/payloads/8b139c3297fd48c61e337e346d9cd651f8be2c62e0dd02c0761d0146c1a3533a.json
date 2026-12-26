@@ -1,0 +1,1 @@
+{"operation": "UPDATE", "tables": ["conversation_turns"], "statement": "UPDATE conversation_turns SET request_id=%(request_id)s::UUID WHERE conversation_turns.input_id = %(conversation_turns_input_id)s::UUID", "parameters": {"request_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b", "conversation_turns_input_id": "f3fd0fbc-4c60-4889-afa7-f76eefd48b8f"}, "executemany": false}

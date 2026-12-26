@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"role": {"enum": ["breakfast", "lunch", "dinner"], "title": "Role", "type": "string"}, "day": {"anyOf": [{"exclusiveMinimum": 0, "type": "integer"}, {"type": "null"}], "default": null, "title": "Day"}}, "required": ["role"], "title": "OmittedMeal", "type": "object"}

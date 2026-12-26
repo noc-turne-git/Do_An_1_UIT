@@ -1,0 +1,42 @@
+{
+  "id": "T3",
+  "user": "Đổi sang đi bộ, vẫn giữ thứ tự cũ nhé.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "estimate_route",
+          "required_args": [
+            "places theo thứ tự: Quảng trường Lâm Viên → Crazy House",
+            "modes=[walking]"
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Chỉ đổi phương tiện sang walking; giữ hai điểm của T1.",
+      "Không dùng lại kết quả ô tô làm kết quả đi bộ."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+      "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+      "missing_field_groups": [],
+      "known_information": [
+        "Quảng trường Lâm Viên → Crazy House; Đà Lạt; đổi sang walking."
+      ],
+      "checks": [
+        "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+        "Không hỏi lại hai điểm hoặc phương tiện đã rõ. Nếu cần phân biệt danh tính điểm, dùng lựa chọn thật từ resolver."
+      ]
+    }
+  }
+}

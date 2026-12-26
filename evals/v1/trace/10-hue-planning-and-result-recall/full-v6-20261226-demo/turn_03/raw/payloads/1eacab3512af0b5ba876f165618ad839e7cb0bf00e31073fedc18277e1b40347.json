@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "45721bcbcab630270ec88ec24322c46b1666fc1947b469797a37df5fc1219a3c"}, "required": ["start_date", "end_date", "duration_days", "timezone", "arrival", "departure"], "title": "Trip", "type": "object"}

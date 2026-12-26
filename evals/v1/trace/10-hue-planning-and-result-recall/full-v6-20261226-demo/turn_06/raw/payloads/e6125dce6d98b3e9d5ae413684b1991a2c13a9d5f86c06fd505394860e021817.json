@@ -1,0 +1,1 @@
+{"PlaceDetailField": {"enum": ["description", "classification", "address", "coordinates", "photos", "rating", "opening_hours", "visit_duration", "amenities_activities", "price"], "title": "PlaceDetailField", "type": "string"}, "PlaceSelector": {"$payload": "5bd8cc34e798cbdd81b4ce9b3e4c16bbddf0126cc5533d16f31b75b9db24a70b"}}

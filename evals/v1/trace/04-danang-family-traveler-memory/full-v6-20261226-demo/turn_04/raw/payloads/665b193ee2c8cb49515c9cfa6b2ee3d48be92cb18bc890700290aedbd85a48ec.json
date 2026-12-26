@@ -1,0 +1,1 @@
+{"agent": "llm_orchestrator", "agent_step": 1, "tool_name": "plan_trip", "call_id": "call_9ea54acf20a94d81b97aa4e95fa7c7b7", "arguments": {"$payload": "b6ba80423d2a789a60fecc5f0f1a4a46d277f555b25bdb23418ea63a87f2b622"}, "output": {"$payload": "661ffb67cc7f1e73f781b1b796f7e72d49d32a2746c4d3129b3f6c6ecb2da1e8"}, "duration_ms": 83860.104}

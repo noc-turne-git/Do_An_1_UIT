@@ -1,0 +1,1 @@
+{"model": "cx/gpt-6-astra", "status": "completed", "provider_response_id": "resp_08f721038f74d79a016b2fc4a6efbc87d0aecd2597dbd91b1a", "raw_output_items": {"$payload": "bceec879866ef028d82e7a23744f1508fc4a19838b0a41f1ba54c5687f501bf8"}, "usage": {"$payload": "846d96fb861d41fdbc3ca48501097695b57ae5f9efee9aa30ed69d36171f3f55"}}

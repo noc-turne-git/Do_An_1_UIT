@@ -1,0 +1,25 @@
+{
+  "id": "T2",
+  "user": "Mình không đi biển, chỉ dạo phố và vào bảo tàng. Bỏ đồ bơi khỏi gợi ý, vẫn mang áo khoác mỏng nhé.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Đi phố và bảo tàng, không đi biển.",
+      "Bỏ đồ bơi; giữ áo khoác mỏng."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"field": "attempts", "old_value": [], "new_value": [{"attempt": 1, "step": "validator", "random_seed": 42, "time_limit_seconds": 30, "result": "accepted", "violations": [], "itinerary_id": "86781ebd-d55f-4658-a792-3f33d802019d", "validation_result_id": "75269e06-fe48-4162-8034-f4b78ed24959"}]}

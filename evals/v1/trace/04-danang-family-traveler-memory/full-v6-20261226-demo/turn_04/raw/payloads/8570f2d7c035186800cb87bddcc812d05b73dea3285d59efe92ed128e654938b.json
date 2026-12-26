@@ -1,0 +1,1 @@
+{"id": "bc31c5ae-a567-4afe-acac-32b7f129c64a", "request_id": "6c8ce94a-eaac-4ccc-8b47-5474688b059d", "validation_result_id": "75269e06-fe48-4162-8034-f4b78ed24959", "kind": "warning", "severity": "soft", "rule": "pace", "type": "pace_warning", "day": 2, "place_id": null, "actual": null, "expected_or_limit": null, "message": "Ngày này chưa có điểm tham quan phù hợp với sở thích."}

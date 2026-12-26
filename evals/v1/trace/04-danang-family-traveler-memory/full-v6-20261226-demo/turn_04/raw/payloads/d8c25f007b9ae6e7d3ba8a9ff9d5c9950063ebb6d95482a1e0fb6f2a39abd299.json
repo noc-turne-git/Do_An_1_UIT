@@ -1,0 +1,1 @@
+{"service_scope": null, "trip": {"$payload": "ac9132a3d046ed47ba056ad807264609831e6c0d5bf076849752a5680dcf50ef"}, "room_occupancies": [], "rate_index": null, "conditions_confirmed": false, "calculation_inputs": {"actual_attendees": 4}, "pass_purchase": null, "outside_standard_scope": false}

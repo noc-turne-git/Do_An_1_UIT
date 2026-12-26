@@ -1,0 +1,1 @@
+{"component": "planning_input_builder", "source": "ai.workflows.planning.graph_workflow._save:768", "reason": "validated StateMachine.update from ai.workflows.planning.graph_workflow._save:768", "changes": {"$payload": "41a5633f899a956501e8c3b4674f1fbe0debb6c2f3ba95ead0560006b2e2a8a4"}, "artifacts": {"$payload": "8629102fcdb0160722cdcfcb6bb1b1931bf18d3a4d3302362011f6e8ee1f0c68"}}

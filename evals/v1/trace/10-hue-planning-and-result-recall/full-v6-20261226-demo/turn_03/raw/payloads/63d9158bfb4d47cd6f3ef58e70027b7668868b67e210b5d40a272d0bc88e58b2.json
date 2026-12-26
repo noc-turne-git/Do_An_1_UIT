@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "31910cac80d32a01b1c6075cec0b5b236aa8f4a700465bca147c202c6443ad59"}, "required": {"$payload": "15e5ac82055eb954d3cdf0645021e36d032d8a4d9b556e227ae0ebee48b18938"}, "title": "PlaceCandidate", "type": "object"}

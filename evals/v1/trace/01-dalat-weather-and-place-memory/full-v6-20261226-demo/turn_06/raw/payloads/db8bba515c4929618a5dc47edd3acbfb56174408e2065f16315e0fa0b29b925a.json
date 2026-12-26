@@ -1,0 +1,1 @@
+{"name": "plan_trip", "description": "Xử lý yêu cầu lập lịch, sửa hoặc tiếp tục lịch, đọc kết quả đã lưu hoặc xử lý lựa chọn trong một lượt tư vấn điểm đến. Câu hỏi thông tin dùng luồng tra cứu.", "input_schema": {"$payload": "2967308be26bc1509298fd987d4191274b0ab7819f41238790a9ba41246b961f"}}

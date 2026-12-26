@@ -1,0 +1,121 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=109",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=115"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=109",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=115"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=109",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=115"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=109",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=115"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=109",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=115"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=109",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=115"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=109",
+        "raw/events.jsonl#sequence=110",
+        "raw/events.jsonl#sequence=115"
+      ]
+    }
+  },
+  "scenario_id": "VN-07",
+  "turn_id": "T3",
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "run_id": "26c543f2-27da-45dc-b94f-97929e5d801f",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "2 triệu VND tổng vé cho 2 người lớn.",
+        "value": true,
+        "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=109",
+          "raw/events.jsonl#sequence=110",
+          "raw/events.jsonl#sequence=115"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "VinWonders Nha Trang.",
+        "value": true,
+        "reason": "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=109",
+          "raw/events.jsonl#sequence=110",
+          "raw/events.jsonl#sequence=115"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

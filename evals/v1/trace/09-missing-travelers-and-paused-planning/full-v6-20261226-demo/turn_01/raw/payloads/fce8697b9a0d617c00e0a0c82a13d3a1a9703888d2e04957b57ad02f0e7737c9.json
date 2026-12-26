@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "51a557162fff1e61c6c66f603f14e9a1b4e9a119e1b0032c6eb53f67e6ca9d20"}, "required": ["action"], "title": "ListPreferences", "type": "object"}

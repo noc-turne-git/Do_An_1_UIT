@@ -1,0 +1,1 @@
+"INSERT INTO messages (message_id, trip_id, conversation_id, role, content, created_at) VALUES (%(message_id)s::UUID, %(trip_id)s::UUID, %(conversation_id)s::UUID, %(role)s, %(content)s::VARCHAR, %(created_at)s::TIMESTAMP WITH TIME ZONE) RETURNING messages.memory_seq"

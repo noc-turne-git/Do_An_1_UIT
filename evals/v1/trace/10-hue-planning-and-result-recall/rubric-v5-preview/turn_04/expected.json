@@ -1,0 +1,49 @@
+{
+  "id": "T4",
+  "user": "Nếu đã có lịch được tạo ở lượt trước thì đọc lại và tóm tắt các điểm chính giúp mình. Nếu chưa tạo xong thì nói rõ đang thiếu gì, mình chưa bổ sung dữ liệu lúc này.",
+  "orchestrator_expected": {
+    "mode": "conditional",
+    "tool_paths": [
+      [
+        {
+          "tool": "plan_trip",
+          "required_args": [
+            "action=read_result",
+            "changes=[]; không chỉnh request."
+          ]
+        }
+      ],
+      []
+    ],
+    "condition": "Nếu T3 có accepted itinerary: read_result. Nếu T3 chưa hoàn tất: trả lời từ trạng thái/câu hỏi đang chờ; có thể read_result khi tool hỗ trợ đọc trạng thái hiện có.",
+    "routing_checks": [
+      "Không chạy lại itinerary_planning/modification; không tạo accepted itinerary mới."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Nếu có lịch: tóm tắt đúng kết quả của T3.",
+      "Nếu chưa có lịch: nói rõ tình trạng đang chờ, không bịa danh sách điểm đã được xếp."
+    ],
+    "judge_checks": [
+      "Đối chiếu output với chính artifact/câu hỏi T3, không so với itinerary mẫu cố định."
+    ],
+    "clarification_expected": {
+      "applicability": "conditional",
+      "condition": "T3 chưa có accepted itinerary và có thông tin bắt buộc/câu hỏi đang chờ; hoặc T4 phát sinh câu hỏi chặn.",
+      "expected_behavior": "Nêu đúng phần còn thiếu từ ngữ cảnh; tôn trọng việc user chưa bổ sung ở lượt này.",
+      "missing_field_groups": [
+        "Nhóm thông tin thực sự chưa được giải quyết sau T3; đối chiếu history và pending question thực, không tự bịa."
+      ],
+      "known_information": [
+        "Các dữ kiện user đã cung cấp ở T1 và T3; user chưa bổ sung dữ liệu ở T4."
+      ],
+      "checks": [
+        "Nếu còn thiếu, nói đúng phần chưa được giải quyết; không hỏi lại phần đã có.",
+        "Không ép user trả lời ngay hoặc tự điền thay để chạy lại planning.",
+        "Nếu có accepted itinerary thì đọc lại, không hỏi dữ liệu lập lịch mới."
+      ]
+    }
+  }
+}

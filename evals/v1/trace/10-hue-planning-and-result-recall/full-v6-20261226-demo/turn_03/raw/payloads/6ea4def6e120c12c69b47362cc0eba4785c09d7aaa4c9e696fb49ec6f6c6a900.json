@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "4421b98979182a9c018699ef73a40bdc9c3e9ba72bef4d8d4401a242eec8e95c"}, "required": ["role", "budget_status"], "title": "Rating", "type": "object"}

@@ -1,0 +1,1 @@
+{"destination": {"selection_intent": "UNSPECIFIED", "candidate_cities": [], "preferred_areas": [], "must_visit": [], "avoid_places": [], "city": null}, "budget": {"currency": "VND", "flexibility": "unspecified", "max_overrun_percent": 0.0}, "meta": {"field_sources": {"budget.currency": "default"}, "field_decisions": {}}}

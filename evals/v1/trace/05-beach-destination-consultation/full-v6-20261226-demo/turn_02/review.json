@@ -1,0 +1,158 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=285",
+        "raw/events.jsonl#sequence=287",
+        "raw/events.jsonl#sequence=292",
+        "raw/events.jsonl#sequence=299"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=285",
+        "raw/events.jsonl#sequence=287",
+        "raw/events.jsonl#sequence=292",
+        "raw/events.jsonl#sequence=299"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=285",
+        "raw/events.jsonl#sequence=287",
+        "raw/events.jsonl#sequence=292",
+        "raw/events.jsonl#sequence=299"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=285",
+        "raw/events.jsonl#sequence=287",
+        "raw/events.jsonl#sequence=292",
+        "raw/events.jsonl#sequence=299"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=285",
+        "raw/events.jsonl#sequence=287",
+        "raw/events.jsonl#sequence=292",
+        "raw/events.jsonl#sequence=299"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=285",
+        "raw/events.jsonl#sequence=287",
+        "raw/events.jsonl#sequence=292",
+        "raw/events.jsonl#sequence=299"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=285",
+        "raw/events.jsonl#sequence=287",
+        "raw/events.jsonl#sequence=292",
+        "raw/events.jsonl#sequence=299"
+      ]
+    }
+  },
+  "scenario_id": "VN-05",
+  "turn_id": "T2",
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "run_id": "881e57fb-ddfb-4f6b-94f7-8fb4e1d5d848",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "Chỉ nếu registry cung cấp; destination_action=refine; giữ cùng dữ kiện.",
+        "value": true,
+        "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=285",
+          "raw/events.jsonl#sequence=287",
+          "raw/events.jsonl#sequence=292",
+          "raw/events.jsonl#sequence=299"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "So sánh/giải thích trong đúng hai thành phố, có thể dùng lại lựa chọn hợp lệ.",
+        "value": true,
+        "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=285",
+          "raw/events.jsonl#sequence=287",
+          "raw/events.jsonl#sequence=292",
+          "raw/events.jsonl#sequence=299"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Chưa chọn thay user.",
+        "value": true,
+        "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=285",
+          "raw/events.jsonl#sequence=287",
+          "raw/events.jsonl#sequence=292",
+          "raw/events.jsonl#sequence=299"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Biển và tham quan thành phố cùng được xét.",
+        "value": true,
+        "reason": "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=285",
+          "raw/events.jsonl#sequence=287",
+          "raw/events.jsonl#sequence=292",
+          "raw/events.jsonl#sequence=299"
+        ]
+      }
+    ]
+  }
+}

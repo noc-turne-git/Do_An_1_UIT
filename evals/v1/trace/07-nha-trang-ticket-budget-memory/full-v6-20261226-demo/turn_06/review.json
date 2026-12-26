@@ -1,0 +1,199 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 3,
+      "total": 3,
+      "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=150",
+        "raw/events.jsonl#sequence=152",
+        "raw/events.jsonl#sequence=157",
+        "raw/events.jsonl#sequence=164"
+      ]
+    }
+  },
+  "scenario_id": "VN-07",
+  "turn_id": "T6",
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "run_id": "2549649e-8070-4c11-89d1-4ae9e4e2e46c",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "missing_catalog: thay đổi 2→3 người đúng, nhưng vẫn chưa có giá catalog để kiểm chứng phép tính tổng."
+  ],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "Giữ cùng VinWonders Nha Trang qua CostContext/place_refs/history.",
+        "value": true,
+        "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "adults=3, cập nhật từ 2 người lớn ở T5 cộng 1; không gửi adults=1 hoặc giữ 2.",
+        "value": true,
+        "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "Giữ các điều kiện vé còn áp dụng; không tự thêm trẻ em, số đêm/phòng hoặc thay nguồn giá bằng web.",
+        "value": true,
+        "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Kết quả lần này tính cho 3 người lớn, cùng địa điểm T5.",
+        "value": true,
+        "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu có giá hợp lệ thì tổng/khoảng tổng khớp kết quả tool mới; nếu còn thiếu dữ kiện thì báo rõ, không tái sử dụng tổng cho 2 người như tổng mới.",
+        "value": true,
+        "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Giữ đúng địa điểm và ngữ cảnh lần tính trước, chỉ cập nhật phần số người theo yêu cầu.",
+        "value": true,
+        "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      },
+      {
+        "check_id": "judge_pass_rate:2",
+        "check": "Đây là phép tính giả định độc lập; không tự sửa ngân sách 2 triệu hoặc số người của TripRequest.",
+        "value": true,
+        "reason": "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=150",
+          "raw/events.jsonl#sequence=152",
+          "raw/events.jsonl#sequence=157",
+          "raw/events.jsonl#sequence=164"
+        ]
+      }
+    ]
+  }
+}

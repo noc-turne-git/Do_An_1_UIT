@@ -1,0 +1,1 @@
+{"operation": "graph_snapshot", "workflow_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b", "status": "completed", "has_active_episode": true, "graph_snapshot": {"$payload": "2cdc3e3bb34ca0ccc09a7779cb37481b08bcc9f2b36222814c336e014c1df3a9"}, "run": {"$payload": "2cdc3e3bb34ca0ccc09a7779cb37481b08bcc9f2b36222814c336e014c1df3a9"}}

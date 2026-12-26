@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["workflow_artifacts"], "statement": {"$payload": "f41a4483fd8817e175efa55b656b1036a0a58035cd06c643b8671a693454adc3"}, "parameters": {"request_id_1": "6c8ce94a-eaac-4ccc-8b47-5474688b059d", "artifact_type_1": "costed_candidates"}, "executemany": false}

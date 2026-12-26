@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["workflow_requests"], "statement": "SELECT workflow_requests.clarification_round \nFROM workflow_requests \nWHERE workflow_requests.request_id = %(pk_1)s::UUID", "parameters": {"pk_1": "471dc133-05de-4702-a181-db8f57ae38e3"}, "executemany": false}

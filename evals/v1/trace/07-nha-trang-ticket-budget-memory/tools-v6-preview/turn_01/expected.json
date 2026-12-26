@@ -1,0 +1,24 @@
+{
+  "id": "T1",
+  "user": "Mình đang xem VinWonders Nha Trang, 2 người lớn. Muốn dành tối đa 1,5 triệu tổng cộng cho vé, chưa lên lịch.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "VinWonders Nha Trang; 2 người lớn; trần vé tổng 1.500.000 VND."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

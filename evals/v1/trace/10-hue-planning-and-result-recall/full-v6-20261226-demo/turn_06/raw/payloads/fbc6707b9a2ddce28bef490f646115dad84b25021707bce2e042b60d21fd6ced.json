@@ -1,0 +1,1 @@
+{"additionalProperties": false, "description": "A whole day, one scheduled venue, or the hotel that must survive this edit.", "properties": {"$payload": "1a50c0826c61bd7b52126d30d3a22669e6c26e3965ba52840a63ccebd32dad62"}, "type": "object", "required": ["day", "place_reference", "lodging", "keep_times"]}

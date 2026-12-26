@@ -1,0 +1,1 @@
+{"question_id": "0943220e-f621-484b-b245-20a0f98f9dba", "episode_id": "25511d5f-d2fd-4100-b132-3e2efc89f170", "items": [{"no": 1, "fields": ["travelers.adults", "travelers.children"], "text": "Chuyến đi có bao nhiêu người lớn (tính cả bạn) và bao nhiêu trẻ em?"}], "text": {"$payload": "bde159b55058edb09c7bc998b64d2c4b9e862360dbf580c9a5bb41d9d23ce312"}, "composer_called": false}

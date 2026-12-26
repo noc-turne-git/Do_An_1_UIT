@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "f18f1ad05c659d03edd79b25b6ec015ccc7f432b46d94ce775a34b464250b258"}, "user_input": "Tìm 3 quán cà phê ở Đà Lạt, giá tối đa 60 nghìn/người.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

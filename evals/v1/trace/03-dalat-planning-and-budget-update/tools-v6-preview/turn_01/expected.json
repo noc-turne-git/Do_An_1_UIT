@@ -1,0 +1,24 @@
+{
+  "id": "T1",
+  "user": "Mình đang cân nhắc Đà Lạt 2 ngày 1 đêm, 2 người lớn, không có trẻ em, thích cà phê và thiên nhiên. Chưa lập lịch, chỉ ghi nhận giúp.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Ghi nhận Đà Lạt, 2 ngày 1 đêm, 2 người lớn, 0 trẻ em, cà phê và thiên nhiên."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

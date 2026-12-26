@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "9f79647bf436ed4ccc31b496ac69f7d669afb5e5c24a4e93b2392812c6e046e7"}, "required": ["group", "role", "count", "weight", "price_unit", "reference_budget"], "title": "BudgetRole", "type": "object"}

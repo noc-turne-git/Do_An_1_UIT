@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "d63d21eb1af54d9bd1e1c42ef460252363389da46a98a6cea84f4612c553387a"}, "user_input": "Tính tổng tiền vé ở đó cho 2 người lớn.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

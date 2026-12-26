@@ -1,0 +1,1 @@
+{"type": "function", "name": "get_place_details", "description": "Đọc dữ kiện catalog của tối đa 5 địa điểm trong một lần gọi, theo tên, mã đã cung cấp hoặc tham chiếu hội thoại/lịch trình.", "parameters": {"$payload": "776cb6275945649492560969e3a5e8ab8f433fc72060f8f32393563383cde300"}, "strict": true}

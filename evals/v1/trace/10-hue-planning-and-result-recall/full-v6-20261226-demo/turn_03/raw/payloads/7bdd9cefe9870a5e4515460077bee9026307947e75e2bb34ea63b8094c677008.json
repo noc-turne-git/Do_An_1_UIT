@@ -1,0 +1,1 @@
+{"kind": {"enum": ["conversation", "information", "compose_results", "destination_next_step"], "type": "string"}, "response_instruction": {"maxLength": 4000, "type": "string"}, "reply": {"anyOf": [{"maxLength": 6000, "minLength": 1, "pattern": "\\S", "type": "string"}, {"type": "null"}]}}

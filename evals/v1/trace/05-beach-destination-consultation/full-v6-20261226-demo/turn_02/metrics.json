@@ -1,0 +1,11 @@
+{
+  "total_duration_ms": 11523.03,
+  "orchestrator_duration_ms": null,
+  "tool_execution_duration_ms": null,
+  "composer_duration_ms": null,
+  "input_tokens": null,
+  "output_tokens": null,
+  "total_tokens": null,
+  "orchestrator_tokens": null,
+  "composer_tokens": null
+}

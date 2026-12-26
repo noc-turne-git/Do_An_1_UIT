@@ -1,0 +1,1 @@
+{"id": "01d3c59f-e533-4e79-afc9-6ed47a35793b", "request_id": "6c8ce94a-eaac-4ccc-8b47-5474688b059d", "validation_result_id": "75269e06-fe48-4162-8034-f4b78ed24959", "kind": "warning", "severity": "soft", "rule": "waiting", "type": "waiting_warning", "day": 3, "place_id": null, "actual": null, "expected_or_limit": null, "message": "Long unscheduled interval (89 minutes)"}

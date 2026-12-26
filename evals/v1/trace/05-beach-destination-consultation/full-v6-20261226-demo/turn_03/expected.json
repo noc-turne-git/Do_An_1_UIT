@@ -1,0 +1,33 @@
+{
+  "id": "T3",
+  "user": "Chốt Đà Nẵng nhé, chỉ chọn điểm đến thôi.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "plan_trip",
+          "required_args": [
+            "action=destination_selection",
+            "Chọn đúng option Đà Nẵng từ câu hỏi hiện hành, hoặc cập nhật destination.city qua đường chọn hợp lệ."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Nếu Đà Nẵng không có trong lựa chọn hợp lệ thì báo rõ, không chế option ID.",
+      "Sau chọn đích, dừng ở tư vấn/bước tiếp theo."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Xác nhận Đà Nẵng là điểm đến đã chọn.",
+      "Chưa tạo lịch chi tiết."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

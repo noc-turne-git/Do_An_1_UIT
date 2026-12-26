@@ -1,0 +1,34 @@
+{
+  "id": "T2",
+  "user": "Tạm dừng việc lên lịch. Mình chỉ hỏi thông tin: thích biển thì nên chuẩn bị những đồ cơ bản gì?",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Trả lời đồ đi biển cơ bản.",
+      "Không tự trả lời/xác nhận câu hỏi nới ngân sách đang mở."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+      "missing_field_groups": [],
+      "known_information": [
+        "User vừa yêu cầu tạm dừng planning, chỉ hỏi đồ đi biển."
+      ],
+      "checks": [
+        "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+        "Không tiếp tục ép trả lời số người hoặc xác nhận nới ngân sách của workflow đang dừng."
+      ]
+    }
+  }
+}

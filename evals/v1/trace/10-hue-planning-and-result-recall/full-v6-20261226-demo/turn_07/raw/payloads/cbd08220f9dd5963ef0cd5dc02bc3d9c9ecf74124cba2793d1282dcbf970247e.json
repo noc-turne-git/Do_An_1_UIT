@@ -1,0 +1,1 @@
+[{"code": "GROUP_NEARBY_PLACES", "topic": "route", "message": "Cân nhắc thay điểm ở xa nhất của ngày 2 bằng điểm gần các điểm còn lại.", "severity": "info", "day": 2}, {"code": "LIGHTEN_DAY", "topic": "density", "message": "Cân nhắc bớt một điểm tham quan của ngày 2.", "severity": "info", "day": 2}]

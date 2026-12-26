@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["clarification_questions"], "statement": {"$payload": "b0e6ab08e6b14dbb923972f24932ed62b853e1b5b3d4f092f53423f06734f300"}, "parameters": {"request_id_1": "279998a1-168d-4f39-aa9e-181e49159917", "episode_id_1": "45cbefae-6b84-4dcb-81df-5c60358de1b4", "status_1": "open"}, "executemany": false}

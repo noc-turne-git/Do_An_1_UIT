@@ -1,0 +1,25 @@
+{
+  "id": "T2",
+  "user": "Ngân sách cả nhóm cả chuyến là 3 triệu, không tính khách sạn vì mình đã đặt và tự trả. Đi ô tô, nhịp chậm. Nhắc lại yêu cầu giúp mình trước đã.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Giữ thông tin T1.",
+      "3 triệu VND cả nhóm/cả chuyến, không tính khách sạn; ô tô; nhịp chậm."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

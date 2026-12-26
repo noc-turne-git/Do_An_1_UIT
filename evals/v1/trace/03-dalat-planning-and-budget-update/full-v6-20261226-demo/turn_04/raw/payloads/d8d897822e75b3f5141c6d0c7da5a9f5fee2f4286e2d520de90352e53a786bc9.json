@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "4d509cdcac9bbbf57cc92e317a9e8aa40e19076cbce6d8208a6fe8c5e1022f5d"}, "required": ["text"], "title": "TaxonomyInterest", "type": "object"}

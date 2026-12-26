@@ -1,0 +1,26 @@
+{
+  "id": "T2",
+  "user": "Giới thiệu ngắn vài kiểu hoạt động hợp sở thích mình, chưa cần lên lịch hoặc tra địa điểm cụ thể.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Gợi ý hoạt động gắn với lịch sử/văn hóa ở Huế."
+    ],
+    "judge_checks": [
+      "Không tự đổi thành shopping/biển hoặc tự tạo lịch."
+    ],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

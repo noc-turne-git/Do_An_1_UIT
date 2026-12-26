@@ -1,0 +1,273 @@
+{
+  "message_id": "704c2723-8e52-4d1e-9a20-fe106f551a94",
+  "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+  "role": "user",
+  "content": "Ước tính đường đi từ Bãi biển Mỹ Khê đến Phố cổ Hội An bằng xe máy.",
+  "created_at": "2026-12-26T13:56:37.314628Z",
+  "saved_places_changed": false,
+  "travel_preferences_changed": false,
+  "assistant": {
+    "message_id": "e3b61c70-ed65-46fe-a5ba-275bfdb3e27a",
+    "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+    "role": "assistant",
+    "content": "Xe máy: khoảng 58 phút, 28.54 km. Có chặng dùng ước tính Haversine.\nThời gian tham khảo, không bao gồm tình hình giao thông trực tiếp.",
+    "created_at": "2026-12-26T13:56:42.189257Z",
+    "favorite_card": null,
+    "travel_preferences_card": null,
+    "trip_preference_suggestion_card": null,
+    "next_trip_offer": null,
+    "itinerary_id": null,
+    "itinerary_display": null,
+    "itinerary_budget": null,
+    "previous_trip_snapshot": {
+      "schema_version": "1.0",
+      "destination": {
+        "selection_intent": "UNSPECIFIED",
+        "selection_authority": null,
+        "destination_source": null,
+        "selection_provenance": null,
+        "selection_mode": null,
+        "city": null,
+        "province": null,
+        "country": null,
+        "candidate_cities": [],
+        "preferred_areas": [],
+        "must_visit": [],
+        "avoid_places": []
+      },
+      "trip": {
+        "start_date": null,
+        "end_date": null,
+        "duration_days": null,
+        "timezone": null,
+        "arrival": {
+          "datetime": null,
+          "location": null
+        },
+        "departure": {
+          "datetime": null,
+          "location": null
+        }
+      },
+      "travelers": {
+        "adults": null,
+        "children": null,
+        "children_ages": []
+      },
+      "budget": {
+        "amount": null,
+        "currency": "VND",
+        "scope": null,
+        "includes": [],
+        "excludes": [],
+        "flexibility": "unspecified",
+        "max_overrun_percent": 0.0,
+        "preferences": null
+      },
+      "preferences": {
+        "interests": null,
+        "pace": null,
+        "transport_modes": null
+      },
+      "daily_preferences": [],
+      "must_do": [],
+      "additional_constraints": [],
+      "meta": {
+        "raw_prompt": "",
+        "field_sources": {
+          "budget.currency": "default"
+        },
+        "field_confidences": {},
+        "field_decisions": {
+          "trip.start_date": "UNASKED",
+          "trip.end_date": "UNASKED",
+          "trip.duration_days": "UNASKED",
+          "travelers.adults": "UNASKED",
+          "travelers.children": "UNASKED",
+          "budget.amount": "UNASKED",
+          "budget.scope": "UNASKED",
+          "preferences.interests": "UNASKED",
+          "preferences.pace": "UNASKED",
+          "preferences.transport_modes": "UNASKED"
+        },
+        "parser_status": "clarifying"
+      },
+      "missing_fields": [
+        "destination.selection_mode",
+        "trip.start_date",
+        "trip.end_date",
+        "trip.duration_days",
+        "travelers.adults",
+        "travelers.children",
+        "budget.amount",
+        "budget.scope",
+        "preferences.interests",
+        "preferences.pace",
+        "preferences.transport_modes"
+      ]
+    },
+    "planning_turn": false,
+    "route_result": {
+      "status": "COMPLETED",
+      "stops": [
+        {
+          "place_id": "curated-da_nang-b36fc9337da8",
+          "name": "Bãi biển Mỹ Khê",
+          "latitude": 16.0621,
+          "longitude": 108.246
+        },
+        {
+          "place_id": "curated-hoi_an-a2d74bdd9f23",
+          "name": "Phố cổ Hội An",
+          "latitude": 15.8833,
+          "longitude": 108.333
+        }
+      ],
+      "options": [
+        {
+          "mode": "motorbike",
+          "distance_m": 28535,
+          "duration_minutes": 58,
+          "estimated": true,
+          "legs": [
+            {
+              "from_place_id": "curated-da_nang-b36fc9337da8",
+              "to_place_id": "curated-hoi_an-a2d74bdd9f23",
+              "distance_m": 28535,
+              "duration_minutes": 58,
+              "method": "HAVERSINE",
+              "geometry": null
+            }
+          ]
+        }
+      ],
+      "message": null,
+      "error_code": null,
+      "choices": []
+    }
+  },
+  "trip_request": {
+    "schema_version": "1.0",
+    "destination": {
+      "selection_intent": "UNSPECIFIED",
+      "selection_authority": null,
+      "destination_source": null,
+      "selection_provenance": null,
+      "selection_mode": null,
+      "city": null,
+      "province": null,
+      "country": null,
+      "candidate_cities": [],
+      "preferred_areas": [],
+      "must_visit": [],
+      "avoid_places": []
+    },
+    "trip": {
+      "start_date": null,
+      "end_date": null,
+      "duration_days": null,
+      "timezone": null,
+      "arrival": {
+        "datetime": null,
+        "location": null
+      },
+      "departure": {
+        "datetime": null,
+        "location": null
+      }
+    },
+    "travelers": {
+      "adults": null,
+      "children": null,
+      "children_ages": []
+    },
+    "budget": {
+      "amount": null,
+      "currency": "VND",
+      "scope": null,
+      "includes": [],
+      "excludes": [],
+      "flexibility": "unspecified",
+      "max_overrun_percent": 0.0,
+      "preferences": null
+    },
+    "preferences": {
+      "interests": null,
+      "pace": null,
+      "transport_modes": null
+    },
+    "daily_preferences": [],
+    "must_do": [],
+    "additional_constraints": [],
+    "meta": {
+      "raw_prompt": "",
+      "field_sources": {
+        "budget.currency": "default"
+      },
+      "field_confidences": {},
+      "field_decisions": {
+        "trip.start_date": "UNASKED",
+        "trip.end_date": "UNASKED",
+        "trip.duration_days": "UNASKED",
+        "travelers.adults": "UNASKED",
+        "travelers.children": "UNASKED",
+        "budget.amount": "UNASKED",
+        "budget.scope": "UNASKED",
+        "preferences.interests": "UNASKED",
+        "preferences.pace": "UNASKED",
+        "preferences.transport_modes": "UNASKED"
+      },
+      "parser_status": "clarifying"
+    },
+    "missing_fields": [
+      "destination.selection_mode",
+      "trip.start_date",
+      "trip.end_date",
+      "trip.duration_days",
+      "travelers.adults",
+      "travelers.children",
+      "budget.amount",
+      "budget.scope",
+      "preferences.interests",
+      "preferences.pace",
+      "preferences.transport_modes"
+    ]
+  },
+  "trip_id": null,
+  "trip_summary": null,
+  "parser_status": "clarifying",
+  "missing_fields": [
+    "destination.selection_mode",
+    "trip.start_date",
+    "trip.end_date",
+    "trip.duration_days",
+    "travelers.adults",
+    "travelers.children",
+    "budget.amount",
+    "budget.scope",
+    "preferences.interests",
+    "preferences.pace",
+    "preferences.transport_modes"
+  ],
+  "error_code": null,
+  "tool_status": "COMPLETED",
+  "handoff_id": null,
+  "input_id": "0360490b-dd45-4803-b27b-64e486ad2c97",
+  "revision": 1,
+  "workflow_id": null,
+  "episode_id": null,
+  "workflow_status": null,
+  "questions": [],
+  "clarification_round": 0,
+  "destination_round": 0,
+  "remaining_destination_rounds": 0,
+  "selection_policy": null,
+  "transitions": null,
+  "input_revision": null,
+  "phase": null,
+  "readiness": null,
+  "planning_outcome": null,
+  "itinerary": null,
+  "itinerary_id": null,
+  "saved_itinerary_id": null
+}

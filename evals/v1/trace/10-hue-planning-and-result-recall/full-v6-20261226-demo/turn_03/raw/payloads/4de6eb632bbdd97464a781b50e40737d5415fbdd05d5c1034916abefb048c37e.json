@@ -1,0 +1,1 @@
+"INSERT INTO itinerary_days (id, request_id, itinerary_id, day, date, day_cost_min, day_cost_max, price_status) VALUES (%(id)s::UUID, %(request_id)s::UUID, %(itinerary_id)s::UUID, %(day)s::INTEGER, %(date)s::DATE, %(day_cost_min)s::BIGINT, %(day_cost_max)s::BIGINT, %(price_status)s)"

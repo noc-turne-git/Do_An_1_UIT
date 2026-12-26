@@ -1,0 +1,1 @@
+{"conversation_history": [], "user_input": "Mình định đi Huế 2 ngày, 2 người lớn, không trẻ em, thích lịch sử, ngân sách cả nhóm 4 triệu. Khách sạn đã đặt và tự trả. Chỉ xác nhận thông tin trước.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

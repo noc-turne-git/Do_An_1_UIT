@@ -1,0 +1,152 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Chỉ search_places.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "more/limit 2; context giữ Đà Lạt/cafe/60000 inclusive. Nhánh T3 lỗi không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=218"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Dùng more với context đã lưu, không tool tiếp theo.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=218",
+        "raw/events.jsonl#sequence=225"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Args và NO_RESULTS result hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=166",
+        "raw/events.jsonl#sequence=218"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Không còn quán khác; loại shown ID T3, không bịa/nới giá. Nhánh có kết quả mới không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Hiểu thêm và mức giá đó qua SearchContext.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=218"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Không hỏi lại bộ lọc/địa điểm.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=225"
+      ]
+    }
+  },
+  "scenario_id": "DL-01",
+  "turn_id": "T4",
+  "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+  "run_id": "f8df1949-f178-42d2-9388-f785d2e76bee",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "Nếu T3 có SearchContext hợp lệ: continue_previous=more; limit=2.",
+        "value": true,
+        "reason": "more/limit 2; context giữ Đà Lạt/cafe/60000 inclusive. Nhánh T3 lỗi không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=218"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "Giữ area=Đà Lạt, categories có cafe và max_price_vnd=60000 với cận trên bao gồm 60000; có thể để null để kế thừa hoặc gửi lại giá trị không đổi; không drop_criteria/nới giá.",
+        "value": true,
+        "reason": "more/limit 2; context giữ Đà Lạt/cafe/60000 inclusive. Nhánh T3 lỗi không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=218"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "Nếu T3 lỗi và không có SearchContext: thực hiện lại tìm kiếm từ điều kiện rõ trong history với limit=2, không dựng reference/context ID giả.",
+        "value": null,
+        "reason": "more/limit 2; context giữ Đà Lạt/cafe/60000 inclusive. Nhánh T3 lỗi không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=218"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Nếu có kết quả mới: tối đa 2 quán và không trùng place_id đã đưa ở T3, cùng thành phố/danh mục/giới hạn giá.",
+        "value": null,
+        "reason": "Không còn quán khác; loại shown ID T3, không bịa/nới giá. Nhánh có kết quả mới không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=218"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu đã hết kết quả hoặc chưa có kết quả cũ do lỗi: giải thích đúng tool state, không bịa thêm quán hay nới điều kiện để đủ 2.",
+        "value": true,
+        "reason": "Không còn quán khác; loại shown ID T3, không bịa/nới giá. Nhánh có kết quả mới không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=218"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Hiểu 'thêm' và 'mức giá đó' từ T3, không chuyển sang tìm điểm đến hoặc dùng tổng ngân sách chuyến đi.",
+        "value": true,
+        "reason": "Hiểu thêm và mức giá đó qua SearchContext.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=218"
+        ]
+      }
+    ]
+  }
+}

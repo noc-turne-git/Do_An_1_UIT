@@ -1,0 +1,1 @@
+{"additionalProperties": false, "description": "A whole day, one scheduled venue, or the hotel that must survive this edit.", "properties": {"$payload": "13f90a454e102215b47c30bfb54a53f26a413144622aaaca2df19db28feede6b"}, "title": "KeptPart", "type": "object"}

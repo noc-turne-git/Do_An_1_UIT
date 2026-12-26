@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "fd7caa43489f02655c6976d6d2eed6e9ce2fba68a8e647381da0271ccf8b9eb2"}, "required": ["id", "service_scope", "amount", "currency", "unit", "quantifier", "is_hard", "provenance"], "title": "PlacePriceLimit", "type": "object"}

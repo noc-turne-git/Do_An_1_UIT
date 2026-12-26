@@ -1,0 +1,29 @@
+{
+  "id": "T3",
+  "user": "Nhóm mình tổng bao nhiêu người, bé mấy tuổi, thích gì?",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [
+      "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+    ],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Tổng 4 người: 3 người lớn, 1 bé 8 tuổi.",
+      "Thích biển, nhịp chậm."
+    ],
+    "judge_checks": [
+      "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+    ],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

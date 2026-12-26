@@ -1,0 +1,36 @@
+[
+  {
+    "turn": 6,
+    "day": 1,
+    "travel_minutes": 36,
+    "distance_m": 22592,
+    "active_minutes": 315,
+    "busy_minutes": 351,
+    "rest_minutes": 60,
+    "free_minutes": 159,
+    "checks": {
+      "request_unchanged": true,
+      "itinerary_unchanged": true,
+      "artifact_id_unchanged": true,
+      "conversation_revision_only_plus_one": true,
+      "input_revision_unchanged": true
+    }
+  },
+  {
+    "turn": 7,
+    "day": 2,
+    "travel_minutes": 43,
+    "distance_m": 29291,
+    "active_minutes": 495,
+    "busy_minutes": 538,
+    "rest_minutes": 60,
+    "free_minutes": 2,
+    "checks": {
+      "request_unchanged": true,
+      "itinerary_unchanged": true,
+      "artifact_id_unchanged": true,
+      "conversation_revision_only_plus_one": true,
+      "input_revision_unchanged": true
+    }
+  }
+]

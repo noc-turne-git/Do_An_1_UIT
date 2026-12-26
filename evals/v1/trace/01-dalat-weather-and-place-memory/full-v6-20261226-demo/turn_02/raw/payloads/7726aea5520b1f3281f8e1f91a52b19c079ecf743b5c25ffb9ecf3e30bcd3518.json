@@ -1,0 +1,1 @@
+{"status": "COMPLETED", "facts": {"$payload": "1f6cca7041cf7262b68a5f5ca354e5f5fa5f7da99902417f7e3ea1277cd220e4"}, "warnings": ["Dự báo có thể thay đổi; null là dữ liệu còn thiếu. Mã weather_code theo WMO."], "error_code": null, "message": null, "validation_error": null, "response_mode": "compose"}

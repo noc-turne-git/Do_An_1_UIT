@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "af3b50fdc0fcd73f267b355969c0853f54162080c186fe69d1603dc5705ad001"}, "required": ["place_id", "reference_place_ids", "similarity", "estimated_price_min", "estimated_price_max", "price_unit", "reasoning", "estimation_status"], "title": "PriceEstimate", "type": "object"}

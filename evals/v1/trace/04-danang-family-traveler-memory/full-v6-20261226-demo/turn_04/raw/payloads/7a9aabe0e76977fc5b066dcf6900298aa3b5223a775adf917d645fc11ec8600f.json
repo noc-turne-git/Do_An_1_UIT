@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["supplemental_operations"], "statement": {"$payload": "ef290e5f82c08398299f52df48eb7cf15253f4fee5f5641bc351750dcc276ad8"}, "parameters": {"$payload": "df422eec5ce685c3e243e7abd1f5a2ca77e673fa9e1ca0b9c996bab7067dacf5"}, "executemany": false}

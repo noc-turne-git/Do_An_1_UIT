@@ -1,0 +1,1 @@
+{"query_embedding": {"$payload": "c143ab0ec395f079ad75bca821e3912c57b82e2cbce7d86b3770137961c86c2f"}, "area_id": "hue", "taxonomy": "culture_history", "service_types": [], "min_rating": 3.0, "excluded": [], "banned_types": [], "embedding_models": ["qwen3-embedding:0.6b"], "reviewed_ids": [], "candidate_limit": 11}

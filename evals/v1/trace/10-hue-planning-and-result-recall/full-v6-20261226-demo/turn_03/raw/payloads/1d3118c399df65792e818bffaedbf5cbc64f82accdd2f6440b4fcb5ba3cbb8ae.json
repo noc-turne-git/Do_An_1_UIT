@@ -1,0 +1,1 @@
+{"locations": {"$payload": "a57abaff4fa418e85f6123717dbc75cba56c535d33285c6de3d7ff4cf50b486d"}, "mode": "car", "unit": "m", "values": {"$payload": "4938de1a0afb5301cace6ee16d66932972be2f6a2bf588335fb0938d5d26b986"}, "provenance": {"status": "ESTIMATED", "method": "OSRM", "source_url": "https://router.project-osrm.org", "profile": "driving", "network_mode": "car"}}

@@ -1,0 +1,1 @@
+{"type": "function", "name": "analyze_itinerary", "description": "Phân tích lịch trình đã chấp nhận: chi phí, di chuyển, mật độ, mức phù hợp, dữ kiện về lựa chọn và điểm có thể cải thiện. Chỉ đọc, không lập hay sửa lịch.", "parameters": {"$payload": "b670ec4b2d2c8a8152e059003e76694109a1b93a5f5965a1d043258ba25e3e0d"}, "strict": true}

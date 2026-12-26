@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["workflow_artifacts"], "statement": {"$payload": "0a9c870c12b453d58596cc24058227bb9b85fcd70bc6d08207efa51b0adab4b8"}, "parameters": {"$payload": "918a08680572c9c2ff00f10adcd6b07f35923891d5605bc73ee9e8bb5a804700"}, "executemany": false}

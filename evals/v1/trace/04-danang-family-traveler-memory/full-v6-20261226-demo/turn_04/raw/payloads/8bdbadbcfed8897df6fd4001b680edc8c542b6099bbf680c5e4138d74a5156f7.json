@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "435e76c4997e03bc74a39d7b4dd7a73ed62b571afa118b47fd8c13ed954eade5"}, "required": ["category", "role", "unit", "reference_per_person_vnd", "demand_count", "below_band", "within_band", "above_band", "unpriced"], "title": "BudgetRoleGuidance", "type": "object"}

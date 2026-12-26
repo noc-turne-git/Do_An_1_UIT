@@ -1,0 +1,121 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=251",
+        "raw/events.jsonl#sequence=252",
+        "raw/events.jsonl#sequence=257"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=251",
+        "raw/events.jsonl#sequence=252",
+        "raw/events.jsonl#sequence=257"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=251",
+        "raw/events.jsonl#sequence=252",
+        "raw/events.jsonl#sequence=257"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=251",
+        "raw/events.jsonl#sequence=252",
+        "raw/events.jsonl#sequence=257"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=251",
+        "raw/events.jsonl#sequence=252",
+        "raw/events.jsonl#sequence=257"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=251",
+        "raw/events.jsonl#sequence=252",
+        "raw/events.jsonl#sequence=257"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=251",
+        "raw/events.jsonl#sequence=252",
+        "raw/events.jsonl#sequence=257"
+      ]
+    }
+  },
+  "scenario_id": "DL-03",
+  "turn_id": "T2",
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "run_id": "441c3902-5294-41bd-8841-98bbfb3bec48",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Giữ thông tin T1.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=251",
+          "raw/events.jsonl#sequence=252",
+          "raw/events.jsonl#sequence=257"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "3 triệu VND cả nhóm/cả chuyến, không tính khách sạn; ô tô; nhịp chậm.",
+        "value": true,
+        "reason": "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=251",
+          "raw/events.jsonl#sequence=252",
+          "raw/events.jsonl#sequence=257"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

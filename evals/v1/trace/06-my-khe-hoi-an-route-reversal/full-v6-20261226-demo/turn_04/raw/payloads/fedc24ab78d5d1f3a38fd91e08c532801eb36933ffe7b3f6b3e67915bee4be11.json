@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "372cc7e85d4e323ca5779e83f4dfe115b085b68797ce8658d4468d1cf8ab2cd3"}, "user_input": "Tóm tắt chiều đi mới nhất và hai cách di chuyển vừa so sánh.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

@@ -1,0 +1,1 @@
+{"mode": "filter", "criteria": {"area": "Đà Lạt", "categories": ["cafe"], "max_price_vnd": 60000, "max_price_exclusive": false, "limit": 2}, "matches": 0, "result_ids": [], "skipped_shown": 1, "warnings": [], "price_unknown": 9, "price_straddles": 1, "hours_unknown": 0, "quality_unknown": 0}

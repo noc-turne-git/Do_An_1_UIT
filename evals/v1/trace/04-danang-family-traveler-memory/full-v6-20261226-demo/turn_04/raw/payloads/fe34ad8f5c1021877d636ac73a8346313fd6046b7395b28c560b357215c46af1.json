@@ -1,0 +1,1 @@
+{"input_revision": 0, "dependency_refs": {"$payload": "1c852844db59997cce86b89045b575b097035eed418634aea0c7d02334f396b2"}, "action": "SEARCH_B", "reason_code": "PRICED_ALTERNATIVE", "diagnostic_keys": ["PRICE_UNAVAILABLE"], "target_ids": ["c56350fb38ce4738d0ee9d4bcf365422ee9cb8d53fa126773732d0a595fa6c29"], "operation_id": null, "question_id": null}

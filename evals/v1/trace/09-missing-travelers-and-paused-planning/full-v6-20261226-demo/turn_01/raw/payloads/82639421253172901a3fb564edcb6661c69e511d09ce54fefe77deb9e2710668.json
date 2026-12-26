@@ -1,0 +1,1 @@
+{"operation": "artifact_save", "node": "request_parser", "artifact_id": "b02b1f6c-2da8-45df-8fa8-ca1a36ca9e58", "artifact_type": "trip_request", "artifact_value": {"$payload": "479ab12e236c36061dd0c6f85b8d12a81817668949b057e813c2737c41c4f953"}, "run_state": {"$payload": "560a4a7cae0bd1421005e6854c976f982f9d594f914b06b889fb5243ef0cee06"}}

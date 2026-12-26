@@ -1,0 +1,1 @@
+{"agent": "llm_orchestrator", "agent_step": 1, "tool_name": "recommend_destination", "call_id": "call_0d67fdb91ec1498995d8d1f55672e95c", "arguments": {"$payload": "79c11be13364a403339bc807b860791eebe2c300d95269e4147babe7a749cc13"}, "output": {"$payload": "c289e5fe5d190b91400f452bd53f251e0c2b0050bd309593e222d4edfe106183"}, "duration_ms": 105.101}

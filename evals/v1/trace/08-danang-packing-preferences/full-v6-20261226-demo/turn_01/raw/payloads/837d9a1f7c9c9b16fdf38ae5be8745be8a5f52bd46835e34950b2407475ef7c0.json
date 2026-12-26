@@ -1,0 +1,1 @@
+"[{role:breakfast|lunch|dinner|\"any\",place_reference?:string|null,taxonomy?:@Taxonomy|null,first_day?:integer(>=1)|null,last_day?:integer(>=1)|null,minimum_count?:integer(>=1),is_hard:boolean,provenance:@RequirementProvenance,earliest_start?:@Clock|null,latest_end?:@Clock|null}]"

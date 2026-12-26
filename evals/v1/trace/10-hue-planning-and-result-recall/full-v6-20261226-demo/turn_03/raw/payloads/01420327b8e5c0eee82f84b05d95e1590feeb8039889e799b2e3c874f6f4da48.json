@@ -1,0 +1,1 @@
+{"value": {"title": "Value", "type": "string"}, "is_hard": {"title": "Is Hard", "type": "boolean"}, "taxonomy_ids": {"items": {"$ref": "#/$defs/Taxonomy"}, "title": "Taxonomy Ids", "type": "array"}, "service_tags": {"items": {"$ref": "#/$defs/ServiceTag"}, "title": "Service Tags", "type": "array"}}

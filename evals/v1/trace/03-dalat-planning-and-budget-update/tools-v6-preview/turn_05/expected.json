@@ -1,0 +1,29 @@
+{
+  "id": "T5",
+  "user": "Trước khi tiếp tục, ngân sách mới nhất là bao nhiêu, đã gồm tiền khách sạn chưa?",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [
+      "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+    ],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "4 triệu VND cho cả nhóm/cả chuyến.",
+      "Không gồm khách sạn; đã đặt và tự trả."
+    ],
+    "judge_checks": [
+      "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+    ],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

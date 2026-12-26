@@ -1,0 +1,121 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=408",
+        "raw/events.jsonl#sequence=409",
+        "raw/events.jsonl#sequence=414"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=408",
+        "raw/events.jsonl#sequence=409",
+        "raw/events.jsonl#sequence=414"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=408",
+        "raw/events.jsonl#sequence=409",
+        "raw/events.jsonl#sequence=414"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=408",
+        "raw/events.jsonl#sequence=409",
+        "raw/events.jsonl#sequence=414"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=408",
+        "raw/events.jsonl#sequence=409",
+        "raw/events.jsonl#sequence=414"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=408",
+        "raw/events.jsonl#sequence=409",
+        "raw/events.jsonl#sequence=414"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=408",
+        "raw/events.jsonl#sequence=409",
+        "raw/events.jsonl#sequence=414"
+      ]
+    }
+  },
+  "scenario_id": "VN-08",
+  "turn_id": "T2",
+  "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+  "run_id": "361f531c-0313-430e-9c93-4ddb5824bfcd",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Đi phố và bảo tàng, không đi biển.",
+        "value": true,
+        "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=408",
+          "raw/events.jsonl#sequence=409",
+          "raw/events.jsonl#sequence=414"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Bỏ đồ bơi; giữ áo khoác mỏng.",
+        "value": true,
+        "reason": "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=408",
+          "raw/events.jsonl#sequence=409",
+          "raw/events.jsonl#sequence=414"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

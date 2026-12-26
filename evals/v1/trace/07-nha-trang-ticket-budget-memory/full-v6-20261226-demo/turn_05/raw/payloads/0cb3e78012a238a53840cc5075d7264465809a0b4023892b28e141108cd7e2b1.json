@@ -1,0 +1,1 @@
+{"agent": "llm_orchestrator", "agent_step": 1, "tool_name": "estimate_place_cost", "call_id": "call_f6ab463350624bd7b9ce5b3c907e1283", "arguments": {"$payload": "9a3b941f26d8ddf5adb26d374091b0f3e4d26a7936aaffd79331c2f1d3d59140"}, "output": {"$payload": "d528eda7f177c1bbdce4f2ee9a9e6f7c863d331d16a87f8558280dd426c15982"}, "duration_ms": 85.643}

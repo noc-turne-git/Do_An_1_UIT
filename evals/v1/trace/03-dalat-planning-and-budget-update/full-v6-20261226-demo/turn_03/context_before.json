@@ -1,0 +1,17 @@
+{
+  "turn_context": {
+    "expected_revision": 2,
+    "workflow_id": null,
+    "expected_transitions": null,
+    "episode_id": null,
+    "question_id": null
+  },
+  "trip_details": {},
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "title": "Eval full-v6-20261226-demo 03-dalat-planning-and-budget-update",
+  "trip_id": null,
+  "request_id": null,
+  "trip_request": null,
+  "active_episode_id": null,
+  "revision": 2
+}

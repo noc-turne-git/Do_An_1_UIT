@@ -1,0 +1,52 @@
+{
+  "id": "T1",
+  "user": "Mình có 3 ngày, 2 người lớn, 6 triệu cho cả chuyến, thích biển. Chỉ gợi ý giữa Đà Nẵng và Nha Trang, chưa lập lịch và chưa chọn giúp mình.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "recommend_destination",
+          "required_args": [
+            "Gợi ý tối đa 2 đích trong Đà Nẵng/Nha Trang; dùng ID từ catalog",
+            "3 ngày; 2 người lớn; 6 triệu VND cả chuyến; biển; quyền chọn thuộc USER"
+          ]
+        }
+      ],
+      [
+        {
+          "tool": "plan_trip",
+          "required_args": [
+            "action=destination_recommendation",
+            "Cùng phạm vi và dữ kiện; dùng đường này khi registry không cung cấp recommend_destination."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Chỉ tư vấn, chờ user chọn."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Đưa lựa chọn trong Đà Nẵng/Nha Trang hoặc nêu giới hạn catalog.",
+      "Chưa đánh dấu user đã chọn; giữ dữ kiện chuyến."
+    ],
+    "judge_checks": [
+      "Có lý do ngắn phù hợp biển; không tự tạo lịch."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+      "missing_field_groups": [],
+      "known_information": [
+        "3 ngày; 2 người lớn; 6 triệu; chỉ so Đà Nẵng/Nha Trang; user chưa chọn."
+      ],
+      "checks": [
+        "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+        "Có thể mời user chọn/refine sau tư vấn; không bắt cung cấp ngày cụ thể để mới cho gợi ý."
+      ]
+    }
+  }
+}

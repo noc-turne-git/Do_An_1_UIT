@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "20f958e3c91dfca3eed4e2876b19508279e2ff5287c56ce2ee19bf13cd1876af"}, "additionalProperties": false, "properties": {"$payload": "f49659ba3e24136e4f425ed03e9f8dd991ef90629e7b202320461b173f9f281b"}, "type": "object", "required": ["place_id", "place_name", "area", "reference_id", "place_id_evidence", "places", "fields", "answer_focus"]}

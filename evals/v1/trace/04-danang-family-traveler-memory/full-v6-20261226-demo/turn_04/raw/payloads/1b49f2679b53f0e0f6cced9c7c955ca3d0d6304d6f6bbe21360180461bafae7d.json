@@ -1,0 +1,1 @@
+{"query_embedding": {"$payload": "e0cc3395f36b746f9ff632b0fb280390c37954d0b825255c02dad7cf9520ad7b"}, "area_id": "da_nang", "taxonomy": "beach", "service_types": [], "min_rating": 3.0, "excluded": [], "banned_types": [], "embedding_models": ["qwen3-embedding:0.6b"], "reviewed_ids": [], "candidate_limit": 15}

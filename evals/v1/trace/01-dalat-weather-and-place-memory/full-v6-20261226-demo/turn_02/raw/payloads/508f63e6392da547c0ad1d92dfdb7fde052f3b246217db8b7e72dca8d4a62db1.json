@@ -1,0 +1,1 @@
+{"title": "Weather data by Open-Meteo", "url": "https://api.open-meteo.com/v1/forecast?latitude=11.94646&longitude=108.44193&start_date=2026-12-27&end_date=2026-12-27&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto"}

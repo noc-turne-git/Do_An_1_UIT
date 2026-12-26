@@ -1,0 +1,32 @@
+{
+  "id": "T1",
+  "user": "Ước tính đường đi từ Bãi biển Mỹ Khê đến Phố cổ Hội An bằng xe máy.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "estimate_route",
+          "required_args": [
+            "places theo thứ tự: Bãi biển Mỹ Khê → Phố cổ Hội An",
+            "modes=[motorbike]"
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Đọc tuyến; không chạy planning."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+      "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

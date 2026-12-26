@@ -1,0 +1,1 @@
+{"type": "function", "name": "manage_favorite_places", "description": "Lưu, xem, sửa ghi chú hoặc gỡ địa điểm yêu thích của tài khoản. Thao tác thay đổi tạo thẻ xác nhận cho người dùng.", "parameters": {"$payload": "a04dde71764f5405bd4f067b54ad6635e57c4b73d18b4ce775e64c1aba20e505"}, "strict": false}

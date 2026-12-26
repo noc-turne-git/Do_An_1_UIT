@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "4ab6c0d5c190fa9ee859a56fb22029959a27230bff610aac31a152b255cb255b"}, "required": ["latitude", "longitude"], "title": "EndpointLocation", "type": "object"}

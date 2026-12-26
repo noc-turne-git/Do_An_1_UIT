@@ -1,0 +1,24 @@
+{
+  "id": "T1",
+  "user": "Mình chỉ muốn xem đường đi ở Đà Lạt, hai điểm là Quảng trường Lâm Viên rồi Crazy House. Chưa cần tính gì, nhớ thứ tự giúp mình.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Ghi nhận Lâm Viên → Crazy House, Đà Lạt."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

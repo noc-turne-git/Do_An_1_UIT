@@ -1,0 +1,1 @@
+{"name": "get_travel_information", "parameters": {"$payload": "31788e370e4c199fef1f08ffd36a861a387af83674bc7b2fbcc6363a47c85b88"}, "strict": true, "type": "function", "allowed_callers": null, "async_": null, "defer_loading": null, "description": "Lấy dự báo Open-Meteo hoặc thông tin web cập nhật có nguồn qua Tavily basic.", "output_schema": null}

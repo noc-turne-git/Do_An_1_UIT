@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "1ac9608a51416465833fa7052ff7b972e678a995157e98d86401794edbc88dc7"}, "additionalProperties": false, "properties": {"weights": {"items": {"$ref": "#/$defs/SpendingWeight"}, "title": "Weights", "type": "array"}}, "required": ["weights"], "title": "SpendingStrategy", "type": "object"}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"area_id": {"title": "Area Id", "type": "string"}, "reason": {"maxLength": 500, "minLength": 1, "title": "Reason", "type": "string"}}, "required": ["area_id", "reason"], "title": "RankedArea", "type": "object"}

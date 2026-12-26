@@ -1,0 +1,1 @@
+{"places": {"items": {"$ref": "#/$defs/PlaceSelector"}, "maxItems": 5, "minItems": 2, "type": "array"}, "modes": {"items": {"enum": ["car", "motorbike", "bicycle", "walking", "public_transport"], "type": "string"}, "maxItems": 4, "minItems": 1, "type": "array"}}

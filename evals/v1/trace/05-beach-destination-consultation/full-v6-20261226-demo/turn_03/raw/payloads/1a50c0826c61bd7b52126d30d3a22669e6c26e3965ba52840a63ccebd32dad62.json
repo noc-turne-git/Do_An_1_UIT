@@ -1,0 +1,1 @@
+{"day": {"anyOf": [{"minimum": 1, "type": "integer"}, {"type": "null"}]}, "place_reference": {"anyOf": [{"minLength": 1, "pattern": "\\S", "type": "string"}, {"type": "null"}]}, "lodging": {"default": false, "type": "boolean"}, "keep_times": {"default": false, "type": "boolean"}}

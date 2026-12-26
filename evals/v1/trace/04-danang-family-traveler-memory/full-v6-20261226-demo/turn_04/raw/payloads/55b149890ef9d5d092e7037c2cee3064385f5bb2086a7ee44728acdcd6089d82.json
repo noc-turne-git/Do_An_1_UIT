@@ -1,0 +1,1 @@
+{"event": "node", "step": "place_agent", "visit": 1, "reason": null, "invalidated": [], "dependency_refs": {"$payload": "26a6b090ae73258b57edf4b4e1ef57554f5b63e20fc3cc054e3138e108cc5c7f"}, "refs_before": {"$payload": "26a6b090ae73258b57edf4b4e1ef57554f5b63e20fc3cc054e3138e108cc5c7f"}, "refs_after": {"$payload": "c4a12f3934337e15530a01042922dd43c7e62b68143988075252ed8a2fd204bb"}}

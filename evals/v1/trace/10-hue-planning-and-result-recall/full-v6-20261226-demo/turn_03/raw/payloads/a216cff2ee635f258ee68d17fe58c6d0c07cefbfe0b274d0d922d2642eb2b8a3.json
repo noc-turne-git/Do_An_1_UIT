@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "4e303522a14a6784bb78a8b6342ac0dbda0854da15edfe07402c53cc45bb4494"}, "required": ["places", "recommendation_report", "trip_budget", "metadata_version", "llm_calls"], "title": "BudgetEvaluation", "type": "object"}

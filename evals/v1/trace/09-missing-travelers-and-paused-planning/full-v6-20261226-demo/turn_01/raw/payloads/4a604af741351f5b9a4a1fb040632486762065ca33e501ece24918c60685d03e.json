@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"city": {"title": "City", "type": "string"}, "province": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Province"}, "country": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Country"}}, "required": ["city"], "title": "Region", "type": "object"}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"proposal_id": {"minLength": 1, "pattern": "\\S", "title": "Proposal Id", "type": "string"}, "confirmed": {"title": "Confirmed", "type": "boolean"}}, "required": ["proposal_id", "confirmed"], "title": "ProposalResponse", "type": "object"}

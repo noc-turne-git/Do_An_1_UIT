@@ -1,0 +1,47 @@
+{
+  "id": "T6",
+  "user": "Nếu thêm 1 người lớn thì tính lại giúp mình.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "estimate_place_cost",
+          "required_args": [
+            "Giữ cùng VinWonders Nha Trang qua CostContext/place_refs/history.",
+            "adults=3, cập nhật từ 2 người lớn ở T5 cộng 1; không gửi adults=1 hoặc giữ 2.",
+            "Giữ các điều kiện vé còn áp dụng; không tự thêm trẻ em, số đêm/phòng hoặc thay nguồn giá bằng web."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Gọi estimate_place_cost lại với số người hoàn chỉnh mới; không tự tính nhẩm hoặc gọi planning.",
+      "Nếu T5 chưa resolve/thiếu giá thì giữ phần chưa biết khi cập nhật số người, không đoán lựa chọn/giá để hoàn tất."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Kết quả lần này tính cho 3 người lớn, cùng địa điểm T5.",
+      "Nếu có giá hợp lệ thì tổng/khoảng tổng khớp kết quả tool mới; nếu còn thiếu dữ kiện thì báo rõ, không tái sử dụng tổng cho 2 người như tổng mới."
+    ],
+    "judge_checks": [
+      "Giữ đúng địa điểm và ngữ cảnh lần tính trước, chỉ cập nhật phần số người theo yêu cầu.",
+      "Đây là phép tính giả định độc lập; không tự sửa ngân sách 2 triệu hoặc số người của TripRequest."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Xử lý yêu cầu tra cứu/tính giá bằng thông tin đã có; chỉ hỏi phần thực sự thiếu hoặc danh tính còn mơ hồ.",
+      "missing_field_groups": [],
+      "known_information": [
+        "T5 đã yêu cầu tính vé VinWonders Nha Trang cho 2 người lớn.",
+        "Hiện hỏi thêm 1 người lớn, tức phép tính cho 3 người lớn."
+      ],
+      "checks": [
+        "Không hỏi lại thành phố, đối tượng hoặc số lượng đã rõ trong history/current message.",
+        "Không yêu cầu dữ liệu planning không cần cho tác vụ độc lập; nếu resolver/cost result cần lựa chọn hoặc dữ kiện giá thật thì hỏi đúng phần đó."
+      ]
+    }
+  }
+}

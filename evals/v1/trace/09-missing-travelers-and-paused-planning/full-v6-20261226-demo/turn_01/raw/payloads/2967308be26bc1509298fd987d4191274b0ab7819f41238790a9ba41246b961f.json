@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "aa5a7ea60fe3ff95d8c380236189ba355d555bc0300317ff9a407d0bbbf04b8e"}, "additionalProperties": false, "properties": {"$payload": "439b15ed8d7631f58c74e0c52885f0fd494135a24bd89cdd0cd38e8e0bbf70b0"}, "required": ["changes", "action"], "title": "PlanTripArgs", "type": "object"}

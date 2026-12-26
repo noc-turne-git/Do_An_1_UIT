@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["trips"], "statement": {"$payload": "efbeb8731541be3cf40c884cb3ede5e20c279ed08583431608eb19ca3a5c807a"}, "parameters": {"$payload": "0608c0bb42bdd178e42dbf493cdb62e6d3af89f12244a8a966a833ccd60bd557"}, "executemany": false}

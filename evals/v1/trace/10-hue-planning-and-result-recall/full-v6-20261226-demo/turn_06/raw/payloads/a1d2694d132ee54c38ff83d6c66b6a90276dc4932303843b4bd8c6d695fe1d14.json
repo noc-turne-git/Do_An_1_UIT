@@ -1,0 +1,1 @@
+[{"code": "OPEN_ENDPOINTS", "topic": "route", "message": "Một số chặng ở đầu hoặc cuối ngày chưa có vị trí xác định nên chưa được tính vào thời gian di chuyển.", "severity": "info", "day": null}, {"code": "ESTIMATED_TRAVEL", "topic": "route", "message": "Thời gian di chuyển là ước tính khi lập lịch, chưa tính giao thông thực tế.", "severity": "info", "day": null}]

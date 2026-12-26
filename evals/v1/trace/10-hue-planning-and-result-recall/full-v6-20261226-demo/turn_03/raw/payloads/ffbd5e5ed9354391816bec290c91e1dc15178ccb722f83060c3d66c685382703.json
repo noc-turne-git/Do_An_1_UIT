@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "e0bfb744024381cbb749cbfb5953d1fe6822d71eb12e24328da07d9f90d3d12a"}, "required": ["score", "indoor_outdoor", "suitable_time_slots", "group_suitability", "confidence"], "title": "PlaceRecommendation", "type": "object"}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "f3ba2425e18a698bc8d036f4e2eef260cb24ab9fd1c32e4840b988f2817226de"}, "required": ["intent", "evidence", "path", "action"], "title": "DeleteTravelPreference", "type": "object"}

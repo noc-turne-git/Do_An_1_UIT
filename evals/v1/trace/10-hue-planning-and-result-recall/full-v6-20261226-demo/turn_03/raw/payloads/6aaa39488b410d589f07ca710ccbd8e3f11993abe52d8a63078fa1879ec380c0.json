@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"place_weight": {"default": 0.6, "maximum": 1, "minimum": 0, "title": "Place Weight", "type": "number"}, "budget_weight": {"default": 0.4, "maximum": 1, "minimum": 0, "title": "Budget Weight", "type": "number"}}, "title": "ScoreWeights", "type": "object"}

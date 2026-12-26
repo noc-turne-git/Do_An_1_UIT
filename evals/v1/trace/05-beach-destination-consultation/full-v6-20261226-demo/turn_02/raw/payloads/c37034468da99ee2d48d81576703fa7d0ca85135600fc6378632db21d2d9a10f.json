@@ -1,0 +1,1 @@
+{"arguments": {"$payload": "6c48c62fce90ab009787fd6d0f2a345f6c3383b67d9423e30fc37a6a5260fd6e"}, "call_id": "call_eefcb542ebae4fd1897f318925146a61", "name": "recommend_destination", "type": "function_call", "id": "fc_0bcf99efdf85666d016b2fc767340887d08cc5339ed2a3d851", "async_": null, "caller": null, "namespace": null, "status": "completed"}

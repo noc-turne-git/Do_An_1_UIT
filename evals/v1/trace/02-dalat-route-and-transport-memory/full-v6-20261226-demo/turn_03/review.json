@@ -1,0 +1,159 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=143",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=143",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=143",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=143",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 0,
+      "total": 1,
+      "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=143",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=143",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=143",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=154",
+        "raw/events.jsonl#sequence=161"
+      ]
+    }
+  },
+  "scenario_id": "DL-02",
+  "turn_id": "T3",
+  "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+  "run_id": "4db84684-f543-469b-834b-8c2251b73fd3",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "Route failure không nêu danh tính điểm không resolve được; chưa kiểm chứng routing thực."
+  ],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "places theo thứ tự: Quảng trường Lâm Viên → Crazy House",
+        "value": true,
+        "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=143",
+          "raw/events.jsonl#sequence=145",
+          "raw/events.jsonl#sequence=154",
+          "raw/events.jsonl#sequence=161"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "modes=[walking]",
+        "value": true,
+        "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=143",
+          "raw/events.jsonl#sequence=145",
+          "raw/events.jsonl#sequence=154",
+          "raw/events.jsonl#sequence=161"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+        "value": null,
+        "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=143",
+          "raw/events.jsonl#sequence=145",
+          "raw/events.jsonl#sequence=154",
+          "raw/events.jsonl#sequence=161"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result.",
+        "value": false,
+        "reason": "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=143",
+          "raw/events.jsonl#sequence=145",
+          "raw/events.jsonl#sequence=154",
+          "raw/events.jsonl#sequence=161"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

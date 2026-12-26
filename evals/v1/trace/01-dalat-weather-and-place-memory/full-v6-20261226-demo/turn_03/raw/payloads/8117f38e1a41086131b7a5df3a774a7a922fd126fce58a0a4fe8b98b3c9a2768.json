@@ -1,0 +1,1 @@
+{"action": {"const": "list", "type": "string"}, "group": {"anyOf": [{"enum": ["travelStyle", "accommodation", "foodPreferences", "wrappingUp", "nextTrip"], "type": "string"}, {"type": "null"}]}, "cursor": {"anyOf": [{"maxLength": 256, "type": "string"}, {"type": "null"}]}, "limit": {"default": 10, "maximum": 20, "minimum": 1, "type": "integer"}}

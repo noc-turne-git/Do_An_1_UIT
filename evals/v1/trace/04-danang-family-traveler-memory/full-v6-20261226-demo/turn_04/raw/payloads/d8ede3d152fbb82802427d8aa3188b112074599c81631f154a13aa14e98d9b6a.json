@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["itineraries"], "statement": {"$payload": "ba2834d3b7db3a664271246c1f2176dbdd9e4716490cbaaa6c321ab7c90a6e9d"}, "parameters": {"$payload": "fde345d25484dd9e80a0a91f9abc8a75d521767513d6aadd36876ab81b025674"}, "executemany": false}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "9b955949567c97e687675ccf1b03a37ab4b09a6ab0d9ab4320b70ee44050ab24"}, "type": "object", "required": ["place_id", "place_name", "area", "reference_id", "place_id_evidence", "nights", "meals"]}

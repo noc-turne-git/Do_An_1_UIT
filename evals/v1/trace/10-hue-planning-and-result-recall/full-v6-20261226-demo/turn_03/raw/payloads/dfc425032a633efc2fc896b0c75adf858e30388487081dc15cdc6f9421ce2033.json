@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["itineraries"], "statement": {"$payload": "131762df66cc20537ea8a957b2093b9b1ab6c93140a0d795855e460256811ea9"}, "parameters": {"request_id_1": "7efb3202-b45d-4c46-9c3f-417210c80d4b", "itinerary_id_1": "b128135b-91a4-4142-95c0-d7b6e42406bc"}, "executemany": false}

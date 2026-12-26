@@ -1,0 +1,1 @@
+"SELECT conversation_turns.response_payload[%(response_payload_1)s::TEXT] AS anon_1 \nFROM conversation_turns \nWHERE conversation_turns.conversation_id = %(conversation_id_1)s::UUID AND conversation_turns.message_id = %(message_id_1)s::UUID AND conversation_turns.response_payload IS NOT NULL \n LIMIT %(param_1)s::INTEGER"

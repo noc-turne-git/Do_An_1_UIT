@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["saved_places"], "statement": {"$payload": "637bfc80b2f63a8fc939ff0b8f39706ddcc6c40159dd08f2dde4c86b281a4904"}, "parameters": {"$payload": "8206aa19cfa8b17a7b067df5fee43753beac0e06b0f8f7d0a37b97691dfe716e"}, "executemany": false}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "c1c0f07fbed43d5fd28c9a2793e82bbd174279c83db5dcc7fdc9bd3fa1103ce0"}, "required": ["destination", "trip", "travelers", "budget", "preferences", "daily_preferences", "must_do", "additional_constraints", "meta", "missing_fields"], "title": "TripRequest", "type": "object"}

@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["messages"], "statement": {"$payload": "b9de76bd9c7868381a4fe3a83d54ca9d5b18f6bac4ca79f0b4b35543af71bc71"}, "parameters": {"$payload": "37bc61ca2c841f6c92bd4d9eb0705cd77f40e2f68c0e5b27e9562c7a062e560e"}, "executemany": false}

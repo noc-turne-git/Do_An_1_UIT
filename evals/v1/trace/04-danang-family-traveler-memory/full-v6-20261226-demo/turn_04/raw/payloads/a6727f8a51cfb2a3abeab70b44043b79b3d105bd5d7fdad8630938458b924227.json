@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "88d8126b7f6adfd9568af5310008e46eed0be530771cf8621ffc722050513d53"}, "required": ["days"], "title": "TimeConstraints", "type": "object"}

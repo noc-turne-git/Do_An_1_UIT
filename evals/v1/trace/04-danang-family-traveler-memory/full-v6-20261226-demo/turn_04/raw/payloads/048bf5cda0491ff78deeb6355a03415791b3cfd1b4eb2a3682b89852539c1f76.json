@@ -1,0 +1,1 @@
+{"operation": "graph_snapshot", "status": "completed", "completed_steps": ["request_parser", "destination_agent", "constraint_planner", "place_agent", "budget_module", "planning_input_builder", "planning_engine", "validator", "explainer"], "graph_snapshot": {"$payload": "6d04907acf58a92a37c39caa4241749f22998339f5c8358f69b600a3fd1e2760"}}

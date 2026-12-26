@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "c6200294460ce0dbc5194572e7a5bb6c9db57ebaa67f2d4c57fe20b06fe7d5a1"}, "required": ["start", "end"], "title": "ActivityWindow", "type": "object"}

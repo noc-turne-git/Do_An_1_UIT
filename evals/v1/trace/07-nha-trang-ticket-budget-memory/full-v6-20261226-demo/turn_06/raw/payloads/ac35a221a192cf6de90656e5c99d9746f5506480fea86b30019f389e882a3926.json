@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "cb31a563be6210090cd0ba9afcca44dc725808f606eac76ec33a93629f5b55ba"}, "user_input": "Nếu thêm 1 người lớn thì tính lại giúp mình.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

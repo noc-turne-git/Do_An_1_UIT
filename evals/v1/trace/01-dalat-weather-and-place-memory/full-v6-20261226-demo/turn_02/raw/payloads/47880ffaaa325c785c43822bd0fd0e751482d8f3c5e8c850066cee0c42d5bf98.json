@@ -1,0 +1,1 @@
+{"id": "call_e7241912244c468f8bc5a61a0c7764d1", "name": "get_travel_information", "arguments": {"kind": "weather", "city": "Đà Lạt", "country_code": "VN", "place": null, "start_date": "2026-12-27", "end_date": "2026-12-27", "query": null, "response_mode": "compose"}}

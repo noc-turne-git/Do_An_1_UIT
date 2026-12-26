@@ -1,0 +1,1 @@
+{"place_id": "candidate-da_nang-a22d2f76cdf2", "types": ["restaurant", "food"], "arrival_time": "12:15", "start_time": "12:15", "departure_time": "13:00", "travel_minutes_from_previous": 5, "estimated_total_cost": {"min": 120000, "max": 240000}, "price_status": "ESTIMATED", "kind": "meal", "meal_type": "lunch"}

@@ -1,0 +1,1 @@
+{"group": {"$ref": "#/$defs/Group"}, "role": {"title": "Role", "type": "string"}, "count": {"minimum": 0, "title": "Count", "type": "integer"}, "weight": {"title": "Weight", "type": "number"}, "price_unit": {"$ref": "#/$defs/Unit"}, "reference_budget": {"anyOf": [{"minimum": 0, "type": "integer"}, {"type": "null"}], "title": "Reference Budget"}}

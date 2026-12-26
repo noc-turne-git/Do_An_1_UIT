@@ -1,0 +1,1 @@
+{"enum": ["local_food", "restaurant", "beach", "nature_scenery", "island_boat_tour", "culture_history", "temple_religious", "museum", "shopping_market", "theme_park_entertainment", "photo_spot", "hotel", "cafe"], "title": "SearchCategory", "type": "string"}

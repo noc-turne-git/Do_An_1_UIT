@@ -1,0 +1,21 @@
+{
+  "batch_id": "tools-v6-preview",
+  "status": "prepared",
+  "dataset_version": 6,
+  "dataset_sha256": "b3d42750fb4e85a603b6e4a74827bf276db0a504ab40ebadada66bb450729d78",
+  "created_at": "2026-12-26T20:30:27.418593+07:00",
+  "selected_scenarios": [
+    "DL-01",
+    "DL-02",
+    "DL-03",
+    "VN-04",
+    "VN-05",
+    "VN-06",
+    "VN-07",
+    "VN-08",
+    "VN-09",
+    "VN-10"
+  ],
+  "scenarios": {},
+  "transport": "http"
+}

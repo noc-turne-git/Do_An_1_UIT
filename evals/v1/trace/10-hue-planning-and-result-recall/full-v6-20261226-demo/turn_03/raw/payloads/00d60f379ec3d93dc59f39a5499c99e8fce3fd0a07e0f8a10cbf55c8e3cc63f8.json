@@ -1,0 +1,1 @@
+[{"role": "breakfast", "reference_budget": 284714, "budget_score": 97.0, "budget_rank": 3, "budget_status": "WITHIN_REFERENCE"}, {"role": "lunch", "reference_budget": 284714, "budget_score": 97.0, "budget_rank": 4, "budget_status": "WITHIN_REFERENCE"}, {"role": "dinner", "reference_budget": 284714, "budget_score": 97.0, "budget_rank": 4, "budget_status": "WITHIN_REFERENCE"}]

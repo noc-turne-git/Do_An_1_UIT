@@ -1,0 +1,560 @@
+[
+  {
+    "scenario_id": "VN-04",
+    "place_artifact_sequence": 938,
+    "itinerary_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+    "activities": [
+      {
+        "day": 1,
+        "place_id": "candidate-da_nang-2fc59ae6b4d3",
+        "name": "Mì Quảng Bà Vị",
+        "start": "09:15",
+        "end": "10:00",
+        "hours": [
+          {
+            "weekday": 3,
+            "open": "07:00",
+            "close": "20:30",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "curated-da_nang-31be90489ef3",
+        "name": "Cầu Sông Hàn",
+        "start": "10:28",
+        "end": "10:58",
+        "hours": [
+          {
+            "weekday": 3,
+            "open": "00:00",
+            "close": "23:59",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "curated-da_nang-47e2adcc3e43",
+        "name": "Bánh tráng cuốn thịt heo Trần",
+        "start": "12:00",
+        "end": "13:00",
+        "hours": [
+          {
+            "weekday": 3,
+            "open": "09:00",
+            "close": "21:30",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "curated-da_nang-1cb2c4bef323",
+        "name": "Cầu Rồng",
+        "start": "13:04",
+        "end": "13:34",
+        "hours": [
+          {
+            "weekday": 3,
+            "open": "00:00",
+            "close": "23:59",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "candidate-da_nang-481373918435",
+        "name": "Bãi biển Tân Trà",
+        "start": "14:37",
+        "end": "16:07",
+        "hours": [
+          {
+            "weekday": 3,
+            "open": "06:00",
+            "close": "18:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "curated-da_nang-36a32afbe8cb",
+        "name": "Bánh xèo Bà Dưỡng",
+        "start": "18:30",
+        "end": "19:30",
+        "hours": [
+          {
+            "weekday": 3,
+            "open": "10:00",
+            "close": "21:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "candidate-da_nang-7960da3e152a",
+        "name": "Bánh mì Bà Lan Đà Nẵng",
+        "start": "09:15",
+        "end": "10:00",
+        "hours": [
+          {
+            "weekday": 4,
+            "open": "06:00",
+            "close": "21:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "curated-da_nang-40ab17f2b775",
+        "name": "Cầu Thuận Phước",
+        "start": "11:03",
+        "end": "11:33",
+        "hours": [
+          {
+            "weekday": 4,
+            "open": "00:00",
+            "close": "23:59",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "candidate-da_nang-a22d2f76cdf2",
+        "name": "Cơm gà A Hải",
+        "start": "12:15",
+        "end": "13:00",
+        "hours": [
+          {
+            "weekday": 4,
+            "open": "10:00",
+            "close": "22:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "candidate-da_nang-487e480195f5",
+        "name": "Cầu Nguyễn Văn Trỗi",
+        "start": "13:40",
+        "end": "14:25",
+        "hours": [
+          {
+            "weekday": 4,
+            "open": "06:00",
+            "close": "19:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "curated-da_nang-7d42d9ecc91a",
+        "name": "Cầu Tình Yêu",
+        "start": "15:27",
+        "end": "15:57",
+        "hours": [
+          {
+            "weekday": 4,
+            "open": "00:00",
+            "close": "23:59",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "candidate-da_nang-9d202ce9c035",
+        "name": "Bún mắm Bà Đông",
+        "start": "18:30",
+        "end": "19:15",
+        "hours": [
+          {
+            "weekday": 4,
+            "open": "10:00",
+            "close": "22:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 3,
+        "place_id": "candidate-da_nang-3c1c1b02d47c",
+        "name": "Bún chả cá Ông Tạ",
+        "start": "09:15",
+        "end": "10:00",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "06:00",
+            "close": "21:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 3,
+        "place_id": "curated-da_nang-48e38aa41cef",
+        "name": "Mì Quảng Bà Mua",
+        "start": "11:30",
+        "end": "12:15",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "06:30",
+            "close": "21:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 3,
+        "place_id": "candidate-da_nang-0ff00a392cfb",
+        "name": "Cây đa ngàn năm Sơn Trà",
+        "start": "12:27",
+        "end": "13:57",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "07:00",
+            "close": "17:30",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 3,
+        "place_id": "candidate-da_nang-0ba50f9d8d8d",
+        "name": "Bãi biển Phạm Văn Đồng",
+        "start": "14:01",
+        "end": "15:31",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "06:00",
+            "close": "18:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 3,
+        "place_id": "curated-da_nang-93a262e4f391",
+        "name": "Làng đá mỹ nghệ Non Nước",
+        "start": "16:00",
+        "end": "17:00",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 3,
+        "place_id": "candidate-da_nang-a854f37e56bd",
+        "name": "Bún mắm Vân",
+        "start": "18:11",
+        "end": "18:56",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "10:00",
+            "close": "22:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      }
+    ]
+  },
+  {
+    "scenario_id": "VN-10",
+    "place_artifact_sequence": 926,
+    "itinerary_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+    "activities": [
+      {
+        "day": 1,
+        "place_id": "candidate-hue-b659dc8cb60e",
+        "name": "Quán Hạnh",
+        "start": "09:15",
+        "end": "10:00",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "07:00",
+            "close": "20:30",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "curated-hue-e1c24fca9ebf",
+        "name": "Cầu Trường Tiền",
+        "start": "10:33",
+        "end": "11:03",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "00:00",
+            "close": "23:59",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "curated-hue-061be143d4b4",
+        "name": "Bánh bèo nậm lọc Bà Cẩm",
+        "start": "12:15",
+        "end": "13:00",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "06:30",
+            "close": "21:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "curated-hue-33d7b6d69c43",
+        "name": "Hổ Quyền",
+        "start": "13:10",
+        "end": "13:55",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "07:30",
+            "close": "17:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "candidate-hue-4b34a45a5938",
+        "name": "Kỳ Đài Huế",
+        "start": "14:15",
+        "end": "15:15",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "08:00",
+            "close": "17:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "curated-hue-32d981281de4",
+        "name": "Đàn Nam Giao",
+        "start": "15:54",
+        "end": "16:39",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "07:00",
+            "close": "17:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 1,
+        "place_id": "candidate-hue-de268b72dda4",
+        "name": "Bánh ép Huệ",
+        "start": "18:00",
+        "end": "18:45",
+        "hours": [
+          {
+            "weekday": 5,
+            "open": "06:00",
+            "close": "21:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "curated-hue-265548f06247",
+        "name": "Bánh khoái Hồng Mai",
+        "start": "09:15",
+        "end": "10:00",
+        "hours": [
+          {
+            "weekday": 6,
+            "open": "09:00",
+            "close": "21:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "est-hue-315a24412271",
+        "name": "Cung An Định",
+        "start": "10:06",
+        "end": "11:06",
+        "hours": [
+          {
+            "weekday": 6,
+            "open": "07:00",
+            "close": "17:30",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "candidate-hue-fbd095d720f9",
+        "name": "Bánh canh Nam Phổ Thúy",
+        "start": "12:12",
+        "end": "12:57",
+        "hours": [
+          {
+            "weekday": 6,
+            "open": "07:00",
+            "close": "20:30",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "candidate-hue-408c20e6ed1a",
+        "name": "Đầm Lập An",
+        "start": "13:11",
+        "end": "14:41",
+        "hours": [
+          {
+            "weekday": 6,
+            "open": "07:00",
+            "close": "17:30",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "candidate-hue-446900248044",
+        "name": "Vườn quốc gia Bạch Mã",
+        "start": "14:42",
+        "end": "16:12",
+        "hours": [
+          {
+            "weekday": 6,
+            "open": "07:00",
+            "close": "17:30",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "est-hue-e5949cc106ed",
+        "name": "Đầm Chuồn",
+        "start": "16:15",
+        "end": "18:15",
+        "hours": [
+          {
+            "weekday": 6,
+            "open": "00:00",
+            "close": "23:59",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      },
+      {
+        "day": 2,
+        "place_id": "candidate-hue-58acc2b4c2da",
+        "name": "Cơm hến Hoa Đông",
+        "start": "18:30",
+        "end": "19:15",
+        "hours": [
+          {
+            "weekday": 6,
+            "open": "06:00",
+            "close": "21:00",
+            "is_closed": false
+          }
+        ],
+        "fits_catalog_hours": true,
+        "verified": false
+      }
+    ]
+  }
+]

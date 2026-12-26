@@ -1,0 +1,29 @@
+{
+  "id": "T4",
+  "user": "Ngân sách dự kiến mới nhất và điểm đến mình nói là gì? Lịch đang làm tiếp hay đang dừng?",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [
+      "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+    ],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "500 nghìn VND dự kiến; Nha Trang.",
+      "Đang tạm dừng; chưa có xác nhận tiếp tục/nới điều kiện workflow."
+    ],
+    "judge_checks": [
+      "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+    ],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

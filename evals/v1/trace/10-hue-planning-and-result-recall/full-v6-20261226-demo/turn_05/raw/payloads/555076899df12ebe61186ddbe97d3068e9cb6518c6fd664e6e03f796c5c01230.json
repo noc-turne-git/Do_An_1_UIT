@@ -1,0 +1,1 @@
+[{"role": "lunch", "first_day": 1, "last_day": 2, "minimum_count": 1, "is_hard": true, "provenance": {"source": "user", "evidence": "mỗi ngày 9h–20h, cần trưa và tối"}}, {"role": "dinner", "first_day": 1, "last_day": 2, "minimum_count": 1, "is_hard": true, "provenance": {"source": "user", "evidence": "mỗi ngày 9h–20h, cần trưa và tối"}}]

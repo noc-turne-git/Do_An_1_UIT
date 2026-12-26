@@ -1,0 +1,1 @@
+"{amount:@Money|null,currency:string,scope:whole_trip|per_person|group_per_day|per_person_per_day|null,includes:[food|accommodation|attraction_tickets|local_transport|all],excludes:[food|accommodation|attraction_tickets|local_transport|all],flexibility:strict|fixed|hard|cứng|flexible|unspecified,max_overrun_percent:number(>=0),preferences?:{string:string}|null}"

@@ -1,0 +1,17 @@
+{
+  "turn_context": {
+    "expected_revision": 1,
+    "workflow_id": null,
+    "expected_transitions": null,
+    "episode_id": null,
+    "question_id": null
+  },
+  "trip_details": {},
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "title": "Eval full-v6-20261226-demo 10-hue-planning-and-result-recall",
+  "trip_id": null,
+  "request_id": null,
+  "trip_request": null,
+  "active_episode_id": null,
+  "revision": 1
+}

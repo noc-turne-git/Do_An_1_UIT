@@ -1,0 +1,1 @@
+{"day": {"exclusiveMinimum": 0, "type": "integer"}, "meals": {"items": {"enum": ["breakfast", "lunch", "dinner"], "type": "string"}, "type": "array"}, "snack": {"minimum": 0, "type": "integer"}, "cafe": {"minimum": 0, "type": "integer"}, "activities": {"items": {"$ref": "#/$defs/ActivityDemand"}, "type": "array"}}

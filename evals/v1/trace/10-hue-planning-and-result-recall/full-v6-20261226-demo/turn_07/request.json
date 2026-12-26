@@ -1,0 +1,11 @@
+{
+  "expected_revision": 6,
+  "expected_input_revision": 0,
+  "workflow_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b",
+  "expected_transitions": 7,
+  "episode_id": "2684f2bb-a8c5-4275-b5e0-4a730ddff1c6",
+  "question_id": null,
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "input_id": "6a2ff86e-ca61-43d4-8be1-0dc3aff1dd70",
+  "content": "Còn ngày 2 thì sao?"
+}

@@ -1,0 +1,1 @@
+{"operation": "UPDATE", "tables": ["supplemental_operations"], "statement": "UPDATE supplemental_operations SET status=%(status)s::VARCHAR WHERE supplemental_operations.operation_id = %(supplemental_operations_operation_id)s::UUID", "parameters": {"status": "sending", "supplemental_operations_operation_id": "fc9de4c1-5736-4ef4-8d00-7d248cd2b3d6"}, "executemany": false}

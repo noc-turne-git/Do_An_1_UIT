@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "c3948e4e6ac8e4f85c8c483c08cb9d9c58ed06108ec5296d2f8767f4841ee58e"}, "required": ["raw_prompt", "field_sources", "field_confidences"], "title": "RequestMeta", "type": "object"}

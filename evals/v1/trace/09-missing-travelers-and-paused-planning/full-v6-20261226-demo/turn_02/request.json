@@ -1,0 +1,11 @@
+{
+  "expected_revision": 1,
+  "expected_input_revision": 0,
+  "workflow_id": "471dc133-05de-4702-a181-db8f57ae38e3",
+  "expected_transitions": 2,
+  "episode_id": "25511d5f-d2fd-4100-b132-3e2efc89f170",
+  "question_id": "0943220e-f621-484b-b245-20a0f98f9dba",
+  "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+  "input_id": "e809c183-0533-4c5a-84d1-f77633f5dac1",
+  "content": "Tạm dừng việc lên lịch. Mình chỉ hỏi thông tin: thích biển thì nên chuẩn bị những đồ cơ bản gì?"
+}

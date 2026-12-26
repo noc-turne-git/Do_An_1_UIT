@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "0cf0ba0cb4616dabc42b81bafbb95d3a241a64d241024358c5b4faa93dd291f1"}, "user_input": "Mức 1,5 triệu còn áp dụng không? Mình có yêu cầu lập lịch chưa?", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

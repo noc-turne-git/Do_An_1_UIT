@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"room_count": {"anyOf": [{"exclusiveMinimum": 0, "type": "integer"}, {"type": "null"}], "default": null, "title": "Room Count"}, "occupancies": {"default": [], "items": {"exclusiveMinimum": 0, "type": "integer"}, "title": "Occupancies", "type": "array"}}, "title": "RoomRequirement", "type": "object"}

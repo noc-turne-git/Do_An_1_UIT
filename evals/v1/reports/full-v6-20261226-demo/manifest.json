@@ -1,0 +1,88 @@
+{
+  "batch_id": "full-v6-20261226-demo",
+  "status": "completed_with_errors",
+  "dataset_version": 6,
+  "dataset_sha256": "b3d42750fb4e85a603b6e4a74827bf276db0a504ab40ebadada66bb450729d78",
+  "created_at": "2026-12-26T20:42:10.582653+07:00",
+  "selected_scenarios": [
+    "DL-01",
+    "DL-02",
+    "DL-03",
+    "VN-04",
+    "VN-05",
+    "VN-06",
+    "VN-07",
+    "VN-08",
+    "VN-09",
+    "VN-10"
+  ],
+  "scenarios": {
+    "DL-01": {
+      "status": "completed_with_errors",
+      "errors": 1,
+      "run_date": "2026-12-26",
+      "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6"
+    },
+    "DL-02": {
+      "status": "completed_with_errors",
+      "errors": 1,
+      "run_date": "2026-12-26",
+      "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915"
+    },
+    "DL-03": {
+      "status": "completed",
+      "errors": 0,
+      "run_date": "2026-12-26",
+      "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7"
+    },
+    "VN-04": {
+      "status": "completed",
+      "errors": 0,
+      "run_date": "2026-12-26",
+      "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0"
+    },
+    "VN-05": {
+      "status": "completed",
+      "errors": 0,
+      "run_date": "2026-12-26",
+      "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed"
+    },
+    "VN-06": {
+      "status": "completed",
+      "errors": 0,
+      "run_date": "2026-12-26",
+      "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07"
+    },
+    "VN-07": {
+      "status": "completed",
+      "errors": 0,
+      "run_date": "2026-12-26",
+      "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+      "recovery_file": "recovery.json"
+    },
+    "VN-08": {
+      "status": "completed",
+      "errors": 0,
+      "run_date": "2026-12-26",
+      "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74"
+    },
+    "VN-09": {
+      "status": "completed",
+      "errors": 0,
+      "run_date": "2026-12-26",
+      "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed"
+    },
+    "VN-10": {
+      "status": "completed",
+      "errors": 0,
+      "run_date": "2026-12-26",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d"
+    }
+  },
+  "transport": "http",
+  "source_trace_root": "D:\\Do An 1\\travel-web\\ai\\logs\\conversations",
+  "base_url": "http://127.0.0.1:8001",
+  "auth_mode": "account",
+  "timeout_seconds": 600,
+  "auth_email": "demo@example.com"
+}

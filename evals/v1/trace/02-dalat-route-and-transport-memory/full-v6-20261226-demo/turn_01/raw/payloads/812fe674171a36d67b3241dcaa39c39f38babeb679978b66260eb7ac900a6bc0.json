@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "93e33b8161089bab8dfdc90d50433ac1e2c8a50a6d78ae86ae9892256f53ee0f"}, "additionalProperties": false, "properties": {"$payload": "b44c8c0899491d1c1ae20ecd263c2772c9c7768b14fa1d2bcb403c12ea5da052"}, "required": ["changes", "ranked_areas", "destination_action"], "title": "RecommendDestinationArgs", "type": "object"}

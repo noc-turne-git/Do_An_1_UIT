@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "eeec912c8581a79e29d3e37c188aadc6aa3b8a9a739687dc9f473ad66f89bbbc"}, "required": ["workflow_id", "input_revision", "refs", "stop_reason"], "title": "HandoffLineage", "type": "object"}

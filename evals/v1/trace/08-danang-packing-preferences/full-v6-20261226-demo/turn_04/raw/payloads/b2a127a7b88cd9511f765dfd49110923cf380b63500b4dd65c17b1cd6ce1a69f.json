@@ -1,0 +1,1 @@
+{"option_id": {"anyOf": [{"minLength": 1, "pattern": "\\S", "type": "string"}, {"type": "null"}], "default": null, "title": "Option Id"}, "action_json": {"anyOf": [{"minLength": 1, "pattern": "\\S", "type": "string"}, {"type": "null"}], "default": null, "title": "Action Json"}}

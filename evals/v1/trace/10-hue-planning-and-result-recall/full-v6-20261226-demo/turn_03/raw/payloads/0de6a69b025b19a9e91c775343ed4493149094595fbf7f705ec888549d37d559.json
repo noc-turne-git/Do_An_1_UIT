@@ -1,0 +1,1 @@
+{"status": "planning", "visit": 1, "output": {"$payload": "c047ca8fdff06ed5a1b2d4d7396d771ab789f4effe43a12517a9eb75f99cae59"}, "event": {"$payload": "ab711b90b70e52cc78da2316721f952da2980210afd292b1e1e0f0a9e6bc08b4"}, "state_after": {"$payload": "ec3e4b62619729a8b59933883660b9afd4e60b174ac959bd46da537d45917fba"}, "route_provider": null, "route_reason": null}

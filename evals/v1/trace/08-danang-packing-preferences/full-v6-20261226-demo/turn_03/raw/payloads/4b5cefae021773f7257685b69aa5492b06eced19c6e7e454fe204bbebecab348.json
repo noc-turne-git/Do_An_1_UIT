@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "2bcf130995ce41a3b232206562ad21f33eafa9890c9c816140c795255ed39761"}, "user_input": "Mình đang cân nhắc đi đâu và mang loại hành lý nào nhỉ?", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

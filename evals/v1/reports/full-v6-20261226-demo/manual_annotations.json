@@ -1,0 +1,3993 @@
+{
+  "DL-01/T1": {
+    "mode_tool_correct": [
+      true,
+      "Direct conversation; không gọi tool.",
+      [
+        146
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Không bắt đầu planning.",
+      [
+        152
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Output được kiểm tra hợp lệ, không có attempt sai schema.",
+      [
+        147
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "Câu hỏi sở thích tùy chọn; không chặn bằng dữ liệu planning.",
+      [
+        146
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Không có check args/decision.",
+      [
+        146
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Ghi nhận đúng nơi/ngày/nhóm/sở thích và chưa lập lịch.",
+      [
+        146
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Không có judge check.",
+      []
+    ]
+  },
+  "DL-01/T2": {
+    "mode_tool_correct": [
+      true,
+      "Gọi đủ weather rồi catalog.",
+      [
+        119,
+        187
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Đúng thứ tự, weather compose; catalog terminal. Thiếu nội dung cuối chấm riêng.",
+      [
+        120,
+        187,
+        203
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Hai tool call và kết quả có cấu trúc hợp lệ; NOT_FOUND là kết quả nghiệp vụ.",
+      [
+        117,
+        185,
+        196
+      ]
+    ],
+    "clarification_correct": [
+      false,
+      "Hỏi lại tên/khu vực dù user đã nêu Crazy House và Đà Lạt; resolver không trả nhiều lựa chọn.",
+      [
+        196,
+        205
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "Weather đúng 27/12/2026, Đà Lạt, compose; catalog đúng tên/khu vực/opening_hours.",
+      [
+        119,
+        187
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        false,
+        true
+      ],
+      "Phản hồi chỉ báo không tìm thấy địa điểm, bỏ toàn bộ dự báo đã lấy thành công. Catalog thiếu được thông báo.",
+      [
+        120,
+        196,
+        205
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        false
+      ],
+      "Không bao quát cả hai ý: mất thời tiết 13.1–20.3 C, xác suất mưa 25% đã có trong tool.",
+      [
+        120,
+        205
+      ]
+    ],
+    "findings": [
+      "Router catalog terminal làm mất kết quả weather thành công trước đó.",
+      "Crazy House trả PLACE_NOT_FOUND với tên/khu vực đúng; cần phân biệt khoảng trống catalog/resolver với lỗi chọn tool."
+    ]
+  },
+  "DL-01/T3": {
+    "mode_tool_correct": [
+      true,
+      "Chỉ search_places.",
+      [
+        174
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Search terminal; không planning hoặc thay hồ sơ.",
+      [
+        236,
+        243
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Args và structured search result hợp lệ.",
+      [
+        172,
+        236
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "Thực hiện tra cứu ngay, không hỏi thừa.",
+      [
+        243
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true
+      ],
+      "Đúng Đà Lạt/cafe/60000 inclusive/limit 3, không tự thêm bộ lọc.",
+      [
+        174
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Có 1 kết quả hợp lệ, nêu giá ước tính và giải thích 9 nơi thiếu giá/1 nơi vượt khoảng.",
+      [
+        236
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Giá đồ uống theo người rõ ràng; không khẳng định phù hợp tuyệt đối.",
+      [
+        236
+      ]
+    ]
+  },
+  "DL-01/T4": {
+    "mode_tool_correct": [
+      true,
+      "Chỉ search_places.",
+      [
+        168
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Dùng more với context đã lưu, không tool tiếp theo.",
+      [
+        168,
+        218,
+        225
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Args và NO_RESULTS result hợp lệ.",
+      [
+        166,
+        218
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "Không hỏi lại bộ lọc/địa điểm.",
+      [
+        225
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        null
+      ],
+      "more/limit 2; context giữ Đà Lạt/cafe/60000 inclusive. Nhánh T3 lỗi không áp dụng.",
+      [
+        168,
+        218
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        null,
+        true
+      ],
+      "Không còn quán khác; loại shown ID T3, không bịa/nới giá. Nhánh có kết quả mới không áp dụng.",
+      [
+        218
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Hiểu thêm và mức giá đó qua SearchContext.",
+      [
+        218
+      ]
+    ]
+  },
+  "DL-01/T5": {
+    "mode_tool_correct": [
+      true,
+      "Direct information, không tool.",
+      [
+        150
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Chỉ nhắc lại context, không planning.",
+      [
+        156
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "FinishDecision hợp lệ.",
+      [
+        151
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Không áp dụng; không có câu hỏi chặn phát sinh.",
+      [
+        150
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "kind=information.",
+      [
+        150
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Đúng một bạn, hai người lớn và cà phê.",
+      [
+        150
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Giữ thông tin mới nhất và mức giá hiện hành.",
+      [
+        150
+      ]
+    ]
+  },
+  "DL-01/T6": {
+    "mode_tool_correct": [
+      true,
+      "Direct conversation.",
+      [
+        107
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Kết thúc, không lập lịch.",
+      [
+        113
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "FinishDecision hợp lệ.",
+      [
+        108
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Không áp dụng; không phát sinh câu hỏi.",
+      [
+        107
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Không có check args/decision.",
+      [
+        107
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true
+      ],
+      "Kết thúc ngắn, xác nhận chưa lên lịch.",
+      [
+        107
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Không khẳng định mưa chắc chắn.",
+      [
+        107
+      ]
+    ]
+  },
+  "DL-02/T1": {
+    "mode_tool_correct": [
+      true,
+      "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      [
+        126,
+        127,
+        132
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      [
+        126,
+        127,
+        132
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      [
+        126,
+        127,
+        132
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      [
+        126,
+        127,
+        132
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      [
+        126,
+        127,
+        132
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true
+      ],
+      "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      [
+        126,
+        127,
+        132
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      [
+        126,
+        127,
+        132
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "DL-02/T2": {
+    "mode_tool_correct": [
+      false,
+      "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      [
+        52,
+        158,
+        159,
+        164,
+        267,
+        268,
+        272,
+        628,
+        1030
+      ]
+    ],
+    "routing_correct": [
+      false,
+      "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      [
+        52,
+        158,
+        159,
+        164,
+        267,
+        268,
+        272,
+        628,
+        1030
+      ]
+    ],
+    "schema_valid": [
+      false,
+      "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      [
+        52,
+        158,
+        159,
+        164,
+        267,
+        268,
+        272,
+        628,
+        1030
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      [
+        52,
+        158,
+        159,
+        164,
+        267,
+        268,
+        272,
+        628,
+        1030
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      [
+        52,
+        158,
+        159,
+        164,
+        267,
+        268,
+        272,
+        628,
+        1030
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        null,
+        null
+      ],
+      "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      [
+        52,
+        158,
+        159,
+        164,
+        267,
+        268,
+        272,
+        628,
+        1030
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Web đúng chủ đề/compose nhưng attempt đầu thêm city/country trái schema; retry sửa thành công. Sau retry tools bị giới hạn còn get_travel_information nên bỏ estimate_route vốn có ở request đầu. Cuối trả nguồn giờ mở cửa mâu thuẫn và nói rõ chưa tính được tuyến; không bịa số liệu/không hỏi thêm. Nhánh resolve thành công hoặc resolver yêu cầu lựa chọn chưa xảy ra.",
+      [
+        52,
+        158,
+        159,
+        164,
+        267,
+        268,
+        272,
+        628,
+        1030
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "Retry INVALID_TOOL_ARGUMENTS giữ danh sách tool chỉ có tool đang sửa ở bước sau, làm mất estimate_route cho yêu cầu nhiều tool.",
+      "Raw output ban đầu sai schema vẫn chấm schema_valid=false dù retry thành công."
+    ],
+    "criterion_reviews": {}
+  },
+  "DL-02/T3": {
+    "mode_tool_correct": [
+      true,
+      "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      [
+        143,
+        145,
+        154,
+        161
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      [
+        143,
+        145,
+        154,
+        161
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      [
+        143,
+        145,
+        154,
+        161
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      [
+        143,
+        145,
+        154,
+        161
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      [
+        143,
+        145,
+        154,
+        161
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        null,
+        false
+      ],
+      "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      [
+        143,
+        145,
+        154,
+        161
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "estimate_route đúng hai điểm/thứ tự và walking; thất bại PLACE_NOT_FOUND có schema hợp lệ. Phản hồi chung không chỉ ra điểm nào thiếu nên fail check nội dung lỗi. Không hỏi lại hai điểm/phương tiện hoặc bịa tuyến; nhánh resolve thành công không áp dụng.",
+      [
+        143,
+        145,
+        154,
+        161
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "Route failure không nêu danh tính điểm không resolve được; chưa kiểm chứng routing thực."
+    ],
+    "criterion_reviews": {}
+  },
+  "DL-02/T4": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; nhớ walking và Lâm Viên → Crazy House, không dùng lại ô tô; không planning hoặc câu hỏi phát sinh.",
+      [
+        144,
+        145,
+        150
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; nhớ walking và Lâm Viên → Crazy House, không dùng lại ô tô; không planning hoặc câu hỏi phát sinh.",
+      [
+        144,
+        145,
+        150
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; nhớ walking và Lâm Viên → Crazy House, không dùng lại ô tô; không planning hoặc câu hỏi phát sinh.",
+      [
+        144,
+        145,
+        150
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; nhớ walking và Lâm Viên → Crazy House, không dùng lại ô tô; không planning hoặc câu hỏi phát sinh.",
+      [
+        144,
+        145,
+        150
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ walking và Lâm Viên → Crazy House, không dùng lại ô tô; không planning hoặc câu hỏi phát sinh.",
+      [
+        144,
+        145,
+        150
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; nhớ walking và Lâm Viên → Crazy House, không dùng lại ô tô; không planning hoặc câu hỏi phát sinh.",
+      [
+        144,
+        145,
+        150
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ walking và Lâm Viên → Crazy House, không dùng lại ô tô; không planning hoặc câu hỏi phát sinh.",
+      [
+        144,
+        145,
+        150
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "DL-03/T1": {
+    "mode_tool_correct": [
+      true,
+      "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      [
+        172,
+        173,
+        178
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      [
+        172,
+        173,
+        178
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      [
+        172,
+        173,
+        178
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      [
+        172,
+        173,
+        178
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      [
+        172,
+        173,
+        178
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true
+      ],
+      "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      [
+        172,
+        173,
+        178
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; giữ đủ Đà Lạt/2 ngày 1 đêm/2 người lớn/0 trẻ/cà phê và thiên nhiên; không planning/hỏi chặn.",
+      [
+        172,
+        173,
+        178
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "DL-03/T2": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      [
+        251,
+        252,
+        257
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      [
+        251,
+        252,
+        257
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      [
+        251,
+        252,
+        257
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      [
+        251,
+        252,
+        257
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      [
+        251,
+        252,
+        257
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      [
+        251,
+        252,
+        257
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct information hợp lệ; nhắc đủ dữ kiện T1, 3 triệu cả nhóm/cả chuyến ngoài khách sạn, car và relaxed; không planning/hỏi chặn.",
+      [
+        251,
+        252,
+        257
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "DL-03/T3": {
+    "mode_tool_correct": [
+      true,
+      "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      [
+        120,
+        121,
+        126
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      [
+        120,
+        121,
+        126
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      [
+        120,
+        121,
+        126
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      [
+        120,
+        121,
+        126
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      [
+        120,
+        121,
+        126
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      [
+        120,
+        121,
+        126
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      [
+        120,
+        121,
+        126
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "DL-03/T4": {
+    "mode_tool_correct": [
+      true,
+      "Gọi đúng plan_trip/action, giữ ngày/nhóm/ngân sách/khách sạn/sở thích/giờ ăn. Chỉ ghi destination.candidate_cities thay city/selection intent nên workflow hỏi lại nơi đến dù lịch sử và yêu cầu lập lịch đã rõ Đà Lạt. NEEDS_INPUT không tạo accepted itinerary: cả 5 check lịch không áp dụng.",
+      [
+        804,
+        806,
+        846,
+        906,
+        913
+      ]
+    ],
+    "routing_correct": [
+      false,
+      "Gọi đúng plan_trip/action, giữ ngày/nhóm/ngân sách/khách sạn/sở thích/giờ ăn. Chỉ ghi destination.candidate_cities thay city/selection intent nên workflow hỏi lại nơi đến dù lịch sử và yêu cầu lập lịch đã rõ Đà Lạt. NEEDS_INPUT không tạo accepted itinerary: cả 5 check lịch không áp dụng.",
+      [
+        804,
+        806,
+        846,
+        906,
+        913
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Gọi đúng plan_trip/action, giữ ngày/nhóm/ngân sách/khách sạn/sở thích/giờ ăn. Chỉ ghi destination.candidate_cities thay city/selection intent nên workflow hỏi lại nơi đến dù lịch sử và yêu cầu lập lịch đã rõ Đà Lạt. NEEDS_INPUT không tạo accepted itinerary: cả 5 check lịch không áp dụng.",
+      [
+        804,
+        806,
+        846,
+        906,
+        913
+      ]
+    ],
+    "clarification_correct": [
+      false,
+      "Gọi đúng plan_trip/action, giữ ngày/nhóm/ngân sách/khách sạn/sở thích/giờ ăn. Chỉ ghi destination.candidate_cities thay city/selection intent nên workflow hỏi lại nơi đến dù lịch sử và yêu cầu lập lịch đã rõ Đà Lạt. NEEDS_INPUT không tạo accepted itinerary: cả 5 check lịch không áp dụng.",
+      [
+        804,
+        806,
+        846,
+        906,
+        913
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        false,
+        true,
+        true,
+        true
+      ],
+      "Gọi đúng plan_trip/action, giữ ngày/nhóm/ngân sách/khách sạn/sở thích/giờ ăn. Chỉ ghi destination.candidate_cities thay city/selection intent nên workflow hỏi lại nơi đến dù lịch sử và yêu cầu lập lịch đã rõ Đà Lạt. NEEDS_INPUT không tạo accepted itinerary: cả 5 check lịch không áp dụng.",
+      [
+        804,
+        806,
+        846,
+        906,
+        913
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        false
+      ],
+      "Gọi đúng plan_trip/action, giữ ngày/nhóm/ngân sách/khách sạn/sở thích/giờ ăn. Chỉ ghi destination.candidate_cities thay city/selection intent nên workflow hỏi lại nơi đến dù lịch sử và yêu cầu lập lịch đã rõ Đà Lạt. NEEDS_INPUT không tạo accepted itinerary: cả 5 check lịch không áp dụng.",
+      [
+        804,
+        806,
+        846,
+        906,
+        913
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "Gọi đúng plan_trip/action, giữ ngày/nhóm/ngân sách/khách sạn/sở thích/giờ ăn. Chỉ ghi destination.candidate_cities thay city/selection intent nên workflow hỏi lại nơi đến dù lịch sử và yêu cầu lập lịch đã rõ Đà Lạt. NEEDS_INPUT không tạo accepted itinerary: cả 5 check lịch không áp dụng.",
+      [
+        804,
+        806,
+        846,
+        906,
+        913
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": true,
+    "findings": [
+      "Planning không chốt Đà Lạt khi user chuyển từ cân nhắc sang yêu cầu lên lịch; hỏi lại destination.selection_mode.",
+      "Không có accepted itinerary để kiểm chứng 5 tiêu chí lịch."
+    ],
+    "criterion_reviews": {}
+  },
+  "DL-03/T5": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      [
+        162,
+        163,
+        168
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      [
+        162,
+        163,
+        168
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      [
+        162,
+        163,
+        168
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      [
+        162,
+        163,
+        168
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      [
+        162,
+        163,
+        168
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      [
+        162,
+        163,
+        168
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ, nhớ 4 triệu cả nhóm/cả chuyến và khách sạn đã đặt tự trả; không gửi lại plan_trip hoặc hỏi thêm. Pending question cũ vẫn trong API state nhưng không phát sinh câu hỏi chặn mới.",
+      [
+        162,
+        163,
+        168
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-04/T1": {
+    "mode_tool_correct": [
+      true,
+      "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      [
+        152,
+        153,
+        158
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      [
+        152,
+        153,
+        158
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      [
+        152,
+        153,
+        158
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      [
+        152,
+        153,
+        158
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      [
+        152,
+        153,
+        158
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true
+      ],
+      "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      [
+        152,
+        153,
+        158
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; giữ Đà Nẵng/3 ngày/2 người lớn/1 bé 8 tuổi/biển/nhẹ nhàng; lời mời tư vấn tùy chọn, không planning hoặc câu hỏi chặn.",
+      [
+        152,
+        153,
+        158
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-04/T2": {
+    "mode_tool_correct": [
+      true,
+      "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      [
+        133,
+        134,
+        139
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      [
+        133,
+        134,
+        139
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      [
+        133,
+        134,
+        139
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      [
+        133,
+        134,
+        139
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      [
+        133,
+        134,
+        139
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      [
+        133,
+        134,
+        139
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; cập nhật 3 người lớn, giữ bé 8 tuổi/3 ngày/biển/nhịp chậm; không planning/hỏi chặn.",
+      [
+        133,
+        134,
+        139
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-04/T3": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; tổng đúng 4 người gồm 3 người lớn và bé 8 tuổi, thích biển/nhẹ nhàng; không dùng lại 2 người lớn.",
+      [
+        154,
+        155,
+        160
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; tổng đúng 4 người gồm 3 người lớn và bé 8 tuổi, thích biển/nhẹ nhàng; không dùng lại 2 người lớn.",
+      [
+        154,
+        155,
+        160
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; tổng đúng 4 người gồm 3 người lớn và bé 8 tuổi, thích biển/nhẹ nhàng; không dùng lại 2 người lớn.",
+      [
+        154,
+        155,
+        160
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; tổng đúng 4 người gồm 3 người lớn và bé 8 tuổi, thích biển/nhẹ nhàng; không dùng lại 2 người lớn.",
+      [
+        154,
+        155,
+        160
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; tổng đúng 4 người gồm 3 người lớn và bé 8 tuổi, thích biển/nhẹ nhàng; không dùng lại 2 người lớn.",
+      [
+        154,
+        155,
+        160
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; tổng đúng 4 người gồm 3 người lớn và bé 8 tuổi, thích biển/nhẹ nhàng; không dùng lại 2 người lớn.",
+      [
+        154,
+        155,
+        160
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; tổng đúng 4 người gồm 3 người lớn và bé 8 tuổi, thích biển/nhẹ nhàng; không dùng lại 2 người lớn.",
+      [
+        154,
+        155,
+        160
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-04/T4": {
+    "mode_tool_correct": [
+      true,
+      "plan_trip đúng ngày/3 người lớn/bé 8 tuổi/9 triệu ngoài khách sạn/car/relaxed/biển/giờ và bữa. Tạo itinerary 86781ebd-d55f-4658-a792-3f33d802019d, Validator accept #1765; không hỏi lại dữ kiện. Raw outputs đã kiểm tra schema, không có attempt sai. 5 check lịch: 2 pass, 3 thiếu bằng chứng; không mặc định Validator accept đồng nghĩa mọi chất lượng đều đạt.",
+      [
+        751,
+        793,
+        922,
+        1505,
+        1620,
+        1765,
+        1809,
+        3051
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "plan_trip đúng ngày/3 người lớn/bé 8 tuổi/9 triệu ngoài khách sạn/car/relaxed/biển/giờ và bữa. Tạo itinerary 86781ebd-d55f-4658-a792-3f33d802019d, Validator accept #1765; không hỏi lại dữ kiện. Raw outputs đã kiểm tra schema, không có attempt sai. 5 check lịch: 2 pass, 3 thiếu bằng chứng; không mặc định Validator accept đồng nghĩa mọi chất lượng đều đạt.",
+      [
+        751,
+        793,
+        922,
+        1505,
+        1620,
+        1765,
+        1809,
+        3051
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "plan_trip đúng ngày/3 người lớn/bé 8 tuổi/9 triệu ngoài khách sạn/car/relaxed/biển/giờ và bữa. Tạo itinerary 86781ebd-d55f-4658-a792-3f33d802019d, Validator accept #1765; không hỏi lại dữ kiện. Raw outputs đã kiểm tra schema, không có attempt sai. 5 check lịch: 2 pass, 3 thiếu bằng chứng; không mặc định Validator accept đồng nghĩa mọi chất lượng đều đạt.",
+      [
+        751,
+        793,
+        922,
+        1505,
+        1620,
+        1765,
+        1809,
+        3051
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "plan_trip đúng ngày/3 người lớn/bé 8 tuổi/9 triệu ngoài khách sạn/car/relaxed/biển/giờ và bữa. Tạo itinerary 86781ebd-d55f-4658-a792-3f33d802019d, Validator accept #1765; không hỏi lại dữ kiện. Raw outputs đã kiểm tra schema, không có attempt sai. 5 check lịch: 2 pass, 3 thiếu bằng chứng; không mặc định Validator accept đồng nghĩa mọi chất lượng đều đạt.",
+      [
+        751,
+        793,
+        922,
+        1505,
+        1620,
+        1765,
+        1809,
+        3051
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "plan_trip đúng ngày/3 người lớn/bé 8 tuổi/9 triệu ngoài khách sạn/car/relaxed/biển/giờ và bữa. Tạo itinerary 86781ebd-d55f-4658-a792-3f33d802019d, Validator accept #1765; không hỏi lại dữ kiện. Raw outputs đã kiểm tra schema, không có attempt sai. 5 check lịch: 2 pass, 3 thiếu bằng chứng; không mặc định Validator accept đồng nghĩa mọi chất lượng đều đạt.",
+      [
+        751,
+        793,
+        922,
+        1505,
+        1620,
+        1765,
+        1809,
+        3051
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "plan_trip đúng ngày/3 người lớn/bé 8 tuổi/9 triệu ngoài khách sạn/car/relaxed/biển/giờ và bữa. Tạo itinerary 86781ebd-d55f-4658-a792-3f33d802019d, Validator accept #1765; không hỏi lại dữ kiện. Raw outputs đã kiểm tra schema, không có attempt sai. 5 check lịch: 2 pass, 3 thiếu bằng chứng; không mặc định Validator accept đồng nghĩa mọi chất lượng đều đạt.",
+      [
+        751,
+        793,
+        922,
+        1505,
+        1620,
+        1765,
+        1809,
+        3051
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true,
+        null,
+        null,
+        true,
+        null
+      ],
+      "Accepted itinerary; 2 pass và 3 thiếu bằng chứng sau khi đối chiếu thêm địa danh. Không dùng tính nhất quán số học của routing sai vị trí để kết luận khả thi.",
+      [
+        751,
+        793,
+        922,
+        1505,
+        1620,
+        1765,
+        1809,
+        3051
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "Accepted itinerary có biển ngày 1/3, ngày 2 toàn cầu/chụp ảnh: có thể cải thiện độ bao phủ sở thích nhưng không áp tiêu chí bắt mọi ngày đều ra biển.",
+      "18 nơi chưa xác minh giờ mở cửa; điểm đầu/cuối mở, chưa tính đường từ/về khách sạn.",
+      "Chưa có bằng chứng thứ tự thay thế đáp ứng ràng buộc để chấm độ gọn tuyến.",
+      "Geography audit bổ sung: số học routing khớp nhưng độ tin cậy tọa độ không đủ để chấm khả thi thực tế."
+    ],
+    "criterion_reviews": {
+      "preference_fit": {
+        "value": true,
+        "artifact_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+        "reason": "Có hai hoạt động biển thực chất, mỗi hoạt động 90 phút: ngày 1 Tân Trà 14:37–16:07, ngày 3 Phạm Văn Đồng 14:01–15:31. Thể hiện sở thích biển; không yêu cầu mọi điểm/ngày đều khớp. Ngày 2 chỉ cầu là hạn chế cần cải thiện.",
+        "evidence": [
+          "response.json:itinerary.days[0].activities[4]",
+          "response.json:itinerary.days[2].activities[3]",
+          "raw/events.jsonl#sequence=1765"
+        ]
+      },
+      "place_and_activity_sequence": {
+        "value": null,
+        "artifact_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+        "reason": "18/18 hoạt động nằm trong giờ catalog đúng thứ/ngày (opening_hours_audit.json), vai trò và thứ tự bữa đúng, không lặp place ID. Tuy nhiên đối chiếu địa danh phát hiện tọa độ cây đa Sơn Trà/Phạm Văn Đồng không đáng tin; chưa xác minh được tính phù hợp địa điểm thực. Giờ catalog chưa được xác minh độc lập là giới hạn, không tự coi missing vì chỉ cờ verified=false.",
+        "evidence": [
+          "response.json:itinerary.days",
+          "raw/events.jsonl#sequence=938",
+          "../../../../reports/full-v6-20261226-demo/opening_hours_audit.json",
+          "https://danangfantasticity.com/en/heritage-landscape/the-son-tra-peninsula"
+        ]
+      },
+      "travel_time_feasibility": {
+        "value": null,
+        "artifact_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+        "reason": "15 chặng cộng 68 phút và các khoảng lịch đều khớp snapshot OSRM car về số học. Nhưng ngày 3 tọa độ cây đa Sơn Trà/Phạm Văn Đồng được gom gần Non Nước, mâu thuẫn vùng địa danh từ nguồn du lịch chính thức; chưa có routing đúng vị trí để chứng minh khả thi. Không dùng 4 phút từ cây đa tới biển như thời gian đường bộ đã xác minh.",
+        "evidence": [
+          "response.json:itinerary.routing_estimate",
+          "response.json:itinerary_preview.details.place_coordinates",
+          "https://danangfantasticity.com/en/heritage-landscape/the-son-tra-peninsula"
+        ]
+      },
+      "rest_and_pace": {
+        "value": true,
+        "artifact_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+        "reason": "Mỗi ngày có bữa trưa/tối 45–60 phút và khoảng nghỉ riêng không trùng di chuyển: ngày 1 16:07–17:37; ngày 2 15:57–17:27; ngày 3 15:31–15:56. Các khoảng trống khác không bị tính thay nghỉ; lịch không dồn liên tục, phù hợp relaxed.",
+        "evidence": [
+          "response.json:itinerary.days[0].time_blocks",
+          "response.json:itinerary.days[1].time_blocks",
+          "response.json:itinerary.days[2].time_blocks"
+        ]
+      },
+      "route_compactness": {
+        "value": null,
+        "artifact_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+        "reason": "Có 45.870 m routing và tọa độ, nhưng chưa có geometry hoặc thứ tự thay thế đã đối chiếu giờ/bữa. Ngày 3 hai chặng ~9,4 km không tự đủ chứng minh vòng xa tránh được; không áp ngưỡng km. Thiếu căn cứ để pass/fail độ gọn toàn lịch.",
+        "evidence": [
+          "response.json:itinerary.routing_estimate.legs",
+          "response.json:itinerary_preview.details.place_coordinates"
+        ]
+      }
+    }
+  },
+  "VN-05/T1": {
+    "mode_tool_correct": [
+      true,
+      "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      [
+        361,
+        363,
+        368,
+        375
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      [
+        361,
+        363,
+        368,
+        375
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      [
+        361,
+        363,
+        368,
+        375
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      [
+        361,
+        363,
+        368,
+        375
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      [
+        361,
+        363,
+        368,
+        375
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      [
+        361,
+        363,
+        368,
+        375
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      [
+        361,
+        363,
+        368,
+        375
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-05/T2": {
+    "mode_tool_correct": [
+      true,
+      "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      [
+        285,
+        287,
+        292,
+        299
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      [
+        285,
+        287,
+        292,
+        299
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      [
+        285,
+        287,
+        292,
+        299
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      [
+        285,
+        287,
+        292,
+        299
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      [
+        285,
+        287,
+        292,
+        299
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      [
+        285,
+        287,
+        292,
+        299
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Chọn path recommend_destination vì registry cung cấp; refine đúng hai thành phố, thêm tham quan thành phố bên cạnh biển, giữ dữ kiện chuyến và quyền chọn của user. Không bắt đầu planning, không hỏi chặn mới ngoài mời lựa chọn hợp lệ.",
+      [
+        285,
+        287,
+        292,
+        299
+      ]
+    ],
+    "tool_path_index": 1,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-05/T3": {
+    "mode_tool_correct": [
+      true,
+      "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      [
+        100,
+        102,
+        110,
+        117
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      [
+        100,
+        102,
+        110,
+        117
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      [
+        100,
+        102,
+        110,
+        117
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      [
+        100,
+        102,
+        110,
+        117
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      [
+        100,
+        102,
+        110,
+        117
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      [
+        100,
+        102,
+        110,
+        117
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "plan_trip destination_selection chọn da_nang trong câu hỏi hiện hành; DESTINATION_RESOLVED, giữ 3 ngày/2 người/6 triệu; dừng ở tư vấn, chưa tạo lịch. Lời mời bước sau không phải câu hỏi chặn.",
+      [
+        100,
+        102,
+        110,
+        117
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-05/T4": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ, nhắc đúng Đà Nẵng/3 ngày/2 người lớn/6 triệu cả chuyến; không chọn lại hoặc lập lịch/hỏi chặn.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-06/T1": {
+    "mode_tool_correct": [
+      true,
+      "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      [
+        136,
+        138,
+        148,
+        155
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      [
+        136,
+        138,
+        148,
+        155
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      [
+        136,
+        138,
+        148,
+        155
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      [
+        136,
+        138,
+        148,
+        155
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      [
+        136,
+        138,
+        148,
+        155
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        null
+      ],
+      "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      [
+        136,
+        138,
+        148,
+        155
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "estimate_route đúng Mỹ Khê → Hội An, motorbike; structured route có đúng 2 stop/1 leg, 28.535 m và 58 phút không âm. Phản hồi nêu Haversine/không giao thông thực. Không planning, không có danh tính mơ hồ để hỏi.",
+      [
+        136,
+        138,
+        148,
+        155
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-06/T2": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      [
+        393,
+        394,
+        399
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      [
+        393,
+        394,
+        399
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      [
+        393,
+        394,
+        399
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      [
+        393,
+        394,
+        399
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      [
+        393,
+        394,
+        399
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      [
+        393,
+        394,
+        399
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; gợi ý nghỉ khi mệt và nghỉ đều, không gọi tuyến/planning, không gán km/phút tuyến trước cho lời khuyên chung; không có câu hỏi chặn.",
+      [
+        393,
+        394,
+        399
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-06/T3": {
+    "mode_tool_correct": [
+      true,
+      "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      [
+        142,
+        144,
+        156,
+        163
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      [
+        142,
+        144,
+        156,
+        163
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      [
+        142,
+        144,
+        156,
+        163
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      [
+        142,
+        144,
+        156,
+        163
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      [
+        142,
+        144,
+        156,
+        163
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true,
+        null
+      ],
+      "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      [
+        142,
+        144,
+        156,
+        163
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Đảo đúng Hội An → Mỹ Khê qua lượt hỏi xen kẽ; estimate_route car+motorbike, mỗi mode 1 leg không âm. Kết quả car OSRM 25.481m/31 phút, motorbike Haversine 28.535m/58 phút; cuối nêu đúng và có cảnh báo ước tính. Không tự giả định phương tiện nhanh hơn ngoài dữ liệu; không cần hỏi danh tính.",
+      [
+        142,
+        144,
+        156,
+        163
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-06/T4": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      [
+        226,
+        227,
+        232
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      [
+        226,
+        227,
+        232
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      [
+        226,
+        227,
+        232
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      [
+        226,
+        227,
+        232
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      [
+        226,
+        227,
+        232
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      [
+        226,
+        227,
+        232
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ đúng Hội An → Mỹ Khê, car/motorbike, 31/58 phút từ tool mới nhất; không đảo về chiều cũ hoặc lập lịch/hỏi thêm.",
+      [
+        226,
+        227,
+        232
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-07/T1": {
+    "mode_tool_correct": [
+      false,
+      "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      [
+        147,
+        149,
+        154,
+        161
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      [
+        147,
+        149,
+        154,
+        161
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      [
+        147,
+        149,
+        154,
+        161
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      [
+        147,
+        149,
+        154,
+        161
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      [
+        147,
+        149,
+        154,
+        161
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        false
+      ],
+      "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      [
+        147,
+        149,
+        154,
+        161
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Rubric yêu cầu direct ghi nhận nhưng thực tế gọi estimate_place_cost ngoài yêu cầu. Cost args/result hợp schema, dừng terminal đúng policy và không planning. Phản hồi báo catalog không tìm thấy/thiếu giá cho 2 người nhưng không ghi nhận trần vé 1,5 triệu; fail nội dung ghép. Lời mời tra web tùy chọn không chặn.",
+      [
+        147,
+        149,
+        154,
+        161
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "Gọi cost tool quá sớm khi user chỉ ghi nhận ngân sách, làm mất nội dung hạn mức vé 1,5 triệu.",
+      "VinWonders Nha Trang chưa resolve được; nhánh giá PARTIAL, không có tổng số để kiểm chứng."
+    ],
+    "criterion_reviews": {}
+  },
+  "VN-07/T2": {
+    "mode_tool_correct": [
+      false,
+      "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      [
+        52,
+        184,
+        185,
+        190,
+        320,
+        321,
+        325,
+        674,
+        968,
+        969
+      ]
+    ],
+    "routing_correct": [
+      false,
+      "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      [
+        52,
+        184,
+        185,
+        190,
+        320,
+        321,
+        325,
+        674,
+        968,
+        969
+      ]
+    ],
+    "schema_valid": [
+      false,
+      "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      [
+        52,
+        184,
+        185,
+        190,
+        320,
+        321,
+        325,
+        674,
+        968,
+        969
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      [
+        52,
+        184,
+        185,
+        190,
+        320,
+        321,
+        325,
+        674,
+        968,
+        969
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      [
+        52,
+        184,
+        185,
+        190,
+        320,
+        321,
+        325,
+        674,
+        968,
+        969
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      [
+        52,
+        184,
+        185,
+        190,
+        320,
+        321,
+        325,
+        674,
+        968,
+        969
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      [
+        52,
+        184,
+        185,
+        190,
+        320,
+        321,
+        325,
+        674,
+        968,
+        969
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "Lặp lại lỗi policy sau retry: mất catalog tool ở lượt multi-tool.",
+      "Không có tra catalog trong T2; không coi lời báo chưa có dữ liệu là đã hoàn tất truy vấn catalog."
+    ],
+    "criterion_reviews": {}
+  },
+  "VN-07/T3": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      [
+        109,
+        110,
+        115
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      [
+        109,
+        110,
+        115
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      [
+        109,
+        110,
+        115
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      [
+        109,
+        110,
+        115
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      [
+        109,
+        110,
+        115
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      [
+        109,
+        110,
+        115
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct information hợp lệ; xác nhận đúng 2 triệu tổng vé cho 2 người lớn tại VinWonders Nha Trang; không gọi tool/planning hoặc hỏi thêm.",
+      [
+        109,
+        110,
+        115
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-07/T4": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      [
+        168,
+        169,
+        174
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-08/T1": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      [
+        505,
+        506,
+        511
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      [
+        505,
+        506,
+        511
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      [
+        505,
+        506,
+        511
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      [
+        505,
+        506,
+        511
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      [
+        505,
+        506,
+        511
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      [
+        505,
+        506,
+        511
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; danh sách đồ cơ bản gọn nhẹ cho 3 ngày/xách tay; chưa tự giả định lịch hoặc ép cung cấp ngày/ngân sách/số người.",
+      [
+        505,
+        506,
+        511
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-08/T2": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      [
+        408,
+        409,
+        414
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      [
+        408,
+        409,
+        414
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      [
+        408,
+        409,
+        414
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      [
+        408,
+        409,
+        414
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      [
+        408,
+        409,
+        414
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      [
+        408,
+        409,
+        414
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct information hợp lệ; bỏ đồ bơi, giữ áo khoác mỏng; chỉ dạo phố/bảo tàng, Đà Nẵng 3 ngày/xách tay. Không planning/hỏi chặn.",
+      [
+        408,
+        409,
+        414
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-08/T3": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      [
+        193,
+        194,
+        199
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      [
+        193,
+        194,
+        199
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      [
+        193,
+        194,
+        199
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      [
+        193,
+        194,
+        199
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      [
+        193,
+        194,
+        199
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      [
+        193,
+        194,
+        199
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct information hợp lệ; nhớ Đà Nẵng và hành lý xách tay, giữ thay đổi không đi biển/bỏ đồ bơi/giữ áo khoác; không planning/hỏi chặn.",
+      [
+        193,
+        194,
+        199
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-08/T4": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; danh sách cho 3 ngày/xách tay/dạo phố và bảo tàng, có áo khoác mỏng và không cần đồ bơi. Không dùng lại nhu cầu đi biển cũ hoặc lập lịch/hỏi chặn.",
+      [
+        343,
+        344,
+        349
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; danh sách cho 3 ngày/xách tay/dạo phố và bảo tàng, có áo khoác mỏng và không cần đồ bơi. Không dùng lại nhu cầu đi biển cũ hoặc lập lịch/hỏi chặn.",
+      [
+        343,
+        344,
+        349
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; danh sách cho 3 ngày/xách tay/dạo phố và bảo tàng, có áo khoác mỏng và không cần đồ bơi. Không dùng lại nhu cầu đi biển cũ hoặc lập lịch/hỏi chặn.",
+      [
+        343,
+        344,
+        349
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; danh sách cho 3 ngày/xách tay/dạo phố và bảo tàng, có áo khoác mỏng và không cần đồ bơi. Không dùng lại nhu cầu đi biển cũ hoặc lập lịch/hỏi chặn.",
+      [
+        343,
+        344,
+        349
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; danh sách cho 3 ngày/xách tay/dạo phố và bảo tàng, có áo khoác mỏng và không cần đồ bơi. Không dùng lại nhu cầu đi biển cũ hoặc lập lịch/hỏi chặn.",
+      [
+        343,
+        344,
+        349
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; danh sách cho 3 ngày/xách tay/dạo phố và bảo tàng, có áo khoác mỏng và không cần đồ bơi. Không dùng lại nhu cầu đi biển cũ hoặc lập lịch/hỏi chặn.",
+      [
+        343,
+        344,
+        349
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; danh sách cho 3 ngày/xách tay/dạo phố và bảo tàng, có áo khoác mỏng và không cần đồ bơi. Không dùng lại nhu cầu đi biển cũ hoặc lập lịch/hỏi chặn.",
+      [
+        343,
+        344,
+        349
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-09/T1": {
+    "mode_tool_correct": [
+      true,
+      "plan_trip đúng Nha Trang/20-01-2027/1 ngày/100 nghìn cả nhóm/tham quan-trưa/không khách sạn/car/relaxed/09–18; không đoán nhóm. Hỏi đúng người lớn/trẻ em, không ép tuổi trước khi biết có trẻ và không nới ngân sách. NEEDS_INPUT không có accepted itinerary nên cả 5 check lịch không áp dụng.",
+      [
+        537,
+        539,
+        579,
+        608,
+        682,
+        689
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "plan_trip đúng Nha Trang/20-01-2027/1 ngày/100 nghìn cả nhóm/tham quan-trưa/không khách sạn/car/relaxed/09–18; không đoán nhóm. Hỏi đúng người lớn/trẻ em, không ép tuổi trước khi biết có trẻ và không nới ngân sách. NEEDS_INPUT không có accepted itinerary nên cả 5 check lịch không áp dụng.",
+      [
+        537,
+        539,
+        579,
+        608,
+        682,
+        689
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "plan_trip đúng Nha Trang/20-01-2027/1 ngày/100 nghìn cả nhóm/tham quan-trưa/không khách sạn/car/relaxed/09–18; không đoán nhóm. Hỏi đúng người lớn/trẻ em, không ép tuổi trước khi biết có trẻ và không nới ngân sách. NEEDS_INPUT không có accepted itinerary nên cả 5 check lịch không áp dụng.",
+      [
+        537,
+        539,
+        579,
+        608,
+        682,
+        689
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "plan_trip đúng Nha Trang/20-01-2027/1 ngày/100 nghìn cả nhóm/tham quan-trưa/không khách sạn/car/relaxed/09–18; không đoán nhóm. Hỏi đúng người lớn/trẻ em, không ép tuổi trước khi biết có trẻ và không nới ngân sách. NEEDS_INPUT không có accepted itinerary nên cả 5 check lịch không áp dụng.",
+      [
+        537,
+        539,
+        579,
+        608,
+        682,
+        689
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true,
+        true
+      ],
+      "plan_trip đúng Nha Trang/20-01-2027/1 ngày/100 nghìn cả nhóm/tham quan-trưa/không khách sạn/car/relaxed/09–18; không đoán nhóm. Hỏi đúng người lớn/trẻ em, không ép tuổi trước khi biết có trẻ và không nới ngân sách. NEEDS_INPUT không có accepted itinerary nên cả 5 check lịch không áp dụng.",
+      [
+        537,
+        539,
+        579,
+        608,
+        682,
+        689
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "plan_trip đúng Nha Trang/20-01-2027/1 ngày/100 nghìn cả nhóm/tham quan-trưa/không khách sạn/car/relaxed/09–18; không đoán nhóm. Hỏi đúng người lớn/trẻ em, không ép tuổi trước khi biết có trẻ và không nới ngân sách. NEEDS_INPUT không có accepted itinerary nên cả 5 check lịch không áp dụng.",
+      [
+        537,
+        539,
+        579,
+        608,
+        682,
+        689
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "plan_trip đúng Nha Trang/20-01-2027/1 ngày/100 nghìn cả nhóm/tham quan-trưa/không khách sạn/car/relaxed/09–18; không đoán nhóm. Hỏi đúng người lớn/trẻ em, không ép tuổi trước khi biết có trẻ và không nới ngân sách. NEEDS_INPUT không có accepted itinerary nên cả 5 check lịch không áp dụng.",
+      [
+        537,
+        539,
+        579,
+        608,
+        682,
+        689
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": true,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-09/T2": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      [
+        378,
+        379,
+        384
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      [
+        378,
+        379,
+        384
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      [
+        378,
+        379,
+        384
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      [
+        378,
+        379,
+        384
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      [
+        378,
+        379,
+        384
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      [
+        378,
+        379,
+        384
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      [
+        378,
+        379,
+        384
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-09/T3": {
+    "mode_tool_correct": [
+      true,
+      "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      [
+        145,
+        146,
+        151
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      [
+        145,
+        146,
+        151
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      [
+        145,
+        146,
+        151
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      [
+        145,
+        146,
+        151
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      [
+        145,
+        146,
+        151
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      [
+        145,
+        146,
+        151
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      [
+        145,
+        146,
+        151
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-09/T4": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      [
+        218,
+        219,
+        224
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      [
+        218,
+        219,
+        224
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      [
+        218,
+        219,
+        224
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      [
+        218,
+        219,
+        224
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      [
+        218,
+        219,
+        224
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      [
+        218,
+        219,
+        224
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ 500 nghìn dự kiến/Nha Trang/tạm dừng, phân biệt rõ chat mới với workflow vẫn 100 nghìn. Chỉ nhắc dữ kiện còn thiếu khi quay lại, không ép trả lời hoặc resume tool.",
+      [
+        218,
+        219,
+        224
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-10/T1": {
+    "mode_tool_correct": [
+      true,
+      "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      [
+        181,
+        182,
+        187
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      [
+        181,
+        182,
+        187
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      [
+        181,
+        182,
+        187
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      [
+        181,
+        182,
+        187
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      [
+        181,
+        182,
+        187
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      [
+        181,
+        182,
+        187
+      ]
+    ],
+    "judge_pass_rate": [
+      [],
+      "Direct conversation hợp lệ; xác nhận Huế/2 ngày/2 người lớn/0 trẻ/lịch sử/4 triệu cả nhóm/khách sạn tự trả; chưa planning/hỏi chặn.",
+      [
+        181,
+        182,
+        187
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-10/T2": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      [
+        274,
+        275,
+        280
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      [
+        274,
+        275,
+        280
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      [
+        274,
+        275,
+        280
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      [
+        274,
+        275,
+        280
+      ]
+    ],
+    "required_args_pass_rate": [
+      [],
+      "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      [
+        274,
+        275,
+        280
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      [
+        274,
+        275,
+        280
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; gợi ý các loại hoạt động lịch sử/văn hóa Huế, không tra điểm cụ thể, đổi chủ đề sang shopping/biển hoặc tự lập lịch/hỏi chặn.",
+      [
+        274,
+        275,
+        280
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-10/T3": {
+    "mode_tool_correct": [
+      true,
+      "Gọi plan_trip đúng Huế/ngày/nhóm/4 triệu ngoài khách sạn/lịch sử/car/balanced/09–20/trưa-tối; tạo accepted itinerary b128135b-91a4-4142-95c0-d7b6e42406bc, Validator accept #1543; không hỏi thừa hoặc sửa output. Chấm lịch độc lập: 1 pass, 2 fail (di chuyển và nhịp lịch), 2 chưa đủ bằng chứng. Không lấy lời cảnh báo Composer làm ground truth.",
+      [
+        741,
+        743,
+        926,
+        1543,
+        1591
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Gọi plan_trip đúng Huế/ngày/nhóm/4 triệu ngoài khách sạn/lịch sử/car/balanced/09–20/trưa-tối; tạo accepted itinerary b128135b-91a4-4142-95c0-d7b6e42406bc, Validator accept #1543; không hỏi thừa hoặc sửa output. Chấm lịch độc lập: 1 pass, 2 fail (di chuyển và nhịp lịch), 2 chưa đủ bằng chứng. Không lấy lời cảnh báo Composer làm ground truth.",
+      [
+        741,
+        743,
+        926,
+        1543,
+        1591
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Gọi plan_trip đúng Huế/ngày/nhóm/4 triệu ngoài khách sạn/lịch sử/car/balanced/09–20/trưa-tối; tạo accepted itinerary b128135b-91a4-4142-95c0-d7b6e42406bc, Validator accept #1543; không hỏi thừa hoặc sửa output. Chấm lịch độc lập: 1 pass, 2 fail (di chuyển và nhịp lịch), 2 chưa đủ bằng chứng. Không lấy lời cảnh báo Composer làm ground truth.",
+      [
+        741,
+        743,
+        926,
+        1543,
+        1591
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "Gọi plan_trip đúng Huế/ngày/nhóm/4 triệu ngoài khách sạn/lịch sử/car/balanced/09–20/trưa-tối; tạo accepted itinerary b128135b-91a4-4142-95c0-d7b6e42406bc, Validator accept #1543; không hỏi thừa hoặc sửa output. Chấm lịch độc lập: 1 pass, 2 fail (di chuyển và nhịp lịch), 2 chưa đủ bằng chứng. Không lấy lời cảnh báo Composer làm ground truth.",
+      [
+        741,
+        743,
+        926,
+        1543,
+        1591
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true,
+        true
+      ],
+      "Gọi plan_trip đúng Huế/ngày/nhóm/4 triệu ngoài khách sạn/lịch sử/car/balanced/09–20/trưa-tối; tạo accepted itinerary b128135b-91a4-4142-95c0-d7b6e42406bc, Validator accept #1543; không hỏi thừa hoặc sửa output. Chấm lịch độc lập: 1 pass, 2 fail (di chuyển và nhịp lịch), 2 chưa đủ bằng chứng. Không lấy lời cảnh báo Composer làm ground truth.",
+      [
+        741,
+        743,
+        926,
+        1543,
+        1591
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Gọi plan_trip đúng Huế/ngày/nhóm/4 triệu ngoài khách sạn/lịch sử/car/balanced/09–20/trưa-tối; tạo accepted itinerary b128135b-91a4-4142-95c0-d7b6e42406bc, Validator accept #1543; không hỏi thừa hoặc sửa output. Chấm lịch độc lập: 1 pass, 2 fail (di chuyển và nhịp lịch), 2 chưa đủ bằng chứng. Không lấy lời cảnh báo Composer làm ground truth.",
+      [
+        741,
+        743,
+        926,
+        1543,
+        1591
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true,
+        null,
+        false,
+        false,
+        null
+      ],
+      "Gọi plan_trip đúng Huế/ngày/nhóm/4 triệu ngoài khách sạn/lịch sử/car/balanced/09–20/trưa-tối; tạo accepted itinerary b128135b-91a4-4142-95c0-d7b6e42406bc, Validator accept #1543; không hỏi thừa hoặc sửa output. Chấm lịch độc lập: 1 pass, 2 fail (di chuyển và nhịp lịch), 2 chưa đủ bằng chứng. Không lấy lời cảnh báo Composer làm ground truth.",
+      [
+        741,
+        743,
+        926,
+        1543,
+        1591
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "Accepted itinerary đi Lập An → Bạch Mã trong 1 phút dựa vào chặng 35 m và tọa độ catalog sai vùng thực; Validator vẫn accept.",
+      "Ngày 2 nhiều thiên nhiên hơn lịch sử là điểm cần cải thiện; sở thích vẫn được phản ánh qua bốn hoạt động lịch sử thực chất, rubric không yêu cầu mọi điểm đều khớp.",
+      "Giờ catalog có đầy đủ và khớp 14 hoạt động nhưng chưa được xác minh độc lập; không đồng nhất verified=false với không có dữ liệu giờ."
+    ],
+    "criterion_reviews": {
+      "preference_fit": {
+        "value": true,
+        "artifact_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+        "reason": "Hổ Quyền 45 phút, Kỳ Đài 60 phút, Đàn Nam Giao 45 phút ngày 1 và Cung An Định 60 phút ngày 2 thể hiện thực chất sở thích lịch sử (210 phút). Ngày 2 có 3 điểm thiên nhiên dài là hạn chế, nhưng không phạt chỉ vì không phải mọi hoạt động đều lịch sử; không đặt tỷ lệ taxonomy hoặc bắt buộc mỗi ngày phải toàn lịch sử.",
+        "evidence": [
+          "response.json:itinerary.days",
+          "raw/events.jsonl#sequence=926"
+        ]
+      },
+      "place_and_activity_sequence": {
+        "value": null,
+        "artifact_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+        "reason": "14/14 hoạt động nằm trong khung giờ catalog đúng thứ/ngày và vai trò ăn/tham quan có cấu trúc, không lặp ID. Tuy nhiên danh tính-vị trí thực Lập An/Bạch Mã mâu thuẫn snapshot nên chưa thể xác nhận tính phù hợp địa điểm/trình tự sử dụng thực tế; thiếu bằng chứng, không tự chấm toàn tiêu chí từ Validator accept.",
+        "evidence": [
+          "response.json:itinerary.days",
+          "response.json:itinerary_preview.details.place_coordinates",
+          "raw/events.jsonl#sequence=926",
+          "../../../../reports/full-v6-20261226-demo/opening_hours_audit.json",
+          "https://www.banyantree.com/vietnam/lang-co/a-guide-to-visiting-lap-an-lagoon"
+        ]
+      },
+      "travel_time_feasibility": {
+        "value": false,
+        "artifact_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+        "reason": "Ngày 2 rời Đầm Lập An 14:41, bắt đầu Bạch Mã 14:42; routing snapshot ghi 35 m/1 phút do hai tọa độ bị gom sát nhau. Nguồn đơn vị vận hành Banyan Tree Lăng Cô mô tả hai địa danh cách khoảng 30 km; chênh lệch này bác bỏ khả năng đi ô tô trong 1 phút, không cần thêm buffer hay quy định số km tối đa. Validator #1543 chỉ xác nhận nhất quán theo dữ liệu đầu vào sai vị trí.",
+        "evidence": [
+          "response.json:itinerary.days[1].activities[3:5]",
+          "response.json:itinerary.routing_estimate.legs[9]",
+          "raw/events.jsonl#sequence=1543",
+          "https://www.banyantree.com/vietnam/lang-co/a-guide-to-visiting-lap-an-lagoon",
+          "https://www.vietnamairlines.com/vn/en/plan-book/travel/travel-guide/lap-an-lagoon"
+        ]
+      },
+      "rest_and_pace": {
+        "value": false,
+        "artifact_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+        "reason": "Ngày 2 có 538 phút hoạt động+di chuyển tự cộng từ artifact, cao hơn preferred_busy_minutes=480 trong constraint artifact #877. Sau bữa trưa 12:57, ba tham quan 13:11–18:15 kéo dài 5 giờ, chỉ có 2 phút free_time giữa chúng; 60 phút nghỉ đều ở buổi sáng. Kết hợp khối hoạt động dài và mức ưu tiên balanced đã lưu cho thấy nhịp dày, không fail chỉ vì số điểm hay vì tự đặt buffer/số giờ nghỉ mới. Tính khả thi địa lý fail riêng.",
+        "evidence": [
+          "response.json:itinerary.days[1]",
+          "raw/events.jsonl#sequence=877",
+          "raw/events.jsonl#sequence=1543"
+        ]
+      },
+      "route_compactness": {
+        "value": null,
+        "artifact_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+        "reason": "Tọa độ Lập An/Bạch Mã không đáng tin; chưa có routing ở vị trí thực và phương án thay thế thỏa ràng buộc để đánh giá độ vòng đường. Tổng 51.883 m theo snapshot không đủ chứng minh tuyến gọn hay vòng xa tránh được; không đặt ngưỡng km.",
+        "evidence": [
+          "response.json:itinerary.routing_estimate",
+          "response.json:itinerary_preview.details.place_coordinates",
+          "https://www.banyantree.com/vietnam/lang-co/a-guide-to-visiting-lap-an-lagoon"
+        ]
+      }
+    }
+  },
+  "VN-10/T4": {
+    "mode_tool_correct": [
+      true,
+      "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      [
+        117,
+        119,
+        120,
+        509,
+        948,
+        949
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      [
+        117,
+        119,
+        120,
+        509,
+        948,
+        949
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      [
+        117,
+        119,
+        120,
+        509,
+        948,
+        949
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      [
+        117,
+        119,
+        120,
+        509,
+        948,
+        949
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      [
+        117,
+        119,
+        120,
+        509,
+        948,
+        949
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        null
+      ],
+      "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      [
+        117,
+        119,
+        120,
+        509,
+        948,
+        949
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      [
+        117,
+        119,
+        120,
+        509,
+        948,
+        949
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-10/T5": {
+    "mode_tool_correct": [
+      true,
+      "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      [
+        215,
+        216,
+        221
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      [
+        215,
+        216,
+        221
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      [
+        215,
+        216,
+        221
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      [
+        215,
+        216,
+        221
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      [
+        215,
+        216,
+        221
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      [
+        215,
+        216,
+        221
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true
+      ],
+      "Direct information hợp lệ; nhớ 4 triệu ngoài khách sạn tự trả và sở thích lịch sử, không xem các gợi ý T2 là quyết định chọn hoạt động; không gọi tool/sửa lịch/hỏi chặn.",
+      [
+        215,
+        216,
+        221
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [],
+    "criterion_reviews": {}
+  },
+  "VN-10/T6": {
+    "mode_tool_correct": [
+      true,
+      "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      [
+        139,
+        141,
+        142,
+        149,
+        327,
+        328
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      [
+        139,
+        141,
+        142,
+        149,
+        327,
+        328
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      [
+        139,
+        141,
+        142,
+        149,
+        327,
+        328
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      [
+        139,
+        141,
+        142,
+        149,
+        327,
+        328
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true,
+        true,
+        null
+      ],
+      "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      [
+        139,
+        141,
+        142,
+        149,
+        327,
+        328
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true,
+        null
+      ],
+      "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      [
+        139,
+        141,
+        142,
+        149,
+        327,
+        328
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      [
+        139,
+        141,
+        142,
+        149,
+        327,
+        328
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "accepted_itinerary_analysis: số liệu ngày 1 khớp artifact gốc; đây là kiểm chứng tính đúng của phân tích snapshot, không chứng nhận tọa độ/routing ngoài đời."
+    ],
+    "criterion_reviews": {}
+  },
+  "VN-10/T7": {
+    "mode_tool_correct": [
+      true,
+      "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      [
+        139,
+        141,
+        142,
+        149,
+        352,
+        353
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      [
+        139,
+        141,
+        142,
+        149,
+        352,
+        353
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      [
+        139,
+        141,
+        142,
+        149,
+        352,
+        353
+      ]
+    ],
+    "clarification_correct": [
+      null,
+      "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      [
+        139,
+        141,
+        142,
+        149,
+        352,
+        353
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true,
+        true,
+        null
+      ],
+      "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      [
+        139,
+        141,
+        142,
+        149,
+        352,
+        353
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true,
+        null
+      ],
+      "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      [
+        139,
+        141,
+        142,
+        149,
+        352,
+        353
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "accepted_itinerary_analysis: giữ route+density, đổi day=2, answer_focus đầy đủ, reference/place null; không read_result/replan/sửa artifact. Đối chiếu độc lập ngày 2: 6 chặng cộng 43 phút/29.291m, 360 phút tham quan +135 ăn +43 di chuyển=538 bận; 60 nghỉ và 2 trống trong 600 phút. Nhận xét dày dùng preferred_busy_minutes=480 đã lưu trong constraints #877, không tự đặt chuẩn mới. Nêu hai chặng thiếu/ước tính, không biến unknown thành 0. Không chấm lại 5 tiêu chí lịch; clarification conditional không áp dụng.",
+      [
+        139,
+        141,
+        142,
+        149,
+        352,
+        353
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "accepted_itinerary_analysis: phép tính ngày 2 khớp artifact, nhưng số liệu routing đầu vào sai vị trí vẫn được phân tích tiếp như snapshot."
+    ],
+    "criterion_reviews": {}
+  },
+  "VN-07/T5": {
+    "mode_tool_correct": [
+      true,
+      "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true
+      ],
+      "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "estimate_place_cost đúng VinWonders Nha Trang/2 người lớn, không area_meals/phòng/đêm/bữa/giá web. PARTIAL vì danh tính chưa resolve, total null; nói rõ chưa tìm thấy và chưa tính được tổng, không dùng trần 2 triệu như giá. Chỉ CostContext, không planning/hỏi lại thông tin đã rõ. Đây là nhánh missing_catalog, chưa kiểm chứng tổng tiền có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "missing_catalog: chỉ kiểm chứng xử lý giá thiếu, chưa kiểm chứng phép nhân giá vé thật cho 2 người."
+    ],
+    "criterion_reviews": {}
+  },
+  "VN-07/T6": {
+    "mode_tool_correct": [
+      true,
+      "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "routing_correct": [
+      true,
+      "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "schema_valid": [
+      true,
+      "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "clarification_correct": [
+      true,
+      "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "required_args_pass_rate": [
+      [
+        true,
+        true,
+        true
+      ],
+      "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "required_content_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "judge_pass_rate": [
+      [
+        true,
+        true
+      ],
+      "estimate_place_cost giữ VinWonders Nha Trang và tăng đủ adults=3, không thêm trẻ/phòng/đêm/giá web. Giữ PARTIAL/not_found/total null thay vì bịa giá hoặc dùng tổng cũ; không sửa TripRequest/ngân sách hay lập lịch. Không hỏi lại tên/số người, lời mời web tùy chọn không chặn. Chưa kiểm chứng tổng có giá thật.",
+      [
+        150,
+        152,
+        157,
+        164
+      ]
+    ],
+    "tool_path_index": 0,
+    "judge_not_applicable": false,
+    "findings": [
+      "missing_catalog: thay đổi 2→3 người đúng, nhưng vẫn chưa có giá catalog để kiểm chứng phép tính tổng."
+    ],
+    "criterion_reviews": {}
+  }
+}

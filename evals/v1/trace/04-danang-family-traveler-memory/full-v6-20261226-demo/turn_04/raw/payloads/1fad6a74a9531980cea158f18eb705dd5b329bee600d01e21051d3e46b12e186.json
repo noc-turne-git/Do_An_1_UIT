@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"id": {"minLength": 1, "pattern": "\\S", "title": "Id", "type": "string"}, "place": {"minLength": 1, "pattern": "\\S", "title": "Place", "type": "string"}}, "required": ["id", "place"], "title": "PublishedReference", "type": "object"}

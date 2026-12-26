@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "01420327b8e5c0eee82f84b05d95e1590feeb8039889e799b2e3c874f6f4da48"}, "required": ["value", "is_hard"], "title": "InterestConstraint", "type": "object"}

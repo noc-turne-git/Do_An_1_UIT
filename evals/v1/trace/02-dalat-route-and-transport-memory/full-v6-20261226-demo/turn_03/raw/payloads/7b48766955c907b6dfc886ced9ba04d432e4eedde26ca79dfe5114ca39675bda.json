@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "881b26b9f55d1cf1e5de2ed1fad981a7d8c6d17f120ebfe95ea4cf5799a2432f"}, "user_input": "Đổi sang đi bộ, vẫn giữ thứ tự cũ nhé.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

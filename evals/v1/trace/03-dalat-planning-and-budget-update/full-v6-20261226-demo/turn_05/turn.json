@@ -1,0 +1,482 @@
+{
+  "scenario_id": "DL-03",
+  "turn_id": "T5",
+  "user_input": "Trước khi tiếp tục, ngân sách mới nhất là bao nhiêu, đã gồm tiền khách sạn chưa?",
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "input_id": "6dc8c73e-5731-47d0-9c42-385cb30a234c",
+  "status": "completed",
+  "started_at": "2026-12-26T20:48:42.244930+07:00",
+  "http_status": 201,
+  "run_id": "e1717365-cf64-4433-b42e-c67445097dee",
+  "error_code": null,
+  "client_duration_ms": 7864.153,
+  "response": {
+    "message_id": "5450fac3-cd08-4f61-b817-e23b0dc4d9dc",
+    "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+    "role": "user",
+    "content": "Trước khi tiếp tục, ngân sách mới nhất là bao nhiêu, đã gồm tiền khách sạn chưa?",
+    "created_at": "2026-12-26T13:48:43.307361Z",
+    "saved_places_changed": false,
+    "travel_preferences_changed": false,
+    "assistant": {
+      "message_id": "95ab3602-94d9-4b00-9d1c-2cc215c4786e",
+      "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+      "role": "assistant",
+      "content": "Ngân sách mới nhất là **4.000.000 đồng cho cả nhóm 2 người lớn, toàn bộ chuyến đi 2 ngày 1 đêm** (15–16/01/2027).\n\n**Không bao gồm tiền khách sạn**, vì bạn đã đặt và tự thanh toán riêng. Mức này đã thay thế ngân sách 3 triệu trước đó.",
+      "created_at": "2026-12-26T13:48:50.061532Z",
+      "favorite_card": null,
+      "travel_preferences_card": null,
+      "trip_preference_suggestion_card": null,
+      "next_trip_offer": null,
+      "itinerary_id": null,
+      "itinerary_display": null,
+      "itinerary_budget": null,
+      "previous_trip_snapshot": {
+        "schema_version": "1.0",
+        "destination": {
+          "selection_intent": "UNSPECIFIED",
+          "selection_authority": null,
+          "destination_source": null,
+          "selection_provenance": null,
+          "selection_mode": null,
+          "city": null,
+          "province": null,
+          "country": null,
+          "candidate_cities": [
+            "Đà Lạt"
+          ],
+          "preferred_areas": [],
+          "must_visit": [],
+          "avoid_places": []
+        },
+        "trip": {
+          "start_date": "2027-01-15",
+          "end_date": "2027-01-16",
+          "duration_days": 2,
+          "timezone": null,
+          "arrival": {
+            "datetime": null,
+            "location": null
+          },
+          "departure": {
+            "datetime": null,
+            "location": null
+          },
+          "lodging_nights": 1,
+          "lodging_preferences": "Khách sạn đã đặt và tự trả riêng."
+        },
+        "travelers": {
+          "adults": 2,
+          "children": 0,
+          "children_ages": []
+        },
+        "budget": {
+          "amount": 4000000,
+          "currency": "VND",
+          "scope": "whole_trip",
+          "includes": [],
+          "excludes": [
+            "accommodation"
+          ],
+          "flexibility": "unspecified",
+          "max_overrun_percent": 0.0,
+          "preferences": null
+        },
+        "preferences": {
+          "interests": [
+            "cà phê",
+            "thiên nhiên"
+          ],
+          "pace": "relaxed",
+          "transport_modes": [
+            "car"
+          ],
+          "taxonomy_interests": [
+            {
+              "text": "cà phê",
+              "taxonomy_ids": [],
+              "service_tags": [
+                "cafe"
+              ],
+              "query": "cà phê",
+              "origin": "explicit",
+              "is_hard": false
+            },
+            {
+              "text": "thiên nhiên",
+              "taxonomy_ids": [
+                "nature_scenery"
+              ],
+              "query": "thiên nhiên",
+              "origin": "explicit",
+              "is_hard": false
+            }
+          ]
+        },
+        "daily_preferences": [
+          {
+            "day": 1,
+            "activity_start": "09:00",
+            "activity_end": "20:00",
+            "return_by": null,
+            "start_location": null,
+            "end_location": null,
+            "min_activities": null,
+            "target_activities": null,
+            "max_activities": null,
+            "rest_minutes": null,
+            "pace_override": null
+          },
+          {
+            "day": 2,
+            "activity_start": "09:00",
+            "activity_end": "20:00",
+            "return_by": null,
+            "start_location": null,
+            "end_location": null,
+            "min_activities": null,
+            "target_activities": null,
+            "max_activities": null,
+            "rest_minutes": null,
+            "pace_override": null
+          }
+        ],
+        "must_do": [],
+        "additional_constraints": [],
+        "meal_requirements": [
+          {
+            "role": "lunch",
+            "place_reference": null,
+            "taxonomy": null,
+            "first_day": 1,
+            "last_day": 2,
+            "minimum_count": 2,
+            "is_hard": true,
+            "provenance": {
+              "source": "user",
+              "evidence": "Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối."
+            }
+          },
+          {
+            "role": "dinner",
+            "place_reference": null,
+            "taxonomy": null,
+            "first_day": 1,
+            "last_day": 2,
+            "minimum_count": 2,
+            "is_hard": true,
+            "provenance": {
+              "source": "user",
+              "evidence": "Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối."
+            }
+          }
+        ],
+        "meta": {
+          "raw_prompt": "Giờ lên lịch từ 15 đến hết 16/01/2027 theo các yêu cầu mình đã nói. Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối.",
+          "field_sources": {
+            "budget.scope": "user",
+            "budget.amount": "user",
+            "trip.end_date": "user",
+            "budget.currency": "user",
+            "budget.excludes": "user",
+            "trip.start_date": "user",
+            "preferences.pace": "user",
+            "travelers.adults": "user",
+            "daily_preferences": "user",
+            "meal_requirements": "user",
+            "travelers.children": "user",
+            "trip.duration_days": "user",
+            "trip.lodging_nights": "user",
+            "preferences.interests": "user",
+            "travelers.children_ages": "user",
+            "trip.lodging_preferences": "user",
+            "preferences.transport_modes": "user",
+            "destination.candidate_cities": "user",
+            "daily_preferences.0.activity_end": "user",
+            "daily_preferences.1.activity_end": "user",
+            "daily_preferences.0.activity_start": "user",
+            "daily_preferences.1.activity_start": "user"
+          },
+          "field_confidences": {},
+          "field_decisions": {
+            "budget.scope": "SPECIFIED",
+            "budget.amount": "SPECIFIED",
+            "trip.end_date": "SPECIFIED",
+            "budget.currency": "SPECIFIED",
+            "budget.excludes": "SPECIFIED",
+            "trip.start_date": "SPECIFIED",
+            "preferences.pace": "SPECIFIED",
+            "travelers.adults": "SPECIFIED",
+            "daily_preferences": "SPECIFIED",
+            "meal_requirements": "SPECIFIED",
+            "travelers.children": "SPECIFIED",
+            "trip.duration_days": "SPECIFIED",
+            "trip.lodging_nights": "SPECIFIED",
+            "preferences.interests": "SPECIFIED",
+            "travelers.children_ages": "SPECIFIED",
+            "trip.lodging_preferences": "SPECIFIED",
+            "preferences.transport_modes": "SPECIFIED",
+            "destination.candidate_cities": "SPECIFIED",
+            "preferences.taxonomy_interests": "SPECIFIED"
+          },
+          "parser_status": "clarifying"
+        },
+        "missing_fields": [
+          "destination.selection_mode"
+        ]
+      },
+      "planning_turn": false,
+      "route_result": null
+    },
+    "trip_request": {
+      "schema_version": "1.0",
+      "destination": {
+        "selection_intent": "UNSPECIFIED",
+        "selection_authority": null,
+        "destination_source": null,
+        "selection_provenance": null,
+        "selection_mode": null,
+        "city": null,
+        "province": null,
+        "country": null,
+        "candidate_cities": [
+          "Đà Lạt"
+        ],
+        "preferred_areas": [],
+        "must_visit": [],
+        "avoid_places": []
+      },
+      "trip": {
+        "start_date": "2027-01-15",
+        "end_date": "2027-01-16",
+        "duration_days": 2,
+        "timezone": null,
+        "arrival": {
+          "datetime": null,
+          "location": null
+        },
+        "departure": {
+          "datetime": null,
+          "location": null
+        },
+        "lodging_nights": 1,
+        "lodging_preferences": "Khách sạn đã đặt và tự trả riêng."
+      },
+      "travelers": {
+        "adults": 2,
+        "children": 0,
+        "children_ages": []
+      },
+      "budget": {
+        "amount": 4000000,
+        "currency": "VND",
+        "scope": "whole_trip",
+        "includes": [],
+        "excludes": [
+          "accommodation"
+        ],
+        "flexibility": "unspecified",
+        "max_overrun_percent": 0.0,
+        "preferences": null
+      },
+      "preferences": {
+        "interests": [
+          "cà phê",
+          "thiên nhiên"
+        ],
+        "pace": "relaxed",
+        "transport_modes": [
+          "car"
+        ],
+        "taxonomy_interests": [
+          {
+            "text": "cà phê",
+            "taxonomy_ids": [],
+            "service_tags": [
+              "cafe"
+            ],
+            "query": "cà phê",
+            "origin": "explicit",
+            "is_hard": false
+          },
+          {
+            "text": "thiên nhiên",
+            "taxonomy_ids": [
+              "nature_scenery"
+            ],
+            "query": "thiên nhiên",
+            "origin": "explicit",
+            "is_hard": false
+          }
+        ]
+      },
+      "daily_preferences": [
+        {
+          "day": 1,
+          "activity_start": "09:00",
+          "activity_end": "20:00",
+          "return_by": null,
+          "start_location": null,
+          "end_location": null,
+          "min_activities": null,
+          "target_activities": null,
+          "max_activities": null,
+          "rest_minutes": null,
+          "pace_override": null
+        },
+        {
+          "day": 2,
+          "activity_start": "09:00",
+          "activity_end": "20:00",
+          "return_by": null,
+          "start_location": null,
+          "end_location": null,
+          "min_activities": null,
+          "target_activities": null,
+          "max_activities": null,
+          "rest_minutes": null,
+          "pace_override": null
+        }
+      ],
+      "must_do": [],
+      "additional_constraints": [],
+      "meal_requirements": [
+        {
+          "role": "lunch",
+          "place_reference": null,
+          "taxonomy": null,
+          "first_day": 1,
+          "last_day": 2,
+          "minimum_count": 2,
+          "is_hard": true,
+          "provenance": {
+            "source": "user",
+            "evidence": "Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối."
+          }
+        },
+        {
+          "role": "dinner",
+          "place_reference": null,
+          "taxonomy": null,
+          "first_day": 1,
+          "last_day": 2,
+          "minimum_count": 2,
+          "is_hard": true,
+          "provenance": {
+            "source": "user",
+            "evidence": "Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối."
+          }
+        }
+      ],
+      "meta": {
+        "raw_prompt": "Giờ lên lịch từ 15 đến hết 16/01/2027 theo các yêu cầu mình đã nói. Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối.",
+        "field_sources": {
+          "budget.scope": "user",
+          "budget.amount": "user",
+          "trip.end_date": "user",
+          "budget.currency": "user",
+          "budget.excludes": "user",
+          "trip.start_date": "user",
+          "preferences.pace": "user",
+          "travelers.adults": "user",
+          "daily_preferences": "user",
+          "meal_requirements": "user",
+          "travelers.children": "user",
+          "trip.duration_days": "user",
+          "trip.lodging_nights": "user",
+          "preferences.interests": "user",
+          "travelers.children_ages": "user",
+          "trip.lodging_preferences": "user",
+          "preferences.transport_modes": "user",
+          "destination.candidate_cities": "user",
+          "daily_preferences.0.activity_end": "user",
+          "daily_preferences.1.activity_end": "user",
+          "daily_preferences.0.activity_start": "user",
+          "daily_preferences.1.activity_start": "user"
+        },
+        "field_confidences": {},
+        "field_decisions": {
+          "budget.scope": "SPECIFIED",
+          "budget.amount": "SPECIFIED",
+          "trip.end_date": "SPECIFIED",
+          "budget.currency": "SPECIFIED",
+          "budget.excludes": "SPECIFIED",
+          "trip.start_date": "SPECIFIED",
+          "preferences.pace": "SPECIFIED",
+          "travelers.adults": "SPECIFIED",
+          "daily_preferences": "SPECIFIED",
+          "meal_requirements": "SPECIFIED",
+          "travelers.children": "SPECIFIED",
+          "trip.duration_days": "SPECIFIED",
+          "trip.lodging_nights": "SPECIFIED",
+          "preferences.interests": "SPECIFIED",
+          "travelers.children_ages": "SPECIFIED",
+          "trip.lodging_preferences": "SPECIFIED",
+          "preferences.transport_modes": "SPECIFIED",
+          "destination.candidate_cities": "SPECIFIED",
+          "preferences.taxonomy_interests": "SPECIFIED"
+        },
+        "parser_status": "clarifying"
+      },
+      "missing_fields": [
+        "destination.selection_mode"
+      ]
+    },
+    "trip_id": "a8d14ddc-ba61-4e4c-a7f6-280faeb5c2c8",
+    "trip_summary": null,
+    "parser_status": "clarifying",
+    "missing_fields": [
+      "destination.selection_mode"
+    ],
+    "error_code": null,
+    "tool_status": null,
+    "handoff_id": null,
+    "input_id": "6dc8c73e-5731-47d0-9c42-385cb30a234c",
+    "revision": 5,
+    "workflow_id": "279998a1-168d-4f39-aa9e-181e49159917",
+    "episode_id": "45cbefae-6b84-4dcb-81df-5c60358de1b4",
+    "workflow_status": "clarifying",
+    "questions": [
+      {
+        "question": "1. Bạn muốn đi đâu hay muốn mình gợi ý điểm đến?",
+        "fields": [
+          "destination.selection_mode"
+        ],
+        "items": [
+          {
+            "no": 1,
+            "fields": [
+              "destination.selection_mode"
+            ],
+            "text": "Bạn muốn đi đâu hay muốn mình gợi ý điểm đến?"
+          }
+        ],
+        "kind": "trip_request",
+        "options": [],
+        "question_id": "0b3440dc-657c-44c0-ba46-c79a5e738ca1",
+        "episode_id": "45cbefae-6b84-4dcb-81df-5c60358de1b4",
+        "status": "open",
+        "intent_snapshot": "UNSPECIFIED",
+        "round": 1,
+        "constraint_proposal": null
+      }
+    ],
+    "clarification_round": 1,
+    "destination_round": 0,
+    "remaining_destination_rounds": 10,
+    "selection_policy": {
+      "selection_intent": "UNSPECIFIED",
+      "selection_authority": null,
+      "destination_source": null,
+      "selection_provenance": null
+    },
+    "transitions": 1,
+    "input_revision": 0,
+    "phase": "WAITING_USER",
+    "readiness": null,
+    "planning_outcome": null,
+    "itinerary": null,
+    "itinerary_id": null,
+    "saved_itinerary_id": null
+  }
+}

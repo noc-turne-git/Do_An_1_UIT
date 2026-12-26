@@ -1,0 +1,1 @@
+{"message_id": "c8a1bdb6-b1d5-47eb-a100-19227dc65137", "status": "clarifying", "missing_fields": ["travelers.adults", "travelers.children"], "trip_request": {"$payload": "479ab12e236c36061dd0c6f85b8d12a81817668949b057e813c2737c41c4f953"}}

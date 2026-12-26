@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "47846828b9a3f201ee6af178e9fa04ffafbefb73dbf73e18d1270c8960b33c32"}, "required": ["city", "reason"], "title": "CandidateRegion", "type": "object"}

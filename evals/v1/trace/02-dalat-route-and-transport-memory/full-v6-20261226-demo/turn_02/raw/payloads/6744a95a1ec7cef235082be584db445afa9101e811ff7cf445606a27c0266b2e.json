@@ -1,0 +1,1 @@
+{"agent": "llm_orchestrator", "agent_step": 2, "tool_name": "get_travel_information", "call_id": "call_c852b2db053443cd929001a2fe5d771d", "arguments": {"$payload": "ad005cbd947abf2267a41ed4772ff077cc397ded86448df4719358ded235cbbf"}, "output": {"$payload": "7aef6338e710b067ddebae68cb2598538becc29e649ea54f6ede09f5b4de124d"}, "duration_ms": 1785.201}

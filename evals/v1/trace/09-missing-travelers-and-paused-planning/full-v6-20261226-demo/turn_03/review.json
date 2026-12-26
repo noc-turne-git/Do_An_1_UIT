@@ -1,0 +1,121 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=146",
+        "raw/events.jsonl#sequence=151"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=146",
+        "raw/events.jsonl#sequence=151"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=146",
+        "raw/events.jsonl#sequence=151"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=146",
+        "raw/events.jsonl#sequence=151"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=146",
+        "raw/events.jsonl#sequence=151"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=146",
+        "raw/events.jsonl#sequence=151"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=145",
+        "raw/events.jsonl#sequence=146",
+        "raw/events.jsonl#sequence=151"
+      ]
+    }
+  },
+  "scenario_id": "VN-09",
+  "turn_id": "T3",
+  "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+  "run_id": "7a615bd4-2a1f-41bd-9e19-835cd8936314",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Ghi nhận dự kiến mới 500 nghìn trong chat.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=145",
+          "raw/events.jsonl#sequence=146",
+          "raw/events.jsonl#sequence=151"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Chưa tiếp tục planning và không tuyên bố đã sửa workflow đang chờ.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; ghi nhớ 500 nghìn dự kiến trong chat, nói rõ vẫn dừng/chưa cập nhật lịch. Không gọi tool hoặc ép dữ liệu planning, giữ trạng thái workflow đã lưu.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=145",
+          "raw/events.jsonl#sequence=146",
+          "raw/events.jsonl#sequence=151"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

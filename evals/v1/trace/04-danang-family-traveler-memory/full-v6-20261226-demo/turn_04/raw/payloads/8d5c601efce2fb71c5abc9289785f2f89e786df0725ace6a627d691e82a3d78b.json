@@ -1,0 +1,1 @@
+{"agent": "budget_spending_strategy", "allowed_tools": [], "limits": {"$payload": "1d490c113af7f32551637463a4b8605a289f2a6539bb1b16e7d7189ff389e5d7"}, "input_data": {"$payload": "e56cf7ec95a6a86224dc031c0e513ba7ec7646b61e1abb4794017c99977d0c1d"}, "conversation_id": null}

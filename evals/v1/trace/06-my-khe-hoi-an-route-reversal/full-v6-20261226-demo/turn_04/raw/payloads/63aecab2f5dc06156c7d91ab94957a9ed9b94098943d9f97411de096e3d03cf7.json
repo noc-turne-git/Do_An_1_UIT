@@ -1,0 +1,1 @@
+{"name": "get_travel_information", "description": "Lấy dự báo Open-Meteo hoặc thông tin web cập nhật có nguồn qua Tavily basic.", "input_schema": {"$payload": "c5a2fae94c1c128f25a411977acd0c7c2e45e9a0fd2eafa01fc1e0ba0426c707"}}

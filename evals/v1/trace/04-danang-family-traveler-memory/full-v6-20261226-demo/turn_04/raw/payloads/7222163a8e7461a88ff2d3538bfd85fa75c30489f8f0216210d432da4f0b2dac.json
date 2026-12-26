@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "67ba7af3a429bd84e6367105b9df1141609cf12427e64cc732ce160655eda652"}, "required": ["quality", "popularity", "relevance", "availability", "base_score", "bonus", "place_score"], "title": "PlaceScore", "type": "object"}

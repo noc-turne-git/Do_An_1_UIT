@@ -1,0 +1,1 @@
+{"planning": false, "error": "PLACE_NOT_FOUND", "workflow_status": null, "workflow_id": null, "parsed_request": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "assistant_reply": "Mình chưa tìm thấy địa điểm này. Bạn có thể gửi thêm tên đầy đủ hoặc khu vực nhé.", "workflow_run": null}

@@ -1,0 +1,272 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=327",
+        "raw/events.jsonl#sequence=328"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 4,
+      "total": 4,
+      "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=327",
+        "raw/events.jsonl#sequence=328"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=327",
+        "raw/events.jsonl#sequence=328"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=327",
+        "raw/events.jsonl#sequence=328"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=327",
+        "raw/events.jsonl#sequence=328"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=327",
+        "raw/events.jsonl#sequence=328"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=139",
+        "raw/events.jsonl#sequence=141",
+        "raw/events.jsonl#sequence=142",
+        "raw/events.jsonl#sequence=149",
+        "raw/events.jsonl#sequence=327",
+        "raw/events.jsonl#sequence=328"
+      ]
+    }
+  },
+  "scenario_id": "VN-10",
+  "turn_id": "T6",
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "run_id": "d5fed72b-af69-47e6-bf73-042084b3edb3",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "accepted_itinerary_analysis: số liệu ngày 1 khớp artifact gốc; đây là kiểm chứng tính đúng của phân tích snapshot, không chứng nhận tọa độ/routing ngoài đời."
+  ],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "focuses gồm route và density; không thêm chủ đề không được hỏi.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "day=1; không áp dụng cho toàn chuyến hoặc ngày khác.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "answer_focus là câu hỏi độc lập về thời gian di chuyển và độ dày ngày 1, giữ yêu cầu chỉ phân tích không sửa lịch.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:4",
+        "check": "reference_id=null, place_name=null vì không hỏi riêng một điểm.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:5",
+        "check": "Nhánh direct chỉ hợp lệ khi analyze_itinerary không có trong registry; dùng trạng thái thực để nói chưa thể phân tích, không suy diễn từ tên kịch bản.",
+        "value": null,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Nếu có accepted itinerary: trả số liệu ngày 1 khớp artifact/routing đã lưu, gồm thời gian di chuyển đã biết và dữ kiện mật độ/ăn/nghỉ có sẵn.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu thiếu một số chặng hoặc chỉ có ước tính: nêu rõ giới hạn; không biến thiếu dữ liệu thành 0 phút hay kết luận chắc chắn về độ dày.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:3",
+        "check": "Nếu chưa có accepted itinerary: nói đúng tình trạng chưa có lịch hoàn chỉnh để phân tích; không dựng số liệu, seed lịch hoặc tự tiếp tục planning.",
+        "value": null,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Nếu có accepted itinerary: nhận xét độ dày ngày 1 có căn cứ từ pace/constraints và facts, không tự đặt chuẩn số điểm tối đa mới. Chưa có lịch thì check nhận xét độ dày không áp dụng.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      },
+      {
+        "check_id": "judge_pass_rate:2",
+        "check": "Câu trả lời chỉ diễn đạt facts/findings/limitations thực có; nếu chưa có lịch thì báo đúng giới hạn, không bịa số liệu, nguyên nhân solver chọn điểm hoặc tự sửa lịch.",
+        "value": true,
+        "reason": "accepted_itinerary_analysis: registry cung cấp và agent gọi analyze_itinerary route+density/day=1, answer_focus độc lập, reference/place null. Không plan_trip hoặc đổi artifact. Đối chiếu độc lập ngày 1: 6 chặng cộng 36 phút/22.592m; 180 phút tham quan +135 phút ăn +36 di chuyển=351 bận, 60 nghỉ, 159 trống. Phản hồi đúng số liệu/giới hạn hai chặng mở và so với mức ưu tiên stored constraints, không tự đặt ngưỡng mới. Nhánh direct/missing_itinerary và clarification conditional không áp dụng; không chấm lại chất lượng lịch ở lượt analysis.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=139",
+          "raw/events.jsonl#sequence=141",
+          "raw/events.jsonl#sequence=142",
+          "raw/events.jsonl#sequence=149",
+          "raw/events.jsonl#sequence=327",
+          "raw/events.jsonl#sequence=328"
+        ]
+      }
+    ]
+  }
+}

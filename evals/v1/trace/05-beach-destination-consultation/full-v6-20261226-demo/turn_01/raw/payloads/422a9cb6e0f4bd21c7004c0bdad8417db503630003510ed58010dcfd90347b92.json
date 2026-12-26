@@ -1,0 +1,1 @@
+{"conversation_history": [], "user_input": "Mình có 3 ngày, 2 người lớn, 6 triệu cho cả chuyến, thích biển. Chỉ gợi ý giữa Đà Nẵng và Nha Trang, chưa lập lịch và chưa chọn giúp mình.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

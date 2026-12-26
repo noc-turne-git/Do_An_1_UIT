@@ -1,0 +1,1 @@
+{"anyOf": [{"enum": ["more", "refine"], "type": "string"}, {"type": "null"}], "default": null, "description": "Reuse the search_context criteria and override them with the set arguments. more skips the places already shown, refine may show them again.", "title": "Continue Previous"}

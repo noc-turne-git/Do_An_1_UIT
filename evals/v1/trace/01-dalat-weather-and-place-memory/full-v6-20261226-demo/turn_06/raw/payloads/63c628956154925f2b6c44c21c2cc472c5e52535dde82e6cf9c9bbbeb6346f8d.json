@@ -1,0 +1,1 @@
+{"name": "recommend_destination", "parameters": {"$payload": "cc98cadd7594fdc125f3aa4ea7be6c805393c8fab3f18ee8af08cb1fa9bdb4d4"}, "strict": true, "type": "function", "allowed_callers": null, "async_": null, "defer_loading": null, "description": "Gợi ý tối đa ba điểm đến từ available_destinations trước khi lập lịch.", "output_schema": null}

@@ -1,0 +1,1 @@
+{"id": "cb78caee-37ca-451a-a43e-6ffa280dbabd", "request_id": "6c8ce94a-eaac-4ccc-8b47-5474688b059d", "attempt_no": 1, "step": "validator", "random_seed": 42, "time_limit_seconds": 30, "result": "accepted", "violations": "Jsonb([])", "itinerary_id": "86781ebd-d55f-4658-a792-3f33d802019d", "validation_result_id": "75269e06-fe48-4162-8034-f4b78ed24959"}

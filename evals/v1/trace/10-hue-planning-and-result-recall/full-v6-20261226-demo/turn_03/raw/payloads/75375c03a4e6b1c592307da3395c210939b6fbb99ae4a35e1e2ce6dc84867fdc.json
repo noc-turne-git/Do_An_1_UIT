@@ -1,0 +1,1 @@
+{"operation": "artifact_save", "node": "planning_input_builder", "artifact_id": "aa2d6e90-deff-4f8c-bb3b-ee1e72f5def9", "artifact_type": "planning_input", "artifact_value": {"$payload": "5230c64caf949a12e6f8b03ad717a2af9fbb46a2145d9be964505b6fcb3b5145"}, "run_state": {"$payload": "8b8ca1104185f265feb7b8c2f5b97053c3219d4da0c68166edd6af1d916fea08"}}

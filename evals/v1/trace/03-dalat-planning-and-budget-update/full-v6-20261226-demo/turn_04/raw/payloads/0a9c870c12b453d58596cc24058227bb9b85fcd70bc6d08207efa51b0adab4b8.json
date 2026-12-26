@@ -1,0 +1,1 @@
+"INSERT INTO workflow_artifacts (artifact_id, request_id, artifact_type, parent_artifact_id, is_latest, schema_version, payload) VALUES (%(artifact_id)s::UUID, %(request_id)s::UUID, %(artifact_type)s, %(parent_artifact_id)s::UUID, %(is_latest)s, %(schema_version)s::VARCHAR, %(payload)s::JSONB) RETURNING workflow_artifacts.created_at"

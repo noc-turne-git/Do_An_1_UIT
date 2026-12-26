@@ -1,0 +1,1 @@
+{"currency": "VND", "days": [{"day": 1, "day_total_cost": {"min": 430000, "max": 770000}, "price_status": "ESTIMATED"}, {"day": 2, "day_total_cost": {"min": 420000, "max": 600000}, "price_status": "ESTIMATED"}], "budget_cost_categories": ["food", "attraction_tickets"]}

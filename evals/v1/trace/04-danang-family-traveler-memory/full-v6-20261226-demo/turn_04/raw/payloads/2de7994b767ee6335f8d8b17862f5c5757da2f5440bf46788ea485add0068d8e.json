@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["supplemental_operations"], "statement": {"$payload": "ad307564acf57fe0b7b0654ae40aaeaad5036b8d445f5411968531ae6cd600b6"}, "parameters": {"request_id_1": "6c8ce94a-eaac-4ccc-8b47-5474688b059d"}, "executemany": false}

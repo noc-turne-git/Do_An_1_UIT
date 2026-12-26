@@ -1,0 +1,1 @@
+{"conversation_history": [], "user_input": "Nhà mình đi Đà Nẵng 3 ngày, có 2 người lớn và 1 bé 8 tuổi, thích biển và đi nhẹ nhàng. Mới hỏi thông tin thôi.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

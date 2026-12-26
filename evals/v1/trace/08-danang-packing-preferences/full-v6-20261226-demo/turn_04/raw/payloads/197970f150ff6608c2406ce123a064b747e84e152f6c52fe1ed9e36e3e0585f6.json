@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "e09b5e3823eef496fee987dc70ab9acf643a2bcf6beff8933053bf6e7edb44c2"}, "user_input": "Chốt giúp mình danh sách ngắn theo những gì đã sửa, có cần đồ bơi không?", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

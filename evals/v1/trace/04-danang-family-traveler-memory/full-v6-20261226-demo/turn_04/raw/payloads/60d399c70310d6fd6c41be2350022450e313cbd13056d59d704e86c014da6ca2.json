@@ -1,0 +1,1 @@
+{"timezone": {"title": "Timezone", "type": "string"}, "weekly_schedule": {"items": {"$ref": "#/$defs/WeeklyHours"}, "title": "Weekly Schedule", "type": "array"}, "special_hours": {"items": {"$ref": "#/$defs/SpecialHours"}, "title": "Special Hours", "type": "array"}}

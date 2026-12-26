@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "6bc5485bd4c6cfe7747b2a496f357b7c606533b27f9f45716b3db36384f0677c"}, "required": ["role", "is_hard", "provenance"], "title": "PlaceMealRequirement", "type": "object"}

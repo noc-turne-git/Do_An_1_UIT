@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "322272e6bc715918b2ccbb62461c17d85087777449c6fe1ea6fb89c62dfe33cb"}, "required": ["purpose", "fields", "reason"], "title": "InformationRequest", "type": "object"}

@@ -1,0 +1,1 @@
+{"input_tokens": 15114, "input_tokens_details": {"cache_write_tokens": 0, "cached_tokens": 13056, "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 0}}, "output_tokens": 112, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 15226, "attribution": {"$payload": "83bc08392c21832c334cfeb1c111bd2baa6fd95d4d63b2ea1d1440e451255cea"}}

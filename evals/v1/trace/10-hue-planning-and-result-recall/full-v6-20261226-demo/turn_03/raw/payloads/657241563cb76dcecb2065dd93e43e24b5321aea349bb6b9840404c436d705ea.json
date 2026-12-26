@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["solver_attempts"], "statement": "SELECT solver_attempts.attempt_no \nFROM solver_attempts \nWHERE solver_attempts.request_id = %(request_id_1)s::UUID", "parameters": {"request_id_1": "7efb3202-b45d-4c46-9c3f-417210c80d4b"}, "executemany": false}

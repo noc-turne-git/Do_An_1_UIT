@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "bdf6af08117868596fc96ca59948976315410d945b3265cd3aa98b43c966774f"}, "required": ["focuses", "answer_focus"], "title": "AnalyzeItineraryArgs", "type": "object"}

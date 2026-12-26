@@ -1,0 +1,1 @@
+{"after": {"$payload": "9394c93eb1196e74bb2425034af98714cfe87c155229f50749813555ab8e9d37"}, "changes": [{"field": "destination_source", "old_value": null, "new_value": "user"}, {"field": "selection_method", "old_value": null, "new_value": "USER_EXPLICIT"}], "source": "code: output validation and node processing"}

@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["workflow_artifacts"], "statement": {"$payload": "f41a4483fd8817e175efa55b656b1036a0a58035cd06c643b8671a693454adc3"}, "parameters": {"request_id_1": "471dc133-05de-4702-a181-db8f57ae38e3", "artifact_type_1": "trip_request"}, "executemany": false}

@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "36e05d07cb62b8780e589137835c7c1a179f3bba4c0eaecb7fb36425df996cfd"}, "user_input": "Nhắc lại điểm đến đã chốt, số ngày, số người và ngân sách của mình.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "b8da8f596792b4555db0460eb804c63802184ef8e1890471de7cf13774583ec6"}, "has_previous_run": false}

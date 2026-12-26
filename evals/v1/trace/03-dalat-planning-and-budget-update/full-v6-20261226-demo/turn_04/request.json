@@ -1,0 +1,10 @@
+{
+  "expected_revision": 3,
+  "workflow_id": null,
+  "expected_transitions": null,
+  "episode_id": null,
+  "question_id": null,
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "input_id": "1b8aa89f-d7c0-45fc-9070-322297863d6f",
+  "content": "Giờ lên lịch từ 15 đến hết 16/01/2027 theo các yêu cầu mình đã nói. Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối."
+}

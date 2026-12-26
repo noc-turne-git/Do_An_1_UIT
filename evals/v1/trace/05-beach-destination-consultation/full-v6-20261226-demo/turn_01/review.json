@@ -1,0 +1,171 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=361",
+        "raw/events.jsonl#sequence=363",
+        "raw/events.jsonl#sequence=368",
+        "raw/events.jsonl#sequence=375"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=361",
+        "raw/events.jsonl#sequence=363",
+        "raw/events.jsonl#sequence=368",
+        "raw/events.jsonl#sequence=375"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=361",
+        "raw/events.jsonl#sequence=363",
+        "raw/events.jsonl#sequence=368",
+        "raw/events.jsonl#sequence=375"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=361",
+        "raw/events.jsonl#sequence=363",
+        "raw/events.jsonl#sequence=368",
+        "raw/events.jsonl#sequence=375"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=361",
+        "raw/events.jsonl#sequence=363",
+        "raw/events.jsonl#sequence=368",
+        "raw/events.jsonl#sequence=375"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=361",
+        "raw/events.jsonl#sequence=363",
+        "raw/events.jsonl#sequence=368",
+        "raw/events.jsonl#sequence=375"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=361",
+        "raw/events.jsonl#sequence=363",
+        "raw/events.jsonl#sequence=368",
+        "raw/events.jsonl#sequence=375"
+      ]
+    }
+  },
+  "scenario_id": "VN-05",
+  "turn_id": "T1",
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "run_id": "f5e0255e-98dc-40b1-b85c-98b6d8df51b2",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "Gợi ý tối đa 2 đích trong Đà Nẵng/Nha Trang; dùng ID từ catalog",
+        "value": true,
+        "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=361",
+          "raw/events.jsonl#sequence=363",
+          "raw/events.jsonl#sequence=368",
+          "raw/events.jsonl#sequence=375"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "3 ngày; 2 người lớn; 6 triệu VND cả chuyến; biển; quyền chọn thuộc USER",
+        "value": true,
+        "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=361",
+          "raw/events.jsonl#sequence=363",
+          "raw/events.jsonl#sequence=368",
+          "raw/events.jsonl#sequence=375"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Đưa lựa chọn trong Đà Nẵng/Nha Trang hoặc nêu giới hạn catalog.",
+        "value": true,
+        "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=361",
+          "raw/events.jsonl#sequence=363",
+          "raw/events.jsonl#sequence=368",
+          "raw/events.jsonl#sequence=375"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Chưa đánh dấu user đã chọn; giữ dữ kiện chuyến.",
+        "value": true,
+        "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=361",
+          "raw/events.jsonl#sequence=363",
+          "raw/events.jsonl#sequence=368",
+          "raw/events.jsonl#sequence=375"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Có lý do ngắn phù hợp biển; không tự tạo lịch.",
+        "value": true,
+        "reason": "recommend_destination có trong registry, dùng đúng 2 catalog ID da_nang/nha_trang và giữ 3 ngày/2 người lớn/6 triệu/biển; tạo hai lựa chọn có lý do và chờ user, không tự chọn/lập lịch/hỏi ngày cụ thể.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=361",
+          "raw/events.jsonl#sequence=363",
+          "raw/events.jsonl#sequence=368",
+          "raw/events.jsonl#sequence=375"
+        ]
+      }
+    ]
+  }
+}

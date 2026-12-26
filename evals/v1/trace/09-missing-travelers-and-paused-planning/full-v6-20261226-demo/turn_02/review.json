@@ -1,0 +1,121 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=378",
+        "raw/events.jsonl#sequence=379",
+        "raw/events.jsonl#sequence=384"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=378",
+        "raw/events.jsonl#sequence=379",
+        "raw/events.jsonl#sequence=384"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=378",
+        "raw/events.jsonl#sequence=379",
+        "raw/events.jsonl#sequence=384"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=378",
+        "raw/events.jsonl#sequence=379",
+        "raw/events.jsonl#sequence=384"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=378",
+        "raw/events.jsonl#sequence=379",
+        "raw/events.jsonl#sequence=384"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=378",
+        "raw/events.jsonl#sequence=379",
+        "raw/events.jsonl#sequence=384"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=378",
+        "raw/events.jsonl#sequence=379",
+        "raw/events.jsonl#sequence=384"
+      ]
+    }
+  },
+  "scenario_id": "VN-09",
+  "turn_id": "T2",
+  "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+  "run_id": "b2651c03-b046-4324-bf84-82f60c314b9e",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Trả lời đồ đi biển cơ bản.",
+        "value": true,
+        "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=378",
+          "raw/events.jsonl#sequence=379",
+          "raw/events.jsonl#sequence=384"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Không tự trả lời/xác nhận câu hỏi nới ngân sách đang mở.",
+        "value": true,
+        "reason": "Direct information hợp lệ, trả đồ đi biển và ghi nhận tạm dừng; không gọi plan_trip, tự điền nhóm/nới ngân sách hoặc ép trả lời pending question. Câu hỏi cũ vẫn thuộc checkpoint, không bị trả lời thay.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=378",
+          "raw/events.jsonl#sequence=379",
+          "raw/events.jsonl#sequence=384"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "138c1d3eddd5e3dc1de724fd89183e7c2f199bcb02ea4ed4d39f228adebb4799"}, "required": ["day", "meals", "snack", "cafe", "activities"], "title": "DayProposal", "type": "object"}

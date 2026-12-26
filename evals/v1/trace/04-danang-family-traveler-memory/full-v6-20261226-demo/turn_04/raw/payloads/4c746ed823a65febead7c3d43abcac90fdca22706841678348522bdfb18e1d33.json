@@ -1,0 +1,1 @@
+{"component": "explainer", "source": "app.services.persistence._sync:480", "reason": "validated StateMachine.update from app.services.persistence._sync:480", "changes": [{"field": "state.destination_episode.status", "old_value": "active", "new_value": "completed"}], "artifacts": {"$payload": "7820edc468cbde7aaa44f82f2d5c108de93dafe78306d0266c4251fd8d6dc2b6"}}

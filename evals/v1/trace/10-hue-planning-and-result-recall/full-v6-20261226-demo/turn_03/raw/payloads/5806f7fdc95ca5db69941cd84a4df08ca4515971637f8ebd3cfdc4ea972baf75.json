@@ -1,0 +1,1 @@
+{"type": "opening_hours_warning", "rule": "opening_hours", "severity": "soft", "message": "Giờ mở cửa của 14 địa điểm trong lịch chưa được xác minh.", "day": null, "place_id": null, "actual": null, "expected": null, "target": null, "limit": null, "deadline": null, "cost_basis": null}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"value": {"items": {"type": "string"}, "title": "Value", "type": "array"}, "is_hard": {"title": "Is Hard", "type": "boolean"}}, "required": ["value", "is_hard"], "title": "Constraint[list[str]]", "type": "object"}

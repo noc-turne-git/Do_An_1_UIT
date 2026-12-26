@@ -1,0 +1,1 @@
+{"operation": "INSERT", "tables": ["places"], "statement": {"$payload": "f9cff41d8e4941bbd19d484dc2da76fd50dc22233693f506571463700709291f"}, "parameters": {"$payload": "449a7651b4572288b478bb91c0964ec5e14e1d28e5443000821a0e0b51293cfe"}, "executemany": false}

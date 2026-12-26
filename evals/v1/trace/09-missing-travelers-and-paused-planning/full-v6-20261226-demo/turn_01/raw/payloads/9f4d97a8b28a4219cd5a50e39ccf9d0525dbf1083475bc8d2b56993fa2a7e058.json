@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "b4743c93280776ea0e69419b7d086f24005664fceaa6fe9f7fbeb292d7857c2e"}, "required": ["intent", "evidence", "action", "path", "value"], "type": "object"}

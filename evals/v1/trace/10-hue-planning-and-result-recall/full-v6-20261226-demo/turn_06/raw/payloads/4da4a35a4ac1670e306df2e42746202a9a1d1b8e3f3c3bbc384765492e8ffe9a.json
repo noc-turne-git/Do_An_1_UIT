@@ -1,0 +1,1 @@
+"INSERT INTO conversation_turns (input_id, conversation_id, input_payload, response_payload, request_id, message_id) VALUES (%(input_id)s::UUID, %(conversation_id)s::UUID, %(input_payload)s::JSONB, %(response_payload)s::JSONB, %(request_id)s::UUID, %(message_id)s::UUID)"

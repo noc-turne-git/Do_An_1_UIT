@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"action": {"const": "update", "type": "string"}, "target": {"anyOf": [{"$ref": "#/$defs/ById"}, {"$ref": "#/$defs/ByReference"}, {"$ref": "#/$defs/ByName"}]}, "note": {"anyOf": [{"maxLength": 500, "type": "string"}, {"type": "null"}]}}, "required": ["action", "target", "note"], "type": "object"}

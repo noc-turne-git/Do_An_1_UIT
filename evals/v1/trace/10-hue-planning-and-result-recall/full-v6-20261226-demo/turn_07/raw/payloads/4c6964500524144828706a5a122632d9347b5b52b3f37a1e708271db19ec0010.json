@@ -1,0 +1,1 @@
+{"total_days": 2, "asked_day": 2, "checked_when_planned": true, "schedule": {"$payload": "42b655dbcfd47ccbe2e58cfaf0620d4cf54552819e0873b702682c57158a8e0c"}, "route": {"$payload": "91cb1485393830d41cf86bc7add3d80872a59e8c39e927ff606bdc2356cbba59"}, "density": {"$payload": "4d2360486184b8762f90c831a13c61e3dd548522ad35362e077d1ef288d25b0b"}, "places": []}

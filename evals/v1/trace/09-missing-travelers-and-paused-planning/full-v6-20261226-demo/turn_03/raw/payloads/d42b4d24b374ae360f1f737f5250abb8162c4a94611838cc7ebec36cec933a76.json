@@ -1,0 +1,1 @@
+{"name": "search_places", "description": "Tìm và gợi ý địa điểm trong catalog theo khu vực, danh mục, giá, khoảng cách hoặc sở thích. Chỉ đọc, không lập hay sửa lịch.", "input_schema": {"$payload": "c47f445583803eb0f2decddb361fa1eeb9e724a0e1b292a65ff2f40a8a271abf"}}

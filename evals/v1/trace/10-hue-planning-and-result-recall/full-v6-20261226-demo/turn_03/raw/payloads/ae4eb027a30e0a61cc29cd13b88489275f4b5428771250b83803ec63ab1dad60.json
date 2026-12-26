@@ -1,0 +1,1 @@
+{"selection_intent": "EXPLICIT", "selection_authority": "USER", "destination_source": "user", "selection_provenance": {"source": "user", "evidence": "destination.city=Huế", "episode_id": null, "question_id": null}, "selection_mode": "explicit", "city": "Huế", "province": null, "country": null, "candidate_cities": [], "preferred_areas": [], "must_visit": [], "avoid_places": []}

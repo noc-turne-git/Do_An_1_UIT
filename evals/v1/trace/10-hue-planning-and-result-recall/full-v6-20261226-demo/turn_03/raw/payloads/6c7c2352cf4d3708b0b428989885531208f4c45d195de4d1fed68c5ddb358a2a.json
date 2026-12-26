@@ -1,0 +1,1 @@
+["trip_id", "request", "destination", "time_constraints", "budget_evaluation", "total_group_budget_vnd", "must_visit_place_ids", "avoid_place_ids", "place_score_ceiling", "score_weights", "scores", "readiness", "warnings", "blockers", "conflicts", "engine_blockers"]

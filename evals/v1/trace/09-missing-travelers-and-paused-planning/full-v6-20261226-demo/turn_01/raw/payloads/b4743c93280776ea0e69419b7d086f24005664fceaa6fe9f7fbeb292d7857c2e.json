@@ -1,0 +1,1 @@
+{"intent": {"const": "profile", "type": "string"}, "evidence": {"maxLength": 10000, "minLength": 1, "type": "string"}, "action": {"const": "add", "type": "string"}, "path": {"$payload": "ed57bc2c5e3b1618fc771dc0e1c3259c0cfa45494b30ef53f77d8dbe3055cd8c"}, "value": {"anyOf": [{"type": "string"}, {"$ref": "#/$defs/OtherValue"}, {"$ref": "#/$defs/NextTrip"}]}}

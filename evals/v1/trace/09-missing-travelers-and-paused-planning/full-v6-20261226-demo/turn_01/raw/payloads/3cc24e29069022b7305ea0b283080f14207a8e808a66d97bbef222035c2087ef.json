@@ -1,0 +1,1 @@
+[{"$payload": "10cf2cfe0cf7093229da31e59dc0e418a9d7628ffb3881f276567834ea6a485b"}, {"field": "state.clarification_round", "old_value": 0, "new_value": 1}, {"field": "state.pending_fields", "old_value": [], "new_value": ["travelers.adults", "travelers.children"]}, {"field": "state.status", "old_value": "planning", "new_value": "clarifying"}]

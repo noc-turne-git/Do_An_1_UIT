@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "5836acd6af6edb956c56284b7a921281df8e0a2d455d4733e2b975bf7c79bd22"}, "required": ["selection_mode", "city", "province", "country", "candidate_cities", "preferred_areas", "must_visit", "avoid_places"], "title": "Destination", "type": "object"}

@@ -1,0 +1,10 @@
+{
+  "expected_revision": 1,
+  "workflow_id": null,
+  "expected_transitions": null,
+  "episode_id": null,
+  "question_id": null,
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "input_id": "e023710f-2fa6-4774-b7b9-d37d4cfb8ccb",
+  "content": "Tìm trên web giá vé mới nhất ở đó, rồi xem địa chỉ và giờ mở cửa trong catalog."
+}

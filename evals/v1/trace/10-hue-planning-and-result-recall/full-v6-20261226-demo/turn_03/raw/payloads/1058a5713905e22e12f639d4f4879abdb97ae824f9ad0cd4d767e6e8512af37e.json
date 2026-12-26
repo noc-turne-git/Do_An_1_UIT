@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "e7f2b0a0ce128c3176c9bd63b3333d3af59c3708edc4c208d696f0c27c29f8bb"}, "required": ["check_in", "check_out", "check_in_policy", "schedule_basis", "breakfast_start", "breakfast_end", "breakfast_duration_minutes", "service_minutes", "service_minutes_source"], "title": "HotelStayEvidence", "type": "object"}

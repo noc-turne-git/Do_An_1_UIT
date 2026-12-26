@@ -1,0 +1,1 @@
+{"place_id": {"title": "Place Id", "type": "string"}, "group": {"$ref": "#/$defs/Group"}, "normalized_place_score": {"anyOf": [{"maximum": 100, "minimum": 0, "type": "number"}, {"type": "null"}], "title": "Normalized Place Score"}, "ratings": {"items": {"$ref": "#/$defs/FinalRating"}, "title": "Ratings", "type": "array"}}

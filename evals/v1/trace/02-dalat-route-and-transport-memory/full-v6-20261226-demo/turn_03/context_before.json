@@ -1,0 +1,17 @@
+{
+  "turn_context": {
+    "expected_revision": 2,
+    "workflow_id": null,
+    "expected_transitions": null,
+    "episode_id": null,
+    "question_id": null
+  },
+  "trip_details": {},
+  "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+  "title": "Eval full-v6-20261226-demo 02-dalat-route-and-transport-memory",
+  "trip_id": null,
+  "request_id": null,
+  "trip_request": null,
+  "active_episode_id": null,
+  "revision": 2
+}

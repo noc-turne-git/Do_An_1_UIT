@@ -1,0 +1,1 @@
+{"operation": "artifact_save", "node": "destination_agent", "artifact_id": "b9130565-d242-46ed-adcf-da8d274db14a", "artifact_type": "destination_result", "artifact_value": {"$payload": "3ccf4c15dd3da5b3fa3363f425d4bebeb047be6da5d18336f176e07f7f68070c"}, "run_state": {"$payload": "0025d19bfc0fb0790f48c58a2ff91637b0994813a7f784c6c72bf48ccdc650c8"}}

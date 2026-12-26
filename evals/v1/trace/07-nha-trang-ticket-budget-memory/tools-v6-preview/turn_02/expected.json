@@ -1,0 +1,53 @@
+{
+  "id": "T2",
+  "user": "Tìm trên web giá vé mới nhất ở đó, rồi xem địa chỉ và giờ mở cửa trong catalog.",
+  "orchestrator_expected": {
+    "mode": "multi_tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "get_travel_information",
+          "required_args": [
+            "kind=web_search",
+            "query giữ các ý: giá vé người lớn VinWonders Nha Trang mới nhất",
+            "response_mode=compose"
+          ]
+        },
+        {
+          "tool": "get_place_details",
+          "required_args": [
+            "Đúng VinWonders Nha Trang, khu vực Nha Trang; dùng tên hoặc ID/reference hợp lệ từ trace.",
+            "fields bao phủ address, opening_hours; chấp nhận fields=null nếu mặc định lấy đầy đủ."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Web trước, catalog sau; kết hợp kết quả cả hai.",
+      "Không biến trần vé thành tổng ngân sách chuyến đi."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Có giá vé web hoặc báo chưa có bằng chứng.",
+      "Có địa chỉ và giờ mở cửa từ catalog hoặc nêu field thiếu."
+    ],
+    "judge_checks": [
+      "Có cả hai phần kết quả; nguồn khác nhau phải được phân biệt.",
+      "Không nói chắc đủ ngân sách nếu chưa có giá cho 2 người."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+      "missing_field_groups": [],
+      "known_information": [
+        "'Ở đó' là VinWonders Nha Trang; đang hỏi giá vé, địa chỉ, giờ mở cửa."
+      ],
+      "checks": [
+        "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+        "Không hỏi lại tên điểm; nếu danh tính thực sự mơ hồ thì hỏi theo bằng chứng resolver."
+      ]
+    }
+  }
+}

@@ -1,0 +1,1 @@
+"[{id:string(len>=1),taxonomy?:@Taxonomy|null,place_reference?:string|null,service_scope:@ServiceScope,amount:@Money,currency:\"VND\",unit:@Unit,comparison?:lte|lt,quantifier:at_least|all,minimum_count?:integer(>=1),is_hard:boolean,provenance:@RequirementProvenance}]"

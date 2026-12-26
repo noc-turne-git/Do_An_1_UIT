@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "8ad49d4fece5d0c6550365325266cda6baa3ae90b45071654d859ec15601ea0c"}, "required": ["place_id", "place_score", "must_visit", "group", "budget_status", "ratings", "candidate"], "title": "EvaluatedPlace", "type": "object"}

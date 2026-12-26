@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "ce60cf708f4f47a298921939c4176611e5c468ace274b8e8dae3302c8f5b8f8a"}, "required": ["intent", "evidence", "action", "path", "value"], "title": "AddTravelPreference", "type": "object"}

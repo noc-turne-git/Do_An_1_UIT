@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "d0fbbdfeeb2c569784dee08ab04e4f2e0dc147eac04c63ac509d796b7577fa23"}, "type": "object", "required": ["q", "area_id", "category"]}

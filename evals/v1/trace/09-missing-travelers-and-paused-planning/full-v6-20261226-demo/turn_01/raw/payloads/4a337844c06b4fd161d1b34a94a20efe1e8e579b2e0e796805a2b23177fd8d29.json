@@ -1,0 +1,1 @@
+{"component": "destination_agent", "source": "code: LangGraphOrchestrator._save", "artifact_field": "destination_result_id", "artifact_id": "e2054232-ce81-40e8-98e1-190ab690ea06", "output": {"$payload": "bf0e48062b12e747823018ee7418029925bbac0fd0e1d2d2ce20838d2796eccb"}}

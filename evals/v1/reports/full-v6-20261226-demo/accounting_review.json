@@ -1,0 +1,1205 @@
+{
+  "method": "Finalized native metrics, accepting only trailing completed user_turn span; runtime and raw outputs unchanged.",
+  "turns": [
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T1",
+      "run_id": "a71f5d51-1332-4ed9-92e2-7f782886ed22",
+      "finalized_sequence": 163,
+      "final_event_sequence": 164,
+      "ignored_outer_span_sequences": [
+        164
+      ],
+      "evidence": [
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=163"
+      ],
+      "metrics": {
+        "total_duration_ms": 21495.659,
+        "orchestrator_duration_ms": 16360.434,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14591,
+        "output_tokens": 89,
+        "total_tokens": 14680,
+        "orchestrator_tokens": 14680,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T2",
+      "run_id": "66517c0b-86e2-4fe0-b7c5-8501708d4260",
+      "finalized_sequence": 214,
+      "final_event_sequence": 215,
+      "ignored_outer_span_sequences": [
+        215
+      ],
+      "evidence": [
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=214"
+      ],
+      "metrics": {
+        "total_duration_ms": 21205.63,
+        "orchestrator_duration_ms": 16526.108,
+        "tool_execution_duration_ms": 2807.5609999999997,
+        "composer_duration_ms": 0,
+        "input_tokens": 29855,
+        "output_tokens": 125,
+        "total_tokens": 29980,
+        "orchestrator_tokens": 29980,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T3",
+      "run_id": "32a31b0b-1b67-4a21-a511-9c1279eb0bec",
+      "finalized_sequence": 254,
+      "final_event_sequence": 255,
+      "ignored_outer_span_sequences": [
+        255
+      ],
+      "evidence": [
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=254"
+      ],
+      "metrics": {
+        "total_duration_ms": 9209.116,
+        "orchestrator_duration_ms": 5737.872,
+        "tool_execution_duration_ms": 308.608,
+        "composer_duration_ms": 0,
+        "input_tokens": 14764,
+        "output_tokens": 118,
+        "total_tokens": 14882,
+        "orchestrator_tokens": 14882,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T4",
+      "run_id": "f8df1949-f178-42d2-9388-f785d2e76bee",
+      "finalized_sequence": 236,
+      "final_event_sequence": 237,
+      "ignored_outer_span_sequences": [
+        237
+      ],
+      "evidence": [
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=236"
+      ],
+      "metrics": {
+        "total_duration_ms": 17381.938,
+        "orchestrator_duration_ms": 6670.005,
+        "tool_execution_duration_ms": 216.446,
+        "composer_duration_ms": 0,
+        "input_tokens": 15114,
+        "output_tokens": 112,
+        "total_tokens": 15226,
+        "orchestrator_tokens": 15226,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T5",
+      "run_id": "67f15651-c352-4f8e-b8a4-bf576b98410c",
+      "finalized_sequence": 167,
+      "final_event_sequence": 168,
+      "ignored_outer_span_sequences": [
+        168
+      ],
+      "evidence": [
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_05/raw/metrics.json",
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_05/raw/events.jsonl#sequence=167"
+      ],
+      "metrics": {
+        "total_duration_ms": 7812.027,
+        "orchestrator_duration_ms": 4776.822,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15208,
+        "output_tokens": 89,
+        "total_tokens": 15297,
+        "orchestrator_tokens": 15297,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T6",
+      "run_id": "d5251b9b-4cf9-44a5-936d-891f5a6829a0",
+      "finalized_sequence": 124,
+      "final_event_sequence": 125,
+      "ignored_outer_span_sequences": [
+        125
+      ],
+      "evidence": [
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_06/raw/metrics.json",
+        "trace/01-dalat-weather-and-place-memory/full-v6-20261226-demo/turn_06/raw/events.jsonl#sequence=124"
+      ],
+      "metrics": {
+        "total_duration_ms": 7071.653,
+        "orchestrator_duration_ms": 4769.181,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15315,
+        "output_tokens": 46,
+        "total_tokens": 15361,
+        "orchestrator_tokens": 15361,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-02",
+      "turn_id": "T1",
+      "run_id": "3b9cac32-a1dd-4936-9dd4-161cb5aa13ab",
+      "finalized_sequence": 143,
+      "final_event_sequence": 144,
+      "ignored_outer_span_sequences": [
+        144
+      ],
+      "evidence": [
+        "trace/02-dalat-route-and-transport-memory/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/02-dalat-route-and-transport-memory/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=143"
+      ],
+      "metrics": {
+        "total_duration_ms": 10746.987,
+        "orchestrator_duration_ms": 8107.452,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14589,
+        "output_tokens": 69,
+        "total_tokens": 14658,
+        "orchestrator_tokens": 14658,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-02",
+      "turn_id": "T2",
+      "run_id": "1309a709-7859-4c30-825e-c99823d84bee",
+      "finalized_sequence": 1045,
+      "final_event_sequence": 1046,
+      "ignored_outer_span_sequences": [
+        1046
+      ],
+      "evidence": [
+        "trace/02-dalat-route-and-transport-memory/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/02-dalat-route-and-transport-memory/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=1045"
+      ],
+      "metrics": {
+        "total_duration_ms": 32986.576,
+        "orchestrator_duration_ms": 18472.506,
+        "tool_execution_duration_ms": 1786.67,
+        "composer_duration_ms": 9590.924,
+        "input_tokens": 42715,
+        "output_tokens": 934,
+        "total_tokens": 43649,
+        "orchestrator_tokens": 37618,
+        "composer_tokens": 6031
+      }
+    },
+    {
+      "scenario_id": "DL-02",
+      "turn_id": "T3",
+      "run_id": "4db84684-f543-469b-834b-8c2251b73fd3",
+      "finalized_sequence": 172,
+      "final_event_sequence": 173,
+      "ignored_outer_span_sequences": [
+        173
+      ],
+      "evidence": [
+        "trace/02-dalat-route-and-transport-memory/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/02-dalat-route-and-transport-memory/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=172"
+      ],
+      "metrics": {
+        "total_duration_ms": 12628.823,
+        "orchestrator_duration_ms": 10501.179,
+        "tool_execution_duration_ms": 225.085,
+        "composer_duration_ms": 0,
+        "input_tokens": 15079,
+        "output_tokens": 90,
+        "total_tokens": 15169,
+        "orchestrator_tokens": 15169,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-02",
+      "turn_id": "T4",
+      "run_id": "5801e22a-e8b8-403b-a061-7473aa4b046c",
+      "finalized_sequence": 161,
+      "final_event_sequence": 162,
+      "ignored_outer_span_sequences": [
+        162
+      ],
+      "evidence": [
+        "trace/02-dalat-route-and-transport-memory/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/02-dalat-route-and-transport-memory/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=161"
+      ],
+      "metrics": {
+        "total_duration_ms": 11510.607,
+        "orchestrator_duration_ms": 6438.0,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15124,
+        "output_tokens": 83,
+        "total_tokens": 15207,
+        "orchestrator_tokens": 15207,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T1",
+      "run_id": "93e0fe76-492e-44ce-97b0-cbc3a2333d01",
+      "finalized_sequence": 189,
+      "final_event_sequence": 190,
+      "ignored_outer_span_sequences": [
+        190
+      ],
+      "evidence": [
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=189"
+      ],
+      "metrics": {
+        "total_duration_ms": 13318.319,
+        "orchestrator_duration_ms": 11436.249,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14596,
+        "output_tokens": 115,
+        "total_tokens": 14711,
+        "orchestrator_tokens": 14711,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T2",
+      "run_id": "441c3902-5294-41bd-8841-98bbfb3bec48",
+      "finalized_sequence": 268,
+      "final_event_sequence": 269,
+      "ignored_outer_span_sequences": [
+        269
+      ],
+      "evidence": [
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=268"
+      ],
+      "metrics": {
+        "total_duration_ms": 10296.66,
+        "orchestrator_duration_ms": 7388.445,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14753,
+        "output_tokens": 190,
+        "total_tokens": 14943,
+        "orchestrator_tokens": 14943,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T3",
+      "run_id": "a1e4a592-19d4-46c6-8202-0bed9fa82ce1",
+      "finalized_sequence": 137,
+      "final_event_sequence": 138,
+      "ignored_outer_span_sequences": [
+        138
+      ],
+      "evidence": [
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=137"
+      ],
+      "metrics": {
+        "total_duration_ms": 8647.163,
+        "orchestrator_duration_ms": 5567.956,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14959,
+        "output_tokens": 59,
+        "total_tokens": 15018,
+        "orchestrator_tokens": 15018,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T4",
+      "run_id": "647f87e5-f9b5-4252-964b-99dd9d8ea3ae",
+      "finalized_sequence": 931,
+      "final_event_sequence": 932,
+      "ignored_outer_span_sequences": [
+        932
+      ],
+      "evidence": [
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=931"
+      ],
+      "metrics": {
+        "total_duration_ms": 22692.821,
+        "orchestrator_duration_ms": 18927.819,
+        "tool_execution_duration_ms": 1094.811,
+        "composer_duration_ms": 0,
+        "input_tokens": 15057,
+        "output_tokens": 750,
+        "total_tokens": 15807,
+        "orchestrator_tokens": 15807,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T5",
+      "run_id": "e1717365-cf64-4433-b42e-c67445097dee",
+      "finalized_sequence": 183,
+      "final_event_sequence": 184,
+      "ignored_outer_span_sequences": [
+        184
+      ],
+      "evidence": [
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_05/raw/metrics.json",
+        "trace/03-dalat-planning-and-budget-update/full-v6-20261226-demo/turn_05/raw/events.jsonl#sequence=183"
+      ],
+      "metrics": {
+        "total_duration_ms": 7926.383,
+        "orchestrator_duration_ms": 5997.315,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 16189,
+        "output_tokens": 98,
+        "total_tokens": 16287,
+        "orchestrator_tokens": 16287,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-04",
+      "turn_id": "T1",
+      "run_id": "19dd0ce0-01f6-4b79-9ace-788896ac9ce6",
+      "finalized_sequence": 169,
+      "final_event_sequence": 170,
+      "ignored_outer_span_sequences": [
+        170
+      ],
+      "evidence": [
+        "trace/04-danang-family-traveler-memory/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/04-danang-family-traveler-memory/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=169"
+      ],
+      "metrics": {
+        "total_duration_ms": 11257.546,
+        "orchestrator_duration_ms": 8714.354,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14591,
+        "output_tokens": 95,
+        "total_tokens": 14686,
+        "orchestrator_tokens": 14686,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-04",
+      "turn_id": "T2",
+      "run_id": "938c4d96-1d32-4f21-9060-5f08a461d30e",
+      "finalized_sequence": 150,
+      "final_event_sequence": 151,
+      "ignored_outer_span_sequences": [
+        151
+      ],
+      "evidence": [
+        "trace/04-danang-family-traveler-memory/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/04-danang-family-traveler-memory/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=150"
+      ],
+      "metrics": {
+        "total_duration_ms": 6656.494,
+        "orchestrator_duration_ms": 5210.037,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14710,
+        "output_tokens": 72,
+        "total_tokens": 14782,
+        "orchestrator_tokens": 14782,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-04",
+      "turn_id": "T3",
+      "run_id": "2ef086fa-8792-4ff8-8a0a-ba6d3500e252",
+      "finalized_sequence": 171,
+      "final_event_sequence": 172,
+      "ignored_outer_span_sequences": [
+        172
+      ],
+      "evidence": [
+        "trace/04-danang-family-traveler-memory/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/04-danang-family-traveler-memory/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=171"
+      ],
+      "metrics": {
+        "total_duration_ms": 13521.226,
+        "orchestrator_duration_ms": 10341.681,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14795,
+        "output_tokens": 93,
+        "total_tokens": 14888,
+        "orchestrator_tokens": 14888,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-04",
+      "turn_id": "T4",
+      "run_id": "85fdb0f1-9900-4945-9cb9-a8b1d2fc0192",
+      "finalized_sequence": 3069,
+      "final_event_sequence": 3070,
+      "ignored_outer_span_sequences": [
+        3070
+      ],
+      "evidence": [
+        "trace/04-danang-family-traveler-memory/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/04-danang-family-traveler-memory/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=3069"
+      ],
+      "metrics": {
+        "total_duration_ms": 138706.691,
+        "orchestrator_duration_ms": 29932.106,
+        "tool_execution_duration_ms": 83860.104,
+        "composer_duration_ms": 19965.53,
+        "input_tokens": 43081,
+        "output_tokens": 2515,
+        "total_tokens": 45596,
+        "orchestrator_tokens": 32638,
+        "composer_tokens": 5122
+      }
+    },
+    {
+      "scenario_id": "VN-05",
+      "turn_id": "T1",
+      "run_id": "f5e0255e-98dc-40b1-b85c-98b6d8df51b2",
+      "finalized_sequence": 391,
+      "final_event_sequence": 392,
+      "ignored_outer_span_sequences": [
+        392
+      ],
+      "evidence": [
+        "trace/05-beach-destination-consultation/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/05-beach-destination-consultation/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=391"
+      ],
+      "metrics": {
+        "total_duration_ms": 28496.257,
+        "orchestrator_duration_ms": 26561.16,
+        "tool_execution_duration_ms": 105.101,
+        "composer_duration_ms": 0,
+        "input_tokens": 14598,
+        "output_tokens": 312,
+        "total_tokens": 14910,
+        "orchestrator_tokens": 14910,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-05",
+      "turn_id": "T2",
+      "run_id": "881e57fb-ddfb-4f6b-94f7-8fb4e1d5d848",
+      "finalized_sequence": 315,
+      "final_event_sequence": 316,
+      "ignored_outer_span_sequences": [
+        316
+      ],
+      "evidence": [
+        "trace/05-beach-destination-consultation/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/05-beach-destination-consultation/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=315"
+      ],
+      "metrics": {
+        "total_duration_ms": 11539.125,
+        "orchestrator_duration_ms": 8979.417,
+        "tool_execution_duration_ms": 23.56,
+        "composer_duration_ms": 0,
+        "input_tokens": 15175,
+        "output_tokens": 240,
+        "total_tokens": 15415,
+        "orchestrator_tokens": 15415,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-05",
+      "turn_id": "T3",
+      "run_id": "1958fb10-5418-4f8e-b80a-226c0f833190",
+      "finalized_sequence": 130,
+      "final_event_sequence": 131,
+      "ignored_outer_span_sequences": [
+        131
+      ],
+      "evidence": [
+        "trace/05-beach-destination-consultation/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/05-beach-destination-consultation/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=130"
+      ],
+      "metrics": {
+        "total_duration_ms": 6777.699,
+        "orchestrator_duration_ms": 5266.78,
+        "tool_execution_duration_ms": 44.005,
+        "composer_duration_ms": 0,
+        "input_tokens": 15352,
+        "output_tokens": 54,
+        "total_tokens": 15406,
+        "orchestrator_tokens": 15406,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-05",
+      "turn_id": "T4",
+      "run_id": "3af7226c-fdea-4ab5-8cb6-ec1e1ce28fb0",
+      "finalized_sequence": 185,
+      "final_event_sequence": 186,
+      "ignored_outer_span_sequences": [
+        186
+      ],
+      "evidence": [
+        "trace/05-beach-destination-consultation/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/05-beach-destination-consultation/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=185"
+      ],
+      "metrics": {
+        "total_duration_ms": 9662.11,
+        "orchestrator_duration_ms": 7747.66,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15342,
+        "output_tokens": 107,
+        "total_tokens": 15449,
+        "orchestrator_tokens": 15449,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-06",
+      "turn_id": "T1",
+      "run_id": "336c6cb0-7600-4899-8b6e-719ebd558546",
+      "finalized_sequence": 166,
+      "final_event_sequence": 167,
+      "ignored_outer_span_sequences": [
+        167
+      ],
+      "evidence": [
+        "trace/06-my-khe-hoi-an-route-reversal/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/06-my-khe-hoi-an-route-reversal/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=166"
+      ],
+      "metrics": {
+        "total_duration_ms": 6284.382,
+        "orchestrator_duration_ms": 4192.653,
+        "tool_execution_duration_ms": 93.887,
+        "composer_duration_ms": 0,
+        "input_tokens": 14573,
+        "output_tokens": 87,
+        "total_tokens": 14660,
+        "orchestrator_tokens": 14660,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-06",
+      "turn_id": "T2",
+      "run_id": "2b07763b-910b-433a-a05b-908404fd1533",
+      "finalized_sequence": 410,
+      "final_event_sequence": 411,
+      "ignored_outer_span_sequences": [
+        411
+      ],
+      "evidence": [
+        "trace/06-my-khe-hoi-an-route-reversal/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/06-my-khe-hoi-an-route-reversal/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=410"
+      ],
+      "metrics": {
+        "total_duration_ms": 13415.798,
+        "orchestrator_duration_ms": 9861.787,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14648,
+        "output_tokens": 332,
+        "total_tokens": 14980,
+        "orchestrator_tokens": 14980,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-06",
+      "turn_id": "T3",
+      "run_id": "a1068ab5-08fb-4ac7-ad56-00b3dce8cd40",
+      "finalized_sequence": 174,
+      "final_event_sequence": 175,
+      "ignored_outer_span_sequences": [
+        175
+      ],
+      "evidence": [
+        "trace/06-my-khe-hoi-an-route-reversal/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/06-my-khe-hoi-an-route-reversal/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=174"
+      ],
+      "metrics": {
+        "total_duration_ms": 12115.939,
+        "orchestrator_duration_ms": 6763.493,
+        "tool_execution_duration_ms": 3493.677,
+        "composer_duration_ms": 0,
+        "input_tokens": 14996,
+        "output_tokens": 89,
+        "total_tokens": 15085,
+        "orchestrator_tokens": 15085,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-06",
+      "turn_id": "T4",
+      "run_id": "7360cbed-a50a-4e4a-bc5d-4e7a779d5355",
+      "finalized_sequence": 243,
+      "final_event_sequence": 244,
+      "ignored_outer_span_sequences": [
+        244
+      ],
+      "evidence": [
+        "trace/06-my-khe-hoi-an-route-reversal/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/06-my-khe-hoi-an-route-reversal/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=243"
+      ],
+      "metrics": {
+        "total_duration_ms": 13700.638,
+        "orchestrator_duration_ms": 10402.611,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15085,
+        "output_tokens": 165,
+        "total_tokens": 15250,
+        "orchestrator_tokens": 15250,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T1",
+      "run_id": "d7cdc987-5b53-438c-9cde-4e610d6514ba",
+      "finalized_sequence": 172,
+      "final_event_sequence": 173,
+      "ignored_outer_span_sequences": [
+        173
+      ],
+      "evidence": [
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=172"
+      ],
+      "metrics": {
+        "total_duration_ms": 7126.826,
+        "orchestrator_duration_ms": 5641.563,
+        "tool_execution_duration_ms": 63.364,
+        "composer_duration_ms": 0,
+        "input_tokens": 14585,
+        "output_tokens": 99,
+        "total_tokens": 14684,
+        "orchestrator_tokens": 14684,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T2",
+      "run_id": "13a78e10-0220-4461-80e0-efbd06df6ddd",
+      "finalized_sequence": 983,
+      "final_event_sequence": 984,
+      "ignored_outer_span_sequences": [
+        984
+      ],
+      "evidence": [
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=983"
+      ],
+      "metrics": {
+        "total_duration_ms": 31107.541,
+        "orchestrator_duration_ms": 18396.214,
+        "tool_execution_duration_ms": 2768.303,
+        "composer_duration_ms": 8025.236,
+        "input_tokens": 43398,
+        "output_tokens": 872,
+        "total_tokens": 44270,
+        "orchestrator_tokens": 38155,
+        "composer_tokens": 6115
+      }
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T3",
+      "run_id": "26c543f2-27da-45dc-b94f-97929e5d801f",
+      "finalized_sequence": 126,
+      "final_event_sequence": 127,
+      "ignored_outer_span_sequences": [
+        127
+      ],
+      "evidence": [
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=126"
+      ],
+      "metrics": {
+        "total_duration_ms": 10380.584,
+        "orchestrator_duration_ms": 5167.073,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15051,
+        "output_tokens": 48,
+        "total_tokens": 15099,
+        "orchestrator_tokens": 15099,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T4",
+      "run_id": "052e1a92-71f3-49fb-a3c3-ab93f686056c",
+      "finalized_sequence": 185,
+      "final_event_sequence": 186,
+      "ignored_outer_span_sequences": [
+        186
+      ],
+      "evidence": [
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=185"
+      ],
+      "metrics": {
+        "total_duration_ms": 33352.552,
+        "orchestrator_duration_ms": 30123.16,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15116,
+        "output_tokens": 107,
+        "total_tokens": 15223,
+        "orchestrator_tokens": 15223,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T5",
+      "run_id": "8758f1b6-438b-417b-9761-ea812f33d20d",
+      "finalized_sequence": 175,
+      "final_event_sequence": 176,
+      "ignored_outer_span_sequences": [
+        176
+      ],
+      "evidence": [
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_05/raw/metrics.json",
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_05/raw/events.jsonl#sequence=175"
+      ],
+      "metrics": {
+        "total_duration_ms": 12485.851,
+        "orchestrator_duration_ms": 6117.664,
+        "tool_execution_duration_ms": 85.643,
+        "composer_duration_ms": 0,
+        "input_tokens": 15230,
+        "output_tokens": 98,
+        "total_tokens": 15328,
+        "orchestrator_tokens": 15328,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T6",
+      "run_id": "2549649e-8070-4c11-89d1-4ae9e4e2e46c",
+      "finalized_sequence": 175,
+      "final_event_sequence": 176,
+      "ignored_outer_span_sequences": [
+        176
+      ],
+      "evidence": [
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_06/raw/metrics.json",
+        "trace/07-nha-trang-ticket-budget-memory/full-v6-20261226-demo/turn_06/raw/events.jsonl#sequence=175"
+      ],
+      "metrics": {
+        "total_duration_ms": 9872.508,
+        "orchestrator_duration_ms": 5699.167,
+        "tool_execution_duration_ms": 45.548,
+        "composer_duration_ms": 0,
+        "input_tokens": 15369,
+        "output_tokens": 98,
+        "total_tokens": 15467,
+        "orchestrator_tokens": 15467,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-08",
+      "turn_id": "T1",
+      "run_id": "70367af6-d2e8-477a-9d7c-4ae44c73c643",
+      "finalized_sequence": 522,
+      "final_event_sequence": 523,
+      "ignored_outer_span_sequences": [
+        523
+      ],
+      "evidence": [
+        "trace/08-danang-packing-preferences/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/08-danang-packing-preferences/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=522"
+      ],
+      "metrics": {
+        "total_duration_ms": 14071.598,
+        "orchestrator_duration_ms": 12488.955,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14587,
+        "output_tokens": 449,
+        "total_tokens": 15036,
+        "orchestrator_tokens": 15036,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-08",
+      "turn_id": "T2",
+      "run_id": "361f531c-0313-430e-9c93-4ddb5824bfcd",
+      "finalized_sequence": 425,
+      "final_event_sequence": 426,
+      "ignored_outer_span_sequences": [
+        426
+      ],
+      "evidence": [
+        "trace/08-danang-packing-preferences/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/08-danang-packing-preferences/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=425"
+      ],
+      "metrics": {
+        "total_duration_ms": 11440.922,
+        "orchestrator_duration_ms": 9906.405,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15067,
+        "output_tokens": 347,
+        "total_tokens": 15414,
+        "orchestrator_tokens": 15414,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-08",
+      "turn_id": "T3",
+      "run_id": "5d96d908-7496-46be-aefd-86e811fc9f49",
+      "finalized_sequence": 210,
+      "final_event_sequence": 211,
+      "ignored_outer_span_sequences": [
+        211
+      ],
+      "evidence": [
+        "trace/08-danang-packing-preferences/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/08-danang-packing-preferences/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=210"
+      ],
+      "metrics": {
+        "total_duration_ms": 12409.099,
+        "orchestrator_duration_ms": 10055.274,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15427,
+        "output_tokens": 132,
+        "total_tokens": 15559,
+        "orchestrator_tokens": 15559,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-08",
+      "turn_id": "T4",
+      "run_id": "81a3e3fe-e1dc-4755-b16a-97451b436114",
+      "finalized_sequence": 360,
+      "final_event_sequence": 361,
+      "ignored_outer_span_sequences": [
+        361
+      ],
+      "evidence": [
+        "trace/08-danang-packing-preferences/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/08-danang-packing-preferences/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=360"
+      ],
+      "metrics": {
+        "total_duration_ms": 13774.422,
+        "orchestrator_duration_ms": 8737.763,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15575,
+        "output_tokens": 282,
+        "total_tokens": 15857,
+        "orchestrator_tokens": 15857,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-09",
+      "turn_id": "T1",
+      "run_id": "11124a36-7a48-4401-9337-a63a807ef17a",
+      "finalized_sequence": 707,
+      "final_event_sequence": 708,
+      "ignored_outer_span_sequences": [
+        708
+      ],
+      "evidence": [
+        "trace/09-missing-travelers-and-paused-planning/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/09-missing-travelers-and-paused-planning/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=707"
+      ],
+      "metrics": {
+        "total_duration_ms": 18332.233,
+        "orchestrator_duration_ms": 15069.237,
+        "tool_execution_duration_ms": 1339.276,
+        "composer_duration_ms": 0,
+        "input_tokens": 14618,
+        "output_tokens": 487,
+        "total_tokens": 15105,
+        "orchestrator_tokens": 15105,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-09",
+      "turn_id": "T2",
+      "run_id": "b2651c03-b046-4324-bf84-82f60c314b9e",
+      "finalized_sequence": 399,
+      "final_event_sequence": 400,
+      "ignored_outer_span_sequences": [
+        400
+      ],
+      "evidence": [
+        "trace/09-missing-travelers-and-paused-planning/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/09-missing-travelers-and-paused-planning/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=399"
+      ],
+      "metrics": {
+        "total_duration_ms": 14683.357,
+        "orchestrator_duration_ms": 11214.647,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 15702,
+        "output_tokens": 314,
+        "total_tokens": 16016,
+        "orchestrator_tokens": 16016,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-09",
+      "turn_id": "T3",
+      "run_id": "7a615bd4-2a1f-41bd-9e19-835cd8936314",
+      "finalized_sequence": 166,
+      "final_event_sequence": 167,
+      "ignored_outer_span_sequences": [
+        167
+      ],
+      "evidence": [
+        "trace/09-missing-travelers-and-paused-planning/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/09-missing-travelers-and-paused-planning/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=166"
+      ],
+      "metrics": {
+        "total_duration_ms": 8805.662,
+        "orchestrator_duration_ms": 6733.145,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 16055,
+        "output_tokens": 81,
+        "total_tokens": 16136,
+        "orchestrator_tokens": 16136,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-09",
+      "turn_id": "T4",
+      "run_id": "02786310-c38f-40f4-b847-6df23f8ec274",
+      "finalized_sequence": 239,
+      "final_event_sequence": 240,
+      "ignored_outer_span_sequences": [
+        240
+      ],
+      "evidence": [
+        "trace/09-missing-travelers-and-paused-planning/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/09-missing-travelers-and-paused-planning/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=239"
+      ],
+      "metrics": {
+        "total_duration_ms": 12590.652,
+        "orchestrator_duration_ms": 9010.43,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 16157,
+        "output_tokens": 154,
+        "total_tokens": 16311,
+        "orchestrator_tokens": 16311,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T1",
+      "run_id": "b1c89ac7-98e2-40ed-bf17-57cc67564cf0",
+      "finalized_sequence": 198,
+      "final_event_sequence": 199,
+      "ignored_outer_span_sequences": [
+        199
+      ],
+      "evidence": [
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_01/raw/metrics.json",
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_01/raw/events.jsonl#sequence=198"
+      ],
+      "metrics": {
+        "total_duration_ms": 7562.827,
+        "orchestrator_duration_ms": 6031.467,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14599,
+        "output_tokens": 124,
+        "total_tokens": 14723,
+        "orchestrator_tokens": 14723,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T2",
+      "run_id": "12a0cae9-edb0-4cb3-b4ce-2266125cb509",
+      "finalized_sequence": 291,
+      "final_event_sequence": 292,
+      "ignored_outer_span_sequences": [
+        292
+      ],
+      "evidence": [
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_02/raw/metrics.json",
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_02/raw/events.jsonl#sequence=291"
+      ],
+      "metrics": {
+        "total_duration_ms": 10717.647,
+        "orchestrator_duration_ms": 7405.301,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 14744,
+        "output_tokens": 213,
+        "total_tokens": 14957,
+        "orchestrator_tokens": 14957,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T3",
+      "run_id": "47b639f2-90dd-41b7-83f8-720f40127f26",
+      "finalized_sequence": 2828,
+      "final_event_sequence": 2829,
+      "ignored_outer_span_sequences": [
+        2829
+      ],
+      "evidence": [
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_03/raw/metrics.json",
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_03/raw/events.jsonl#sequence=2828"
+      ],
+      "metrics": {
+        "total_duration_ms": 137994.868,
+        "orchestrator_duration_ms": 35357.69,
+        "tool_execution_duration_ms": 79128.932,
+        "composer_duration_ms": 19304.605,
+        "input_tokens": 42532,
+        "output_tokens": 2422,
+        "total_tokens": 44954,
+        "orchestrator_tokens": 32521,
+        "composer_tokens": 4858
+      }
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T4",
+      "run_id": "1716bd49-c22f-4df1-a663-d7c7137304cf",
+      "finalized_sequence": 967,
+      "final_event_sequence": 968,
+      "ignored_outer_span_sequences": [
+        968
+      ],
+      "evidence": [
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_04/raw/metrics.json",
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_04/raw/events.jsonl#sequence=967"
+      ],
+      "metrics": {
+        "total_duration_ms": 39883.69,
+        "orchestrator_duration_ms": 20461.693,
+        "tool_execution_duration_ms": 2.723,
+        "composer_duration_ms": 11652.917,
+        "input_tokens": 42191,
+        "output_tokens": 847,
+        "total_tokens": 43038,
+        "orchestrator_tokens": 38623,
+        "composer_tokens": 4415
+      }
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T5",
+      "run_id": "5f4eb547-549c-4356-b506-0a1eb7e4f046",
+      "finalized_sequence": 236,
+      "final_event_sequence": 237,
+      "ignored_outer_span_sequences": [
+        237
+      ],
+      "evidence": [
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_05/raw/metrics.json",
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_05/raw/events.jsonl#sequence=236"
+      ],
+      "metrics": {
+        "total_duration_ms": 13810.321,
+        "orchestrator_duration_ms": 7064.499,
+        "tool_execution_duration_ms": 0,
+        "composer_duration_ms": 0,
+        "input_tokens": 19148,
+        "output_tokens": 143,
+        "total_tokens": 19291,
+        "orchestrator_tokens": 19291,
+        "composer_tokens": 0
+      }
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T6",
+      "run_id": "d5fed72b-af69-47e6-bf73-042084b3edb3",
+      "finalized_sequence": 346,
+      "final_event_sequence": 347,
+      "ignored_outer_span_sequences": [
+        347
+      ],
+      "evidence": [
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_06/raw/metrics.json",
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_06/raw/events.jsonl#sequence=346"
+      ],
+      "metrics": {
+        "total_duration_ms": 24112.948,
+        "orchestrator_duration_ms": 12334.041,
+        "tool_execution_duration_ms": 1.642,
+        "composer_duration_ms": 5927.948,
+        "input_tokens": 23953,
+        "output_tokens": 240,
+        "total_tokens": 24193,
+        "orchestrator_tokens": 19389,
+        "composer_tokens": 4804
+      }
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T7",
+      "run_id": "4beefd57-a48c-4ef9-a90e-d03783f60c9e",
+      "finalized_sequence": 371,
+      "final_event_sequence": 372,
+      "ignored_outer_span_sequences": [
+        372
+      ],
+      "evidence": [
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_07/raw/metrics.json",
+        "trace/10-hue-planning-and-result-recall/full-v6-20261226-demo/turn_07/raw/events.jsonl#sequence=371"
+      ],
+      "metrics": {
+        "total_duration_ms": 19507.957,
+        "orchestrator_duration_ms": 9022.567,
+        "tool_execution_duration_ms": 1.45,
+        "composer_duration_ms": 5335.608,
+        "input_tokens": 24211,
+        "output_tokens": 265,
+        "total_tokens": 24476,
+        "orchestrator_tokens": 19564,
+        "composer_tokens": 4912
+      }
+    }
+  ]
+}

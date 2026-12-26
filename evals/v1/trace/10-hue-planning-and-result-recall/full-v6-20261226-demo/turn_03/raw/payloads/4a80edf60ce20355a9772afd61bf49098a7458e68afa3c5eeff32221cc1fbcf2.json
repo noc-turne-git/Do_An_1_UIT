@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "61da702fb1221c4c13c23a6ab75e64beef9a173dae04a89d4e068a8f488e89e3"}, "required": ["place_id", "required", "product_key", "source_urls", "evidence_warnings"], "title": "SharedPurchaseExclusion", "type": "object"}

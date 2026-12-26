@@ -1,0 +1,330 @@
+{
+  "message_id": "b31b17aa-5184-4803-8991-1df82f918a36",
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "role": "user",
+  "content": "Mình ưu tiên nơi có thể kết hợp biển với tham quan thành phố. Vẫn chỉ so hai nơi đó, chưa chọn nhé.",
+  "created_at": "2026-12-26T13:55:47.406728Z",
+  "saved_places_changed": false,
+  "travel_preferences_changed": false,
+  "assistant": {
+    "message_id": "03b6c240-25a4-4933-93ca-ce3d8d6b09c1",
+    "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+    "role": "assistant",
+    "content": "1. Bạn muốn chọn điểm đến nào, nhờ mình chọn hay xem gợi ý khác?\nA. **Đà Nẵng** — Hợp ưu tiên kết hợp biển với khám phá đô thị, có thể chia thời gian giữa bờ biển và khu vực trung tâm, sông Hàn trong chuyến 3 ngày.\nB. **Nha Trang** — Phù hợp kết hợp biển và tham quan thành phố nhờ không gian đô thị ven biển; hợp nếu muốn trải nghiệm biển làm trọng tâm trong 3 ngày.",
+    "created_at": "2026-12-26T13:55:57.024903Z",
+    "favorite_card": null,
+    "travel_preferences_card": null,
+    "trip_preference_suggestion_card": null,
+    "next_trip_offer": null,
+    "itinerary_id": null,
+    "itinerary_display": null,
+    "itinerary_budget": null,
+    "previous_trip_snapshot": {
+      "schema_version": "1.0",
+      "destination": {
+        "selection_intent": "USER_UNKNOWN",
+        "selection_authority": "USER",
+        "destination_source": null,
+        "selection_provenance": {
+          "source": "user",
+          "evidence": "destination:UNKNOWN",
+          "episode_id": null,
+          "question_id": null
+        },
+        "selection_mode": "ambiguous",
+        "city": null,
+        "province": null,
+        "country": null,
+        "candidate_cities": [
+          "Đà Nẵng",
+          "Nha Trang"
+        ],
+        "preferred_areas": [],
+        "must_visit": [],
+        "avoid_places": []
+      },
+      "trip": {
+        "start_date": null,
+        "end_date": null,
+        "duration_days": 3,
+        "timezone": null,
+        "arrival": {
+          "datetime": null,
+          "location": null
+        },
+        "departure": {
+          "datetime": null,
+          "location": null
+        }
+      },
+      "travelers": {
+        "adults": 2,
+        "children": 0,
+        "children_ages": []
+      },
+      "budget": {
+        "amount": 6000000,
+        "currency": "VND",
+        "scope": "whole_trip",
+        "includes": [],
+        "excludes": [],
+        "flexibility": "unspecified",
+        "max_overrun_percent": 0.0,
+        "preferences": null
+      },
+      "preferences": {
+        "interests": [
+          "biển"
+        ],
+        "pace": null,
+        "transport_modes": null,
+        "taxonomy_interests": [
+          {
+            "text": "biển",
+            "taxonomy_ids": [
+              "beach"
+            ],
+            "query": "biển",
+            "origin": "explicit",
+            "is_hard": false
+          }
+        ]
+      },
+      "daily_preferences": [],
+      "must_do": [],
+      "additional_constraints": [],
+      "meta": {
+        "raw_prompt": "Mình có 3 ngày, 2 người lớn, 6 triệu cho cả chuyến, thích biển. Chỉ gợi ý giữa Đà Nẵng và Nha Trang, chưa lập lịch và chưa chọn giúp mình.",
+        "field_sources": {
+          "budget.scope": "user",
+          "budget.amount": "user",
+          "budget.currency": "user",
+          "destination.city": "user",
+          "travelers.adults": "user",
+          "travelers.children": "default",
+          "trip.duration_days": "user",
+          "preferences.interests": "user",
+          "destination.selection_mode": "user",
+          "destination.candidate_cities": "user"
+        },
+        "field_confidences": {},
+        "field_decisions": {
+          "budget.scope": "SPECIFIED",
+          "budget.amount": "SPECIFIED",
+          "trip.end_date": "UNASKED",
+          "budget.currency": "SPECIFIED",
+          "trip.start_date": "UNASKED",
+          "destination.city": "UNKNOWN",
+          "preferences.pace": "UNASKED",
+          "travelers.adults": "SPECIFIED",
+          "travelers.children": "UNASKED",
+          "trip.duration_days": "SPECIFIED",
+          "preferences.interests": "SPECIFIED",
+          "destination.selection_mode": "UNKNOWN",
+          "preferences.transport_modes": "UNASKED",
+          "destination.candidate_cities": "SPECIFIED",
+          "preferences.taxonomy_interests": "SPECIFIED"
+        },
+        "parser_status": "clarifying"
+      },
+      "missing_fields": [
+        "preferences.pace",
+        "preferences.transport_modes"
+      ]
+    },
+    "planning_turn": false,
+    "route_result": null
+  },
+  "trip_request": {
+    "schema_version": "1.0",
+    "destination": {
+      "selection_intent": "USER_UNKNOWN",
+      "selection_authority": "USER",
+      "destination_source": null,
+      "selection_provenance": {
+        "source": "user",
+        "evidence": "destination:UNKNOWN",
+        "episode_id": null,
+        "question_id": null
+      },
+      "selection_mode": "ambiguous",
+      "city": null,
+      "province": null,
+      "country": null,
+      "candidate_cities": [
+        "Đà Nẵng",
+        "Nha Trang"
+      ],
+      "preferred_areas": [],
+      "must_visit": [],
+      "avoid_places": []
+    },
+    "trip": {
+      "start_date": null,
+      "end_date": null,
+      "duration_days": 3,
+      "timezone": null,
+      "arrival": {
+        "datetime": null,
+        "location": null
+      },
+      "departure": {
+        "datetime": null,
+        "location": null
+      }
+    },
+    "travelers": {
+      "adults": 2,
+      "children": 0,
+      "children_ages": []
+    },
+    "budget": {
+      "amount": 6000000,
+      "currency": "VND",
+      "scope": "whole_trip",
+      "includes": [],
+      "excludes": [],
+      "flexibility": "unspecified",
+      "max_overrun_percent": 0.0,
+      "preferences": null
+    },
+    "preferences": {
+      "interests": [
+        "biển",
+        "tham quan thành phố"
+      ],
+      "pace": null,
+      "transport_modes": null,
+      "taxonomy_interests": [
+        {
+          "text": "biển",
+          "taxonomy_ids": [
+            "beach"
+          ],
+          "query": "biển",
+          "origin": "explicit",
+          "is_hard": false
+        },
+        {
+          "text": "tham quan thành phố",
+          "taxonomy_ids": [],
+          "query": "tham quan thành phố",
+          "origin": "explicit",
+          "is_hard": false
+        }
+      ]
+    },
+    "daily_preferences": [],
+    "must_do": [],
+    "additional_constraints": [],
+    "meta": {
+      "raw_prompt": "Mình ưu tiên nơi có thể kết hợp biển với tham quan thành phố. Vẫn chỉ so hai nơi đó, chưa chọn nhé.",
+      "field_sources": {
+        "budget.scope": "user",
+        "budget.amount": "user",
+        "budget.currency": "user",
+        "destination.city": "user",
+        "travelers.adults": "user",
+        "travelers.children": "default",
+        "trip.duration_days": "user",
+        "preferences.interests": "user",
+        "destination.selection_mode": "user",
+        "destination.candidate_cities": "user"
+      },
+      "field_confidences": {},
+      "field_decisions": {
+        "budget.scope": "SPECIFIED",
+        "budget.amount": "SPECIFIED",
+        "trip.end_date": "UNASKED",
+        "budget.currency": "SPECIFIED",
+        "trip.start_date": "UNASKED",
+        "destination.city": "UNKNOWN",
+        "preferences.pace": "UNASKED",
+        "travelers.adults": "SPECIFIED",
+        "travelers.children": "UNASKED",
+        "trip.duration_days": "SPECIFIED",
+        "preferences.interests": "SPECIFIED",
+        "destination.selection_mode": "UNKNOWN",
+        "preferences.transport_modes": "UNASKED",
+        "destination.candidate_cities": "SPECIFIED",
+        "preferences.taxonomy_interests": "SPECIFIED"
+      },
+      "parser_status": "clarifying"
+    },
+    "missing_fields": [
+      "preferences.pace",
+      "preferences.transport_modes"
+    ]
+  },
+  "trip_id": null,
+  "trip_summary": null,
+  "parser_status": "clarifying",
+  "missing_fields": [
+    "preferences.pace",
+    "preferences.transport_modes"
+  ],
+  "error_code": null,
+  "tool_status": "NEEDS_INPUT",
+  "handoff_id": null,
+  "input_id": "12c06b5a-096a-466a-8f3d-546872624c27",
+  "revision": 2,
+  "workflow_id": null,
+  "episode_id": "5b12effc-0298-401b-b9bc-abc8e92dd22f",
+  "workflow_status": null,
+  "questions": [
+    {
+      "question": "1. Bạn muốn chọn điểm đến nào, nhờ mình chọn hay xem gợi ý khác?",
+      "fields": [
+        "destination.city"
+      ],
+      "items": [
+        {
+          "no": 1,
+          "fields": [
+            "destination.city"
+          ],
+          "text": "Bạn muốn chọn điểm đến nào, nhờ mình chọn hay xem gợi ý khác?"
+        }
+      ],
+      "kind": "destination_choice",
+      "options": [
+        {
+          "option_id": "da_nang",
+          "city": "Đà Nẵng",
+          "province": null,
+          "country": "Việt Nam",
+          "reason": "Hợp ưu tiên kết hợp biển với khám phá đô thị, có thể chia thời gian giữa bờ biển và khu vực trung tâm, sông Hàn trong chuyến 3 ngày.",
+          "candidate_id": "da_nang",
+          "rank": 1
+        },
+        {
+          "option_id": "nha_trang",
+          "city": "Nha Trang",
+          "province": null,
+          "country": "Việt Nam",
+          "reason": "Phù hợp kết hợp biển và tham quan thành phố nhờ không gian đô thị ven biển; hợp nếu muốn trải nghiệm biển làm trọng tâm trong 3 ngày.",
+          "candidate_id": "nha_trang",
+          "rank": 2
+        }
+      ],
+      "question_id": "2f0f56b7-6c16-4c09-9b42-2803fefc4af7",
+      "episode_id": "5b12effc-0298-401b-b9bc-abc8e92dd22f",
+      "status": "open",
+      "intent_snapshot": "USER_UNKNOWN",
+      "round": 2,
+      "constraint_proposal": null
+    }
+  ],
+  "clarification_round": 0,
+  "destination_round": 2,
+  "remaining_destination_rounds": 0,
+  "selection_policy": null,
+  "transitions": null,
+  "input_revision": null,
+  "phase": null,
+  "readiness": null,
+  "planning_outcome": null,
+  "itinerary": null,
+  "itinerary_id": null,
+  "saved_itinerary_id": null
+}

@@ -1,0 +1,1 @@
+{"name": "recommend_destination", "description": "Gợi ý tối đa ba điểm đến từ available_destinations trước khi lập lịch.", "input_schema": {"$payload": "812fe674171a36d67b3241dcaa39c39f38babeb679978b66260eb7ac900a6bc0"}}

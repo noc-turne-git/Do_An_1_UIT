@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"datetime": {"anyOf": [{"format": "date-time", "type": "string"}, {"type": "null"}], "title": "Datetime"}, "location": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Location"}}, "required": ["datetime", "location"], "title": "TripBoundary", "type": "object"}

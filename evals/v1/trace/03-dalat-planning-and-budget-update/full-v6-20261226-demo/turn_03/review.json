@@ -1,0 +1,121 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=121",
+        "raw/events.jsonl#sequence=126"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=121",
+        "raw/events.jsonl#sequence=126"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=121",
+        "raw/events.jsonl#sequence=126"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=121",
+        "raw/events.jsonl#sequence=126"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=121",
+        "raw/events.jsonl#sequence=126"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=121",
+        "raw/events.jsonl#sequence=126"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=121",
+        "raw/events.jsonl#sequence=126"
+      ]
+    }
+  },
+  "scenario_id": "DL-03",
+  "turn_id": "T3",
+  "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+  "run_id": "a1e4a592-19d4-46c6-8202-0bed9fa82ce1",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Ngân sách mới 4 triệu VND.",
+        "value": true,
+        "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=121",
+          "raw/events.jsonl#sequence=126"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Không bỏ thông tin 2 người, 2 ngày, khách sạn tự trả và nhịp chậm.",
+        "value": true,
+        "reason": "Direct xác nhận 4 triệu thay 3 triệu, khách sạn ngoài ngân sách và các yêu cầu khác giữ nguyên; history vẫn giữ đủ dữ kiện, không cần nhắc lại toàn bộ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=121",
+          "raw/events.jsonl#sequence=126"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

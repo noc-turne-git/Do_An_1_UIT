@@ -1,0 +1,50 @@
+{
+  "reviewer": null,
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": null,
+      "value": null,
+      "reason": "",
+      "evidence": []
+    },
+    "required_args_pass_rate": {
+      "applicable": null,
+      "passed": null,
+      "total": null,
+      "reason": "",
+      "evidence": []
+    },
+    "routing_correct": {
+      "applicable": null,
+      "value": null,
+      "reason": "",
+      "evidence": []
+    },
+    "schema_valid": {
+      "applicable": null,
+      "value": null,
+      "reason": "",
+      "evidence": []
+    },
+    "required_content_pass_rate": {
+      "applicable": null,
+      "passed": null,
+      "total": null,
+      "reason": "",
+      "evidence": []
+    },
+    "judge_pass_rate": {
+      "applicable": null,
+      "passed": null,
+      "total": null,
+      "reason": "",
+      "evidence": []
+    },
+    "clarification_correct": {
+      "applicable": null,
+      "value": null,
+      "reason": "",
+      "evidence": []
+    }
+  }
+}

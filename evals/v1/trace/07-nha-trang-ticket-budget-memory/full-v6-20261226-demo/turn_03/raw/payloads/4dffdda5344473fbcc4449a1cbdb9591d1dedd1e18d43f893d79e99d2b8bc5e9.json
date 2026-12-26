@@ -1,0 +1,1 @@
+{"operation": "UPDATE", "tables": ["conversations"], "statement": "UPDATE conversations SET revision=%(revision)s::INTEGER WHERE conversations.conversation_id = %(conversations_conversation_id)s::UUID", "parameters": {"revision": 3, "conversations_conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef"}, "executemany": false}

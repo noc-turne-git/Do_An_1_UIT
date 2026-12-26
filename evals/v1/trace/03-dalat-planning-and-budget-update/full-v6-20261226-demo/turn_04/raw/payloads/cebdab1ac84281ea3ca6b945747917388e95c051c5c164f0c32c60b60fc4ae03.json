@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["clarification_questions"], "statement": {"$payload": "a61784fdb453bb00a4de08a2886941dc38031ebd642aac7de34a0e80c02234cf"}, "parameters": {"pk_1": "0b3440dc-657c-44c0-ba46-c79a5e738ca1"}, "executemany": false}

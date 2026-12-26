@@ -1,0 +1,1 @@
+{"operation": "artifact_save", "node": "budget_module", "artifact_id": "e8233dd0-13bd-4627-8b5f-671df47898e3", "artifact_type": "costed_candidates", "artifact_value": {"$payload": "ae017bb6489d6c14cfea89f0a55fa8dc3d9acacd0f4f6ba1140376fb6400f7ec"}, "run_state": {"$payload": "f9e084a86359cc005488128b266bb4b7f6dc6647bf40dee6b10df8c89bd24983"}}

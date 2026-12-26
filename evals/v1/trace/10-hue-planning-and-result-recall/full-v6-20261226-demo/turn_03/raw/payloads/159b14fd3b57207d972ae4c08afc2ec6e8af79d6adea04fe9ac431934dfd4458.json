@@ -1,0 +1,1 @@
+{"path": {"type": "string"}, "value_json": {"type": "string"}, "decision": {"anyOf": [{"enum": ["UNASKED", "DECLINED", "SPECIFIED"], "type": "string"}, {"enum": ["UNKNOWN", "FLEXIBLE", "AI_DECIDE", "NO_PREFERENCE", "DEFERRED", "SPECIFIED"], "type": "string"}]}}

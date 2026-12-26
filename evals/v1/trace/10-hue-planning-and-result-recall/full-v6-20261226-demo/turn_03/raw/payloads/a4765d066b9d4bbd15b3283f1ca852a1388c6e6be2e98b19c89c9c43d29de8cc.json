@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "ca34a55e0f1e468400d7fa13f82cffa9711627fcf6b15cb85e7e820d66416f3b"}, "required": ["min", "target", "max"], "title": "ActivityCount", "type": "object"}

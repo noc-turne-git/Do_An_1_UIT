@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "c8481d1c98844fcd6a1d685e69bdee497d06e34d4dbb39bad11ce00ff3238e1a"}, "user_input": "Sửa ngân sách thành 4 triệu, các ý khác giữ nguyên. Chỉ xác nhận thôi.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

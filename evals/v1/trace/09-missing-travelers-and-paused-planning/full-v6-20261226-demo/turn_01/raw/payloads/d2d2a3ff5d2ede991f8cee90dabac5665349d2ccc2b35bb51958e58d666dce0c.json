@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "99222b6bc7b350ef46e43ee7b1f7152a21a0dfe3c165bbaaa4f5fe57ab9a9b0c"}, "required": ["adults", "children", "children_ages"], "title": "Travelers", "type": "object"}

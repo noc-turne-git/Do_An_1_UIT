@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "ae574703e5349c32f84503a72b7c4ecf257fae43f93745bfa8e634932f1186d3"}, "additionalProperties": false, "properties": {"$payload": "1b0de07f4849c4be682b49653648a687e431b976cef58082f461f25749d413a4"}, "required": ["kind"], "title": "TravelInformationArgs", "type": "object"}

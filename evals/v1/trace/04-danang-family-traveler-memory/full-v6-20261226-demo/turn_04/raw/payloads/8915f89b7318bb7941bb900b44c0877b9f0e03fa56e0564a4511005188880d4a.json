@@ -1,0 +1,1 @@
+{"anyOf": [{"items": {"maxLength": 40, "minLength": 1, "pattern": "\\S", "type": "string"}, "maxItems": 10, "minItems": 1, "type": "array"}, {"type": "null"}], "default": null, "description": "Short phrases that descriptions with the semantic_query quality would contain, with synonyms.", "title": "Keywords"}

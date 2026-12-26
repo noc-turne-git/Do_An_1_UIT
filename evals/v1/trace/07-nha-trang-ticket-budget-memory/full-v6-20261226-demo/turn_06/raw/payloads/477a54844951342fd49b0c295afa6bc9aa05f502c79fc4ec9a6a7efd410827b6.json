@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["conversation_turns"], "statement": {"$payload": "b224745b7a82db342d8692fa77cb4d30b1d9592d9ee2eeba50e1b915accf3d9f"}, "parameters": {"response_payload_1": "_place_lookup", "conversation_id_1": "ac7b09a5-731f-474c-88b1-1330c76152ef", "message_id_1": "03ff6db1-dc46-4669-80e2-ce444fe3670e", "param_1": 1}, "executemany": false}

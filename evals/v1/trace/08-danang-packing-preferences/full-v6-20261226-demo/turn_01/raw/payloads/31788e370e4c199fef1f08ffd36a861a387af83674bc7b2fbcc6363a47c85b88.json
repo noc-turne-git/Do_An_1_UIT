@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "952fbc61a538c6e34be46cd568fb1215cb22c7251342ce81a7ce073ee41a1ac8"}, "additionalProperties": false, "properties": {"$payload": "b59f3aff99fc4d6b0f02e234c5a03c3084ea188d7d4856581dd31363474f1485"}, "required": ["kind", "city", "country_code", "place", "start_date", "end_date", "query", "response_mode"], "type": "object"}

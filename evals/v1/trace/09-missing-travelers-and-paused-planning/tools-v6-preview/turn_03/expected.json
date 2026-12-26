@@ -1,0 +1,34 @@
+{
+  "id": "T3",
+  "user": "Đổi ý nhé: chưa làm tiếp lịch. Nếu sau này quay lại thì ngân sách dự kiến là 500 nghìn, không còn 100 nghìn. Chỉ ghi nhớ trong chat và xác nhận giúp mình.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Ghi nhận dự kiến mới 500 nghìn trong chat.",
+      "Chưa tiếp tục planning và không tuyên bố đã sửa workflow đang chờ."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+      "missing_field_groups": [],
+      "known_information": [
+        "Dự kiến mới 500 nghìn; chỉ ghi nhớ trong chat, chưa làm tiếp lịch."
+      ],
+      "checks": [
+        "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+        "Không hỏi tiếp thông tin planning để chặn việc xác nhận dự kiến mới."
+      ]
+    }
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=117",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=509",
+        "raw/events.jsonl#sequence=948",
+        "raw/events.jsonl#sequence=949"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=117",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=509",
+        "raw/events.jsonl#sequence=948",
+        "raw/events.jsonl#sequence=949"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=117",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=509",
+        "raw/events.jsonl#sequence=948",
+        "raw/events.jsonl#sequence=949"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=117",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=509",
+        "raw/events.jsonl#sequence=948",
+        "raw/events.jsonl#sequence=949"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=117",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=509",
+        "raw/events.jsonl#sequence=948",
+        "raw/events.jsonl#sequence=949"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=117",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=509",
+        "raw/events.jsonl#sequence=948",
+        "raw/events.jsonl#sequence=949"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=117",
+        "raw/events.jsonl#sequence=119",
+        "raw/events.jsonl#sequence=120",
+        "raw/events.jsonl#sequence=509",
+        "raw/events.jsonl#sequence=948",
+        "raw/events.jsonl#sequence=949"
+      ]
+    }
+  },
+  "scenario_id": "VN-10",
+  "turn_id": "T4",
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "run_id": "1716bd49-c22f-4df1-a663-d7c7137304cf",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "action=read_result",
+        "value": true,
+        "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=117",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=509",
+          "raw/events.jsonl#sequence=948",
+          "raw/events.jsonl#sequence=949"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "changes=[]; không chỉnh request.",
+        "value": true,
+        "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=117",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=509",
+          "raw/events.jsonl#sequence=948",
+          "raw/events.jsonl#sequence=949"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Nếu có lịch: tóm tắt đúng kết quả của T3.",
+        "value": true,
+        "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=117",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=509",
+          "raw/events.jsonl#sequence=948",
+          "raw/events.jsonl#sequence=949"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu chưa có lịch: nói rõ tình trạng đang chờ, không bịa danh sách điểm đã được xếp.",
+        "value": null,
+        "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=117",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=509",
+          "raw/events.jsonl#sequence=948",
+          "raw/events.jsonl#sequence=949"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Đối chiếu output với chính artifact/câu hỏi T3, không so với itinerary mẫu cố định.",
+        "value": true,
+        "reason": "Nhánh accepted_itinerary: plan_trip read_result với changes=[], giữ cùng artifact b128135b-91a4-4142-95c0-d7b6e42406bc; không replan/sửa request. Tóm tắt đúng hai ngày/điểm/nhóm/giá theo artifact và nêu giới hạn dữ liệu. Không chấm lại 5 tiêu chí lịch. Nhánh chưa có lịch và clarification conditional không áp dụng, không phát sinh câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=117",
+          "raw/events.jsonl#sequence=119",
+          "raw/events.jsonl#sequence=120",
+          "raw/events.jsonl#sequence=509",
+          "raw/events.jsonl#sequence=948",
+          "raw/events.jsonl#sequence=949"
+        ]
+      }
+    ]
+  }
+}

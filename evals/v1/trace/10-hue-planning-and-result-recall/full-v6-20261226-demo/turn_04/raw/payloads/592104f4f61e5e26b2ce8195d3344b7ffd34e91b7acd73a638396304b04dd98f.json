@@ -1,0 +1,1 @@
+{"roles": {"$payload": "399baaa34a8b956fdc865d94533b4592e96c33ea2bcede5158764fffb5225159"}, "profile": "utilization", "target_group_vnd": {"max": 4000000, "min": 3600000}, "category_reference_per_person_vnd": {"food": 1708285, "attraction_tickets": 291715}}

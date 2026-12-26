@@ -1,0 +1,1 @@
+{"road_access": {"anyOf": [{"$ref": "#/$defs/RoadAccess"}, {"type": "null"}], "default": null}, "latitude": {"maximum": 90, "minimum": -90, "title": "Latitude", "type": "number"}, "longitude": {"maximum": 180, "minimum": -180, "title": "Longitude", "type": "number"}, "address": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Address"}}

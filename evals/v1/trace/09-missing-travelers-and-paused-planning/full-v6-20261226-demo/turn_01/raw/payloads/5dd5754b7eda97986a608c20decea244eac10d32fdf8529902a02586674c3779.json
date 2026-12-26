@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"source": {"enum": ["user", "inferred"], "title": "Source", "type": "string"}, "evidence": {"minLength": 1, "pattern": "\\S", "title": "Evidence", "type": "string"}}, "required": ["source", "evidence"], "title": "RequirementProvenance", "type": "object"}

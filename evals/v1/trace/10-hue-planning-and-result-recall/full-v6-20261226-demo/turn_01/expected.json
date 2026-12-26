@@ -1,0 +1,25 @@
+{
+  "id": "T1",
+  "user": "Mình định đi Huế 2 ngày, 2 người lớn, không trẻ em, thích lịch sử, ngân sách cả nhóm 4 triệu. Khách sạn đã đặt và tự trả. Chỉ xác nhận thông tin trước.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Huế; 2 ngày; 2 người lớn; 0 trẻ; lịch sử.",
+      "4 triệu VND cả nhóm, khách sạn tự trả."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

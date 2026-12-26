@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "f086421bbc864464ffefc19a61516932c425884e691435f3d426276c21e94ee3"}, "required": ["min_minutes", "typical_minutes", "max_minutes", "source"], "title": "VisitDuration", "type": "object"}

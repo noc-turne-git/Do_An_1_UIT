@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["NOWAIT", "conversations"], "statement": {"$payload": "48734fcde08e5d93cc88eabdf090671bc32a24dda1173a4cf5096a8ef49fa54d"}, "parameters": {"conversation_id_1": "5e0041d1-41ae-48e6-b38a-d66030187fed", "user_id_1": "f9110f79-10d7-5af0-b1fd-eaba1a94d846"}, "executemany": false}

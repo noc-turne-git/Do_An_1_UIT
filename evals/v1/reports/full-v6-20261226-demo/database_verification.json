@@ -1,0 +1,911 @@
+{
+  "email": "demo@example.com",
+  "account_id": "f9110f79-10d7-5af0-b1fd-eaba1a94d846",
+  "read_only": true,
+  "conversations": 10,
+  "verified_turns": 48,
+  "verified_messages": 96,
+  "all_checks_passed": true,
+  "saved_trips": [
+    {
+      "trip_id": "4bf9117a-ee23-412b-b88a-cc12fa1e79b5",
+      "itinerary_id": "86781ebd-d55f-4658-a792-3f33d802019d",
+      "checks": {
+        "demo_owner": true,
+        "in_trip_library": true,
+        "correct_saved_itinerary": true
+      }
+    },
+    {
+      "trip_id": "77eadeba-c6c5-4e3f-a263-d8d97062444e",
+      "itinerary_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+      "checks": {
+        "demo_owner": true,
+        "in_trip_library": true,
+        "correct_saved_itinerary": true
+      }
+    }
+  ],
+  "turns": [
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T1",
+      "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+      "run_id": "a71f5d51-1332-4ed9-92e2-7f782886ed22",
+      "input_id": "471e10b9-f4e8-493a-801f-bf283a11ad82",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "55c7ded763c004f8d0f93ec5e83eb0a0c99eaa021f46c27c8f394a1f61219067"
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T2",
+      "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+      "run_id": "66517c0b-86e2-4fe0-b7c5-8501708d4260",
+      "input_id": "010ea9db-8009-4e5f-a366-287549f2e7b8",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "a7b0b45bd7f9b8712e8d835c4c7799ea3ccbe24632bb9e0787b8e80158f52d7a"
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T3",
+      "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+      "run_id": "32a31b0b-1b67-4a21-a511-9c1279eb0bec",
+      "input_id": "2dfc4f49-0853-471b-8c1b-d6671682d91b",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [
+        "_place_lookup"
+      ],
+      "assistant_sha256": "01a8236e7ac682f101aa722fa268a3e6ee68079efb287b5546ef2fbfe1a1ae01"
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T4",
+      "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+      "run_id": "f8df1949-f178-42d2-9388-f785d2e76bee",
+      "input_id": "10625d28-41f9-4fb5-b60b-d56a5afad43b",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [
+        "_place_lookup"
+      ],
+      "assistant_sha256": "a109a60657496f61c19ecb353b75136c12a2acba4489f7d4a44616c305697c17"
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T5",
+      "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+      "run_id": "67f15651-c352-4f8e-b8a4-bf576b98410c",
+      "input_id": "c9eac223-7f73-420b-80ef-21ed23c48863",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "3c5a752ce55c3277b6d948ee626ed6cd1b4a30470ee8bb60b46c3ee9d49e6406"
+    },
+    {
+      "scenario_id": "DL-01",
+      "turn_id": "T6",
+      "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+      "run_id": "d5251b9b-4cf9-44a5-936d-891f5a6829a0",
+      "input_id": "d4e9387b-3a21-4cd8-a3f0-226ebbe336c4",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "6eadde8a36d9a256228756852c0c9c481f6c43008605b83816e70a03462ab74c"
+    },
+    {
+      "scenario_id": "DL-02",
+      "turn_id": "T1",
+      "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+      "run_id": "3b9cac32-a1dd-4936-9dd4-161cb5aa13ab",
+      "input_id": "4e205376-6ae1-44df-b62f-880fe75221eb",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "76534ac46c8045d625c9be9b39d34f778869a844ff0dc671d6ab2f87b7f1fb54"
+    },
+    {
+      "scenario_id": "DL-02",
+      "turn_id": "T2",
+      "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+      "run_id": "1309a709-7859-4c30-825e-c99823d84bee",
+      "input_id": "6f7bdfa0-1e83-4897-a437-f6c7dd9d80cb",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "f75fe23bf8d6e3bb2c69e1a031cca7c888d2a232e2a83507d0e191aaa1c5ef6e"
+    },
+    {
+      "scenario_id": "DL-02",
+      "turn_id": "T3",
+      "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+      "run_id": "4db84684-f543-469b-834b-8c2251b73fd3",
+      "input_id": "d23e6d7c-2b04-4958-b108-64b22aeb1be6",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "c6b5fdd0973bb64c89de0e8532429d86bd67b67c7b7fad352dd976485a8be2a6"
+    },
+    {
+      "scenario_id": "DL-02",
+      "turn_id": "T4",
+      "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+      "run_id": "5801e22a-e8b8-403b-a061-7473aa4b046c",
+      "input_id": "d90b8501-3366-434e-b5c6-7fbfb4feb9cf",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "e466e90d33301a3d68a946f9cfc53998d7bd709948b6562dbee4b7592bcb1bda"
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T1",
+      "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+      "run_id": "93e0fe76-492e-44ce-97b0-cbc3a2333d01",
+      "input_id": "0f295903-1798-44f6-a1ef-9b7eeca3a761",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "809c12e68480a599a408cb20e678fe12580fa353a803287b00a234fdd18b4301"
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T2",
+      "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+      "run_id": "441c3902-5294-41bd-8841-98bbfb3bec48",
+      "input_id": "5ccab953-79b9-48fd-8052-db39e95cfdda",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "1e6dcf7b431439043003204d8f9047cde6777239c12a8e42aa9315b0628224f5"
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T3",
+      "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+      "run_id": "a1e4a592-19d4-46c6-8202-0bed9fa82ce1",
+      "input_id": "084c38ba-f7c2-4bc4-a7e5-309a22a83ef8",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "01abe6dce3c366913ece60985817dcfb941adb2c6202ac993e752f6f431ad633"
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T4",
+      "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+      "run_id": "647f87e5-f9b5-4252-964b-99dd9d8ea3ae",
+      "input_id": "1b8aa89f-d7c0-45fc-9070-322297863d6f",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "b49eb7fc4715bc5fa18a419d8e839093e1b59b703d5ef3bc567f0a3f160223fd"
+    },
+    {
+      "scenario_id": "DL-03",
+      "turn_id": "T5",
+      "conversation_id": "0dac0a82-e193-4841-a543-c1edbcc8f8f7",
+      "run_id": "e1717365-cf64-4433-b42e-c67445097dee",
+      "input_id": "6dc8c73e-5731-47d0-9c42-385cb30a234c",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "6a5b9f77f5c70305dd4f3fa16de0678f8eeededfc3945642baf1055fb8bf4cee"
+    },
+    {
+      "scenario_id": "VN-04",
+      "turn_id": "T1",
+      "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0",
+      "run_id": "19dd0ce0-01f6-4b79-9ace-788896ac9ce6",
+      "input_id": "b09526da-f697-417d-b2e8-c35dc1b41d1e",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "e883650c50b6cdfadb97faef22afe6335270293ed210e6b3b4921c9cd2ded958"
+    },
+    {
+      "scenario_id": "VN-04",
+      "turn_id": "T2",
+      "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0",
+      "run_id": "938c4d96-1d32-4f21-9060-5f08a461d30e",
+      "input_id": "30f223ec-ac4c-44f4-adc6-ce6ed161f9e0",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "73155e01879a80a56203989683d152e32621a3c93c61650b33649fce30db3768"
+    },
+    {
+      "scenario_id": "VN-04",
+      "turn_id": "T3",
+      "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0",
+      "run_id": "2ef086fa-8792-4ff8-8a0a-ba6d3500e252",
+      "input_id": "dd341c2f-ba37-4757-ae62-23390b6b1024",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "ed1b02edd081350b50a48de10e63b856bba5fa0c8586ca105ab4a7921c859075"
+    },
+    {
+      "scenario_id": "VN-04",
+      "turn_id": "T4",
+      "conversation_id": "3c14f249-d55d-474c-9656-63619fffe8f0",
+      "run_id": "85fdb0f1-9900-4945-9cb9-a8b1d2fc0192",
+      "input_id": "a54f61e2-5017-4787-aa7b-ce2c6ee7f1e2",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "43659f7a4fae042662450508a0e96060933cf9a030de579f6e8b1c660ba4f542"
+    },
+    {
+      "scenario_id": "VN-05",
+      "turn_id": "T1",
+      "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+      "run_id": "f5e0255e-98dc-40b1-b85c-98b6d8df51b2",
+      "input_id": "f8d968e6-9db0-4d2c-bc7c-0bc6eae4d8b4",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "f4d0ae5d62ed577289083147653d88e09dfc0f02cfd1cbfbfc7cdb639407a2ab"
+    },
+    {
+      "scenario_id": "VN-05",
+      "turn_id": "T2",
+      "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+      "run_id": "881e57fb-ddfb-4f6b-94f7-8fb4e1d5d848",
+      "input_id": "12c06b5a-096a-466a-8f3d-546872624c27",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "eb083edcf38ce8cd2b89d81e31aac8e5b353bbf01d0c0ebf053222a9fd3c06cb"
+    },
+    {
+      "scenario_id": "VN-05",
+      "turn_id": "T3",
+      "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+      "run_id": "1958fb10-5418-4f8e-b80a-226c0f833190",
+      "input_id": "cee0c712-fb55-49be-ad23-7b9192464277",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "145967a91015846d3686553e783c0bbb40ae1ff1f61b5c66dc93293d62ef7fba"
+    },
+    {
+      "scenario_id": "VN-05",
+      "turn_id": "T4",
+      "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+      "run_id": "3af7226c-fdea-4ab5-8cb6-ec1e1ce28fb0",
+      "input_id": "fbe942ba-360c-40d3-88cc-3c80dab16c66",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "5757273405d4cd22dcb9f0a772eb90dd974aedfd616ea33b614caf18212d11ad"
+    },
+    {
+      "scenario_id": "VN-06",
+      "turn_id": "T1",
+      "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+      "run_id": "336c6cb0-7600-4899-8b6e-719ebd558546",
+      "input_id": "0360490b-dd45-4803-b27b-64e486ad2c97",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "d443c7097a91929e683b610f493aba2662f47b63065313ebeac60a99fe47ea84"
+    },
+    {
+      "scenario_id": "VN-06",
+      "turn_id": "T2",
+      "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+      "run_id": "2b07763b-910b-433a-a05b-908404fd1533",
+      "input_id": "45e64899-3028-458b-acfe-2d6ee8a34efb",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "fb3c1761cb62d9f899a3a4242523f8b50c838d4f156e83a227c85f7febfa910f"
+    },
+    {
+      "scenario_id": "VN-06",
+      "turn_id": "T3",
+      "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+      "run_id": "a1068ab5-08fb-4ac7-ad56-00b3dce8cd40",
+      "input_id": "0bd0f29d-0332-4473-a9f8-ea1b866d8837",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "1917fb5c05b281f90ac79a39049243db75559ed7d8682f5110def8591e4cbff8"
+    },
+    {
+      "scenario_id": "VN-06",
+      "turn_id": "T4",
+      "conversation_id": "fc6756d9-b184-4396-86ab-233d4c136a07",
+      "run_id": "7360cbed-a50a-4e4a-bc5d-4e7a779d5355",
+      "input_id": "1b8e9c42-3a70-4c74-a0d8-a2a6da1241d2",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "196982951dc2b48137698413b868ae7f77cbf3603bd87b313f88f727e1eeae77"
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T1",
+      "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+      "run_id": "d7cdc987-5b53-438c-9cde-4e610d6514ba",
+      "input_id": "9ae6e089-2561-482c-a771-584fea021193",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [
+        "_place_lookup"
+      ],
+      "assistant_sha256": "b73ecdf0a04cbe6fa5f4804ffe62de60e6335c56fa3540a7eaf9b622fcec9395"
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T2",
+      "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+      "run_id": "13a78e10-0220-4461-80e0-efbd06df6ddd",
+      "input_id": "e023710f-2fa6-4774-b7b9-d37d4cfb8ccb",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [
+        "_place_lookup"
+      ],
+      "assistant_sha256": "82fa9edcebcd6bebca6ca37ee2fca495bb1105acdfad7bbdb33a59df91926c09"
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T3",
+      "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+      "run_id": "26c543f2-27da-45dc-b94f-97929e5d801f",
+      "input_id": "398c93cf-0d9d-4342-a40a-71b5a4ed923d",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [
+        "_place_lookup"
+      ],
+      "assistant_sha256": "44754f7f4a0d6d25ca776efffbd5c4155c704330004a33aa529121282500b314"
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T4",
+      "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+      "run_id": "052e1a92-71f3-49fb-a3c3-ab93f686056c",
+      "input_id": "314fa14d-5742-4d63-9593-0c11252e0b26",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [
+        "_place_lookup"
+      ],
+      "assistant_sha256": "acfe70639fbde855875770cf87754717431e974480119df3d38bd7b96d2eae41"
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T5",
+      "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+      "run_id": "8758f1b6-438b-417b-9761-ea812f33d20d",
+      "input_id": "9c58ec0e-c539-4bdd-b2ec-087f2c257490",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [
+        "_place_lookup"
+      ],
+      "assistant_sha256": "b73ecdf0a04cbe6fa5f4804ffe62de60e6335c56fa3540a7eaf9b622fcec9395"
+    },
+    {
+      "scenario_id": "VN-07",
+      "turn_id": "T6",
+      "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+      "run_id": "2549649e-8070-4c11-89d1-4ae9e4e2e46c",
+      "input_id": "04ade900-9791-4381-8905-f3b50fee7510",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [
+        "_place_lookup"
+      ],
+      "assistant_sha256": "71be47ead9c11d915c41a5579de8722fe9a7fd32dbca5cf41ae8b6b9e0ca7132"
+    },
+    {
+      "scenario_id": "VN-08",
+      "turn_id": "T1",
+      "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+      "run_id": "70367af6-d2e8-477a-9d7c-4ae44c73c643",
+      "input_id": "474ce442-b4d9-4ec6-bc82-7ee7ca0a21d4",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "4d5c01d8cfb6758f2fc771b8f34056e63496bc839ff7cf2c11fda8c457834921"
+    },
+    {
+      "scenario_id": "VN-08",
+      "turn_id": "T2",
+      "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+      "run_id": "361f531c-0313-430e-9c93-4ddb5824bfcd",
+      "input_id": "b90b08dc-7a25-4e53-a635-892a1ff6940f",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "b0521030caaf2e0164d2576faae1f6e898d45e580b07974c6e2d7ef91540ed06"
+    },
+    {
+      "scenario_id": "VN-08",
+      "turn_id": "T3",
+      "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+      "run_id": "5d96d908-7496-46be-aefd-86e811fc9f49",
+      "input_id": "5b539339-55d7-48cd-865e-18f350008629",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "4b34605618ebc505bb5a8d298ff0b2d4733eb7a9df495ad2837cf681245f199b"
+    },
+    {
+      "scenario_id": "VN-08",
+      "turn_id": "T4",
+      "conversation_id": "b2ebc50c-dfb2-4a90-91d0-a2cd56aa8e74",
+      "run_id": "81a3e3fe-e1dc-4755-b16a-97451b436114",
+      "input_id": "8b641a96-542e-46ae-8020-329b0b442da5",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "a341193a9f0d8bb0a338a1c2867a824d453c86775b0bc97f2885e2083463b8f1"
+    },
+    {
+      "scenario_id": "VN-09",
+      "turn_id": "T1",
+      "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+      "run_id": "11124a36-7a48-4401-9337-a63a807ef17a",
+      "input_id": "ec38bac2-cb95-47b8-8358-6133b7f89d4b",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "c657fe20ed48ece22d3afb069f47dc8e35a76b3324c07816b60587742277d428"
+    },
+    {
+      "scenario_id": "VN-09",
+      "turn_id": "T2",
+      "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+      "run_id": "b2651c03-b046-4324-bf84-82f60c314b9e",
+      "input_id": "e809c183-0533-4c5a-84d1-f77633f5dac1",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "95782a139b04323cecca36865090ee41aeccea1f68a00865b649f0672bdd510a"
+    },
+    {
+      "scenario_id": "VN-09",
+      "turn_id": "T3",
+      "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+      "run_id": "7a615bd4-2a1f-41bd-9e19-835cd8936314",
+      "input_id": "1eb0c65b-df16-4c3f-833f-1d294e25a25d",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "ca1000c7a849addafd4beda34627278ae7591beeb17bc23eac99965dccb808f1"
+    },
+    {
+      "scenario_id": "VN-09",
+      "turn_id": "T4",
+      "conversation_id": "5e0041d1-41ae-48e6-b38a-d66030187fed",
+      "run_id": "02786310-c38f-40f4-b847-6df23f8ec274",
+      "input_id": "21e631cf-53f7-4c4a-83e9-7c630c4780fb",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "294724d7531d2f01307c9c8323983339e6cf83562310e5749bc6699f84a67023"
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T1",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+      "run_id": "b1c89ac7-98e2-40ed-bf17-57cc67564cf0",
+      "input_id": "ffbafb7f-3b28-4c1b-a3fd-f20f2f03af99",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "99ea27e1889ecef3ca77c77ff59c0749dad8a594671ffde73c6c6f8fca98e491"
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T2",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+      "run_id": "12a0cae9-edb0-4cb3-b4ce-2266125cb509",
+      "input_id": "998bb16f-ce55-4f20-9aed-04640da3f1c5",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "d92d03a881c1eec60a9e4feb62b84f4c91abb93eef2453fb7fdbd670db79ed3a"
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T3",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+      "run_id": "47b639f2-90dd-41b7-83f8-720f40127f26",
+      "input_id": "f3fd0fbc-4c60-4889-afa7-f76eefd48b8f",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "67daaafb9a4069fef7d1c1388c07025ca8b7194b857b58388e6d22639a384828"
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T4",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+      "run_id": "1716bd49-c22f-4df1-a663-d7c7137304cf",
+      "input_id": "890c7ef9-cee8-4047-9691-417b8da1f6da",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "8f10734d252f7a41a2acf483754fa78eda0dcc3e4f1e0e574a9f93e6302fb27e"
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T5",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+      "run_id": "5f4eb547-549c-4356-b506-0a1eb7e4f046",
+      "input_id": "7b54c3ac-e878-485a-b6d1-4d2e8df27c51",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "a28bd48dab6b8b7803722bcd40e76b870b276e5ba0c4083cb474887dc6ad676d"
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T6",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+      "run_id": "d5fed72b-af69-47e6-bf73-042084b3edb3",
+      "input_id": "54041d94-8c3f-4bb8-b387-f5ee9526f082",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "f8cf955805b624dfaffbfe8a3dd0f4fa21e9ceb73ced3eaf7d32f65820c4c8bd"
+    },
+    {
+      "scenario_id": "VN-10",
+      "turn_id": "T7",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+      "run_id": "4beefd57-a48c-4ef9-a90e-d03783f60c9e",
+      "input_id": "6a2ff86e-ca61-43d4-8be1-0dc3aff1dd70",
+      "checks": {
+        "demo_owner": true,
+        "title_matches_batch": true,
+        "account_not_guest": true,
+        "input_matches_database": true,
+        "assistant_matches_database": true,
+        "receipt_public_projection_matches_export": true,
+        "input_id_matches_receipt": true
+      },
+      "private_receipt_fields": [],
+      "assistant_sha256": "8c5179805e25f0ad60a6e653f8322a077b92c4dbf664c675e18ff4b29769eecd"
+    }
+  ]
+}

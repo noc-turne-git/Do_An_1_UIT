@@ -1,0 +1,1 @@
+{"item_no": {"maximum": 3, "minimum": 1, "title": "Item No", "type": "integer"}, "paths": {"items": {"minLength": 1, "pattern": "\\S", "type": "string"}, "minItems": 1, "title": "Paths", "type": "array"}, "evidence": {"minLength": 1, "pattern": "\\S", "title": "Evidence", "type": "string"}}

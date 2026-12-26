@@ -1,0 +1,1 @@
+{"workflow_id": {"format": "uuid", "title": "Workflow Id", "type": "string"}, "input_revision": {"maximum": 2147483647, "minimum": 0, "title": "Input Revision", "type": "integer"}, "refs": {"$ref": "#/$defs/ArtifactReferences"}, "stop_reason": {"$ref": "#/$defs/RouteReason"}}

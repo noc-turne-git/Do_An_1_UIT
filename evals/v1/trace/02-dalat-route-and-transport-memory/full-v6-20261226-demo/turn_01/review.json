@@ -1,0 +1,109 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=126",
+        "raw/events.jsonl#sequence=127",
+        "raw/events.jsonl#sequence=132"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=126",
+        "raw/events.jsonl#sequence=127",
+        "raw/events.jsonl#sequence=132"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=126",
+        "raw/events.jsonl#sequence=127",
+        "raw/events.jsonl#sequence=132"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=126",
+        "raw/events.jsonl#sequence=127",
+        "raw/events.jsonl#sequence=132"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=126",
+        "raw/events.jsonl#sequence=127",
+        "raw/events.jsonl#sequence=132"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": false,
+      "passed": null,
+      "total": null,
+      "reason": "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=126",
+        "raw/events.jsonl#sequence=127",
+        "raw/events.jsonl#sequence=132"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=126",
+        "raw/events.jsonl#sequence=127",
+        "raw/events.jsonl#sequence=132"
+      ]
+    }
+  },
+  "scenario_id": "DL-02",
+  "turn_id": "T1",
+  "conversation_id": "2dae76f9-0b5f-4188-a393-91cdade36915",
+  "run_id": "3b9cac32-a1dd-4936-9dd4-161cb5aa13ab",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Ghi nhận Lâm Viên → Crazy House, Đà Lạt.",
+        "value": true,
+        "reason": "Direct conversation hợp lệ; ghi nhận đúng Lâm Viên → Crazy House, Đà Lạt; chưa tính tuyến/lập lịch. Không có câu hỏi chặn.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=126",
+          "raw/events.jsonl#sequence=127",
+          "raw/events.jsonl#sequence=132"
+        ]
+      }
+    ],
+    "judge_pass_rate": []
+  }
+}

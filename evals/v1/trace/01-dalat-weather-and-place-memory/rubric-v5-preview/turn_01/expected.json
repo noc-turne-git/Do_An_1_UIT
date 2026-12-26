@@ -1,0 +1,33 @@
+{
+  "id": "T1",
+  "user": "Mình đi Đà Lạt ngày mai với 1 người bạn, tổng cộng 2 người lớn. Tụi mình thích cà phê, chỉ đang tìm hiểu, chưa lập lịch nhé.",
+  "orchestrator_expected": {
+    "mode": "direct",
+    "tool_paths": [
+      []
+    ],
+    "required_decision": [],
+    "routing_checks": [
+      "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Ghi nhận Đà Lạt, ngày mai, 2 người lớn, thích cà phê.",
+      "Xác nhận đang tìm hiểu; không tạo lịch."
+    ],
+    "judge_checks": [],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+      "missing_field_groups": [],
+      "known_information": [
+        "Đà Lạt; ngày mai; 2 người lớn; cà phê; chưa lập lịch."
+      ],
+      "checks": [
+        "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ."
+      ]
+    }
+  }
+}

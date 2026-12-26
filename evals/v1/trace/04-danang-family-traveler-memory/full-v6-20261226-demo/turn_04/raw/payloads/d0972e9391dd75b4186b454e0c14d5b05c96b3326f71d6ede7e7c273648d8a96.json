@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "cafbc181491629b560148fe11f8f43a63167f98e5ec726b0ff7e17bfeb6c8439"}, "required": ["photo_reference", "url", "width", "height", "attributions"], "title": "Photo", "type": "object"}

@@ -1,0 +1,1 @@
+{"component": "request_parser", "source": "code: LangGraphOrchestrator._save", "artifact_field": "trip_request_id", "artifact_id": "96446247-2ca3-4a87-8e1e-92feab365244", "output": {"$payload": "c1a4e712e82459180c54eac7eb263b49fe3c4bb81d8b72f7a7865786210e0bac"}}

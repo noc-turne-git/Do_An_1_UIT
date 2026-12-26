@@ -1,0 +1,43 @@
+{
+  "id": "T2",
+  "user": "Mình ưu tiên nơi có thể kết hợp biển với tham quan thành phố. Vẫn chỉ so hai nơi đó, chưa chọn nhé.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "plan_trip",
+          "required_args": [
+            "action=destination_recommendation",
+            "destination_action=refine",
+            "Giữ 3 ngày, 2 người lớn, 6 triệu; chỉ Đà Nẵng/Nha Trang; thêm sở thích tham quan thành phố"
+          ]
+        }
+      ],
+      [
+        {
+          "tool": "recommend_destination",
+          "required_args": [
+            "Chỉ nếu registry cung cấp; destination_action=refine; giữ cùng dữ kiện."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Refine consultation; không tự bắt đầu planning."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "So sánh/giải thích trong đúng hai thành phố, có thể dùng lại lựa chọn hợp lệ.",
+      "Chưa chọn thay user."
+    ],
+    "judge_checks": [
+      "Biển và tham quan thành phố cùng được xét."
+    ],
+    "clarification_expected": {
+      "applicability": "not_applicable"
+    }
+  }
+}

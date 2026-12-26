@@ -1,0 +1,1 @@
+{"arguments": {"$payload": "b7f671cae3dd1b6411b2813e3ed0b8f16ba5e0f0931867abb76e6e931ecd95ba"}, "call_id": "call_78b7ae9135ea449d99cbe60d04bcdc0e", "name": "estimate_route", "type": "function_call", "id": "fc_069d6e164d19591b016b2fc535ccb487d09c27046e4fa19991", "async_": null, "caller": null, "namespace": null, "status": "completed"}

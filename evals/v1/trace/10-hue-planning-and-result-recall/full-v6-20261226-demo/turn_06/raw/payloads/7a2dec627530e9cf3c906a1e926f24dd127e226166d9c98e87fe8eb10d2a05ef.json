@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["workflow_artifacts"], "statement": {"$payload": "901173eceb5870b41c9c6a32abfdd7cc5a8cf27d058471e463c09d2d108018f2"}, "parameters": {"$payload": "6099ca70699ae2c285cda7a872134bccc8fae737c840f7b2208ca04acde14bb7"}, "executemany": false}

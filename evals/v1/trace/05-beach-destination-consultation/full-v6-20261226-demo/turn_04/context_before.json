@@ -1,0 +1,141 @@
+{
+  "turn_context": {
+    "expected_revision": 3,
+    "workflow_id": null,
+    "expected_transitions": null,
+    "episode_id": "5b12effc-0298-401b-b9bc-abc8e92dd22f",
+    "question_id": null
+  },
+  "trip_details": {},
+  "conversation_id": "c01efbcb-6235-4ebe-a2dd-922b2c8f14ed",
+  "title": "Eval full-v6-20261226-demo 05-beach-destination-consultation",
+  "trip_id": null,
+  "request_id": null,
+  "trip_request": {
+    "schema_version": "1.0",
+    "destination": {
+      "selection_intent": "EXPLICIT",
+      "selection_authority": "USER",
+      "destination_source": "user",
+      "selection_provenance": {
+        "source": "user",
+        "evidence": "Selected option da_nang",
+        "episode_id": "5b12effc-0298-401b-b9bc-abc8e92dd22f",
+        "question_id": "2f0f56b7-6c16-4c09-9b42-2803fefc4af7"
+      },
+      "selection_mode": "explicit",
+      "city": "Đà Nẵng",
+      "province": null,
+      "country": "Việt Nam",
+      "candidate_cities": [
+        "Đà Nẵng",
+        "Nha Trang"
+      ],
+      "preferred_areas": [],
+      "must_visit": [],
+      "avoid_places": []
+    },
+    "trip": {
+      "start_date": null,
+      "end_date": null,
+      "duration_days": 3,
+      "timezone": "Asia/Ho_Chi_Minh",
+      "arrival": {
+        "datetime": null,
+        "location": null
+      },
+      "departure": {
+        "datetime": null,
+        "location": null
+      }
+    },
+    "travelers": {
+      "adults": 2,
+      "children": 0,
+      "children_ages": []
+    },
+    "budget": {
+      "amount": 6000000,
+      "currency": "VND",
+      "scope": "whole_trip",
+      "includes": [],
+      "excludes": [],
+      "flexibility": "unspecified",
+      "max_overrun_percent": 0.0,
+      "preferences": null
+    },
+    "preferences": {
+      "interests": [
+        "biển",
+        "tham quan thành phố"
+      ],
+      "pace": null,
+      "transport_modes": null,
+      "taxonomy_interests": [
+        {
+          "text": "biển",
+          "taxonomy_ids": [
+            "beach"
+          ],
+          "query": "biển",
+          "origin": "explicit",
+          "is_hard": false
+        },
+        {
+          "text": "tham quan thành phố",
+          "taxonomy_ids": [],
+          "query": "tham quan thành phố",
+          "origin": "explicit",
+          "is_hard": false
+        }
+      ]
+    },
+    "daily_preferences": [],
+    "must_do": [],
+    "additional_constraints": [],
+    "meta": {
+      "raw_prompt": "Chốt Đà Nẵng nhé, chỉ chọn điểm đến thôi.",
+      "field_sources": {
+        "budget.scope": "user",
+        "budget.amount": "user",
+        "trip.timezone": "inferred",
+        "budget.currency": "user",
+        "destination.city": "user",
+        "travelers.adults": "user",
+        "travelers.children": "default",
+        "trip.duration_days": "user",
+        "preferences.interests": "user",
+        "destination.selection_mode": "user",
+        "destination.candidate_cities": "user"
+      },
+      "field_confidences": {
+        "trip.timezone": 1.0
+      },
+      "field_decisions": {
+        "budget.scope": "SPECIFIED",
+        "budget.amount": "SPECIFIED",
+        "trip.end_date": "UNASKED",
+        "trip.timezone": "SPECIFIED",
+        "budget.currency": "SPECIFIED",
+        "trip.start_date": "UNASKED",
+        "destination.city": "SPECIFIED",
+        "preferences.pace": "UNASKED",
+        "travelers.adults": "SPECIFIED",
+        "travelers.children": "UNASKED",
+        "trip.duration_days": "SPECIFIED",
+        "preferences.interests": "SPECIFIED",
+        "destination.selection_mode": "SPECIFIED",
+        "preferences.transport_modes": "UNASKED",
+        "destination.candidate_cities": "SPECIFIED",
+        "preferences.taxonomy_interests": "SPECIFIED"
+      },
+      "parser_status": "clarifying"
+    },
+    "missing_fields": [
+      "preferences.pace",
+      "preferences.transport_modes"
+    ]
+  },
+  "active_episode_id": null,
+  "revision": 3
+}

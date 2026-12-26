@@ -1,0 +1,1 @@
+{"operation": "artifact_save", "node": "planning_engine", "artifact_id": "b128135b-91a4-4142-95c0-d7b6e42406bc", "artifact_type": "itinerary", "artifact_value": {"$payload": "c864c563bf75105c3ea2723b6e196c82a8965f5b35e5ffc7eb55fb00edab12e3"}, "run_state": {"$payload": "af032c74be179ecb0475cd0e64d836d9b4cddd1c55ce9f8d3d26a193937a30f3"}}

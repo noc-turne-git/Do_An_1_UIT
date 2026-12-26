@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "60934d394b6849ca4ef69eaec4e50a2a6f4a46c9e3d9ebb6ce7328f4ddf8e91a"}, "required": ["exhausted", "request_count", "request_limit", "pool_size", "quotas", "exhausted_groups", "warnings"], "title": "RecommendationReport", "type": "object"}

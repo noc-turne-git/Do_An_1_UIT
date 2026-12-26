@@ -1,0 +1,1 @@
+{"operation": "UPDATE", "tables": ["workflow_requests"], "statement": "UPDATE workflow_requests SET max_clarification_rounds=%(max_clarification_rounds)s::INTEGER WHERE workflow_requests.request_id = %(workflow_requests_request_id)s::UUID", "parameters": {"max_clarification_rounds": 10, "workflow_requests_request_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b"}, "executemany": false}

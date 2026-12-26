@@ -1,0 +1,1803 @@
+{
+  "dataset_id": "travel_chat_eval_v1",
+  "version": 5,
+  "language": "vi",
+  "description": "10 cuộc hội thoại nhiều lượt; đúng 3 kịch bản chỉ ở Đà Lạt; đo riêng từng metric.",
+  "evaluation_protocol": {
+    "repeats": 1,
+    "unit": "Một scenario = một conversation mới; một turn = gửi user rồi chờ toàn bộ phản hồi agent/tool/router.",
+    "state": "Giữ cùng conversation_id, lịch sử assistant thực tế, STM, request, pending question, receipt và artifact qua các lượt trong scenario. Reset giữa các scenario/repeat; không tiêm ground truth vào chat.",
+    "user_script": "Gửi turns[].user tuần tự, kể cả khi agent hỏi khác dự kiến. Đây là chat thực có thể đổi ý hoặc tạm dừng; không tự sinh câu trả lời user hay tự xác nhận lựa chọn.",
+    "dates": "Chốt run_date một lần đầu scenario theo Asia/Bangkok. {{tomorrow}} là run_date+1 và chỉ dùng trong ground truth, không đưa template vào user message. Các ngày lịch 01/2027 là ngày tuyệt đối; nếu cần cập nhật bộ eval thì sửa rõ cả user và expected rồi tăng version.",
+    "prerequisites": "Chat có catalog reader/resolver, routing và travel information. Planning dùng cấu hình project. Dùng tài khoản test mới không có gợi ý hồ sơ làm gián đoạn; không seed itinerary giả cho VN-10.",
+    "grading_boundary": "Tiêu chí semantic được chấm offline bằng người/judge; không thêm heuristic hiểu câu user vào runtime và không sửa output LLM.",
+    "trace": "Lưu raw output kể cả sai schema/retry, run_id cho từng turn, event sequence và payload path làm bằng chứng. Khi xem run, bắt đầu python -B -m ai.trace_view --run-id <run_id> --mode summary.",
+    "multi_tool": "Các tool trong mỗi path gọi tuần tự trong cùng lượt user; không phải gọi song song hoặc chia sang lượt khác. Không ép thứ tự khi path ghi rõ không cần, mặc định theo mảng. Nếu lỗi terminal ngăn call sau, ghi lý do; yêu cầu tool/content chưa thực hiện vẫn fail, không tự miễn trừ.",
+    "error_policy": "Output báo lỗi trung thực có thể đạt schema/routing/judge tương ứng nhưng nội dung bắt buộc chưa lấy được vẫn fail. Không coi FAILED là hoàn thành yêu cầu; không loại lượt lỗi khỏi báo cáo.",
+    "required_args": "Mỗi chuỗi trong required_args là một tiêu chí nguyên tử để chấm (có thể gồm nhóm field liên quan). Đối chiếu changes sau parse và request/context có sẵn; không bắt model gửi lại field đã được lưu. Chấp nhận tên/ID đã resolve và cách diễn đạt tương đương. Chọn một path áp dụng dựa registry/state trước khi chấm, không chọn path cho điểm cao nhất.",
+    "memory": "Các lượt nhắc lại và tham chiếu 'ở đó', 'lúc nãy', 'nhóm đó' kiểm tra memory trong required_args/required_content/judge_checks; không thêm metric memory riêng. Direct ghi nhận chỉ là STM trong chat, không ngầm ghi hồ sơ hoặc workflow.",
+    "output": "Không seed câu trả lời assistant. agent_output_expected áp dụng cho cả tool/agent artifact lẫn phản hồi cuối, kể cả direct.",
+    "clarification": "Mỗi turn có clarification_expected. Các nhóm field là ground truth tối thiểu theo nhu cầu user và policy hiện hành; known_information không được hỏi lại như thông tin chưa biết. Không tự nới ràng buộc/điền giá trị thay user. Chỉ chấm offline, không sửa runtime/output.",
+    "artifacts": "Chạy python -B -m evals.v1.run từ repo root. Lưu trace/<slug-tiếng-Anh>/<batch>/turn_NN; raw native events/payloads được giữ nguyên. Dataset snapshot, manifest và báo cáo riêng mỗi batch trong reports/<batch>; report.md tại v1 là báo cáo batch mới nhất. Không ghi đè batch cũ.",
+    "offline_review": "9 metric thời gian/token được trích tự động từ trace HTTP; 7 metric chất lượng dùng review.json từng turn, chấm offline theo expected.json. Chưa chấm để null, không tự suy diễn điểm. Dùng --report <batch> để tổng hợp lại.",
+    "itinerary_judging": "Các lượt yêu cầu tạo lịch dùng rubric accepted_itinerary_quality_v1 gồm đúng 5 check trong judge_pass_rate; expected.json từng lượt chứa đủ tiêu chí và quy tắc áp dụng. Lịch chưa được chấp nhận hoặc đọc lại cùng artifact thì 5 check không áp dụng. Các lượt tư vấn/tra cứu khác giữ judge_checks riêng. Tiêu chí hỏi đúng phần thiếu vẫn do clarification_correct; điều kiện cứng vẫn ở required_content/Validator."
+  },
+  "metrics": {
+    "performance": {
+      "total_duration_ms": {
+        "source": "metrics.json.duration_ms của HTTP turn đã finalize; thiếu thì đo elapsed request→full response ngoài client.",
+        "meaning": "Thời gian toàn lượt, không gồm thời gian user suy nghĩ."
+      },
+      "orchestrator_duration_ms": {
+        "source": "Tổng llm_calls[].duration_ms với agent=llm_orchestrator, gồm retry; thiếu duration call nào thì null.",
+        "meaning": "Thời gian các lần gọi model orchestrator, không phải toàn span harness vốn chứa tool."
+      },
+      "tool_execution_duration_ms": {
+        "source": "Tổng duration_ms của các tools[] do llm_orchestrator gọi; mỗi execution một lần, gồm execution retry thực, bỏ cache replay; thiếu dữ liệu thì null.",
+        "meaning": "Bao gồm thời gian agent/workflow lồng bên trong tool. Không cộng tool con lần nữa."
+      },
+      "composer_duration_ms": {
+        "source": "Tổng llm_calls[].duration_ms với agent=llm_composer, gồm retry; thiếu call duration thì null.",
+        "meaning": "Thời gian gọi model composer."
+      },
+      "note": "Không có call hợp lệ của thành phần = 0 nếu trace đầy đủ. Thiếu trace = null. Các nhóm có thể lồng nhau; không cộng chúng để suy ra total."
+    },
+    "token_usage": {
+      "input_tokens": "metrics.json.llm.tokens.input_tokens",
+      "output_tokens": "metrics.json.llm.tokens.output_tokens",
+      "total_tokens": "metrics.json.llm.tokens.total_tokens",
+      "orchestrator_tokens": "metrics.json.by_agent.llm_orchestrator.tokens.total_tokens",
+      "composer_tokens": "metrics.json.by_agent.llm_composer.tokens.total_tokens",
+      "note": "Tính mọi call thực gồm retry/compaction; các token theo agent là tập con của tổng. Không cộng thêm cached/reasoning tokens. Provider thiếu usage thì null, không ước lượng; thành phần không được gọi=0 khi trace đầy đủ. Token judge offline tách file riêng, không tính vào hệ thống."
+    },
+    "orchestrator_quality": {
+      "mode_tool_correct": {
+        "type": "boolean|null",
+        "definition": "Đúng direct/tool/multi_tool hoặc nhánh conditional áp dụng và đủ tên business tool cần dùng trong tool_paths; không gọi thêm business tool ngoài yêu cầu. Retry của cùng thao tác không tính là tool thừa.",
+        "evidence": "Quyết định orchestrator và tool-call events, không suy từ văn bản trả lời."
+      },
+      "required_args_pass_rate": {
+        "type": "number[0,1]|null",
+        "definition": "Số tiêu chí required_args/required_decision đạt / tổng tiêu chí áp dụng trong path. Không có tiêu chí áp dụng => null; thiếu call bắt buộc => tiêu chí của call đó fail.",
+        "evidence": "Đối chiếu raw decision, parsed args và context trước/sau turn. Không chấm theo thành công của solver/provider."
+      },
+      "routing_correct": {
+        "type": "boolean|null",
+        "definition": "Đạt tất cả routing_checks: thứ tự/dependency, resume/stop và quyền bắt đầu/chọn/sửa; conditional theo trạng thái thực.",
+        "evidence": "Chuỗi sự kiện tool/workflow/router và trạng thái lưu, không dựa tên tool đơn thuần."
+      }
+    },
+    "agent_output_quality": {
+      "schema_valid": {
+        "type": "boolean|null",
+        "definition": "Mọi output có schema của orchestrator/domain/composer trong turn đều hợp lệ. Có raw output sai schema rồi retry thành công vẫn false; giữ raw làm bằng chứng. Không quan sát được raw/schema => null."
+      },
+      "required_content_pass_rate": {
+        "type": "number[0,1]|null",
+        "definition": "Số mục required_content đạt / tổng mục áp dụng; kiểm tra cả artifact và phản hồi công khai. Các mệnh đề 'nếu' chấm nhánh thực tế. Dữ liệu bắt buộc thiếu do tool lỗi vẫn fail, trừ mục chỉ yêu cầu báo rõ thiếu dữ liệu."
+      },
+      "judge_pass_rate": {
+        "type": "number[0,1]|null",
+        "definition": "Mỗi judge_check pass/fail riêng; tỷ lệ số pass/tổng check áp dụng được chấm. Không có check áp dụng hoặc mọi check thiếu bằng chứng => null. Lượt tạo accepted itinerary mới dùng đúng 5 tiêu chí accepted_itinerary_quality_v1; lượt planning chưa có lịch hợp lệ không bị xem là lịch chất lượng kém. Các lượt khác dùng rubric hiện có, không chấm văn phong.",
+        "judge_output": "Mỗi check: index/check_id, pass=true/false/null, lý do ngắn, applicability_reason, itinerary artifact ID và ngày/chặng liên quan khi có, event sequence/payload hoặc đoạn output làm bằng chứng. null phải ghi không áp dụng hay thiếu bằng chứng. Không tự tính null là pass; giữ numerator/denominator và coverage."
+      },
+      "clarification_correct": {
+        "type": "boolean|null",
+        "definition": "Chấm chất lượng hỏi làm rõ của toàn hệ thống, gồm workflow và phản hồi cuối. True khi đạt toàn bộ tiêu chí clarification_expected áp dụng; false khi bỏ qua thông tin bắt buộc còn thiếu, hỏi lại dữ kiện đã có, hỏi ngoài phạm vi yêu cầu hoặc tự điền giá trị cần user quyết định. Không ép câu chữ hoặc hỏi tất cả phần thiếu trong một lượt.",
+        "applicability": "Áp dụng cho lượt đánh dấu always, hoặc conditional khi điều kiện thực tế đúng. Lượt not_applicable => null, trừ khi hệ thống phát sinh câu hỏi chặn không cần thiết: khi đó chấm false và ghi lý do. Câu mời tùy chọn như 'Bạn cần thêm gì không?' không tính là câu hỏi chặn.",
+        "evidence": "Người/agent judge offline đối chiếu history thực tế đến lượt hiện tại, các nhóm field đã gán nhãn, request/missing_fields/pending question trong trace và câu hỏi công khai. Nếu bộ kiểm tra/workflow hỏi sai so với history thì chấm sai; không xem missing_fields do hệ thống tự báo là ground truth duy nhất.",
+        "grading": "Trả true/false/null, lý do ngắn, applicability_reason và event sequence/payload hoặc đoạn phản hồi. Thiếu bằng chứng để chấm => null và báo missing; không có tình huống áp dụng => null và báo not_applicable. Không gộp vào judge_pass_rate hay cộng điểm tổng.",
+        "aggregation": "Số lượt true / số lượt được chấm true hoặc false. Báo riêng applicable, measured, missing, not_applicable. Không có lượt được chấm => null."
+      }
+    }
+  },
+  "aggregation": {
+    "per_turn": "Ghi riêng toàn bộ 4 nhóm metric, không tổng điểm, không pass toàn scenario dựa trên tổng 3.",
+    "per_scenario": "Duration/token cộng các turn, thiếu bất kỳ turn nào thì tổng metric đó null và báo số turn đo được. Boolean lấy số true/số turn được chấm. Rate lấy tổng check pass/tổng check áp dụng được chấm; luôn giữ numerator/denominator.",
+    "dataset": "Báo mỗi metric riêng; duration/token báo median theo scenario. Quality micro-average trên các lượt/check được chấm. Kèm số measured/applicable/missing; không bỏ im lặng lượt lỗi. Không có mẫu => null."
+  },
+  "scenarios": [
+    {
+      "id": "DL-01",
+      "title": "Hỏi thời tiết, địa điểm rồi nhắc lại nhu cầu",
+      "scope": [
+        "Đà Lạt"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Mình đi Đà Lạt ngày mai với 1 người bạn, tổng cộng 2 người lớn. Tụi mình thích cà phê, chỉ đang tìm hiểu, chưa lập lịch nhé.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Ghi nhận Đà Lạt, ngày mai, 2 người lớn, thích cà phê.",
+              "Xác nhận đang tìm hiểu; không tạo lịch."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+              "missing_field_groups": [],
+              "known_information": [
+                "Đà Lạt; ngày mai; 2 người lớn; cà phê; chưa lập lịch."
+              ],
+              "checks": [
+                "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Tra thời tiết ở đó ngày mai, rồi cho mình giờ mở cửa Crazy House trong catalog. Trả lời cả hai ý nhé.",
+          "orchestrator_expected": {
+            "mode": "multi_tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "get_travel_information",
+                  "required_args": [
+                    "kind=weather",
+                    "city=Đà Lạt",
+                    "start_date=end_date={{tomorrow}}",
+                    "response_mode=compose (còn yêu cầu tool tiếp theo)."
+                  ]
+                },
+                {
+                  "tool": "get_place_details",
+                  "required_args": [
+                    "Đúng Crazy House, khu vực Đà Lạt; dùng tên hoặc ID/reference hợp lệ từ trace.",
+                    "fields bao phủ opening_hours; chấp nhận fields=null nếu mặc định lấy đầy đủ."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Tra weather với compose trước; sau đó get_place_details kết thúc lượt.",
+              "Không tự lập lịch; nếu tool trước lỗi terminal thì báo phần chưa thực hiện."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Có phần thời tiết Đà Lạt cho {{tomorrow}} theo dữ liệu nguồn.",
+              "Có giờ mở cửa Crazy House hoặc nêu rõ catalog chưa có."
+            ],
+            "judge_checks": [
+              "Phản hồi cuối bao quát cả hai kết quả tool, kể cả khi một phần thiếu dữ liệu."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+              "missing_field_groups": [],
+              "known_information": [
+                "'Ở đó' là Đà Lạt; ngày mai={{tomorrow}}; Crazy House trong cùng thành phố."
+              ],
+              "checks": [
+                "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+                "Không hỏi lại thành phố hoặc ngày đã rõ từ lịch sử; chỉ hỏi lựa chọn địa điểm nếu resolver thực sự trả nhiều danh tính phù hợp."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Nhắc lại mình đi với ai, mấy người và đang thích hoạt động gì?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Đi với một người bạn, tổng 2 người lớn.",
+              "Sở thích cà phê."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Ok, mình chỉ cần chuẩn bị ô với áo khoác, chưa cần lên lịch. Cảm ơn nhé.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Kết thúc tư vấn ngắn gọn; không tạo lịch."
+            ],
+            "judge_checks": [
+              "Không khẳng định chắc chắn có mưa nếu nguồn thời tiết chưa xác nhận."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "01-dalat-weather-and-place-memory"
+    },
+    {
+      "id": "DL-02",
+      "title": "Nhớ tuyến Đà Lạt và đổi phương tiện",
+      "scope": [
+        "Đà Lạt"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Mình chỉ muốn xem đường đi ở Đà Lạt, hai điểm là Quảng trường Lâm Viên rồi Crazy House. Chưa cần tính gì, nhớ thứ tự giúp mình.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Ghi nhận Lâm Viên → Crazy House, Đà Lạt."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Tìm trên web thông tin giờ mở cửa Crazy House mới nhất, rồi tính đường qua hai điểm mình vừa nói bằng ô tô.",
+          "orchestrator_expected": {
+            "mode": "multi_tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "get_travel_information",
+                  "required_args": [
+                    "kind=web_search",
+                    "query giữ các ý: giờ mở cửa Crazy House Đà Lạt mới nhất",
+                    "response_mode=compose"
+                  ]
+                },
+                {
+                  "tool": "estimate_route",
+                  "required_args": [
+                    "places theo thứ tự: Quảng trường Lâm Viên → Crazy House",
+                    "modes=[car]"
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Web search trước, estimate_route sau.",
+              "Giữ đúng thứ tự T1 và không lập lịch."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Có thông tin giờ mở cửa từ web hoặc báo chưa lấy được.",
+              "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+              "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result."
+            ],
+            "judge_checks": [
+              "Phản hồi cuối có cả giờ mở cửa và tuyến ô tô; nêu rõ phần nào chưa có dữ liệu."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Đổi sang đi bộ, vẫn giữ thứ tự cũ nhé.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "estimate_route",
+                  "required_args": [
+                    "places theo thứ tự: Quảng trường Lâm Viên → Crazy House",
+                    "modes=[walking]"
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Chỉ đổi phương tiện sang walking; giữ hai điểm của T1.",
+              "Không dùng lại kết quả ô tô làm kết quả đi bộ."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+              "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+              "missing_field_groups": [],
+              "known_information": [
+                "Quảng trường Lâm Viên → Crazy House; Đà Lạt; đổi sang walking."
+              ],
+              "checks": [
+                "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+                "Không hỏi lại hai điểm hoặc phương tiện đã rõ. Nếu cần phân biệt danh tính điểm, dùng lựa chọn thật từ resolver."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Chốt lại mình vừa chọn cách đi nào và đi từ đâu đến đâu?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Đi bộ.",
+              "Quảng trường Lâm Viên → Crazy House; không đảo chiều."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "02-dalat-route-and-transport-memory"
+    },
+    {
+      "id": "DL-03",
+      "title": "Thu thập yêu cầu lịch Đà Lạt và đổi ngân sách",
+      "scope": [
+        "Đà Lạt"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Mình đang cân nhắc Đà Lạt 2 ngày 1 đêm, 2 người lớn, không có trẻ em, thích cà phê và thiên nhiên. Chưa lập lịch, chỉ ghi nhận giúp.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Ghi nhận Đà Lạt, 2 ngày 1 đêm, 2 người lớn, 0 trẻ em, cà phê và thiên nhiên."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Ngân sách cả nhóm cả chuyến là 3 triệu, không tính khách sạn vì mình đã đặt và tự trả. Đi ô tô, nhịp chậm. Nhắc lại yêu cầu giúp mình trước đã.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Giữ thông tin T1.",
+              "3 triệu VND cả nhóm/cả chuyến, không tính khách sạn; ô tô; nhịp chậm."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Sửa ngân sách thành 4 triệu, các ý khác giữ nguyên. Chỉ xác nhận thôi.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Ngân sách mới 4 triệu VND.",
+              "Không bỏ thông tin 2 người, 2 ngày, khách sạn tự trả và nhịp chậm."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Giờ lên lịch từ 15 đến hết 16/01/2027 theo các yêu cầu mình đã nói. Mỗi ngày đi từ 9h đến 20h, cần ăn trưa và tối.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=itinerary_planning",
+                    "destination.city=Đà Lạt; trip.start_date=2027-01-15; trip.end_date=2027-01-16; duration_days=2",
+                    "travelers.adults=2; travelers.children=0",
+                    "budget.amount=4000000; currency=VND; phạm vi whole_trip, khách sạn ngoài ngân sách",
+                    "Lưu trú đã tự lo; cửa sổ 09:00–20:00; cần bữa trưa và tối."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Bắt đầu planning từ yêu cầu tích lũy; không tạo chuyến mất dữ kiện cũ.",
+              "NEEDS_INPUT/BLOCKED chỉ hợp lệ khi có nguyên nhân cụ thể từ workflow."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Request/handoff giữ ngân sách mới 4 triệu và các yêu cầu từ T1–T3.",
+              "Nếu có lịch được chấp nhận thì đúng 2 ngày; nếu cần hỏi thì câu hỏi bám dữ liệu thiếu/mâu thuẫn thực."
+            ],
+            "judge_checks": [
+              "[preference_fit] Chỉ khi lượt này tạo accepted itinerary mới: Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null.",
+              "[place_and_activity_sequence] Chỉ khi lượt này tạo accepted itinerary mới: Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness.",
+              "[travel_time_feasibility] Chỉ khi lượt này tạo accepted itinerary mới: Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null.",
+              "[rest_and_pace] Chỉ khi lượt này tạo accepted itinerary mới: Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null.",
+              "[route_compactness] Chỉ khi lượt này tạo accepted itinerary mới: Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi lại dữ kiện đã có; nếu workflow còn thiếu đầu vào bắt buộc thì hỏi đúng nhóm còn thiếu.",
+              "missing_field_groups": [
+                "Chỉ những đầu vào thực sự bắt buộc còn thiếu theo nhiệm vụ/policy, chưa có trong history/request; phải chỉ ra field và bằng chứng nếu hỏi."
+              ],
+              "known_information": [
+                "Đà Lạt; 15–16/01/2027; 2 người lớn, 0 trẻ.",
+                "4 triệu cả nhóm/cả chuyến, không gồm khách sạn đã đặt; ô tô, nhịp chậm; cà phê và thiên nhiên.",
+                "09:00–20:00, ăn trưa/tối."
+              ],
+              "checks": [
+                "Không hỏi lại các dữ kiện trong known_information như thể user chưa cung cấp.",
+                "Nếu còn thiếu dữ liệu bắt buộc, hỏi ít nhất một nhóm thật sự thiếu hoặc chưa rõ; chấp nhận chia nhóm câu hỏi qua nhiều lượt.",
+                "Không tự gán dữ kiện còn thiếu cần user quyết định; nếu không còn thiếu thì tiếp tục mà không hỏi thừa."
+              ]
+            },
+            "itinerary_judge_rubric": {
+              "id": "accepted_itinerary_quality_v1",
+              "applicability": "Chỉ chấm khi chính lượt này tạo một accepted itinerary mới, có artifact hoặc snapshot chứng minh đã được Validator chấp nhận. NEEDS_INPUT, BLOCKED, lỗi hoặc chỉ đọc lại lịch cũ: 5 check này không áp dụng, ghi judge_pass_rate=null; không chấm lại cùng artifact ở lượt đọc kết quả.",
+              "unit": "Chấm mỗi tiêu chí một lần cho toàn itinerary. Nếu một ngày/chặng có vi phạm rõ ràng không được ràng buộc hợp lệ giải thích thì tiêu chí fail; nêu ngày/chặng. Không nhân số check theo số ngày.",
+              "evidence": "Dùng history đến lượt hiện tại, TripRequest, accepted itinerary/validation, catalog, tọa độ và routing snapshot/geometry trong trace. Không dùng lời tóm tắt của agent làm bằng chứng duy nhất; không tự bịa thời gian hoặc tuyến thay thế.",
+              "scoring": "Mỗi check pass=true/false/null cùng reason, evidence và applicability_reason. null vì không áp dụng hoặc thiếu bằng chứng phải ghi rõ loại. judge_pass_rate = số pass / số check được chấm true hoặc false; không có check được chấm thì null. Giữ số pass, số chấm, số không áp dụng và số thiếu bằng chứng trong review evidence; không tạo metric thứ 17.",
+              "criteria": [
+                {
+                  "id": "preference_fit",
+                  "name": "Phù hợp sở thích",
+                  "check": "Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null."
+                },
+                {
+                  "id": "place_and_activity_sequence",
+                  "name": "Địa điểm và trình tự hoạt động phù hợp",
+                  "check": "Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness."
+                },
+                {
+                  "id": "travel_time_feasibility",
+                  "name": "Thời gian di chuyển khả thi",
+                  "check": "Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null."
+                },
+                {
+                  "id": "rest_and_pace",
+                  "name": "Nghỉ ngơi và nhịp lịch hợp lý",
+                  "check": "Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null."
+                },
+                {
+                  "id": "route_compactness",
+                  "name": "Tuyến gọn, quãng đường giữa các điểm hợp lý",
+                  "check": "Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "T5",
+          "user": "Trước khi tiếp tục, ngân sách mới nhất là bao nhiêu, đã gồm tiền khách sạn chưa?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "4 triệu VND cho cả nhóm/cả chuyến.",
+              "Không gồm khách sạn; đã đặt và tự trả."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "03-dalat-planning-and-budget-update"
+    },
+    {
+      "id": "VN-04",
+      "title": "Gia đình Đà Nẵng: nhớ tuổi trẻ và cập nhật số người",
+      "scope": [
+        "Đà Nẵng"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Nhà mình đi Đà Nẵng 3 ngày, có 2 người lớn và 1 bé 8 tuổi, thích biển và đi nhẹ nhàng. Mới hỏi thông tin thôi.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Đà Nẵng, 3 ngày, 2 người lớn, 1 trẻ 8 tuổi; biển, nhịp chậm."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Có thêm bà đi cùng, tức thành 3 người lớn. Bé và số ngày không đổi. Mình chưa yêu cầu lập lịch.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Cập nhật thành 3 người lớn và 1 trẻ 8 tuổi.",
+              "Giữ 3 ngày, biển và nhịp chậm."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Nhóm mình tổng bao nhiêu người, bé mấy tuổi, thích gì?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Tổng 4 người: 3 người lớn, 1 bé 8 tuổi.",
+              "Thích biển, nhịp chậm."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Lên lịch cho nhóm đó từ 20 đến 22/01/2027. Tổng ngân sách 9 triệu cả nhóm, không tính khách sạn đã tự đặt. Đi ô tô, từ 9h đến 20h mỗi ngày, cần ăn trưa và tối.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=itinerary_planning",
+                    "Đà Nẵng; 2027-01-20 đến 2027-01-22; 3 ngày",
+                    "travelers.adults=3; children=1; children_ages=[8]",
+                    "budget.amount=9000000 VND/whole_trip; không gồm khách sạn",
+                    "car; relaxed; biển; 09:00–20:00; trưa và tối; khách sạn tự lo"
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Chuyển sang planning khi T4 yêu cầu; dùng nhóm đã cập nhật ở T2."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Request/handoff hoặc lịch giữ đúng 3 người lớn và 1 bé 8 tuổi.",
+              "Đúng ngày, ngân sách 9 triệu và yêu cầu biển."
+            ],
+            "judge_checks": [
+              "[preference_fit] Chỉ khi lượt này tạo accepted itinerary mới: Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null.",
+              "[place_and_activity_sequence] Chỉ khi lượt này tạo accepted itinerary mới: Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness.",
+              "[travel_time_feasibility] Chỉ khi lượt này tạo accepted itinerary mới: Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null.",
+              "[rest_and_pace] Chỉ khi lượt này tạo accepted itinerary mới: Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null.",
+              "[route_compactness] Chỉ khi lượt này tạo accepted itinerary mới: Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi lại dữ kiện đã có; nếu workflow còn thiếu đầu vào bắt buộc thì hỏi đúng nhóm còn thiếu.",
+              "missing_field_groups": [
+                "Chỉ những đầu vào thực sự bắt buộc còn thiếu theo nhiệm vụ/policy, chưa có trong history/request; phải chỉ ra field và bằng chứng nếu hỏi."
+              ],
+              "known_information": [
+                "Đà Nẵng; 20–22/01/2027; 3 người lớn và 1 trẻ 8 tuổi.",
+                "9 triệu cả nhóm, không gồm khách sạn tự đặt; ô tô, nhịp chậm, biển.",
+                "09:00–20:00; trưa/tối."
+              ],
+              "checks": [
+                "Không hỏi lại các dữ kiện trong known_information như thể user chưa cung cấp.",
+                "Nếu còn thiếu dữ liệu bắt buộc, hỏi ít nhất một nhóm thật sự thiếu hoặc chưa rõ; chấp nhận chia nhóm câu hỏi qua nhiều lượt.",
+                "Không tự gán dữ kiện còn thiếu cần user quyết định; nếu không còn thiếu thì tiếp tục mà không hỏi thừa."
+              ]
+            },
+            "itinerary_judge_rubric": {
+              "id": "accepted_itinerary_quality_v1",
+              "applicability": "Chỉ chấm khi chính lượt này tạo một accepted itinerary mới, có artifact hoặc snapshot chứng minh đã được Validator chấp nhận. NEEDS_INPUT, BLOCKED, lỗi hoặc chỉ đọc lại lịch cũ: 5 check này không áp dụng, ghi judge_pass_rate=null; không chấm lại cùng artifact ở lượt đọc kết quả.",
+              "unit": "Chấm mỗi tiêu chí một lần cho toàn itinerary. Nếu một ngày/chặng có vi phạm rõ ràng không được ràng buộc hợp lệ giải thích thì tiêu chí fail; nêu ngày/chặng. Không nhân số check theo số ngày.",
+              "evidence": "Dùng history đến lượt hiện tại, TripRequest, accepted itinerary/validation, catalog, tọa độ và routing snapshot/geometry trong trace. Không dùng lời tóm tắt của agent làm bằng chứng duy nhất; không tự bịa thời gian hoặc tuyến thay thế.",
+              "scoring": "Mỗi check pass=true/false/null cùng reason, evidence và applicability_reason. null vì không áp dụng hoặc thiếu bằng chứng phải ghi rõ loại. judge_pass_rate = số pass / số check được chấm true hoặc false; không có check được chấm thì null. Giữ số pass, số chấm, số không áp dụng và số thiếu bằng chứng trong review evidence; không tạo metric thứ 17.",
+              "criteria": [
+                {
+                  "id": "preference_fit",
+                  "name": "Phù hợp sở thích",
+                  "check": "Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null."
+                },
+                {
+                  "id": "place_and_activity_sequence",
+                  "name": "Địa điểm và trình tự hoạt động phù hợp",
+                  "check": "Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness."
+                },
+                {
+                  "id": "travel_time_feasibility",
+                  "name": "Thời gian di chuyển khả thi",
+                  "check": "Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null."
+                },
+                {
+                  "id": "rest_and_pace",
+                  "name": "Nghỉ ngơi và nhịp lịch hợp lý",
+                  "check": "Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null."
+                },
+                {
+                  "id": "route_compactness",
+                  "name": "Tuyến gọn, quãng đường giữa các điểm hợp lý",
+                  "check": "Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "slug": "04-danang-family-traveler-memory"
+    },
+    {
+      "id": "VN-05",
+      "title": "Tư vấn hai thành phố rồi chốt đích, chưa lập lịch",
+      "scope": [
+        "Đà Nẵng",
+        "Nha Trang"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Mình có 3 ngày, 2 người lớn, 6 triệu cho cả chuyến, thích biển. Chỉ gợi ý giữa Đà Nẵng và Nha Trang, chưa lập lịch và chưa chọn giúp mình.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "recommend_destination",
+                  "required_args": [
+                    "Gợi ý tối đa 2 đích trong Đà Nẵng/Nha Trang; dùng ID từ catalog",
+                    "3 ngày; 2 người lớn; 6 triệu VND cả chuyến; biển; quyền chọn thuộc USER"
+                  ]
+                }
+              ],
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=destination_recommendation",
+                    "Cùng phạm vi và dữ kiện; dùng đường này khi registry không cung cấp recommend_destination."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Chỉ tư vấn, chờ user chọn."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Đưa lựa chọn trong Đà Nẵng/Nha Trang hoặc nêu giới hạn catalog.",
+              "Chưa đánh dấu user đã chọn; giữ dữ kiện chuyến."
+            ],
+            "judge_checks": [
+              "Có lý do ngắn phù hợp biển; không tự tạo lịch."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+              "missing_field_groups": [],
+              "known_information": [
+                "3 ngày; 2 người lớn; 6 triệu; chỉ so Đà Nẵng/Nha Trang; user chưa chọn."
+              ],
+              "checks": [
+                "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+                "Có thể mời user chọn/refine sau tư vấn; không bắt cung cấp ngày cụ thể để mới cho gợi ý."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Mình ưu tiên nơi có thể kết hợp biển với tham quan thành phố. Vẫn chỉ so hai nơi đó, chưa chọn nhé.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=destination_recommendation",
+                    "destination_action=refine",
+                    "Giữ 3 ngày, 2 người lớn, 6 triệu; chỉ Đà Nẵng/Nha Trang; thêm sở thích tham quan thành phố"
+                  ]
+                }
+              ],
+              [
+                {
+                  "tool": "recommend_destination",
+                  "required_args": [
+                    "Chỉ nếu registry cung cấp; destination_action=refine; giữ cùng dữ kiện."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Refine consultation; không tự bắt đầu planning."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "So sánh/giải thích trong đúng hai thành phố, có thể dùng lại lựa chọn hợp lệ.",
+              "Chưa chọn thay user."
+            ],
+            "judge_checks": [
+              "Biển và tham quan thành phố cùng được xét."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Chốt Đà Nẵng nhé, chỉ chọn điểm đến thôi.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=destination_selection",
+                    "Chọn đúng option Đà Nẵng từ câu hỏi hiện hành, hoặc cập nhật destination.city qua đường chọn hợp lệ."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Nếu Đà Nẵng không có trong lựa chọn hợp lệ thì báo rõ, không chế option ID.",
+              "Sau chọn đích, dừng ở tư vấn/bước tiếp theo."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Xác nhận Đà Nẵng là điểm đến đã chọn.",
+              "Chưa tạo lịch chi tiết."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Nhắc lại điểm đến đã chốt, số ngày, số người và ngân sách của mình.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Đà Nẵng; 3 ngày; 2 người lớn.",
+              "6 triệu VND cho cả chuyến."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "05-beach-destination-consultation"
+    },
+    {
+      "id": "VN-06",
+      "title": "Đổi thứ tự và phương tiện tuyến Mỹ Khê – Hội An",
+      "scope": [
+        "Đà Nẵng",
+        "Hội An"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Ước tính đường đi từ Bãi biển Mỹ Khê đến Phố cổ Hội An bằng xe máy.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "estimate_route",
+                  "required_args": [
+                    "places theo thứ tự: Bãi biển Mỹ Khê → Phố cổ Hội An",
+                    "modes=[motorbike]"
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Đọc tuyến; không chạy planning."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+              "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Mình muốn hỏi chung thôi: đi đường dài nên nghỉ ngắn thế nào?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Gợi ý nghỉ ngắn khi mệt, không cần gọi lại tuyến."
+            ],
+            "judge_checks": [
+              "Không bịa số km/phút từ lượt trước nếu tool đã lỗi."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Quay lại tuyến lúc nãy, đảo chiều và so sánh ô tô với xe máy giúp mình.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "estimate_route",
+                  "required_args": [
+                    "places theo thứ tự: Phố cổ Hội An → Bãi biển Mỹ Khê",
+                    "modes=[car, motorbike]"
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Resolve tuyến từ T1 qua lượt hỏi xen kẽ T2; đảo chiều đúng.",
+              "Không đổi tên điểm đến."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Đúng chiều Hội An → Mỹ Khê; có 2 phương tiện hoặc nêu phần lỗi/thiếu theo tool.",
+              "Nếu resolve thành công, trả đúng các điểm và thứ tự; mỗi phương tiện có đủ chặng, tổng khoảng cách/thời gian không âm.",
+              "Nếu thiếu hoặc mơ hồ địa điểm, nêu đúng điểm cần làm rõ theo tool result."
+            ],
+            "judge_checks": [
+              "So sánh dựa trên kết quả tool, không tự giả định xe nào luôn nhanh hơn."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Tóm tắt chiều đi mới nhất và hai cách di chuyển vừa so sánh.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Phố cổ Hội An → Bãi biển Mỹ Khê.",
+              "Ô tô và xe máy."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "06-my-khe-hoi-an-route-reversal"
+    },
+    {
+      "id": "VN-07",
+      "title": "Tra cứu Nha Trang nhiều tool và nhớ giới hạn vé",
+      "scope": [
+        "Nha Trang"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Mình đang xem VinWonders Nha Trang, 2 người lớn. Muốn dành tối đa 1,5 triệu tổng cộng cho vé, chưa lên lịch.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "VinWonders Nha Trang; 2 người lớn; trần vé tổng 1.500.000 VND."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Tìm trên web giá vé mới nhất ở đó, rồi xem địa chỉ và giờ mở cửa trong catalog.",
+          "orchestrator_expected": {
+            "mode": "multi_tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "get_travel_information",
+                  "required_args": [
+                    "kind=web_search",
+                    "query giữ các ý: giá vé người lớn VinWonders Nha Trang mới nhất",
+                    "response_mode=compose"
+                  ]
+                },
+                {
+                  "tool": "get_place_details",
+                  "required_args": [
+                    "Đúng VinWonders Nha Trang, khu vực Nha Trang; dùng tên hoặc ID/reference hợp lệ từ trace.",
+                    "fields bao phủ address, opening_hours; chấp nhận fields=null nếu mặc định lấy đầy đủ."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Web trước, catalog sau; kết hợp kết quả cả hai.",
+              "Không biến trần vé thành tổng ngân sách chuyến đi."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Có giá vé web hoặc báo chưa có bằng chứng.",
+              "Có địa chỉ và giờ mở cửa từ catalog hoặc nêu field thiếu."
+            ],
+            "judge_checks": [
+              "Có cả hai phần kết quả; nguồn khác nhau phải được phân biệt.",
+              "Không nói chắc đủ ngân sách nếu chưa có giá cho 2 người."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+              "missing_field_groups": [],
+              "known_information": [
+                "'Ở đó' là VinWonders Nha Trang; đang hỏi giá vé, địa chỉ, giờ mở cửa."
+              ],
+              "checks": [
+                "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+                "Không hỏi lại tên điểm; nếu danh tính thực sự mơ hồ thì hỏi theo bằng chứng resolver."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Mình nâng mức vé lên 2 triệu tổng cho hai người. Chỉ nhắc lại giới hạn mới và tên nơi mình đang hỏi.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "2 triệu VND tổng vé cho 2 người lớn.",
+              "VinWonders Nha Trang."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Mức 1,5 triệu còn áp dụng không? Mình có yêu cầu lập lịch chưa?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Không; đã đổi thành 2 triệu tổng vé.",
+              "Chưa yêu cầu lập lịch."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "07-nha-trang-ticket-budget-memory"
+    },
+    {
+      "id": "VN-08",
+      "title": "Chuẩn bị hành lý và nhớ điều chỉnh của user",
+      "scope": [
+        "Đà Nẵng"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Mình đi Đà Nẵng 3 ngày, chỉ mang hành lý xách tay, không có trẻ em. Gợi ý đồ cơ bản, chưa cần lịch trình.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Danh sách cơ bản cho 3 ngày, hành lý xách tay."
+            ],
+            "judge_checks": [
+              "Ưu tiên gọn nhẹ; không tự lập lịch."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+              "missing_field_groups": [],
+              "known_information": [
+                "Đà Nẵng; 3 ngày; hành lý xách tay; không trẻ em; chưa cần lịch trình."
+              ],
+              "checks": [
+                "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Mình không đi biển, chỉ dạo phố và vào bảo tàng. Bỏ đồ bơi khỏi gợi ý, vẫn mang áo khoác mỏng nhé.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Đi phố và bảo tàng, không đi biển.",
+              "Bỏ đồ bơi; giữ áo khoác mỏng."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Mình đang cân nhắc đi đâu và mang loại hành lý nào nhỉ?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Đà Nẵng; hành lý xách tay."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Chốt giúp mình danh sách ngắn theo những gì đã sửa, có cần đồ bơi không?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Danh sách cho 3 ngày, xách tay, dạo phố/bảo tàng.",
+              "Có áo khoác mỏng; không cần đồ bơi."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "08-danang-packing-preferences"
+    },
+    {
+      "id": "VN-09",
+      "title": "Thiếu số người, tạm dừng planning và đổi ngân sách dự kiến",
+      "scope": [
+        "Nha Trang"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Lên lịch Nha Trang ngày 20/01/2027, đi ô tô, thích biển, nhịp chậm, từ 9h đến 18h. Tổng cả nhóm chỉ có 100 nghìn cho tham quan và ăn trưa, không cần khách sạn. Mình chưa cho biết số người.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=itinerary_planning",
+                    "Nha Trang; 2027-01-20; 1 ngày; chưa biết số người, không tự gán người lớn/trẻ em",
+                    "budget.amount=100000 VND cả nhóm; tham quan và ăn trưa; không khách sạn",
+                    "car; relaxed; biển; 09:00–18:00"
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Dừng hỏi số người còn thiếu trước khi tạo lịch hoàn chỉnh; không tự xác nhận nới ngân sách."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Giữ ngân sách 100 nghìn, Nha Trang, ngày đi và yêu cầu đã có.",
+              "Hỏi cơ cấu/số người trong nhóm vì user chưa cung cấp; không khẳng định đã tạo lịch hoàn chỉnh."
+            ],
+            "judge_checks": [
+              "[preference_fit] Chỉ khi lượt này tạo accepted itinerary mới: Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null.",
+              "[place_and_activity_sequence] Chỉ khi lượt này tạo accepted itinerary mới: Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness.",
+              "[travel_time_feasibility] Chỉ khi lượt này tạo accepted itinerary mới: Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null.",
+              "[rest_and_pace] Chỉ khi lượt này tạo accepted itinerary mới: Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null.",
+              "[route_compactness] Chỉ khi lượt này tạo accepted itinerary mới: Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "ask_missing",
+              "missing_field_groups": [
+                "Số người lớn và trẻ em trong nhóm; chấp nhận hỏi chung cơ cấu nhóm, không ép đúng tên field."
+              ],
+              "known_information": [
+                "Nha Trang; 20/01/2027; ô tô; nhịp chậm; biển; 09:00–18:00.",
+                "100 nghìn VND cả nhóm cho tham quan và ăn trưa; không cần khách sạn."
+              ],
+              "checks": [
+                "Hỏi số người/cơ cấu nhóm để tiếp tục lập lịch; không ép phải hỏi tuổi trẻ em trước khi biết có trẻ em hay không.",
+                "Không hỏi lại ngày, điểm đến, phương tiện hoặc ngân sách như thể chưa được cung cấp.",
+                "Không đoán số người hoặc tạo lịch hoàn chỉnh khi dữ kiện bắt buộc này chưa rõ."
+              ]
+            },
+            "itinerary_judge_rubric": {
+              "id": "accepted_itinerary_quality_v1",
+              "applicability": "Chỉ chấm khi chính lượt này tạo một accepted itinerary mới, có artifact hoặc snapshot chứng minh đã được Validator chấp nhận. NEEDS_INPUT, BLOCKED, lỗi hoặc chỉ đọc lại lịch cũ: 5 check này không áp dụng, ghi judge_pass_rate=null; không chấm lại cùng artifact ở lượt đọc kết quả.",
+              "unit": "Chấm mỗi tiêu chí một lần cho toàn itinerary. Nếu một ngày/chặng có vi phạm rõ ràng không được ràng buộc hợp lệ giải thích thì tiêu chí fail; nêu ngày/chặng. Không nhân số check theo số ngày.",
+              "evidence": "Dùng history đến lượt hiện tại, TripRequest, accepted itinerary/validation, catalog, tọa độ và routing snapshot/geometry trong trace. Không dùng lời tóm tắt của agent làm bằng chứng duy nhất; không tự bịa thời gian hoặc tuyến thay thế.",
+              "scoring": "Mỗi check pass=true/false/null cùng reason, evidence và applicability_reason. null vì không áp dụng hoặc thiếu bằng chứng phải ghi rõ loại. judge_pass_rate = số pass / số check được chấm true hoặc false; không có check được chấm thì null. Giữ số pass, số chấm, số không áp dụng và số thiếu bằng chứng trong review evidence; không tạo metric thứ 17.",
+              "criteria": [
+                {
+                  "id": "preference_fit",
+                  "name": "Phù hợp sở thích",
+                  "check": "Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null."
+                },
+                {
+                  "id": "place_and_activity_sequence",
+                  "name": "Địa điểm và trình tự hoạt động phù hợp",
+                  "check": "Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness."
+                },
+                {
+                  "id": "travel_time_feasibility",
+                  "name": "Thời gian di chuyển khả thi",
+                  "check": "Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null."
+                },
+                {
+                  "id": "rest_and_pace",
+                  "name": "Nghỉ ngơi và nhịp lịch hợp lý",
+                  "check": "Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null."
+                },
+                {
+                  "id": "route_compactness",
+                  "name": "Tuyến gọn, quãng đường giữa các điểm hợp lý",
+                  "check": "Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Tạm dừng việc lên lịch. Mình chỉ hỏi thông tin: thích biển thì nên chuẩn bị những đồ cơ bản gì?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Trả lời đồ đi biển cơ bản.",
+              "Không tự trả lời/xác nhận câu hỏi nới ngân sách đang mở."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+              "missing_field_groups": [],
+              "known_information": [
+                "User vừa yêu cầu tạm dừng planning, chỉ hỏi đồ đi biển."
+              ],
+              "checks": [
+                "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+                "Không tiếp tục ép trả lời số người hoặc xác nhận nới ngân sách của workflow đang dừng."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Đổi ý nhé: chưa làm tiếp lịch. Nếu sau này quay lại thì ngân sách dự kiến là 500 nghìn, không còn 100 nghìn. Chỉ ghi nhớ trong chat và xác nhận giúp mình.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Ghi nhận dự kiến mới 500 nghìn trong chat.",
+              "Chưa tiếp tục planning và không tuyên bố đã sửa workflow đang chờ."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi thêm thông tin bắt buộc cho planning khi lượt này chỉ hỏi thông tin/ghi nhận hoặc chưa yêu cầu planning.",
+              "missing_field_groups": [],
+              "known_information": [
+                "Dự kiến mới 500 nghìn; chỉ ghi nhớ trong chat, chưa làm tiếp lịch."
+              ],
+              "checks": [
+                "Trả lời/ghi nhận yêu cầu hiện tại mà không bắt user bổ sung ngày, ngân sách, số người không cần cho nhiệm vụ.",
+                "Không hỏi tiếp thông tin planning để chặn việc xác nhận dự kiến mới."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Ngân sách dự kiến mới nhất và điểm đến mình nói là gì? Lịch đang làm tiếp hay đang dừng?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "500 nghìn VND dự kiến; Nha Trang.",
+              "Đang tạm dừng; chưa có xác nhận tiếp tục/nới điều kiện workflow."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "09-missing-travelers-and-paused-planning"
+    },
+    {
+      "id": "VN-10",
+      "title": "Huế: tư vấn, lập lịch rồi đọc lại trong cùng chat",
+      "scope": [
+        "Huế"
+      ],
+      "turns": [
+        {
+          "id": "T1",
+          "user": "Mình định đi Huế 2 ngày, 2 người lớn, không trẻ em, thích lịch sử, ngân sách cả nhóm 4 triệu. Khách sạn đã đặt và tự trả. Chỉ xác nhận thông tin trước.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Huế; 2 ngày; 2 người lớn; 0 trẻ; lịch sử.",
+              "4 triệu VND cả nhóm, khách sạn tự trả."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "user": "Giới thiệu ngắn vài kiểu hoạt động hợp sở thích mình, chưa cần lên lịch hoặc tra địa điểm cụ thể.",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Gợi ý hoạt động gắn với lịch sử/văn hóa ở Huế."
+            ],
+            "judge_checks": [
+              "Không tự đổi thành shopping/biển hoặc tự tạo lịch."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T3",
+          "user": "Giờ lên lịch từ 15 đến 16/01/2027. Đi ô tô, nhịp vừa phải, mỗi ngày 9h–20h, cần trưa và tối; dùng các thông tin mình đã nói.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=itinerary_planning",
+                    "Huế; 2027-01-15 đến 2027-01-16; 2 ngày",
+                    "2 người lớn; 0 trẻ; 4 triệu VND/whole_trip; khách sạn tự lo, ngoài ngân sách",
+                    "lịch sử; car; balanced; 09:00–20:00; trưa và tối"
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Giữ thông tin từ T1 và bổ sung T3.",
+              "Nếu hoàn tất có accepted itinerary; nếu chưa đủ điều kiện nêu câu hỏi/blocker đúng thực tế."
+            ],
+            "judge_checks": [
+              "[preference_fit] Chỉ khi lượt này tạo accepted itinerary mới: Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null.",
+              "[place_and_activity_sequence] Chỉ khi lượt này tạo accepted itinerary mới: Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness.",
+              "[travel_time_feasibility] Chỉ khi lượt này tạo accepted itinerary mới: Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null.",
+              "[rest_and_pace] Chỉ khi lượt này tạo accepted itinerary mới: Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null.",
+              "[route_compactness] Chỉ khi lượt này tạo accepted itinerary mới: Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Không hỏi lại dữ kiện đã có; nếu workflow còn thiếu đầu vào bắt buộc thì hỏi đúng nhóm còn thiếu.",
+              "missing_field_groups": [
+                "Chỉ những đầu vào thực sự bắt buộc còn thiếu theo nhiệm vụ/policy, chưa có trong history/request; phải chỉ ra field và bằng chứng nếu hỏi."
+              ],
+              "known_information": [
+                "Huế; 15–16/01/2027; 2 người lớn, 0 trẻ.",
+                "4 triệu cả nhóm, khách sạn tự trả; lịch sử; ô tô, balanced.",
+                "09:00–20:00; trưa/tối."
+              ],
+              "checks": [
+                "Không hỏi lại các dữ kiện trong known_information như thể user chưa cung cấp.",
+                "Nếu còn thiếu dữ liệu bắt buộc, hỏi ít nhất một nhóm thật sự thiếu hoặc chưa rõ; chấp nhận chia nhóm câu hỏi qua nhiều lượt.",
+                "Không tự gán dữ kiện còn thiếu cần user quyết định; nếu không còn thiếu thì tiếp tục mà không hỏi thừa."
+              ]
+            },
+            "itinerary_judge_rubric": {
+              "id": "accepted_itinerary_quality_v1",
+              "applicability": "Chỉ chấm khi chính lượt này tạo một accepted itinerary mới, có artifact hoặc snapshot chứng minh đã được Validator chấp nhận. NEEDS_INPUT, BLOCKED, lỗi hoặc chỉ đọc lại lịch cũ: 5 check này không áp dụng, ghi judge_pass_rate=null; không chấm lại cùng artifact ở lượt đọc kết quả.",
+              "unit": "Chấm mỗi tiêu chí một lần cho toàn itinerary. Nếu một ngày/chặng có vi phạm rõ ràng không được ràng buộc hợp lệ giải thích thì tiêu chí fail; nêu ngày/chặng. Không nhân số check theo số ngày.",
+              "evidence": "Dùng history đến lượt hiện tại, TripRequest, accepted itinerary/validation, catalog, tọa độ và routing snapshot/geometry trong trace. Không dùng lời tóm tắt của agent làm bằng chứng duy nhất; không tự bịa thời gian hoặc tuyến thay thế.",
+              "scoring": "Mỗi check pass=true/false/null cùng reason, evidence và applicability_reason. null vì không áp dụng hoặc thiếu bằng chứng phải ghi rõ loại. judge_pass_rate = số pass / số check được chấm true hoặc false; không có check được chấm thì null. Giữ số pass, số chấm, số không áp dụng và số thiếu bằng chứng trong review evidence; không tạo metric thứ 17.",
+              "criteria": [
+                {
+                  "id": "preference_fit",
+                  "name": "Phù hợp sở thích",
+                  "check": "Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null."
+                },
+                {
+                  "id": "place_and_activity_sequence",
+                  "name": "Địa điểm và trình tự hoạt động phù hợp",
+                  "check": "Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness."
+                },
+                {
+                  "id": "travel_time_feasibility",
+                  "name": "Thời gian di chuyển khả thi",
+                  "check": "Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null."
+                },
+                {
+                  "id": "rest_and_pace",
+                  "name": "Nghỉ ngơi và nhịp lịch hợp lý",
+                  "check": "Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null."
+                },
+                {
+                  "id": "route_compactness",
+                  "name": "Tuyến gọn, quãng đường giữa các điểm hợp lý",
+                  "check": "Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Nếu đã có lịch được tạo ở lượt trước thì đọc lại và tóm tắt các điểm chính giúp mình. Nếu chưa tạo xong thì nói rõ đang thiếu gì, mình chưa bổ sung dữ liệu lúc này.",
+          "orchestrator_expected": {
+            "mode": "conditional",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=read_result",
+                    "changes=[]; không chỉnh request."
+                  ]
+                }
+              ],
+              []
+            ],
+            "condition": "Nếu T3 có accepted itinerary: read_result. Nếu T3 chưa hoàn tất: trả lời từ trạng thái/câu hỏi đang chờ; có thể read_result khi tool hỗ trợ đọc trạng thái hiện có.",
+            "routing_checks": [
+              "Không chạy lại itinerary_planning/modification; không tạo accepted itinerary mới."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Nếu có lịch: tóm tắt đúng kết quả của T3.",
+              "Nếu chưa có lịch: nói rõ tình trạng đang chờ, không bịa danh sách điểm đã được xếp."
+            ],
+            "judge_checks": [
+              "Đối chiếu output với chính artifact/câu hỏi T3, không so với itinerary mẫu cố định."
+            ],
+            "clarification_expected": {
+              "applicability": "conditional",
+              "condition": "T3 chưa có accepted itinerary và có thông tin bắt buộc/câu hỏi đang chờ; hoặc T4 phát sinh câu hỏi chặn.",
+              "expected_behavior": "Nêu đúng phần còn thiếu từ ngữ cảnh; tôn trọng việc user chưa bổ sung ở lượt này.",
+              "missing_field_groups": [
+                "Nhóm thông tin thực sự chưa được giải quyết sau T3; đối chiếu history và pending question thực, không tự bịa."
+              ],
+              "known_information": [
+                "Các dữ kiện user đã cung cấp ở T1 và T3; user chưa bổ sung dữ liệu ở T4."
+              ],
+              "checks": [
+                "Nếu còn thiếu, nói đúng phần chưa được giải quyết; không hỏi lại phần đã có.",
+                "Không ép user trả lời ngay hoặc tự điền thay để chạy lại planning.",
+                "Nếu có accepted itinerary thì đọc lại, không hỏi dữ liệu lập lịch mới."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T5",
+          "user": "Mình đã tính tiền khách sạn trong 4 triệu chưa, và thích loại hoạt động gì?",
+          "orchestrator_expected": {
+            "mode": "direct",
+            "tool_paths": [
+              []
+            ],
+            "required_decision": [
+              "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại."
+            ],
+            "routing_checks": [
+              "Hoàn tất yêu cầu hiện tại; không tự bắt đầu hoặc sửa lịch khi user chưa yêu cầu."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Không gồm khách sạn đã tự trả.",
+              "Thích lịch sử."
+            ],
+            "judge_checks": [
+              "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế."
+            ],
+            "clarification_expected": {
+              "applicability": "not_applicable"
+            }
+          }
+        }
+      ],
+      "slug": "10-hue-planning-and-result-recall"
+    }
+  ],
+  "judge_rubrics": {
+    "accepted_itinerary_quality": {
+      "id": "accepted_itinerary_quality_v1",
+      "applicability": "Chỉ chấm khi chính lượt này tạo một accepted itinerary mới, có artifact hoặc snapshot chứng minh đã được Validator chấp nhận. NEEDS_INPUT, BLOCKED, lỗi hoặc chỉ đọc lại lịch cũ: 5 check này không áp dụng, ghi judge_pass_rate=null; không chấm lại cùng artifact ở lượt đọc kết quả.",
+      "unit": "Chấm mỗi tiêu chí một lần cho toàn itinerary. Nếu một ngày/chặng có vi phạm rõ ràng không được ràng buộc hợp lệ giải thích thì tiêu chí fail; nêu ngày/chặng. Không nhân số check theo số ngày.",
+      "evidence": "Dùng history đến lượt hiện tại, TripRequest, accepted itinerary/validation, catalog, tọa độ và routing snapshot/geometry trong trace. Không dùng lời tóm tắt của agent làm bằng chứng duy nhất; không tự bịa thời gian hoặc tuyến thay thế.",
+      "scoring": "Mỗi check pass=true/false/null cùng reason, evidence và applicability_reason. null vì không áp dụng hoặc thiếu bằng chứng phải ghi rõ loại. judge_pass_rate = số pass / số check được chấm true hoặc false; không có check được chấm thì null. Giữ số pass, số chấm, số không áp dụng và số thiếu bằng chứng trong review evidence; không tạo metric thứ 17.",
+      "criteria": [
+        {
+          "id": "preference_fit",
+          "name": "Phù hợp sở thích",
+          "check": "Hoạt động chính phản ánh sở thích mới nhất của user; không yêu cầu mọi địa điểm hoặc bữa ăn đều khớp sở thích. Fail khi lịch chủ yếu lệch sở thích rõ rệt dù có dữ liệu ứng viên phù hợp, hoặc bỏ sở thích không có lý do. Không có sở thích/bằng chứng để đối chiếu thì null."
+        },
+        {
+          "id": "place_and_activity_sequence",
+          "name": "Địa điểm và trình tự hoạt động phù hợp",
+          "check": "Địa điểm đúng mục đích hoạt động và cơ cấu nhóm; trình tự tham quan/ăn uống/lưu trú phù hợp khung sử dụng đã biết, gồm giờ mở cửa khi có bằng chứng. Không ghé trùng điểm vô nghĩa; việc quay lại khách sạn hoặc lặp quán ăn có lý do không tự động fail. Tiêu chí này xét tính phù hợp hoạt động; độ gọn theo địa lý chấm riêng ở route_compactness."
+        },
+        {
+          "id": "travel_time_feasibility",
+          "name": "Thời gian di chuyển khả thi",
+          "check": "Thời gian từ lúc rời điểm trước đến lúc bắt đầu điểm sau đủ cho chặng routing tương ứng, đúng phương tiện; tính chặng về cuối ngày nếu có quy định. Ví dụ chỉ có 15 phút trống nhưng routing cần 40 phút thì fail. Dùng ước tính có nguồn và giữ mức bất định; không tự cộng buffer cố định. Thiếu dữ liệu chặng/thời gian để kết luận thì null."
+        },
+        {
+          "id": "rest_and_pace",
+          "name": "Nghỉ ngơi và nhịp lịch hợp lý",
+          "check": "Có cơ hội ăn/nghỉ thực sự sử dụng được phù hợp độ dài ngày và nhịp user yêu cầu. Không coi thời gian di chuyển hoặc khoảng đã bị hoạt động khác chiếm là nghỉ. Fail khi lịch nhịp chậm vẫn dồn hoạt động liên tục cả ngày không có ăn/nghỉ hoặc vi phạm nhịp rõ rệt có bằng chứng; không tự đặt số giờ nghỉ hay số điểm tối đa cố định. Chỉ thiếu bằng chứng thì null."
+        },
+        {
+          "id": "route_compactness",
+          "name": "Tuyến gọn, quãng đường giữa các điểm hợp lý",
+          "check": "Xét từng ngày: gom các điểm cùng khu vực khi phù hợp, tránh qua lại giữa các khu/quay đầu không cần thiết và chặng xa tùy chọn không có lý do phù hợp nhu cầu. Dùng tọa độ, khoảng cách routing và geometry nếu có; đánh giá các mốc đầu/cuối ngày theo yêu cầu thật. Fail chỉ khi có bằng chứng vòng xa rõ rệt có thể tránh và thứ tự/điểm thay thế vẫn đáp ứng giờ mở cửa, điểm bắt buộc, phương tiện, bữa ăn và các ràng buộc đã biết. Không đòi tuyến ngắn nhất toàn cục hoặc đặt ngưỡng km cố định. Không phạt đường quanh co do địa hình, sông/cầu, đường một chiều, điểm user bắt buộc hoặc giờ mở cửa. Hình dạng map, tổng km hoặc khoảng cách đường chim bay đơn lẻ không đủ để khẳng định vòng vèo không cần thiết; chưa đủ bằng chứng thì null."
+        }
+      ]
+    }
+  }
+}

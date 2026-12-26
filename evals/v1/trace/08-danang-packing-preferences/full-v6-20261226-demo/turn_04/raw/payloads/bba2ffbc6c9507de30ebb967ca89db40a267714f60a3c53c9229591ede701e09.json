@@ -1,0 +1,1 @@
+{"additionalProperties": false, "description": "Take one scheduled venue out and put another in its place on the same day.", "properties": {"$payload": "b9b7672c2b907a8c9d880ee8ee40c557b0ec235c5bfd5764fbaa3e66fede5cf6"}, "required": ["place_reference"], "title": "ReplacedPlace", "type": "object"}

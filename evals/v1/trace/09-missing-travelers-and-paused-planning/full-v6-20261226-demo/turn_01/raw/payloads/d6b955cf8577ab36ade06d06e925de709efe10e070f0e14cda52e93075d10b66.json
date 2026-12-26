@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["OF", "trips", "workflow_requests"], "statement": {"$payload": "e321cac45d9a409b49a6f256e778abfa686264d0feddd1e895cdda047e83101f"}, "parameters": {"request_id_1": "471dc133-05de-4702-a181-db8f57ae38e3", "user_id_1": "f9110f79-10d7-5af0-b1fd-eaba1a94d846"}, "executemany": false}

@@ -1,0 +1,1 @@
+{"budget_input": {"$payload": "98dab16e77c225c979c20b6bf84f8413c9460c1b48bd3bf916c50a13fabce6f1"}, "budget_evaluation": {"$payload": "ae017bb6489d6c14cfea89f0a55fa8dc3d9acacd0f4f6ba1140376fb6400f7ec"}, "place_score_ceiling": 1.1, "score_weights": {"place_weight": 0.6, "budget_weight": 0.4}}

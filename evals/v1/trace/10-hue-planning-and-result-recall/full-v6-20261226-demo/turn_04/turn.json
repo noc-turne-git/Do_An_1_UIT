@@ -1,0 +1,4398 @@
+{
+  "scenario_id": "VN-10",
+  "turn_id": "T4",
+  "user_input": "Nếu đã có lịch được tạo ở lượt trước thì đọc lại và tóm tắt các điểm chính giúp mình. Nếu chưa tạo xong thì nói rõ đang thiếu gì, mình chưa bổ sung dữ liệu lúc này.",
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "input_id": "890c7ef9-cee8-4047-9691-417b8da1f6da",
+  "status": "completed",
+  "started_at": "2026-12-26T21:10:07.604333+07:00",
+  "http_status": 201,
+  "run_id": "1716bd49-c22f-4df1-a663-d7c7137304cf",
+  "error_code": null,
+  "client_duration_ms": 39891.423,
+  "response": {
+    "message_id": "60d9b3af-f417-4afb-98dd-d6f43aa60259",
+    "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+    "role": "user",
+    "content": "Nếu đã có lịch được tạo ở lượt trước thì đọc lại và tóm tắt các điểm chính giúp mình. Nếu chưa tạo xong thì nói rõ đang thiếu gì, mình chưa bổ sung dữ liệu lúc này.",
+    "created_at": "2026-12-26T14:10:12.678541Z",
+    "saved_places_changed": false,
+    "travel_preferences_changed": false,
+    "assistant": {
+      "message_id": "ccd0fb13-3ba3-4a98-b976-81189651da5f",
+      "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+      "role": "assistant",
+      "content": "### Lịch Huế đã lưu · 15–16/01/2027\nMình xác nhận lịch Huế đã được tạo và lưu. Hiện không có trường dữ liệu thiếu hoặc đang chờ bổ sung; bạn không cần bổ sung dữ liệu lúc này.\n\n- **Thông tin chuyến đi:** 2 người lớn, di chuyển bằng ô tô, nhịp cân bằng, ưu tiên lịch sử; khung yêu cầu 09:00–20:00 mỗi ngày.\n- **Ngân sách:** 4 triệu đồng cả chuyến; khách sạn đã đặt và tự trả riêng.\n- **Ngày 15/01:** Quán Hạnh → Cầu Trường Tiền → Bánh bèo nậm lọc Bà Cẩm → Hổ Quyền → Kỳ Đài Huế → Đàn Nam Giao → Bánh ép Huệ.\n- **Ngày 16/01:** Bánh khoái Hồng Mai → Cung An Định → Bánh canh Nam Phổ Thúy → Đầm Lập An → Vườn quốc gia Bạch Mã → Đầm Chuồn → Cơm hến Hoa Đông.\n- **Ước tính cho cả nhóm:** 850.000–1.370.000 đồng, chỉ gồm ăn uống và vé tham quan, chưa gồm ô tô và khách sạn — không phải tổng chi phí đầy đủ.\n\n**Lưu ý:** Lịch đã lưu nhưng giờ mở cửa của 14 địa điểm chưa được xác minh; thời gian/khoảng cách chặng đầu và cuối còn thiếu, đã bị loại khỏi tổng tuyến; ngày 2 vẫn cần rà soát vì khoảng chuyển Đầm Lập An–Bạch Mã 1 phút và Bạch Mã–Đầm Chuồn 3 phút chưa thể coi là khả thi, nên số tổng 79 phút trong kết quả không phải thời gian đường bộ đã xác minh.",
+      "created_at": "2026-12-26T14:10:46.711320Z",
+      "favorite_card": null,
+      "travel_preferences_card": null,
+      "trip_preference_suggestion_card": null,
+      "next_trip_offer": null,
+      "itinerary_id": null,
+      "itinerary_display": null,
+      "itinerary_budget": null,
+      "previous_trip_snapshot": {
+        "schema_version": "1.0",
+        "destination": {
+          "selection_intent": "EXPLICIT",
+          "selection_authority": "USER",
+          "destination_source": "user",
+          "selection_provenance": {
+            "source": "user",
+            "evidence": "destination.city=Huế",
+            "episode_id": null,
+            "question_id": null
+          },
+          "selection_mode": "explicit",
+          "city": "Huế",
+          "province": null,
+          "country": null,
+          "candidate_cities": [],
+          "preferred_areas": [],
+          "must_visit": [],
+          "avoid_places": []
+        },
+        "trip": {
+          "start_date": "2027-01-15",
+          "end_date": "2027-01-16",
+          "duration_days": 2,
+          "timezone": "Asia/Ho_Chi_Minh",
+          "arrival": {
+            "datetime": null,
+            "location": null
+          },
+          "departure": {
+            "datetime": null,
+            "location": null
+          },
+          "lodging_required": false,
+          "lodging_preferences": "Khách sạn đã đặt và tự trả riêng."
+        },
+        "travelers": {
+          "adults": 2,
+          "children": 0,
+          "children_ages": []
+        },
+        "budget": {
+          "amount": 4000000,
+          "currency": "VND",
+          "scope": "whole_trip",
+          "includes": [],
+          "excludes": [
+            "accommodation"
+          ],
+          "flexibility": "unspecified",
+          "max_overrun_percent": 0.0,
+          "preferences": null
+        },
+        "preferences": {
+          "interests": [
+            "lịch sử"
+          ],
+          "pace": "balanced",
+          "transport_modes": [
+            "car"
+          ],
+          "taxonomy_interests": [
+            {
+              "text": "lịch sử",
+              "taxonomy_ids": [
+                "culture_history"
+              ],
+              "query": "lịch sử",
+              "origin": "explicit",
+              "is_hard": false
+            }
+          ]
+        },
+        "daily_preferences": [
+          {
+            "day": 1,
+            "activity_start": "09:00",
+            "activity_end": "20:00",
+            "return_by": null,
+            "start_location": null,
+            "end_location": null,
+            "min_activities": null,
+            "target_activities": null,
+            "max_activities": null,
+            "rest_minutes": null,
+            "pace_override": null
+          },
+          {
+            "day": 2,
+            "activity_start": "09:00",
+            "activity_end": "20:00",
+            "return_by": null,
+            "start_location": null,
+            "end_location": null,
+            "min_activities": null,
+            "target_activities": null,
+            "max_activities": null,
+            "rest_minutes": null,
+            "pace_override": null
+          }
+        ],
+        "must_do": [],
+        "additional_constraints": [],
+        "meal_requirements": [
+          {
+            "role": "lunch",
+            "place_reference": null,
+            "taxonomy": null,
+            "first_day": 1,
+            "last_day": 2,
+            "minimum_count": 1,
+            "is_hard": true,
+            "provenance": {
+              "source": "user",
+              "evidence": "mỗi ngày 9h–20h, cần trưa và tối"
+            }
+          },
+          {
+            "role": "dinner",
+            "place_reference": null,
+            "taxonomy": null,
+            "first_day": 1,
+            "last_day": 2,
+            "minimum_count": 1,
+            "is_hard": true,
+            "provenance": {
+              "source": "user",
+              "evidence": "mỗi ngày 9h–20h, cần trưa và tối"
+            }
+          }
+        ],
+        "meta": {
+          "raw_prompt": "Giờ lên lịch từ 15 đến 16/01/2027. Đi ô tô, nhịp vừa phải, mỗi ngày 9h–20h, cần trưa và tối; dùng các thông tin mình đã nói.",
+          "field_sources": {
+            "budget.scope": "user",
+            "budget.amount": "user",
+            "trip.end_date": "user",
+            "trip.timezone": "inferred",
+            "budget.currency": "user",
+            "budget.excludes": "user",
+            "trip.start_date": "user",
+            "destination.city": "user",
+            "preferences.pace": "user",
+            "travelers.adults": "user",
+            "daily_preferences": "user",
+            "meal_requirements": "user",
+            "travelers.children": "user",
+            "trip.duration_days": "user",
+            "preferences.interests": "user",
+            "trip.lodging_required": "user",
+            "travelers.children_ages": "user",
+            "trip.lodging_preferences": "user",
+            "destination.selection_mode": "user",
+            "preferences.transport_modes": "user",
+            "daily_preferences.0.activity_end": "user",
+            "daily_preferences.1.activity_end": "user",
+            "daily_preferences.0.activity_start": "user",
+            "daily_preferences.1.activity_start": "user"
+          },
+          "field_confidences": {
+            "trip.timezone": 1.0
+          },
+          "field_decisions": {
+            "budget.scope": "SPECIFIED",
+            "budget.amount": "SPECIFIED",
+            "trip.end_date": "SPECIFIED",
+            "trip.timezone": "SPECIFIED",
+            "budget.currency": "SPECIFIED",
+            "budget.excludes": "SPECIFIED",
+            "trip.start_date": "SPECIFIED",
+            "destination.city": "SPECIFIED",
+            "preferences.pace": "SPECIFIED",
+            "travelers.adults": "SPECIFIED",
+            "daily_preferences": "SPECIFIED",
+            "meal_requirements": "SPECIFIED",
+            "travelers.children": "SPECIFIED",
+            "trip.duration_days": "SPECIFIED",
+            "preferences.interests": "SPECIFIED",
+            "trip.lodging_required": "SPECIFIED",
+            "travelers.children_ages": "SPECIFIED",
+            "trip.lodging_preferences": "SPECIFIED",
+            "destination.selection_mode": "SPECIFIED",
+            "preferences.transport_modes": "SPECIFIED",
+            "preferences.taxonomy_interests": "SPECIFIED"
+          },
+          "parser_status": "ready"
+        },
+        "missing_fields": []
+      },
+      "planning_turn": false,
+      "route_result": null
+    },
+    "trip_request": {
+      "schema_version": "1.0",
+      "destination": {
+        "selection_intent": "EXPLICIT",
+        "selection_authority": "USER",
+        "destination_source": "user",
+        "selection_provenance": {
+          "source": "user",
+          "evidence": "destination.city=Huế",
+          "episode_id": null,
+          "question_id": null
+        },
+        "selection_mode": "explicit",
+        "city": "Huế",
+        "province": null,
+        "country": null,
+        "candidate_cities": [],
+        "preferred_areas": [],
+        "must_visit": [],
+        "avoid_places": []
+      },
+      "trip": {
+        "start_date": "2027-01-15",
+        "end_date": "2027-01-16",
+        "duration_days": 2,
+        "timezone": "Asia/Ho_Chi_Minh",
+        "arrival": {
+          "datetime": null,
+          "location": null
+        },
+        "departure": {
+          "datetime": null,
+          "location": null
+        },
+        "lodging_required": false,
+        "lodging_preferences": "Khách sạn đã đặt và tự trả riêng."
+      },
+      "travelers": {
+        "adults": 2,
+        "children": 0,
+        "children_ages": []
+      },
+      "budget": {
+        "amount": 4000000,
+        "currency": "VND",
+        "scope": "whole_trip",
+        "includes": [],
+        "excludes": [
+          "accommodation"
+        ],
+        "flexibility": "unspecified",
+        "max_overrun_percent": 0.0,
+        "preferences": null
+      },
+      "preferences": {
+        "interests": [
+          "lịch sử"
+        ],
+        "pace": "balanced",
+        "transport_modes": [
+          "car"
+        ],
+        "taxonomy_interests": [
+          {
+            "text": "lịch sử",
+            "taxonomy_ids": [
+              "culture_history"
+            ],
+            "query": "lịch sử",
+            "origin": "explicit",
+            "is_hard": false
+          }
+        ]
+      },
+      "daily_preferences": [
+        {
+          "day": 1,
+          "activity_start": "09:00",
+          "activity_end": "20:00",
+          "return_by": null,
+          "start_location": null,
+          "end_location": null,
+          "min_activities": null,
+          "target_activities": null,
+          "max_activities": null,
+          "rest_minutes": null,
+          "pace_override": null
+        },
+        {
+          "day": 2,
+          "activity_start": "09:00",
+          "activity_end": "20:00",
+          "return_by": null,
+          "start_location": null,
+          "end_location": null,
+          "min_activities": null,
+          "target_activities": null,
+          "max_activities": null,
+          "rest_minutes": null,
+          "pace_override": null
+        }
+      ],
+      "must_do": [],
+      "additional_constraints": [],
+      "meal_requirements": [
+        {
+          "role": "lunch",
+          "place_reference": null,
+          "taxonomy": null,
+          "first_day": 1,
+          "last_day": 2,
+          "minimum_count": 1,
+          "is_hard": true,
+          "provenance": {
+            "source": "user",
+            "evidence": "mỗi ngày 9h–20h, cần trưa và tối"
+          }
+        },
+        {
+          "role": "dinner",
+          "place_reference": null,
+          "taxonomy": null,
+          "first_day": 1,
+          "last_day": 2,
+          "minimum_count": 1,
+          "is_hard": true,
+          "provenance": {
+            "source": "user",
+            "evidence": "mỗi ngày 9h–20h, cần trưa và tối"
+          }
+        }
+      ],
+      "meta": {
+        "raw_prompt": "Giờ lên lịch từ 15 đến 16/01/2027. Đi ô tô, nhịp vừa phải, mỗi ngày 9h–20h, cần trưa và tối; dùng các thông tin mình đã nói.",
+        "field_sources": {
+          "budget.scope": "user",
+          "budget.amount": "user",
+          "trip.end_date": "user",
+          "trip.timezone": "inferred",
+          "budget.currency": "user",
+          "budget.excludes": "user",
+          "trip.start_date": "user",
+          "destination.city": "user",
+          "preferences.pace": "user",
+          "travelers.adults": "user",
+          "daily_preferences": "user",
+          "meal_requirements": "user",
+          "travelers.children": "user",
+          "trip.duration_days": "user",
+          "preferences.interests": "user",
+          "trip.lodging_required": "user",
+          "travelers.children_ages": "user",
+          "trip.lodging_preferences": "user",
+          "destination.selection_mode": "user",
+          "preferences.transport_modes": "user",
+          "daily_preferences.0.activity_end": "user",
+          "daily_preferences.1.activity_end": "user",
+          "daily_preferences.0.activity_start": "user",
+          "daily_preferences.1.activity_start": "user"
+        },
+        "field_confidences": {
+          "trip.timezone": 1.0
+        },
+        "field_decisions": {
+          "budget.scope": "SPECIFIED",
+          "budget.amount": "SPECIFIED",
+          "trip.end_date": "SPECIFIED",
+          "trip.timezone": "SPECIFIED",
+          "budget.currency": "SPECIFIED",
+          "budget.excludes": "SPECIFIED",
+          "trip.start_date": "SPECIFIED",
+          "destination.city": "SPECIFIED",
+          "preferences.pace": "SPECIFIED",
+          "travelers.adults": "SPECIFIED",
+          "daily_preferences": "SPECIFIED",
+          "meal_requirements": "SPECIFIED",
+          "travelers.children": "SPECIFIED",
+          "trip.duration_days": "SPECIFIED",
+          "preferences.interests": "SPECIFIED",
+          "trip.lodging_required": "SPECIFIED",
+          "travelers.children_ages": "SPECIFIED",
+          "trip.lodging_preferences": "SPECIFIED",
+          "destination.selection_mode": "SPECIFIED",
+          "preferences.transport_modes": "SPECIFIED",
+          "preferences.taxonomy_interests": "SPECIFIED"
+        },
+        "parser_status": "ready"
+      },
+      "missing_fields": []
+    },
+    "trip_id": "77eadeba-c6c5-4e3f-a263-d8d97062444e",
+    "trip_summary": null,
+    "parser_status": "ready",
+    "missing_fields": [],
+    "error_code": null,
+    "tool_status": "COMPLETED",
+    "handoff_id": null,
+    "input_id": "890c7ef9-cee8-4047-9691-417b8da1f6da",
+    "revision": 4,
+    "workflow_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b",
+    "episode_id": "2684f2bb-a8c5-4275-b5e0-4a730ddff1c6",
+    "workflow_status": "completed",
+    "questions": [],
+    "clarification_round": 0,
+    "destination_round": 0,
+    "remaining_destination_rounds": 10,
+    "selection_policy": {
+      "selection_intent": "EXPLICIT",
+      "selection_authority": "USER",
+      "destination_source": "user",
+      "selection_provenance": {
+        "source": "user",
+        "evidence": "destination.city=Huế",
+        "episode_id": null,
+        "question_id": null
+      }
+    },
+    "transitions": 7,
+    "input_revision": 0,
+    "phase": "HANDOFF_READY",
+    "readiness": "READY_WITH_WARNINGS",
+    "planning_outcome": "completed",
+    "itinerary": {
+      "schema_version": "1.0",
+      "trip_id": "77eadeba-c6c5-4e3f-a263-d8d97062444e",
+      "status": "feasible",
+      "currency": "VND",
+      "days": [
+        {
+          "day": 1,
+          "date": "2027-01-15",
+          "activities": [
+            {
+              "place_id": "candidate-hue-b659dc8cb60e",
+              "types": [
+                "local_food",
+                "restaurant",
+                "food"
+              ],
+              "arrival_time": "09:15",
+              "start_time": "09:15",
+              "departure_time": "10:00",
+              "travel_minutes_from_previous": null,
+              "estimated_total_cost": {
+                "min": 200000,
+                "max": 340000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "meal",
+              "meal_type": "breakfast"
+            },
+            {
+              "place_id": "curated-hue-e1c24fca9ebf",
+              "types": [
+                "photo_spot",
+                "tourist_attraction"
+              ],
+              "arrival_time": "10:33",
+              "start_time": "10:33",
+              "departure_time": "11:03",
+              "travel_minutes_from_previous": 3,
+              "estimated_total_cost": {
+                "min": 0,
+                "max": 0
+              },
+              "price_status": "ESTIMATED_FREE",
+              "kind": "visit",
+              "meal_type": null
+            },
+            {
+              "place_id": "curated-hue-061be143d4b4",
+              "types": [
+                "restaurant",
+                "food"
+              ],
+              "arrival_time": "12:15",
+              "start_time": "12:15",
+              "departure_time": "13:00",
+              "travel_minutes_from_previous": 3,
+              "estimated_total_cost": {
+                "min": 70000,
+                "max": 130000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "meal",
+              "meal_type": "lunch"
+            },
+            {
+              "place_id": "curated-hue-33d7b6d69c43",
+              "types": [
+                "culture_history",
+                "tourist_attraction"
+              ],
+              "arrival_time": "13:10",
+              "start_time": "13:10",
+              "departure_time": "13:55",
+              "travel_minutes_from_previous": 10,
+              "estimated_total_cost": {
+                "min": 0,
+                "max": 80000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "visit",
+              "meal_type": null
+            },
+            {
+              "place_id": "candidate-hue-4b34a45a5938",
+              "types": [
+                "culture_history",
+                "tourist_attraction"
+              ],
+              "arrival_time": "14:15",
+              "start_time": "14:15",
+              "departure_time": "15:15",
+              "travel_minutes_from_previous": 3,
+              "estimated_total_cost": {
+                "min": 0,
+                "max": 0
+              },
+              "price_status": "ESTIMATED_FREE",
+              "kind": "visit",
+              "meal_type": null
+            },
+            {
+              "place_id": "curated-hue-32d981281de4",
+              "types": [
+                "culture_history",
+                "tourist_attraction"
+              ],
+              "arrival_time": "15:54",
+              "start_time": "15:54",
+              "departure_time": "16:39",
+              "travel_minutes_from_previous": 9,
+              "estimated_total_cost": {
+                "min": 100000,
+                "max": 100000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "visit",
+              "meal_type": null
+            },
+            {
+              "place_id": "candidate-hue-de268b72dda4",
+              "types": [
+                "restaurant",
+                "food"
+              ],
+              "arrival_time": "18:00",
+              "start_time": "18:00",
+              "departure_time": "18:45",
+              "travel_minutes_from_previous": 8,
+              "estimated_total_cost": {
+                "min": 60000,
+                "max": 120000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "meal",
+              "meal_type": "dinner"
+            }
+          ],
+          "day_total_cost": {
+            "min": 430000,
+            "max": 770000
+          },
+          "price_status": "ESTIMATED",
+          "start_location_id": "__VIRTUAL_START__",
+          "end_location_id": "__VIRTUAL_END__",
+          "return_time": null,
+          "return_travel_minutes": null,
+          "time_blocks": [
+            {
+              "kind": "free_time",
+              "start_time": "10:00",
+              "end_time": "10:30"
+            },
+            {
+              "kind": "rest",
+              "start_time": "11:03",
+              "end_time": "11:42"
+            },
+            {
+              "kind": "free_time",
+              "start_time": "11:42",
+              "end_time": "12:12"
+            },
+            {
+              "kind": "free_time",
+              "start_time": "13:55",
+              "end_time": "14:12"
+            },
+            {
+              "kind": "free_time",
+              "start_time": "15:15",
+              "end_time": "15:45"
+            },
+            {
+              "kind": "rest",
+              "start_time": "16:39",
+              "end_time": "17:00"
+            },
+            {
+              "kind": "free_time",
+              "start_time": "17:00",
+              "end_time": "17:52"
+            }
+          ]
+        },
+        {
+          "day": 2,
+          "date": "2027-01-16",
+          "activities": [
+            {
+              "place_id": "curated-hue-265548f06247",
+              "types": [
+                "restaurant",
+                "food"
+              ],
+              "arrival_time": "09:15",
+              "start_time": "09:15",
+              "departure_time": "10:00",
+              "travel_minutes_from_previous": null,
+              "estimated_total_cost": {
+                "min": 110000,
+                "max": 190000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "meal",
+              "meal_type": "breakfast"
+            },
+            {
+              "place_id": "est-hue-315a24412271",
+              "types": [
+                "culture_history",
+                "tourist_attraction"
+              ],
+              "arrival_time": "10:06",
+              "start_time": "10:06",
+              "departure_time": "11:06",
+              "travel_minutes_from_previous": 6,
+              "estimated_total_cost": {
+                "min": 100000,
+                "max": 100000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "visit",
+              "meal_type": null
+            },
+            {
+              "place_id": "candidate-hue-fbd095d720f9",
+              "types": [
+                "restaurant",
+                "food"
+              ],
+              "arrival_time": "12:12",
+              "start_time": "12:12",
+              "departure_time": "12:57",
+              "travel_minutes_from_previous": 6,
+              "estimated_total_cost": {
+                "min": 50000,
+                "max": 100000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "meal",
+              "meal_type": "lunch"
+            },
+            {
+              "place_id": "candidate-hue-408c20e6ed1a",
+              "types": [
+                "nature_scenery",
+                "natural_feature"
+              ],
+              "arrival_time": "13:11",
+              "start_time": "13:11",
+              "departure_time": "14:41",
+              "travel_minutes_from_previous": 14,
+              "estimated_total_cost": {
+                "min": 0,
+                "max": 0
+              },
+              "price_status": "ESTIMATED_FREE",
+              "kind": "visit",
+              "meal_type": null
+            },
+            {
+              "place_id": "candidate-hue-446900248044",
+              "types": [
+                "nature_scenery",
+                "natural_feature"
+              ],
+              "arrival_time": "14:42",
+              "start_time": "14:42",
+              "departure_time": "16:12",
+              "travel_minutes_from_previous": 1,
+              "estimated_total_cost": {
+                "min": 120000,
+                "max": 120000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "visit",
+              "meal_type": null
+            },
+            {
+              "place_id": "est-hue-e5949cc106ed",
+              "types": [
+                "nature_scenery",
+                "natural_feature"
+              ],
+              "arrival_time": "16:15",
+              "start_time": "16:15",
+              "departure_time": "18:15",
+              "travel_minutes_from_previous": 1,
+              "estimated_total_cost": {
+                "min": 0,
+                "max": 0
+              },
+              "price_status": "ESTIMATED_FREE",
+              "kind": "visit",
+              "meal_type": null
+            },
+            {
+              "place_id": "candidate-hue-58acc2b4c2da",
+              "types": [
+                "restaurant",
+                "food"
+              ],
+              "arrival_time": "18:30",
+              "start_time": "18:30",
+              "departure_time": "19:15",
+              "travel_minutes_from_previous": 15,
+              "estimated_total_cost": {
+                "min": 40000,
+                "max": 90000
+              },
+              "price_status": "ESTIMATED",
+              "kind": "meal",
+              "meal_type": "dinner"
+            }
+          ],
+          "day_total_cost": {
+            "min": 420000,
+            "max": 600000
+          },
+          "price_status": "ESTIMATED",
+          "start_location_id": "__VIRTUAL_START__",
+          "end_location_id": "__VIRTUAL_END__",
+          "return_time": null,
+          "return_travel_minutes": null,
+          "time_blocks": [
+            {
+              "kind": "rest",
+              "start_time": "11:06",
+              "end_time": "12:06"
+            },
+            {
+              "kind": "free_time",
+              "start_time": "16:12",
+              "end_time": "16:14"
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "total_scheduled_places": 14,
+        "total_cost": {
+          "min": 850000,
+          "max": 1370000
+        },
+        "price_status": "ESTIMATED",
+        "total_travel_minutes": 79,
+        "objective_value": -0.9653857575757576,
+        "summary_message": "Itinerary: 2 days"
+      },
+      "dropped_places": [
+        {
+          "place_id": "candidate-hue-ec4035be5fae",
+          "reason": "Not scheduled by CP-SAT; no internal explanation inferred"
+        },
+        {
+          "place_id": "candidate-hue-cd6f7e91140f",
+          "reason": "Not scheduled by CP-SAT; no internal explanation inferred"
+        },
+        {
+          "place_id": "candidate-hue-5398c14be2c4",
+          "reason": "Not scheduled by CP-SAT; no internal explanation inferred"
+        },
+        {
+          "place_id": "candidate-hue-2365a4bc6ae5",
+          "reason": "Not scheduled by CP-SAT; no internal explanation inferred"
+        },
+        {
+          "place_id": "curated-hue-11a34f7230be",
+          "reason": "Not scheduled by CP-SAT; no internal explanation inferred"
+        },
+        {
+          "place_id": "est-hue-c1153a8577ca",
+          "reason": "Not scheduled by CP-SAT; no internal explanation inferred"
+        },
+        {
+          "place_id": "candidate-hue-db929d12b0e9",
+          "reason": "Not scheduled by CP-SAT; no internal explanation inferred"
+        },
+        {
+          "place_id": "curated-hue-77b923030046",
+          "reason": "Not scheduled by CP-SAT; no internal explanation inferred"
+        }
+      ],
+      "relaxation_suggestions": [],
+      "diagnostics": {
+        "solver_status": "feasible",
+        "optimality_proven": false,
+        "unsatisfied_constraints": [],
+        "warnings": [
+          "Open endpoints have unknown travel time and distance. Route totals exclude these legs.",
+          "candidate_cost_envelope_below_target",
+          "Chi phí kỳ vọng đạt 27,8% ngân sách, chưa vượt mục tiêu 90%. Đã chứng minh mức chi không thể vượt 71,0% với các ứng viên hiện có. Từ mức hiện tại đến trần này, chưa tìm được phương án chi thêm mà chất lượng tốt hơn trong thời gian cho phép."
+        ],
+        "native_solver_status": "FEASIBLE"
+      },
+      "selected_hotel_id": null,
+      "hotel_nights": 0,
+      "routing_estimate": {
+        "mode": "car",
+        "total_distance_m": 51883,
+        "provenance": {
+          "status": "ESTIMATED",
+          "method": "OSRM",
+          "source_url": "https://router.project-osrm.org",
+          "profile": "driving",
+          "network_mode": "car"
+        },
+        "legs": [
+          {
+            "day": 1,
+            "from_place_id": "candidate-hue-b659dc8cb60e",
+            "to_place_id": "curated-hue-e1c24fca9ebf",
+            "duration_minutes": 3,
+            "distance_m": 1827,
+            "method": "OSRM"
+          },
+          {
+            "day": 1,
+            "from_place_id": "curated-hue-e1c24fca9ebf",
+            "to_place_id": "curated-hue-061be143d4b4",
+            "duration_minutes": 3,
+            "distance_m": 1783,
+            "method": "OSRM"
+          },
+          {
+            "day": 1,
+            "from_place_id": "curated-hue-061be143d4b4",
+            "to_place_id": "curated-hue-33d7b6d69c43",
+            "duration_minutes": 10,
+            "distance_m": 7035,
+            "method": "OSRM"
+          },
+          {
+            "day": 1,
+            "from_place_id": "curated-hue-33d7b6d69c43",
+            "to_place_id": "candidate-hue-4b34a45a5938",
+            "duration_minutes": 3,
+            "distance_m": 1374,
+            "method": "OSRM"
+          },
+          {
+            "day": 1,
+            "from_place_id": "candidate-hue-4b34a45a5938",
+            "to_place_id": "curated-hue-32d981281de4",
+            "duration_minutes": 9,
+            "distance_m": 5021,
+            "method": "OSRM"
+          },
+          {
+            "day": 1,
+            "from_place_id": "curated-hue-32d981281de4",
+            "to_place_id": "candidate-hue-de268b72dda4",
+            "duration_minutes": 8,
+            "distance_m": 5552,
+            "method": "OSRM"
+          },
+          {
+            "day": 2,
+            "from_place_id": "curated-hue-265548f06247",
+            "to_place_id": "est-hue-315a24412271",
+            "duration_minutes": 6,
+            "distance_m": 3687,
+            "method": "OSRM"
+          },
+          {
+            "day": 2,
+            "from_place_id": "est-hue-315a24412271",
+            "to_place_id": "candidate-hue-fbd095d720f9",
+            "duration_minutes": 6,
+            "distance_m": 4109,
+            "method": "OSRM"
+          },
+          {
+            "day": 2,
+            "from_place_id": "candidate-hue-fbd095d720f9",
+            "to_place_id": "candidate-hue-408c20e6ed1a",
+            "duration_minutes": 14,
+            "distance_m": 10259,
+            "method": "OSRM"
+          },
+          {
+            "day": 2,
+            "from_place_id": "candidate-hue-408c20e6ed1a",
+            "to_place_id": "candidate-hue-446900248044",
+            "duration_minutes": 1,
+            "distance_m": 35,
+            "method": "OSRM"
+          },
+          {
+            "day": 2,
+            "from_place_id": "candidate-hue-446900248044",
+            "to_place_id": "est-hue-e5949cc106ed",
+            "duration_minutes": 1,
+            "distance_m": 194,
+            "method": "OSRM"
+          },
+          {
+            "day": 2,
+            "from_place_id": "est-hue-e5949cc106ed",
+            "to_place_id": "candidate-hue-58acc2b4c2da",
+            "duration_minutes": 15,
+            "distance_m": 11007,
+            "method": "OSRM"
+          }
+        ]
+      },
+      "price_snapshots": {
+        "est-hue-315a24412271": {
+          "source_status": "DOCUMENTED_PRICE",
+          "evaluated_status": "DOCUMENTED_PRICE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 50000,
+          "normalized_max": 50000,
+          "booking_cost": null,
+          "confidence": 1.0,
+          "source_urls": [
+            "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+            "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+          ],
+          "conditions": [
+            "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Vé đơn người lớn theo biểu giá di tích Huế. Vé liên tuyến và ngày miễn phí ghi riêng."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 50000,
+            "price_min": 50000,
+            "conditions": [
+              "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Vé đơn người lớn theo biểu giá di tích Huế. Vé liên tuyến và ngày miễn phí ghi riêng."
+            ],
+            "confidence": 1.0,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+              "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "DOCUMENTED_PRICE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Dùng cho một lượt đúng phạm vi đã ghi. Tính riêng quyền lợi ngoài vé.",
+                "route": "DIRECT",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "admission",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+                ],
+                "llm_estimation_policy": "IF_OUTSIDE_SCOPE_AND_NO_TARIFF",
+                "normalized_conditions": [
+                  "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán.",
+                  "Chỉ dùng cho đúng hoạt động, khách và ngày đang tính",
+                  "Vé đơn người lớn theo biểu giá di tích Huế. Vé liên tuyến và ngày miễn phí ghi riêng."
+                ],
+                "normalized_source_urls": [
+                  "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+                ],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": [
+                  {
+                    "condition": "Mức niêm yết cơ sở; chưa tính ưu đãi",
+                    "sample_id": "P004",
+                    "retrieved_at": "2026-12-11"
+                  }
+                ]
+              },
+              "audit_cohort": "DIRECT_189",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Dùng cho một lượt đúng phạm vi đã ghi. Tính riêng quyền lợi ngoài vé.",
+                "max_vnd": 50000,
+                "min_vnd": 50000,
+                "currency": "VND",
+                "conditions": "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Vé đơn người lớn theo biểu giá di tích Huế. Vé liên tuyến và ngày miễn phí ghi riêng.",
+                "confidence": "HIGH",
+                "references": [
+                  {
+                    "id": "P004",
+                    "place": "Cung An Định"
+                  }
+                ],
+                "source_urls": [
+                  "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+                ],
+                "price_status": "DOCUMENTED_PRICE",
+                "evidence_type": "RETAINED_AUDIT_SNAPSHOT",
+                "service_scope": "admission",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "DOCUMENTED_PRICE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "est-hue-c1153a8577ca": {
+          "source_status": "ESTIMATED_FREE",
+          "evaluated_status": "ESTIMATED_FREE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 0,
+          "normalized_max": 0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+          ],
+          "conditions": [
+            "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 0,
+            "price_min": 0,
+            "conditions": [
+              "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED_FREE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Đồi Vọng Cảnh tại Huế. Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "checkin_admission",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Đồi Vọng Cảnh tại Huế. Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách.",
+                "max_vnd": 0,
+                "min_vnd": 0,
+                "currency": "VND",
+                "conditions": "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N120",
+                    "place": "Cầu Long Biên"
+                  },
+                  {
+                    "id": "N121",
+                    "place": "Quảng trường Ba Đình"
+                  },
+                  {
+                    "id": "N129",
+                    "place": "Phố bích họa Phùng Hưng"
+                  }
+                ],
+                "source_urls": [
+                  "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+                ],
+                "price_status": "ESTIMATED_FREE",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "public_street_or_view",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED_FREE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "est-hue-e5949cc106ed": {
+          "source_status": "ESTIMATED_FREE",
+          "evaluated_status": "ESTIMATED_FREE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 0,
+          "normalized_max": 0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://www.flydalat.com/post/tong-hop-dia-diem-du-lich-da-lat",
+            "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+          ],
+          "conditions": [
+            "Chỉ dự toán tiếp cận và ngắm cảnh từ lối mở. Tách hướng dẫn, phương tiện, dịch vụ của hộ dân và khu quản lý riêng."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 0,
+            "price_min": 0,
+            "conditions": [
+              "Chỉ dự toán tiếp cận và ngắm cảnh từ lối mở. Tách hướng dẫn, phương tiện, dịch vụ của hộ dân và khu quản lý riêng."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://www.flydalat.com/post/tong-hop-dia-diem-du-lich-da-lat",
+              "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED_FREE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Đầm Chuồn tại Huế. Ngắm đầm từ bờ/lối công cộng. Đi thuyền, ăn hải sản và chụp ảnh tại cơ sở tính riêng.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "nature_access_or_boat",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Chỉ dự toán tiếp cận và ngắm cảnh từ lối mở. Tách hướng dẫn, phương tiện, dịch vụ của hộ dân và khu quản lý riêng."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Đầm Chuồn tại Huế. Ngắm đầm từ bờ/lối công cộng. Đi thuyền, ăn hải sản và chụp ảnh tại cơ sở tính riêng.",
+                "max_vnd": 0,
+                "min_vnd": 0,
+                "currency": "VND",
+                "conditions": "Chỉ dự toán tiếp cận và ngắm cảnh từ lối mở. Tách hướng dẫn, phương tiện, dịch vụ của hộ dân và khu quản lý riêng.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N003",
+                    "place": "Hồ Tuyền Lâm"
+                  },
+                  {
+                    "id": "N123",
+                    "place": "Hồ Tây"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.flydalat.com/post/tong-hop-dia-diem-du-lich-da-lat",
+                  "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+                ],
+                "price_status": "ESTIMATED_FREE",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "open_nature_access",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED_FREE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "curated-hue-061be143d4b4": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 35000.0,
+          "normalized_max": 65000.0,
+          "booking_cost": null,
+          "confidence": 0.7,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+            "https://www.foody.vn/hue/hashtag/banh-beo-1903"
+          ],
+          "conditions": [
+            "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 65000.0,
+            "price_min": 35000.0,
+            "conditions": [
+              "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+            ],
+            "confidence": 0.7,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+              "https://www.foody.vn/hue/hashtag/banh-beo-1903"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Bánh bèo nậm lọc Bà Cẩm tại Huế. Ghép bánh bèo, nậm và lọc đủ một bữa nhẹ cho một người.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "unresolved_food_service",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Bánh bèo nậm lọc Bà Cẩm tại Huế. Ghép bánh bèo, nậm và lọc đủ một bữa nhẹ cho một người.",
+                "max_vnd": 65000,
+                "min_vnd": 35000,
+                "currency": "VND",
+                "conditions": "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm.",
+                "confidence": "MEDIUM",
+                "references": [
+                  {
+                    "id": "N081",
+                    "place": "Bánh xèo"
+                  },
+                  {
+                    "id": "N082",
+                    "place": "Gỏi cuốn"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+                  "https://www.foody.vn/hue/hashtag/banh-beo-1903"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "curated-hue-11a34f7230be": {
+          "source_status": "VERIFIED_FREE",
+          "evaluated_status": "VERIFIED_FREE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 0,
+          "normalized_max": 0,
+          "booking_cost": null,
+          "confidence": 1.0,
+          "source_urls": [
+            "https://hdvlocal.com/blogs/du-lich/cau-ngoi-thanh-toan-hue"
+          ],
+          "conditions": [
+            "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 0,
+            "price_min": 0,
+            "conditions": [
+              "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+            ],
+            "confidence": 1.0,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://hdvlocal.com/blogs/du-lich/cau-ngoi-thanh-toan-hue"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "VERIFIED_FREE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Cầu ngói Thanh Toàn tại Huế. Lượt đi qua ngắm cầu được xác nhận miễn phí. Tách nhà trưng bày và dịch vụ cạnh cầu.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "public_walk",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://thanhthuy.hue.gov.vn/Trang-chu/Thong-bao/tb/Don-ve-sinh-chinh-trang-canh-quan-khu-vuc-cau-ngoi-Thanh-Toan-771847"
+                ],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+                ],
+                "normalized_source_urls": [
+                  "https://hdvlocal.com/blogs/du-lich/cau-ngoi-thanh-toan-hue"
+                ],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Cầu ngói Thanh Toàn tại Huế. Lượt đi qua ngắm cầu được xác nhận miễn phí. Tách nhà trưng bày và dịch vụ cạnh cầu.",
+                "max_vnd": 0,
+                "min_vnd": 0,
+                "currency": "VND",
+                "conditions": "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách.",
+                "confidence": "HIGH",
+                "references": [],
+                "source_urls": [
+                  "https://hdvlocal.com/blogs/du-lich/cau-ngoi-thanh-toan-hue"
+                ],
+                "price_status": "VERIFIED_FREE",
+                "evidence_type": "SAME_PLACE_PUBLISHED_EVIDENCE",
+                "service_scope": "public_street_or_view",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "VERIFIED_FREE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "curated-hue-265548f06247": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 55000.0,
+          "normalized_max": 95000.0,
+          "booking_cost": null,
+          "confidence": 0.7,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+          ],
+          "conditions": [
+            "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 95000.0,
+            "price_min": 55000.0,
+            "conditions": [
+              "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+            ],
+            "confidence": 0.7,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Bánh khoái Hồng Mai tại Huế. Một suất bánh khoái với rau, nước chấm và món ăn kèm nhỏ.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "shared_dishes",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Bánh khoái Hồng Mai tại Huế. Một suất bánh khoái với rau, nước chấm và món ăn kèm nhỏ.",
+                "max_vnd": 95000,
+                "min_vnd": 55000,
+                "currency": "VND",
+                "conditions": "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm.",
+                "confidence": "MEDIUM",
+                "references": [
+                  {
+                    "id": "N081",
+                    "place": "Bánh xèo"
+                  },
+                  {
+                    "id": "N082",
+                    "place": "Gỏi cuốn"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "curated-hue-2ce9675d84d7": {
+          "source_status": "VERIFIED_PRICE",
+          "evaluated_status": "UNKNOWN",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": null,
+          "normalized_max": null,
+          "booking_cost": null,
+          "confidence": 0.0,
+          "source_urls": [
+            "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+            "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+            "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+          ],
+          "conditions": [
+            "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách."
+          ],
+          "evidence": {
+            "warnings": [
+              "published_shared_purchase_required"
+            ],
+            "price_max": null,
+            "price_min": null,
+            "conditions": [],
+            "confidence": 0.0,
+            "price_unit": null,
+            "source_urls": [],
+            "price_source": null,
+            "price_status": "UNKNOWN",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Hoàng thành Huế tại Huế. Đại Nội là sản phẩm chung. Với Thế Miếu, dự toán phần khuôn viên mở và xác nhận quyền vào nội điện.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "heritage_admission",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách."
+                ],
+                "normalized_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+                  "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+                ],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Hoàng thành Huế tại Huế. Đại Nội là sản phẩm chung. Với Thế Miếu, dự toán phần khuôn viên mở và xác nhận quyền vào nội điện.",
+                "max_vnd": 200000,
+                "min_vnd": 200000,
+                "currency": "VND",
+                "conditions": "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách.",
+                "confidence": "HIGH",
+                "references": [
+                  {
+                    "id": "N144",
+                    "place": "Đại Nội Huế"
+                  }
+                ],
+                "source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+                  "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+                ],
+                "price_status": "VERIFIED_PRICE",
+                "evidence_type": "SAME_PLACE_PUBLISHED_EVIDENCE",
+                "service_scope": "hue_citadel_shared_admission",
+                "catalog_warning": null,
+                "shared_cost_key": "hue_citadel_admission",
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": "hue_citadel_admission",
+            "source_price_status": "VERIFIED_PRICE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "curated-hue-32d981281de4": {
+          "source_status": "DOCUMENTED_PRICE",
+          "evaluated_status": "DOCUMENTED_PRICE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 50000,
+          "normalized_max": 50000,
+          "booking_cost": null,
+          "confidence": 1.0,
+          "source_urls": [
+            "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+            "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html"
+          ],
+          "conditions": [
+            "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Giữ giá đã cập nhật đợt 1, cùng phạm vi vé tham quan cơ bản/người. Các dịch vụ khác ghi riêng."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 50000,
+            "price_min": 50000,
+            "conditions": [
+              "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Giữ giá đã cập nhật đợt 1, cùng phạm vi vé tham quan cơ bản/người. Các dịch vụ khác ghi riêng."
+            ],
+            "confidence": 1.0,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+              "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "DOCUMENTED_PRICE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Dùng cho một lượt đúng phạm vi đã ghi. Tính riêng quyền lợi ngoài vé.",
+                "route": "DIRECT",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "admission",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+                  "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html"
+                ],
+                "llm_estimation_policy": "IF_OUTSIDE_SCOPE_AND_NO_TARIFF",
+                "normalized_conditions": [
+                  "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán.",
+                  "Chỉ dùng cho đúng hoạt động, khách và ngày đang tính",
+                  "Giữ giá đã cập nhật đợt 1, cùng phạm vi vé tham quan cơ bản/người. Các dịch vụ khác ghi riêng."
+                ],
+                "normalized_source_urls": [
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+                  "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html"
+                ],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": [
+                  {
+                    "condition": "Mức niêm yết cơ sở; chưa tính ưu đãi",
+                    "sample_id": "P005",
+                    "retrieved_at": "2026-12-11"
+                  }
+                ]
+              },
+              "audit_cohort": "DIRECT_189",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Dùng cho một lượt đúng phạm vi đã ghi. Tính riêng quyền lợi ngoài vé.",
+                "max_vnd": 50000,
+                "min_vnd": 50000,
+                "currency": "VND",
+                "conditions": "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Giữ giá đã cập nhật đợt 1, cùng phạm vi vé tham quan cơ bản/người. Các dịch vụ khác ghi riêng.",
+                "confidence": "HIGH",
+                "references": [
+                  {
+                    "id": "P005",
+                    "place": "Đàn Nam Giao"
+                  }
+                ],
+                "source_urls": [
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2",
+                  "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html"
+                ],
+                "price_status": "DOCUMENTED_PRICE",
+                "evidence_type": "RETAINED_AUDIT_SNAPSHOT",
+                "service_scope": "admission",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "DOCUMENTED_PRICE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "curated-hue-33d7b6d69c43": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 0,
+          "normalized_max": 40000,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+            "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3"
+          ],
+          "conditions": [
+            "Một lượt tham quan cơ bản của người lớn, tách thuyết minh, sự kiện, vé gộp và gửi xe."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 40000,
+            "price_min": 0,
+            "conditions": [
+              "Một lượt tham quan cơ bản của người lớn, tách thuyết minh, sự kiện, vé gộp và gửi xe."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+              "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Hổ Quyền tại Huế. Dự toán cho khu ngoài trời di tích Hổ Quyền, phụ thuộc phần được mở đón khách.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "heritage_admission",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một lượt tham quan cơ bản của người lớn, tách thuyết minh, sự kiện, vé gộp và gửi xe."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Hổ Quyền tại Huế. Dự toán cho khu ngoài trời di tích Hổ Quyền, phụ thuộc phần được mở đón khách.",
+                "max_vnd": 40000,
+                "min_vnd": 0,
+                "currency": "VND",
+                "conditions": "Một lượt tham quan cơ bản của người lớn, tách thuyết minh, sự kiện, vé gộp và gửi xe.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "P005",
+                    "place": "Đàn Nam Giao"
+                  }
+                ],
+                "source_urls": [
+                  "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "basic_heritage_admission",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "curated-hue-77b923030046": {
+          "source_status": "DOCUMENTED_PRICE",
+          "evaluated_status": "DOCUMENTED_PRICE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 150000,
+          "normalized_max": 150000,
+          "booking_cost": null,
+          "confidence": 1.0,
+          "source_urls": [
+            "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+            "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+          ],
+          "conditions": [
+            "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Vé đơn người lớn theo biểu giá di tích Huế. Không cộng vé liên tuyến."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 150000,
+            "price_min": 150000,
+            "conditions": [
+              "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Vé đơn người lớn theo biểu giá di tích Huế. Không cộng vé liên tuyến."
+            ],
+            "confidence": 1.0,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+              "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "DOCUMENTED_PRICE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Dùng cho một lượt đúng phạm vi đã ghi. Tính riêng quyền lợi ngoài vé.",
+                "route": "DIRECT",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "admission",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+                ],
+                "llm_estimation_policy": "IF_OUTSIDE_SCOPE_AND_NO_TARIFF",
+                "normalized_conditions": [
+                  "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán.",
+                  "Chỉ dùng cho đúng hoạt động, khách và ngày đang tính",
+                  "Vé đơn người lớn theo biểu giá di tích Huế. Không cộng vé liên tuyến."
+                ],
+                "normalized_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+                ],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": [
+                  {
+                    "condition": "Biểu phí cơ sở từ 04/01/2026, không tính ưu đãi",
+                    "sample_id": "N145",
+                    "retrieved_at": "2026-12-11"
+                  }
+                ]
+              },
+              "audit_cohort": "DIRECT_189",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Dùng cho một lượt đúng phạm vi đã ghi. Tính riêng quyền lợi ngoài vé.",
+                "max_vnd": 150000,
+                "min_vnd": 150000,
+                "currency": "VND",
+                "conditions": "Giá chuẩn theo đối tượng trong hồ sơ. Kiểm tra quy tắc tuổi, chiều cao, cư trú, ngày và kênh bán. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Vé đơn người lớn theo biểu giá di tích Huế. Không cộng vé liên tuyến.",
+                "confidence": "HIGH",
+                "references": [
+                  {
+                    "id": "N145",
+                    "place": "Lăng Minh Mạng"
+                  }
+                ],
+                "source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://phongdien.hue.gov.vn/Portals/0/Uploads/00.00.H57/Nam2026/Thang4/Thong_tin_ve_tham_quan.pdf#page=2"
+                ],
+                "price_status": "DOCUMENTED_PRICE",
+                "evidence_type": "RETAINED_AUDIT_SNAPSHOT",
+                "service_scope": "admission",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "DOCUMENTED_PRICE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "curated-hue-e1c24fca9ebf": {
+          "source_status": "ESTIMATED_FREE",
+          "evaluated_status": "ESTIMATED_FREE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 0,
+          "normalized_max": 0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+          ],
+          "conditions": [
+            "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 0,
+            "price_min": 0,
+            "conditions": [
+              "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED_FREE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Cầu Trường Tiền tại Huế. Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "public_walk",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Cầu Trường Tiền tại Huế. Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách.",
+                "max_vnd": 0,
+                "min_vnd": 0,
+                "currency": "VND",
+                "conditions": "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N120",
+                    "place": "Cầu Long Biên"
+                  },
+                  {
+                    "id": "N121",
+                    "place": "Quảng trường Ba Đình"
+                  },
+                  {
+                    "id": "N129",
+                    "place": "Phố bích họa Phùng Hưng"
+                  }
+                ],
+                "source_urls": [
+                  "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+                ],
+                "price_status": "ESTIMATED_FREE",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "public_street_or_view",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED_FREE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-2365a4bc6ae5": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 25000.0,
+          "normalized_max": 50000.0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+          ],
+          "conditions": [
+            "Một tô hoặc suất món chính thông thường dành cho một người lớn, tách topping thêm, đồ uống và giao hàng."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_adult_estimate"
+            ],
+            "price_max": 50000.0,
+            "price_min": 25000.0,
+            "conditions": [
+              "Một tô hoặc suất món chính thông thường dành cho một người lớn, tách topping thêm, đồ uống và giao hàng."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Bánh canh Bà Đợi tại Huế. Một tô bánh canh kiểu Huế.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "main_dish_meal",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một tô hoặc suất món chính thông thường dành cho một người lớn, tách topping thêm, đồ uống và giao hàng."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Bánh canh Bà Đợi tại Huế. Một tô bánh canh kiểu Huế.",
+                "max_vnd": 50000,
+                "min_vnd": 25000,
+                "currency": "VND",
+                "conditions": "Một tô hoặc suất món chính thông thường dành cho một người lớn, tách topping thêm, đồ uống và giao hàng.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N074",
+                    "place": "Bún bò Huế"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-408c20e6ed1a": {
+          "source_status": "ESTIMATED_FREE",
+          "evaluated_status": "ESTIMATED_FREE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 0,
+          "normalized_max": 0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://www.flydalat.com/post/tong-hop-dia-diem-du-lich-da-lat",
+            "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+          ],
+          "conditions": [
+            "Chỉ dự toán tiếp cận và ngắm cảnh từ lối mở. Tách hướng dẫn, phương tiện, dịch vụ của hộ dân và khu quản lý riêng."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_scope_estimate"
+            ],
+            "price_max": 0,
+            "price_min": 0,
+            "conditions": [
+              "Chỉ dự toán tiếp cận và ngắm cảnh từ lối mở. Tách hướng dẫn, phương tiện, dịch vụ của hộ dân và khu quản lý riêng."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://www.flydalat.com/post/tong-hop-dia-diem-du-lich-da-lat",
+              "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED_FREE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Đầm Lập An tại Huế. Ngắm đầm từ bờ/lối công cộng. Đi thuyền, ăn hải sản và chụp ảnh tại cơ sở tính riêng.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "nature_access_or_boat",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Chỉ dự toán tiếp cận và ngắm cảnh từ lối mở. Tách hướng dẫn, phương tiện, dịch vụ của hộ dân và khu quản lý riêng."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Đầm Lập An tại Huế. Ngắm đầm từ bờ/lối công cộng. Đi thuyền, ăn hải sản và chụp ảnh tại cơ sở tính riêng.",
+                "max_vnd": 0,
+                "min_vnd": 0,
+                "currency": "VND",
+                "conditions": "Chỉ dự toán tiếp cận và ngắm cảnh từ lối mở. Tách hướng dẫn, phương tiện, dịch vụ của hộ dân và khu quản lý riêng.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N003",
+                    "place": "Hồ Tuyền Lâm"
+                  },
+                  {
+                    "id": "N123",
+                    "place": "Hồ Tây"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.flydalat.com/post/tong-hop-dia-diem-du-lich-da-lat",
+                  "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+                ],
+                "price_status": "ESTIMATED_FREE",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "open_nature_access",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED_FREE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-446900248044": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 60000,
+          "normalized_max": 60000,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://dulichninhbinh.com.vn/item/3525",
+            "https://vietsensetravel.com/bang-gia-ve-tham-quan-cac-diem-du-lich--ha-noi-n.html"
+          ],
+          "conditions": [
+            "Một lượt vào khu tham quan cơ bản của người lớn, tách xe nội khu, trò chơi, hướng dẫn và ăn uống."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_adult_estimate"
+            ],
+            "price_max": 60000,
+            "price_min": 60000,
+            "conditions": [
+              "Một lượt vào khu tham quan cơ bản của người lớn, tách xe nội khu, trò chơi, hướng dẫn và ăn uống."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://dulichninhbinh.com.vn/item/3525",
+              "https://vietsensetravel.com/bang-gia-ve-tham-quan-cac-diem-du-lich--ha-noi-n.html"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Vườn quốc gia Bạch Mã tại Huế. Dự toán lệ phí vào Vườn quốc gia Bạch Mã theo giá vườn quốc gia tương đồng. Xe lên đỉnh, hướng dẫn và đoàn riêng tính tách.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "nature_visit",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một lượt vào khu tham quan cơ bản của người lớn, tách xe nội khu, trò chơi, hướng dẫn và ăn uống."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Vườn quốc gia Bạch Mã tại Huế. Dự toán lệ phí vào Vườn quốc gia Bạch Mã theo giá vườn quốc gia tương đồng. Xe lên đỉnh, hướng dẫn và đoàn riêng tính tách.",
+                "max_vnd": 60000,
+                "min_vnd": 60000,
+                "currency": "VND",
+                "conditions": "Một lượt vào khu tham quan cơ bản của người lớn, tách xe nội khu, trò chơi, hướng dẫn và ăn uống.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "P009",
+                    "place": "Cúc Phương"
+                  },
+                  {
+                    "id": "N110",
+                    "place": "Vườn Quốc gia Ba Vì"
+                  }
+                ],
+                "source_urls": [
+                  "https://dulichninhbinh.com.vn/item/3525",
+                  "https://vietsensetravel.com/bang-gia-ve-tham-quan-cac-diem-du-lich--ha-noi-n.html"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "managed_nature_admission",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-4b34a45a5938": {
+          "source_status": "ESTIMATED_FREE",
+          "evaluated_status": "ESTIMATED_FREE",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 0,
+          "normalized_max": 0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+          ],
+          "conditions": [
+            "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_scope_estimate"
+            ],
+            "price_max": 0,
+            "price_min": 0,
+            "conditions": [
+              "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED_FREE",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Kỳ Đài Huế tại Huế. Ngắm Kỳ Đài từ Quảng trường Ngọ Môn, tách vé nếu đi vào tuyến nội cung.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "heritage_admission",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Kỳ Đài Huế tại Huế. Ngắm Kỳ Đài từ Quảng trường Ngọ Môn, tách vé nếu đi vào tuyến nội cung.",
+                "max_vnd": 0,
+                "min_vnd": 0,
+                "currency": "VND",
+                "conditions": "Đi bộ ở phần đường, quảng trường hoặc điểm nhìn công cộng. Các khoản mua sắm, gửi xe, vận chuyển và sự kiện riêng tính tách.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N121",
+                    "place": "Quảng trường Ba Đình"
+                  }
+                ],
+                "source_urls": [
+                  "https://hoangviettour.com.vn/cap-nhat-gia-ve-tham-quan-cac-diem-o-ha-noi-2026"
+                ],
+                "price_status": "ESTIMATED_FREE",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "public_street_or_view",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED_FREE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-5398c14be2c4": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 40000.0,
+          "normalized_max": 75000.0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+            "https://www.foody.vn/hue/hashtag/banh-beo-1903"
+          ],
+          "conditions": [
+            "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_adult_estimate"
+            ],
+            "price_max": 75000.0,
+            "price_min": 40000.0,
+            "conditions": [
+              "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+              "https://www.foody.vn/hue/hashtag/banh-beo-1903"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Bánh bèo Bà Đỏ tại Huế. Ghép khoảng 6–10 chén bánh bèo và vài bánh nậm/lọc tùy khẩu phần.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "light_snack",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://huetourism.gov.vn/Thuong-thuc-banh-beo-nam-loc-truyen-thong-Hue-tai-quan-Ba-Do.html/",
+                  "https://blog.govietnam.app/quan-dong-khach-o-hue/"
+                ],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Bánh bèo Bà Đỏ tại Huế. Ghép khoảng 6–10 chén bánh bèo và vài bánh nậm/lọc tùy khẩu phần.",
+                "max_vnd": 75000,
+                "min_vnd": 40000,
+                "currency": "VND",
+                "conditions": "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N081",
+                    "place": "Bánh xèo"
+                  },
+                  {
+                    "id": "N082",
+                    "place": "Gỏi cuốn"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+                  "https://www.foody.vn/hue/hashtag/banh-beo-1903"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-58acc2b4c2da": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 20000.0,
+          "normalized_max": 45000.0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+          ],
+          "conditions": [
+            "Một suất cơm hoặc phần món chính kèm tinh bột cho một người lớn, tách đồ uống và món thêm."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_adult_estimate"
+            ],
+            "price_max": 45000.0,
+            "price_min": 20000.0,
+            "conditions": [
+              "Một suất cơm hoặc phần món chính kèm tinh bột cho một người lớn, tách đồ uống và món thêm."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Cơm hến Hoa Đông tại Huế. Một tô cơm hến dân dã. Cận trên cho suất có thêm hến.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "main_dish_meal",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://heritagevietnamairlines.cdn.vccloud.vn/wp-content/uploads/2023/09/HeritageGuide.Hue_.T10.Vie_.pdf#page=20"
+                ],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một suất cơm hoặc phần món chính kèm tinh bột cho một người lớn, tách đồ uống và món thêm."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Cơm hến Hoa Đông tại Huế. Một tô cơm hến dân dã. Cận trên cho suất có thêm hến.",
+                "max_vnd": 45000,
+                "min_vnd": 20000,
+                "currency": "VND",
+                "conditions": "Một suất cơm hoặc phần món chính kèm tinh bột cho một người lớn, tách đồ uống và món thêm.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N077",
+                    "place": "Cơm tấm"
+                  },
+                  {
+                    "id": "N074",
+                    "place": "Bún bò Huế"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-731353be9d41": {
+          "source_status": "VERIFIED_PRICE",
+          "evaluated_status": "UNKNOWN",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": null,
+          "normalized_max": null,
+          "booking_cost": null,
+          "confidence": 0.0,
+          "source_urls": [
+            "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+            "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+            "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+          ],
+          "conditions": [
+            "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_shared_purchase_required"
+            ],
+            "price_max": null,
+            "price_min": null,
+            "conditions": [],
+            "confidence": 0.0,
+            "price_unit": null,
+            "source_urls": [],
+            "price_source": null,
+            "price_status": "UNKNOWN",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Điện Thái Hòa tại Huế. Đại Nội là sản phẩm chung. Với Thế Miếu, dự toán phần khuôn viên mở và xác nhận quyền vào nội điện.",
+                "route": "RESOLVE_PARENT_PASS",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "included_in_parent_pass",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://tuongtac.hue.gov.vn/phan-anh/gop-y-de-xuat-cho-du-lich-ve-quan-dai-noi-hue-a10014.html"
+                ],
+                "llm_estimation_policy": "NEVER_ESTIMATE_AS_STANDALONE",
+                "normalized_conditions": [
+                  "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách."
+                ],
+                "normalized_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+                  "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+                ],
+                "shared_cost_key_candidate": "hue_imperial_city_admission",
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Điện Thái Hòa tại Huế. Đại Nội là sản phẩm chung. Với Thế Miếu, dự toán phần khuôn viên mở và xác nhận quyền vào nội điện.",
+                "max_vnd": 200000,
+                "min_vnd": 200000,
+                "currency": "VND",
+                "conditions": "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách.",
+                "confidence": "HIGH",
+                "references": [
+                  {
+                    "id": "N144",
+                    "place": "Đại Nội Huế"
+                  }
+                ],
+                "source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+                  "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+                ],
+                "price_status": "VERIFIED_PRICE",
+                "evidence_type": "SAME_PLACE_PUBLISHED_EVIDENCE",
+                "service_scope": "hue_citadel_shared_admission",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": "hue_citadel_admission",
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": "hue_citadel_admission",
+            "source_price_status": "VERIFIED_PRICE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-ab21b87f5218": {
+          "source_status": "VERIFIED_PRICE",
+          "evaluated_status": "UNKNOWN",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": null,
+          "normalized_max": null,
+          "booking_cost": null,
+          "confidence": 0.0,
+          "source_urls": [
+            "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+            "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+            "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+          ],
+          "conditions": [
+            "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_shared_purchase_required"
+            ],
+            "price_max": null,
+            "price_min": null,
+            "conditions": [],
+            "confidence": 0.0,
+            "price_unit": null,
+            "source_urls": [],
+            "price_source": null,
+            "price_status": "UNKNOWN",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Hiển Lâm Các tại Huế. Đại Nội là sản phẩm chung. Với Thế Miếu, dự toán phần khuôn viên mở và xác nhận quyền vào nội điện.",
+                "route": "RESOLVE_PARENT_PASS",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "included_in_parent_pass",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://tuongtac.hue.gov.vn/phan-anh/gop-y-de-xuat-cho-du-lich-ve-quan-dai-noi-hue-a10014.html"
+                ],
+                "llm_estimation_policy": "NEVER_ESTIMATE_AS_STANDALONE",
+                "normalized_conditions": [
+                  "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách."
+                ],
+                "normalized_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+                  "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+                ],
+                "shared_cost_key_candidate": "hue_imperial_city_admission",
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Hiển Lâm Các tại Huế. Đại Nội là sản phẩm chung. Với Thế Miếu, dự toán phần khuôn viên mở và xác nhận quyền vào nội điện.",
+                "max_vnd": 200000,
+                "min_vnd": 200000,
+                "currency": "VND",
+                "conditions": "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách.",
+                "confidence": "HIGH",
+                "references": [
+                  {
+                    "id": "N144",
+                    "place": "Đại Nội Huế"
+                  }
+                ],
+                "source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+                  "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+                ],
+                "price_status": "VERIFIED_PRICE",
+                "evidence_type": "SAME_PLACE_PUBLISHED_EVIDENCE",
+                "service_scope": "hue_citadel_shared_admission",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": "hue_citadel_admission",
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": "hue_citadel_admission",
+            "source_price_status": "VERIFIED_PRICE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-b659dc8cb60e": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 100000.0,
+          "normalized_max": 170000.0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+            "https://quanquehanoi.com/thuc-don/"
+          ],
+          "conditions": [
+            "Một bữa người lớn chia món chính và món kèm đủ khẩu phần. Chia theo số người thực ăn, tách bia rượu và món gọi thêm."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_adult_estimate"
+            ],
+            "price_max": 170000.0,
+            "price_min": 100000.0,
+            "conditions": [
+              "Một bữa người lớn chia món chính và món kèm đủ khẩu phần. Chia theo số người thực ăn, tách bia rượu và món gọi thêm."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+              "https://quanquehanoi.com/thuc-don/"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Quán Hạnh tại Huế. Một bữa bánh khoái, nem lụi và bánh Huế theo suất chia 2–3 người.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "shared_dishes",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một bữa người lớn chia món chính và món kèm đủ khẩu phần. Chia theo số người thực ăn, tách bia rượu và món gọi thêm."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Quán Hạnh tại Huế. Một bữa bánh khoái, nem lụi và bánh Huế theo suất chia 2–3 người.",
+                "max_vnd": 170000,
+                "min_vnd": 100000,
+                "currency": "VND",
+                "conditions": "Một bữa người lớn chia món chính và món kèm đủ khẩu phần. Chia theo số người thực ăn, tách bia rượu và món gọi thêm.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N081",
+                    "place": "Bánh xèo"
+                  },
+                  {
+                    "id": "N086",
+                    "place": "Quán Quê Hà Nội - mâm cơm 1 người"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam",
+                  "https://quanquehanoi.com/thuc-don/"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "shared_dish_meal",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-cd6f7e91140f": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 35000.0,
+          "normalized_max": 70000.0,
+          "booking_cost": null,
+          "confidence": 0.7,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+          ],
+          "conditions": [
+            "Suất một người lớn. Bữa sáng nhẹ chỉ dùng khi phù hợp lịch và khẩu phần. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Một tô bún bò kiểu Huế cho một người. Không cộng món phụ."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 70000.0,
+            "price_min": 35000.0,
+            "conditions": [
+              "Suất một người lớn. Bữa sáng nhẹ chỉ dùng khi phù hợp lịch và khẩu phần. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Một tô bún bò kiểu Huế cho một người. Không cộng món phụ."
+            ],
+            "confidence": 0.7,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Dùng làm dự toán cho đúng cấu hình suất. Xác minh giá tại quán trước khi dùng như giá niêm yết.",
+                "route": "DIRECT",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "main_dish_meal",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "llm_estimation_policy": "IF_OUTSIDE_SCOPE_AND_NO_TARIFF",
+                "normalized_conditions": [
+                  "Suất một người lớn. Bữa sáng nhẹ chỉ dùng khi phù hợp lịch và khẩu phần.",
+                  "Chỉ dùng cho đúng hoạt động, khách và ngày đang tính",
+                  "Một tô bún bò kiểu Huế cho một người. Không cộng món phụ."
+                ],
+                "normalized_source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "DIRECT_189",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Dùng làm dự toán cho đúng cấu hình suất. Xác minh giá tại quán trước khi dùng như giá niêm yết.",
+                "max_vnd": 70000,
+                "min_vnd": 35000,
+                "currency": "VND",
+                "conditions": "Suất một người lớn. Bữa sáng nhẹ chỉ dùng khi phù hợp lịch và khẩu phần. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Một tô bún bò kiểu Huế cho một người. Không cộng món phụ.",
+                "confidence": "MEDIUM",
+                "references": [],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "RETAINED_AUDIT_SNAPSHOT",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-db929d12b0e9": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 0,
+          "normalized_max": 50000,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+            "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3"
+          ],
+          "conditions": [
+            "Một lượt tham quan cơ bản của người lớn, tách thuyết minh, sự kiện, vé gộp và gửi xe."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_adult_estimate"
+            ],
+            "price_max": 50000,
+            "price_min": 0,
+            "conditions": [
+              "Một lượt tham quan cơ bản của người lớn, tách thuyết minh, sự kiện, vé gộp và gửi xe."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_VISIT",
+            "source_urls": [
+              "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+              "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Quốc Tử Giám Huế tại Huế. Dự toán tham quan khu Quốc Tử Giám; nếu vào trưng bày Cổ vật Cung đình, đối chiếu đúng cổng và vé bảo tàng.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "heritage_admission",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một lượt tham quan cơ bản của người lớn, tách thuyết minh, sự kiện, vé gộp và gửi xe."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Quốc Tử Giám Huế tại Huế. Dự toán tham quan khu Quốc Tử Giám; nếu vào trưng bày Cổ vật Cung đình, đối chiếu đúng cổng và vé bảo tàng.",
+                "max_vnd": 50000,
+                "min_vnd": 0,
+                "currency": "VND",
+                "conditions": "Một lượt tham quan cơ bản của người lớn, tách thuyết minh, sự kiện, vé gộp và gửi xe.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "P007",
+                    "place": "Bảo tàng Cổ vật Cung đình Huế"
+                  }
+                ],
+                "source_urls": [
+                  "https://stp.hue.gov.vn/van-ban-phap-luat/muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-tham-quan-di-tich-lich-su-van-hoa-hue-thuoc-quan-the-di-tich-co-do-hue.html",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "basic_heritage_admission",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-de268b72dda4": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 30000.0,
+          "normalized_max": 60000.0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+          ],
+          "conditions": [
+            "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_adult_estimate"
+            ],
+            "price_max": 60000.0,
+            "price_min": 30000.0,
+            "conditions": [
+              "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Bánh ép Huệ tại Huế. Vài bánh ép chấm rau/dưa, khoảng 4–6 bánh cỡ nhỏ tùy quán.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "light_snack",
+                "conditional_rates": [],
+                "review_source_urls": [],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Bánh ép Huệ tại Huế. Vài bánh ép chấm rau/dưa, khoảng 4–6 bánh cỡ nhỏ tùy quán.",
+                "max_vnd": 60000,
+                "min_vnd": 30000,
+                "currency": "VND",
+                "conditions": "Một giỏ món đủ bữa nhẹ cho một người lớn theo cấu hình nêu, tách đồ uống và món thêm.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N080",
+                    "place": "Bánh mì"
+                  },
+                  {
+                    "id": "N081",
+                    "place": "Bánh xèo"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-ec4035be5fae": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 35000.0,
+          "normalized_max": 70000.0,
+          "booking_cost": null,
+          "confidence": 0.7,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+          ],
+          "conditions": [
+            "Suất một người lớn. Bữa sáng nhẹ chỉ dùng khi phù hợp lịch và khẩu phần. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Một tô bún bò kiểu Huế cho một người. Không cộng món phụ."
+          ],
+          "evidence": {
+            "warnings": [],
+            "price_max": 70000.0,
+            "price_min": 35000.0,
+            "conditions": [
+              "Suất một người lớn. Bữa sáng nhẹ chỉ dùng khi phù hợp lịch và khẩu phần. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Một tô bún bò kiểu Huế cho một người. Không cộng món phụ."
+            ],
+            "confidence": 0.7,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Dùng làm dự toán cho đúng cấu hình suất. Xác minh giá tại quán trước khi dùng như giá niêm yết.",
+                "route": "DIRECT",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "main_dish_meal",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "llm_estimation_policy": "IF_OUTSIDE_SCOPE_AND_NO_TARIFF",
+                "normalized_conditions": [
+                  "Suất một người lớn. Bữa sáng nhẹ chỉ dùng khi phù hợp lịch và khẩu phần.",
+                  "Chỉ dùng cho đúng hoạt động, khách và ngày đang tính",
+                  "Một tô bún bò kiểu Huế cho một người. Không cộng món phụ."
+                ],
+                "normalized_source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "DIRECT_189",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Dùng làm dự toán cho đúng cấu hình suất. Xác minh giá tại quán trước khi dùng như giá niêm yết.",
+                "max_vnd": 70000,
+                "min_vnd": 35000,
+                "currency": "VND",
+                "conditions": "Suất một người lớn. Bữa sáng nhẹ chỉ dùng khi phù hợp lịch và khẩu phần. Chỉ dùng cho đúng hoạt động, khách và ngày đang tính Một tô bún bò kiểu Huế cho một người. Không cộng món phụ.",
+                "confidence": "MEDIUM",
+                "references": [],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "RETAINED_AUDIT_SNAPSHOT",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": null,
+                "shared_cost_key": null,
+                "requires_conditions": false
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-f46524e73423": {
+          "source_status": "VERIFIED_PRICE",
+          "evaluated_status": "UNKNOWN",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": null,
+          "normalized_max": null,
+          "booking_cost": null,
+          "confidence": 0.0,
+          "source_urls": [
+            "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+            "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+            "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+          ],
+          "conditions": [
+            "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_shared_purchase_required"
+            ],
+            "price_max": null,
+            "price_min": null,
+            "conditions": [],
+            "confidence": 0.0,
+            "price_unit": null,
+            "source_urls": [],
+            "price_source": null,
+            "price_status": "UNKNOWN",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {},
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Thế Miếu tại Huế. Đại Nội là sản phẩm chung. Với Thế Miếu, dự toán phần khuôn viên mở và xác nhận quyền vào nội điện.",
+                "route": "RESOLVE_PARENT_PASS",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_VISIT",
+                "reported_scope": "included_in_parent_pass",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://tuongtac.hue.gov.vn/phan-anh/gop-y-de-xuat-cho-du-lich-ve-quan-dai-noi-hue-a10014.html"
+                ],
+                "llm_estimation_policy": "NEVER_ESTIMATE_AS_STANDALONE",
+                "normalized_conditions": [
+                  "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách."
+                ],
+                "normalized_source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+                  "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+                ],
+                "shared_cost_key_candidate": "hue_imperial_city_admission",
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_VISIT",
+                "reason": "Thế Miếu tại Huế. Đại Nội là sản phẩm chung. Với Thế Miếu, dự toán phần khuôn viên mở và xác nhận quyền vào nội điện.",
+                "max_vnd": 200000,
+                "min_vnd": 200000,
+                "currency": "VND",
+                "conditions": "Vé lẻ Đại Nội một lần/người lớn, trẻ 7–12 tuổi 40.000 VND theo biểu. Chỉ tính một lần khi đi nhiều công trình cùng vé, giới hạn mở cửa áp dụng từng điểm. Chỉ cộng một lần cho cùng vé và cùng khách.",
+                "confidence": "HIGH",
+                "references": [
+                  {
+                    "id": "N144",
+                    "place": "Đại Nội Huế"
+                  }
+                ],
+                "source_urls": [
+                  "https://dulichconvoi.com/bang-gia-ve-tham-quan-viet-nam/",
+                  "https://hue.gov.vn/Portals/0/Uploads/VBPL/Nam2026/Thang1/000.00.00.K57-55-2025-NQ-HDND-2025-PL1.pdf#page=3",
+                  "https://ancienthuegardenhouse.com/vi/dai-noi-hue/"
+                ],
+                "price_status": "VERIFIED_PRICE",
+                "evidence_type": "SAME_PLACE_PUBLISHED_EVIDENCE",
+                "service_scope": "hue_citadel_shared_admission",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": "hue_citadel_admission",
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": "hue_citadel_admission",
+            "source_price_status": "VERIFIED_PRICE",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        },
+        "candidate-hue-fbd095d720f9": {
+          "source_status": "ESTIMATED",
+          "evaluated_status": "ESTIMATED",
+          "party_size": 2,
+          "currency": "VND",
+          "normalized_min": 25000.0,
+          "normalized_max": 50000.0,
+          "booking_cost": null,
+          "confidence": 0.5,
+          "source_urls": [
+            "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+          ],
+          "conditions": [
+            "Một tô hoặc suất món chính thông thường dành cho một người lớn, tách topping thêm, đồ uống và giao hàng."
+          ],
+          "evidence": {
+            "warnings": [
+              "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+              "published_standard_adult_estimate"
+            ],
+            "price_max": 50000.0,
+            "price_min": 25000.0,
+            "conditions": [
+              "Một tô hoặc suất món chính thông thường dành cho một người lớn, tách topping thêm, đồ uống và giao hàng."
+            ],
+            "confidence": 0.5,
+            "price_unit": "VND_PER_PERSON_MEAL",
+            "source_urls": [
+              "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+            ],
+            "price_source": "SUPABASE",
+            "price_status": "ESTIMATED",
+            "comparison_unit": null,
+            "price_selection": {
+              "trip": {
+                "dates": [
+                  "2027-01-15",
+                  "2027-01-16"
+                ],
+                "adults": 2,
+                "nights": 0,
+                "children": 0,
+                "party_size": 2,
+                "children_ages": [],
+                "activity_windows": [
+                  [
+                    540,
+                    1200
+                  ],
+                  [
+                    540,
+                    1200
+                  ]
+                ],
+                "destination_city": "Huế",
+                "destination_province": null
+              },
+              "rate_index": null,
+              "pass_purchase": null,
+              "service_scope": null,
+              "room_occupancies": [],
+              "calculation_inputs": {
+                "actual_attendees": 2
+              },
+              "conditions_confirmed": false,
+              "outside_standard_scope": false
+            },
+            "published_price": {
+              "resolution": {
+                "note": "Bánh canh Nam Phổ Thúy tại Huế. Một tô bánh canh Nam Phổ thường, có thể gọi thêm bánh nếu phần nhỏ.",
+                "route": "LLM_ESTIMATE_IF_NEEDED",
+                "calculation": {},
+                "target_unit": "VND_PER_PERSON_MEAL",
+                "reported_scope": "main_dish_meal",
+                "conditional_rates": [],
+                "review_source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "llm_estimation_policy": "WHEN_NEEDED",
+                "normalized_conditions": [
+                  "Một tô hoặc suất món chính thông thường dành cho một người lớn, tách topping thêm, đồ uống và giao hàng."
+                ],
+                "normalized_source_urls": [],
+                "shared_cost_key_candidate": null,
+                "same_place_sample_conditions": []
+              },
+              "audit_cohort": "FOLLOWUP_678",
+              "default_rate": {
+                "unit": "VND_PER_PERSON_MEAL",
+                "reason": "Bánh canh Nam Phổ Thúy tại Huế. Một tô bánh canh Nam Phổ thường, có thể gọi thêm bánh nếu phần nhỏ.",
+                "max_vnd": 50000,
+                "min_vnd": 25000,
+                "currency": "VND",
+                "conditions": "Một tô hoặc suất món chính thông thường dành cho một người lớn, tách topping thêm, đồ uống và giao hàng.",
+                "confidence": "LOW",
+                "references": [
+                  {
+                    "id": "N074",
+                    "place": "Bún bò Huế"
+                  }
+                ],
+                "source_urls": [
+                  "https://www.vietnamtourism.com/vi/nen-du-tru-bao-nhieu-cho-an-uong-moi-ngay-o-viet-nam"
+                ],
+                "price_status": "ESTIMATED",
+                "evidence_type": "COMPARABLE_PLACES_ESTIMATE",
+                "service_scope": "main_dish_meal",
+                "catalog_warning": "Mô tả catalog là ứng viên hoặc cần xác minh vận hành. Đối chiếu tên, địa chỉ và tình trạng mở trước khi đi.",
+                "shared_cost_key": null,
+                "requires_conditions": true
+              },
+              "dataset_sha256": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+              "schema_version": 1,
+              "snapshot_as_of": "2026-12-11T23:31:00+07:00",
+              "normalization_version": "2026-12-11-v1"
+            },
+            "shared_cost_key": null,
+            "booking_total_vnd": null,
+            "shared_product_key": null,
+            "source_price_status": "ESTIMATED",
+            "booking_max_total_vnd": null,
+            "price_fallback_reason": null,
+            "catalog_price_updated_at": "2026-12-25T15:56:47.365019+00:00",
+            "price_estimation_evidence": null
+          },
+          "evaluation_artifact_id": "2b25fc77-33c2-4a2d-bf2b-6a4ac7916014"
+        }
+      },
+      "budget_cost_categories": [
+        "food",
+        "attraction_tickets"
+      ]
+    },
+    "itinerary_preview": {
+      "place_names": {
+        "curated-hue-265548f06247": "Bánh khoái Hồng Mai",
+        "curated-hue-061be143d4b4": "Bánh bèo nậm lọc Bà Cẩm",
+        "candidate-hue-b659dc8cb60e": "Quán Hạnh",
+        "candidate-hue-58acc2b4c2da": "Cơm hến Hoa Đông",
+        "candidate-hue-fbd095d720f9": "Bánh canh Nam Phổ Thúy",
+        "candidate-hue-de268b72dda4": "Bánh ép Huệ",
+        "candidate-hue-446900248044": "Vườn quốc gia Bạch Mã",
+        "curated-hue-e1c24fca9ebf": "Cầu Trường Tiền",
+        "est-hue-315a24412271": "Cung An Định",
+        "est-hue-e5949cc106ed": "Đầm Chuồn",
+        "candidate-hue-408c20e6ed1a": "Đầm Lập An",
+        "curated-hue-32d981281de4": "Đàn Nam Giao",
+        "curated-hue-33d7b6d69c43": "Hổ Quyền",
+        "candidate-hue-4b34a45a5938": "Kỳ Đài Huế"
+      },
+      "details": {
+        "destination": "Huế",
+        "travelers": 2,
+        "budget_total_vnd": 4000000,
+        "interests": [
+          "lịch sử"
+        ],
+        "pace": "balanced",
+        "transport_modes": [
+          "car"
+        ],
+        "constraints": [],
+        "place_coordinates": {
+          "curated-hue-265548f06247": [
+            16.4745,
+            107.5835
+          ],
+          "curated-hue-061be143d4b4": [
+            16.472,
+            107.58
+          ],
+          "candidate-hue-b659dc8cb60e": [
+            16.475553,
+            107.583734
+          ],
+          "candidate-hue-58acc2b4c2da": [
+            16.472443,
+            107.582969
+          ],
+          "candidate-hue-fbd095d720f9": [
+            16.474851,
+            107.583581
+          ],
+          "candidate-hue-de268b72dda4": [
+            16.474701,
+            107.587422
+          ],
+          "candidate-hue-446900248044": [
+            16.487166,
+            107.661409
+          ],
+          "curated-hue-e1c24fca9ebf": [
+            16.4688,
+            107.5886
+          ],
+          "est-hue-315a24412271": [
+            16.4565,
+            107.597
+          ],
+          "est-hue-e5949cc106ed": [
+            16.49,
+            107.66
+          ],
+          "candidate-hue-408c20e6ed1a": [
+            16.487514,
+            107.66028
+          ],
+          "curated-hue-32d981281de4": [
+            16.44,
+            107.595
+          ],
+          "curated-hue-33d7b6d69c43": [
+            16.4347,
+            107.5638
+          ],
+          "candidate-hue-4b34a45a5938": [
+            16.444487,
+            107.558156
+          ]
+        }
+      }
+    },
+    "itinerary_id": "b128135b-91a4-4142-95c0-d7b6e42406bc",
+    "saved_itinerary_id": null
+  }
+}

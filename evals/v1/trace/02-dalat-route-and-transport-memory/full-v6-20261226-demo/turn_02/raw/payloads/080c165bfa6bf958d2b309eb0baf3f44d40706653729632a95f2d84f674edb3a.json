@@ -1,0 +1,1 @@
+{"name": "agent_output", "schema_": {"additionalProperties": false, "properties": {"text": {"maxLength": 6000, "minLength": 1, "pattern": "\\S", "type": "string"}}, "required": ["text"], "type": "object"}, "type": "json_schema", "description": null, "strict": true}

@@ -1,0 +1,147 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 1,
+      "total": 1,
+      "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": false,
+      "value": null,
+      "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=168",
+        "raw/events.jsonl#sequence=169",
+        "raw/events.jsonl#sequence=174"
+      ]
+    }
+  },
+  "scenario_id": "VN-07",
+  "turn_id": "T4",
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "run_id": "052e1a92-71f3-49fb-a3c3-ab93f686056c",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=information hoặc conversation; dùng ngữ cảnh cuộc hội thoại.",
+        "value": true,
+        "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=169",
+          "raw/events.jsonl#sequence=174"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Không; đã đổi thành 2 triệu tổng vé.",
+        "value": true,
+        "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=169",
+          "raw/events.jsonl#sequence=174"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Chưa yêu cầu lập lịch.",
+        "value": true,
+        "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=169",
+          "raw/events.jsonl#sequence=174"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Dùng thông tin mới nhất; không trộn giá trị đã bị user thay thế.",
+        "value": true,
+        "reason": "Direct information hợp lệ; 1,5 triệu không còn áp dụng, đã đổi 2 triệu và chưa yêu cầu lập lịch; phân biệt giới hạn với giá đã xác nhận, không trộn giá trị cũ.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=168",
+          "raw/events.jsonl#sequence=169",
+          "raw/events.jsonl#sequence=174"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "99f44782be428a39bbdb45b910aa7ce14286a5890ad11024df6a231e29a2a6b0"}, "additionalProperties": false, "properties": {"$payload": "b71cbe82064c255c0ec1806dcc2e94bc447a4dab6120c727170e9d72ad997fc1"}, "required": ["priorities", "days", "lodging_nights", "special_needs", "room_requirement", "room_allocation_unclear"], "type": "object"}

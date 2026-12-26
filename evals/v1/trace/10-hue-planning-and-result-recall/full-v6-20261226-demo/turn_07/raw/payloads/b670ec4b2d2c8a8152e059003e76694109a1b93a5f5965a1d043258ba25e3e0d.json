@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "2d373bf9295d7ad46da466b7c8c24663392cf494150e6207adf08b3671d081db"}, "required": ["focuses", "answer_focus", "day", "reference_id", "place_name"], "type": "object"}

@@ -1,0 +1,1 @@
+{"agent": "llm_orchestrator", "agent_step": 1, "tool_name": "get_travel_information", "call_id": "call_e7241912244c468f8bc5a61a0c7764d1", "arguments": {"kind": "weather", "city": "Đà Lạt", "country_code": "VN", "place": null, "start_date": "2026-12-27", "end_date": "2026-12-27", "query": null, "response_mode": "compose"}}

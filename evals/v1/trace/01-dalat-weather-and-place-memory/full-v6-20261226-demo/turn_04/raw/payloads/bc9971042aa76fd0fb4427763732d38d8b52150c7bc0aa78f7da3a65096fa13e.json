@@ -1,0 +1,1 @@
+{"arguments": {"$payload": "58400dbfba749fce0e6eef8369e689d80f24c83f56a3dfa7ab690993d398eda5"}, "call_id": "call_92cc1978384542c3a2c38def9695cef7", "name": "search_places", "type": "function_call", "id": "fc_0aba5448df9f18e8016b2fc4991a7887d083cccbbb8851c931", "async_": null, "caller": null, "namespace": null, "status": "completed"}

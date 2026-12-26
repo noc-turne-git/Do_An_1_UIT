@@ -1,0 +1,1 @@
+{"duration_ms": 10397.769, "retry": 0, "agent": "budget_budget_preferences", "agent_step": 1, "kind": "final", "token_usage": {"input_tokens": 3789, "output_tokens": 273, "total_tokens": 4062}, "tool_calls": [], "output": {"$payload": "894d69e754395458bae4b136e4a1ccb03a81bd3348e2cd8eb2454bfa8c83ad70"}, "pending_fields": [], "provider_items": []}

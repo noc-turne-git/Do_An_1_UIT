@@ -1,0 +1,1 @@
+{"from_place_id": "curated-hoi_an-a2d74bdd9f23", "to_place_id": "curated-da_nang-b36fc9337da8", "distance_m": 25481, "duration_minutes": 31, "method": "OSRM", "geometry": {"$payload": "d115db036999c1dbe00c1dd427b1fd5393a449a7f6ef66b3ab12ce4ca93d1c38"}}

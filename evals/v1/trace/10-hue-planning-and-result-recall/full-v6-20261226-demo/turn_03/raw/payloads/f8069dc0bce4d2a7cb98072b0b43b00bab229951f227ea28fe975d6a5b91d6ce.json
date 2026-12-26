@@ -1,0 +1,1 @@
+{"selected_ids": {"$payload": "b87079031b3351d6bfad6584b53ce23b1d0ed958aa304a4a255ef8378ab42365"}, "reserved_ids": ["curated-hue-2ce9675d84d7"], "availability_or_constraint_exclusions": [], "verification_exclusions": [], "quota_exclusions": ["candidate-hue-35165a456b25", "candidate-hue-82e674bf777c", "candidate-hue-c06393370af2", "candidate-hue-c6e691343242"]}

@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "283eacce03b66bbb846ec58148235876261b717790716ce2e184f250624b6526"}, "required": ["priorities", "days", "lodging_nights", "special_needs"], "title": "PreferenceAnalysis", "type": "object"}

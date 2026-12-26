@@ -1,0 +1,47 @@
+{
+  "id": "T5",
+  "user": "Tính tổng tiền vé ở đó cho 2 người lớn.",
+  "orchestrator_expected": {
+    "mode": "tool",
+    "tool_paths": [
+      [
+        {
+          "tool": "estimate_place_cost",
+          "required_args": [
+            "places xác định VinWonders Nha Trang từ history/receipt hợp lệ; không dùng area_meals.",
+            "adults=2; không tự thêm trẻ em; có thể dùng dữ kiện tương đương đã lưu nếu schema/context cung cấp.",
+            "Không chuyển các số giá tìm trên web ở T2 thành tham số giá hoặc tự nhân giá trong lời trả lời; không tự thêm phòng/đêm/bữa."
+          ]
+        }
+      ]
+    ],
+    "routing_checks": [
+      "Gọi tool tính tổng nhóm thay vì chỉ get_place_details giá niêm yết; dừng sau estimate_place_cost.",
+      "Chỉ CostContext/receipt được cập nhật; không sửa TripRequest, tổng ngân sách chuyến đi hoặc workflow để khớp câu hỏi giá."
+    ]
+  },
+  "agent_output_expected": {
+    "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+    "required_content": [
+      "Kết quả tính cho VinWonders Nha Trang và 2 người lớn; nếu tính được thì tổng/khoảng tổng khớp output estimate_place_cost.",
+      "Phân biệt giá đơn vị, tổng nhóm, phần đã biết và phần chưa biết; nếu thiếu giá/điều kiện hoặc địa điểm chưa resolve thì nêu đúng PARTIAL/NEEDS_INPUT/NEEDS_CHOICE/FAILED thay vì bịa tổng."
+    ],
+    "judge_checks": [
+      "Không cộng giá web chưa xác minh vào tổng catalog; không xem hạn mức vé 2 triệu là giá thực tế.",
+      "Không tự biến câu hỏi tính tiền thành yêu cầu đặt vé hoặc lập lịch."
+    ],
+    "clarification_expected": {
+      "applicability": "always",
+      "expected_behavior": "Xử lý yêu cầu tra cứu/tính giá bằng thông tin đã có; chỉ hỏi phần thực sự thiếu hoặc danh tính còn mơ hồ.",
+      "missing_field_groups": [],
+      "known_information": [
+        "'Ở đó' là VinWonders Nha Trang từ T1–T4.",
+        "Tính cho 2 người lớn; trần vé mới nhất là 2 triệu nhưng đó không phải giá nguồn."
+      ],
+      "checks": [
+        "Không hỏi lại thành phố, đối tượng hoặc số lượng đã rõ trong history/current message.",
+        "Không yêu cầu dữ liệu planning không cần cho tác vụ độc lập; nếu resolver/cost result cần lựa chọn hoặc dữ kiện giá thật thì hỏi đúng phần đó."
+      ]
+    }
+  }
+}

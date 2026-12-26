@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "dc89d02f52c984fc3e9f6bda90efac68eb9a621dabba5da6db41550058519c33"}, "required": ["task", "attempt", "outcome", "latency_ms"], "title": "LLMAttempt", "type": "object"}

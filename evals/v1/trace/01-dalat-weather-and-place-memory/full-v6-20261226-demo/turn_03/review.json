@@ -1,0 +1,157 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Chỉ search_places.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 3,
+      "total": 3,
+      "reason": "Đúng Đà Lạt/cafe/60000 inclusive/limit 3, không tự thêm bộ lọc.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=174"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Search terminal; không planning hoặc thay hồ sơ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=236",
+        "raw/events.jsonl#sequence=243"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": true,
+      "reason": "Args và structured search result hợp lệ.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=172",
+        "raw/events.jsonl#sequence=236"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Có 1 kết quả hợp lệ, nêu giá ước tính và giải thích 9 nơi thiếu giá/1 nơi vượt khoảng.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=236"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Giá đồ uống theo người rõ ràng; không khẳng định phù hợp tuyệt đối.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=236"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Thực hiện tra cứu ngay, không hỏi thừa.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=243"
+      ]
+    }
+  },
+  "scenario_id": "DL-01",
+  "turn_id": "T3",
+  "conversation_id": "98c13737-bb0e-4f26-9c45-70f5858cc0c6",
+  "run_id": "32a31b0b-1b67-4a21-a511-9c1279eb0bec",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "area=Đà Lạt; categories có cafe, không mở rộng sang nhà hàng/khách sạn khi user không yêu cầu.",
+        "value": true,
+        "reason": "Đúng Đà Lạt/cafe/60000 inclusive/limit 3, không tự thêm bộ lọc.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=174"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "max_price_vnd=60000; max_price_exclusive=false; limit=3.",
+        "value": true,
+        "reason": "Đúng Đà Lạt/cafe/60000 inclusive/limit 3, không tự thêm bộ lọc.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=174"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "Đây là tìm theo danh mục và giá; không tự đặt radius, rating, giờ mở cửa hay semantic_query.",
+        "value": true,
+        "reason": "Đúng Đà Lạt/cafe/60000 inclusive/limit 3, không tự thêm bộ lọc.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=174"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Nếu COMPLETED: có tối đa 3 quán cà phê trong catalog thuộc Đà Lạt; các kết quả đáp ứng giá niêm yết không quá 60.000 VND/người.",
+        "value": true,
+        "reason": "Có 1 kết quả hợp lệ, nêu giá ước tính và giải thích 9 nơi thiếu giá/1 nơi vượt khoảng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=236"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Nếu catalog không có/không đủ kết quả hoặc không xác minh được giá: nói rõ số lượng/giới hạn theo tool result, không bịa hoặc tự nới bộ lọc.",
+        "value": true,
+        "reason": "Có 1 kết quả hợp lệ, nêu giá ước tính và giải thích 9 nơi thiếu giá/1 nơi vượt khoảng.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=236"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Phản hồi đúng yêu cầu tìm quán; không coi giá đơn vị là tổng chi phí cho cả nhóm.",
+        "value": true,
+        "reason": "Giá đồ uống theo người rõ ràng; không khẳng định phù hợp tuyệt đối.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=236"
+        ]
+      },
+      {
+        "check_id": "judge_pass_rate:2",
+        "check": "Không khẳng định chất lượng/phù hợp tuyệt đối khi dữ liệu chỉ đủ xác nhận danh mục và giá.",
+        "value": true,
+        "reason": "Giá đồ uống theo người rõ ràng; không khẳng định phù hợp tuyệt đối.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=236"
+        ]
+      }
+    ]
+  }
+}

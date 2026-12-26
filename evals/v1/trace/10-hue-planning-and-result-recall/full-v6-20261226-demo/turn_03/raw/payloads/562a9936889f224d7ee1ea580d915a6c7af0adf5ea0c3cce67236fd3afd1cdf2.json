@@ -1,0 +1,1 @@
+{"additionalProperties": false, "description": "Confirmed per-person fare for one purchase, covering these places.", "properties": {"$payload": "452f4bf2857f4b1e67769ee78f063aec548c9b72ad0a50edfcb55d5347ed4422"}, "required": ["min", "max", "product_key", "covered_place_ids", "source"], "title": "ConfirmedPass", "type": "object"}

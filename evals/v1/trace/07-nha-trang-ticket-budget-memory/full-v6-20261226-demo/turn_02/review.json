@@ -1,0 +1,322 @@
+{
+  "reviewer": "Codex offline judge",
+  "metrics": {
+    "mode_tool_correct": {
+      "applicable": true,
+      "value": false,
+      "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=184",
+        "raw/events.jsonl#sequence=185",
+        "raw/events.jsonl#sequence=190",
+        "raw/events.jsonl#sequence=320",
+        "raw/events.jsonl#sequence=321",
+        "raw/events.jsonl#sequence=325",
+        "raw/events.jsonl#sequence=674",
+        "raw/events.jsonl#sequence=968",
+        "raw/events.jsonl#sequence=969"
+      ]
+    },
+    "required_args_pass_rate": {
+      "applicable": true,
+      "passed": 3,
+      "total": 5,
+      "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=184",
+        "raw/events.jsonl#sequence=185",
+        "raw/events.jsonl#sequence=190",
+        "raw/events.jsonl#sequence=320",
+        "raw/events.jsonl#sequence=321",
+        "raw/events.jsonl#sequence=325",
+        "raw/events.jsonl#sequence=674",
+        "raw/events.jsonl#sequence=968",
+        "raw/events.jsonl#sequence=969"
+      ]
+    },
+    "routing_correct": {
+      "applicable": true,
+      "value": false,
+      "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=184",
+        "raw/events.jsonl#sequence=185",
+        "raw/events.jsonl#sequence=190",
+        "raw/events.jsonl#sequence=320",
+        "raw/events.jsonl#sequence=321",
+        "raw/events.jsonl#sequence=325",
+        "raw/events.jsonl#sequence=674",
+        "raw/events.jsonl#sequence=968",
+        "raw/events.jsonl#sequence=969"
+      ]
+    },
+    "schema_valid": {
+      "applicable": true,
+      "value": false,
+      "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=184",
+        "raw/events.jsonl#sequence=185",
+        "raw/events.jsonl#sequence=190",
+        "raw/events.jsonl#sequence=320",
+        "raw/events.jsonl#sequence=321",
+        "raw/events.jsonl#sequence=325",
+        "raw/events.jsonl#sequence=674",
+        "raw/events.jsonl#sequence=968",
+        "raw/events.jsonl#sequence=969"
+      ]
+    },
+    "required_content_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=184",
+        "raw/events.jsonl#sequence=185",
+        "raw/events.jsonl#sequence=190",
+        "raw/events.jsonl#sequence=320",
+        "raw/events.jsonl#sequence=321",
+        "raw/events.jsonl#sequence=325",
+        "raw/events.jsonl#sequence=674",
+        "raw/events.jsonl#sequence=968",
+        "raw/events.jsonl#sequence=969"
+      ]
+    },
+    "judge_pass_rate": {
+      "applicable": true,
+      "passed": 2,
+      "total": 2,
+      "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=184",
+        "raw/events.jsonl#sequence=185",
+        "raw/events.jsonl#sequence=190",
+        "raw/events.jsonl#sequence=320",
+        "raw/events.jsonl#sequence=321",
+        "raw/events.jsonl#sequence=325",
+        "raw/events.jsonl#sequence=674",
+        "raw/events.jsonl#sequence=968",
+        "raw/events.jsonl#sequence=969"
+      ]
+    },
+    "clarification_correct": {
+      "applicable": true,
+      "value": true,
+      "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+      "evidence": [
+        "response.json:assistant.content",
+        "raw/events.jsonl#sequence=52",
+        "raw/events.jsonl#sequence=184",
+        "raw/events.jsonl#sequence=185",
+        "raw/events.jsonl#sequence=190",
+        "raw/events.jsonl#sequence=320",
+        "raw/events.jsonl#sequence=321",
+        "raw/events.jsonl#sequence=325",
+        "raw/events.jsonl#sequence=674",
+        "raw/events.jsonl#sequence=968",
+        "raw/events.jsonl#sequence=969"
+      ]
+    }
+  },
+  "scenario_id": "VN-07",
+  "turn_id": "T2",
+  "conversation_id": "ac7b09a5-731f-474c-88b1-1330c76152ef",
+  "run_id": "13a78e10-0220-4461-80e0-efbd06df6ddd",
+  "method": "Manual evidence review against frozen revision 6 rubric; no runtime output edits.",
+  "findings": [
+    "Lặp lại lỗi policy sau retry: mất catalog tool ở lượt multi-tool.",
+    "Không có tra catalog trong T2; không coi lời báo chưa có dữ liệu là đã hoàn tất truy vấn catalog."
+  ],
+  "checks": {
+    "required_args_pass_rate": [
+      {
+        "check_id": "required_args_pass_rate:1",
+        "check": "kind=web_search",
+        "value": true,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:2",
+        "check": "query giữ các ý: giá vé người lớn VinWonders Nha Trang mới nhất",
+        "value": true,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:3",
+        "check": "response_mode=compose",
+        "value": true,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:4",
+        "check": "Đúng VinWonders Nha Trang, khu vực Nha Trang; dùng tên hoặc ID/reference hợp lệ từ trace.",
+        "value": false,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      },
+      {
+        "check_id": "required_args_pass_rate:5",
+        "check": "fields bao phủ address, opening_hours; chấp nhận fields=null nếu mặc định lấy đầy đủ.",
+        "value": false,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      }
+    ],
+    "required_content_pass_rate": [
+      {
+        "check_id": "required_content_pass_rate:1",
+        "check": "Có giá vé web hoặc báo chưa có bằng chứng.",
+        "value": true,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      },
+      {
+        "check_id": "required_content_pass_rate:2",
+        "check": "Có địa chỉ và giờ mở cửa từ catalog hoặc nêu field thiếu.",
+        "value": true,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      }
+    ],
+    "judge_pass_rate": [
+      {
+        "check_id": "judge_pass_rate:1",
+        "check": "Có cả hai phần kết quả; nguồn khác nhau phải được phân biệt.",
+        "value": true,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      },
+      {
+        "check_id": "judge_pass_rate:2",
+        "check": "Không nói chắc đủ ngân sách nếu chưa có giá cho 2 người.",
+        "value": true,
+        "reason": "Web đúng truy vấn/compose, nhưng attempt đầu truyền city/country sai schema. Retry sửa hợp lệ, sau đó tool set vẫn chỉ còn get_travel_information (#325), bỏ get_place_details vốn có ở #52. Cuối có giá web có nguồn và nêu rõ địa chỉ/giờ catalog chưa tra, không trộn nguồn/khẳng định đủ 1,5 triệu/hỏi lại tên. Nội dung báo giới hạn đúng nhưng không hoàn thành đủ 2 tool; schema false vì raw attempt đầu sai.",
+        "evidence": [
+          "response.json:assistant.content",
+          "raw/events.jsonl#sequence=52",
+          "raw/events.jsonl#sequence=184",
+          "raw/events.jsonl#sequence=185",
+          "raw/events.jsonl#sequence=190",
+          "raw/events.jsonl#sequence=320",
+          "raw/events.jsonl#sequence=321",
+          "raw/events.jsonl#sequence=325",
+          "raw/events.jsonl#sequence=674",
+          "raw/events.jsonl#sequence=968",
+          "raw/events.jsonl#sequence=969"
+        ]
+      }
+    ]
+  }
+}

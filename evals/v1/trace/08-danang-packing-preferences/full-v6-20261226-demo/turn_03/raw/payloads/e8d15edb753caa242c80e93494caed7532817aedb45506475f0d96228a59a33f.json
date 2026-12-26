@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "952fbc61a538c6e34be46cd568fb1215cb22c7251342ce81a7ce073ee41a1ac8"}, "additionalProperties": false, "properties": {"$payload": "7723ac388efdd89047358c06d67bcf086d86598399a0cbff4f1a4b5fab8f9445"}, "required": ["places", "modes"], "type": "object"}

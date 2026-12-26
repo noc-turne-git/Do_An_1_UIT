@@ -1,0 +1,1 @@
+"[{day:integer(>=1),activity_start:@Clock|null,activity_end:@Clock|null,return_by:@Clock|null,start_location:string|null,end_location:string|null,min_activities:@Minutes|null,target_activities:@Minutes|null,max_activities:@Minutes|null,rest_minutes:@Minutes|null,pace_override:relaxed|balanced|active|null}]"

@@ -1,0 +1,1 @@
+{"$defs": {"$payload": "cd6777970d81506bb9c4999bc822e6fdcd0381853fd618492f556f58f169efeb"}, "additionalProperties": false, "properties": {"$payload": "e677e459dad1e20de5a4a45feb813b14cc283699e6858d8d5e2695ba52a66e5f"}, "type": "object", "required": ["places", "area_meals", "party_size", "adults", "children", "children_ages", "room_count", "visit_date"]}

@@ -1,0 +1,1 @@
+{"operation_id": "fc9de4c1-5736-4ef4-8d00-7d248cd2b3d6", "input_revision": 0, "optional": false, "allowance": {"max_new_candidates": 20, "provider_attempts_remaining": 0, "catalog_queries_remaining": 3, "llm_attempts_remaining": 0}, "usage": {"provider_attempts": 0, "catalog_queries": 1, "llm_attempts": 0}, "state": "committed", "technical_retries": 0}

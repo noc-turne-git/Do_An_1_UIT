@@ -1,0 +1,1 @@
+{"anyOf": [{"items": {"enum": ["categories", "name_query", "semantic_query", "min_price_vnd", "max_price_vnd", "min_rating", "near", "open_hours", "use_preferences", "sort_by"], "type": "string"}, "minItems": 1, "type": "array"}, {"type": "null"}], "description": "Criteria of search_context that no longer apply."}

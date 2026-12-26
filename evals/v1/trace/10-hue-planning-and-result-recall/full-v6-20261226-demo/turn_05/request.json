@@ -1,0 +1,11 @@
+{
+  "expected_revision": 4,
+  "expected_input_revision": 0,
+  "workflow_id": "7efb3202-b45d-4c46-9c3f-417210c80d4b",
+  "expected_transitions": 7,
+  "episode_id": "2684f2bb-a8c5-4275-b5e0-4a730ddff1c6",
+  "question_id": null,
+  "conversation_id": "aacc17f3-f018-412d-b467-d5a28d21c82d",
+  "input_id": "7b54c3ac-e878-485a-b6d1-4d2e8df27c51",
+  "content": "Mình đã tính tiền khách sạn trong 4 triệu chưa, và thích loại hoạt động gì?"
+}

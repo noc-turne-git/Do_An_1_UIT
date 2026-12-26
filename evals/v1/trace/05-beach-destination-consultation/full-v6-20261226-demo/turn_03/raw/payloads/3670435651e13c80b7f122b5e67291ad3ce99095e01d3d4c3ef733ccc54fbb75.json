@@ -1,0 +1,1 @@
+{"raw_prompt": "Chốt Đà Nẵng nhé, chỉ chọn điểm đến thôi.", "field_sources": {"$payload": "180a9ddf35c0ec38581654d99a6d208b00776e46d25c04aa377e1ded16735400"}, "field_confidences": {"trip.timezone": 1.0}, "field_decisions": {"$payload": "43f8e0ff736d5d471d1806d47b8b0abc5415b0cf870b31c498c48c5aadb82769"}, "parser_status": "clarifying"}

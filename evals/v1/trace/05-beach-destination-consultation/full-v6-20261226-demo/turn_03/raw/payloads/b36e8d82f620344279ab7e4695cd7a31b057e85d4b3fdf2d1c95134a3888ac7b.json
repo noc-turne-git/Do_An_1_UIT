@@ -1,0 +1,1 @@
+{"action": {"const": "update", "title": "Action", "type": "string"}, "target": {"anyOf": [{"$ref": "#/$defs/ById"}, {"$ref": "#/$defs/ByReference"}, {"$ref": "#/$defs/ByName"}], "title": "Target"}, "note": {"anyOf": [{"maxLength": 500, "type": "string"}, {"type": "null"}], "title": "Note"}}

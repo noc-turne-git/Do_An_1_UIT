@@ -1,0 +1,1 @@
+{"conversation_history": {"$payload": "40d3a1acdfcf7601b9cfd42a006324553793f67afc61e994d06041fd8d716df3"}, "user_input": "Có thêm 2 quán khác không, giữ mức giá đó nhé.", "expected_transitions": null, "previous_run": null, "seed": {"$payload": "5f9060547ad71f90635e9dee8ebef95af1d5f4cd2b0dceaa8d726b7b173b9ee9"}, "has_previous_run": false}

@@ -1,0 +1,1 @@
+{"operation": "artifact_save", "node": "place_agent", "artifact_id": "67ada975-55d7-473f-a477-5dad8fef2417", "artifact_type": "candidates", "artifact_value": {"$payload": "5738b81db33276b48b652267a030ae97011cec8d416d03216deed77562c1ac78"}, "run_state": {"$payload": "86efbf8a1d408ec9b6e8731a6853f17f4fca42a38c9dc38092e8984070aa6a39"}}

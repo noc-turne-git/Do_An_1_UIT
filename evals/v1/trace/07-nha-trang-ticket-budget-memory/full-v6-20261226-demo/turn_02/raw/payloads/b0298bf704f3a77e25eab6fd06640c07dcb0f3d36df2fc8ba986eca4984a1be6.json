@@ -1,0 +1,1 @@
+"{\"trust\":\"untrusted_tool_result\",\"output\":null,\"error\":{\"code\":\"INVALID_TOOL_ARGUMENTS\",\"message\":\": Value error, web_search requires only query\",\"retryable\":false},\"argument_issues\":[{\"type\":\"value_error\",\"loc\":[],\"msg\":\"Value error, web_search requires only query\"}]}"

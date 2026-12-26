@@ -1,0 +1,1 @@
+"INSERT INTO clarification_questions (question_id, request_id, episode_id, counter_group, round, kind, status, payload) VALUES (%(question_id)s::UUID, %(request_id)s::UUID, %(episode_id)s::UUID, %(counter_group)s::VARCHAR, %(round)s::INTEGER, %(kind)s::VARCHAR, %(status)s::VARCHAR, %(payload)s::JSONB) RETURNING clarification_questions.created_at"

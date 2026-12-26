@@ -1,0 +1,1 @@
+{"operation": "SELECT", "tables": ["itinerary_days"], "statement": "SELECT itinerary_days.id \nFROM itinerary_days \nWHERE itinerary_days.itinerary_id = %(itinerary_id_1)s::UUID \n LIMIT %(param_1)s::INTEGER", "parameters": {"itinerary_id_1": "b128135b-91a4-4142-95c0-d7b6e42406bc", "param_1": 1}, "executemany": false}

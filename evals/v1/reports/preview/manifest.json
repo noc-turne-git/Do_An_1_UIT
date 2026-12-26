@@ -1,0 +1,21 @@
+{
+  "batch_id": "preview",
+  "status": "prepared",
+  "dataset_version": 4,
+  "dataset_sha256": "caaf88a20959e75d3cd6b352930f859bc9ffc89dd7cf80456d091fdb210af254",
+  "created_at": "2026-12-26T14:31:07.479928+07:00",
+  "selected_scenarios": [
+    "DL-01",
+    "DL-02",
+    "DL-03",
+    "VN-04",
+    "VN-05",
+    "VN-06",
+    "VN-07",
+    "VN-08",
+    "VN-09",
+    "VN-10"
+  ],
+  "scenarios": {},
+  "transport": "http"
+}

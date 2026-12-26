@@ -1,0 +1,1 @@
+{"additionalProperties": false, "properties": {"$payload": "36dafd49196351e8e1e71ee6ce74c7755891158f6fe947efc6882be88850f9bc"}, "required": ["role"], "title": "FinalRating", "type": "object"}
