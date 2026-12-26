@@ -14,6 +14,8 @@ from ai.schemas.favorite_places import (
     FavoriteFailure, FavoriteList, FavoriteNeedsInput, FavoritePending, FavoriteResult,
     FavoriteUnchanged, ListFavorites, TOOL_NAME as FAVORITES,
 )
+from ai.orchestration.cost_response import cost_turn
+from ai.schemas.cost_tools import TOOL_NAME as COST
 from ai.orchestration.place_response import memory_catalog_evidence, place_turn
 from ai.tools.places.get_place_details import TOOL_NAME
 from ai.tools.routing.estimate_route import TOOL_NAME as ROUTE_TOOL
@@ -196,7 +198,7 @@ def preference_turn(request, previous, consultation, outcome):
 
 
 async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
-                         favorite_rejection=None, preference_rejection=None, travel_result=None):
+                         favorite_rejection=None, preference_rejection=None, travel_result=None, cost_rejection=None):
     terminal = agent.terminal_tool_result
     if (terminal and terminal.tool_name == PREFERENCES) or (terminal is None and preference_rejection is not None):
         result = terminal or preference_rejection
@@ -248,6 +250,11 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         else:
             turn.reply = route.message or 'Mình cần thêm thông tin địa điểm để ước tính tuyến.'
         _route('estimate_route', route.status, structured_route=route.status == 'COMPLETED')
+        return turn
+    if (terminal and terminal.tool_name == COST) or (terminal is None and cost_rejection is not None):
+        turn = cost_turn(context, terminal or cost_rejection, web_available=settings.tavily_api_key is not None,
+                         failure=agent.error.code if agent.error else None)
+        _route('estimate_place_cost', turn.error or turn.tool_status, composer_skipped=True)
         return turn
     if (terminal and terminal.tool_name == FAVORITES) or (terminal is None and favorite_rejection is not None):
         turn = favorite_turn(context, terminal or favorite_rejection)

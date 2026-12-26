@@ -614,7 +614,10 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     place_refs = await fill_itinerary_identities(place_reader, place_refs)
                 if place_receipt:
                     recent_places = place_receipt.recent_places or ([place_receipt.recent] if place_receipt.recent else [])
-                    place_refs = (*place_receipt.choices, *recent_places, *place_refs)
+                    recent_ids = {ref.place_id for ref in recent_places}
+                    cost_places = [fact.reference for fact in place_receipt.cost.places
+                                   if fact.reference.place_id not in recent_ids] if place_receipt.cost else []
+                    place_refs = (*place_receipt.choices, *recent_places, *cost_places, *place_refs)
                 favorite_context = {}
                 if favorites.enabled:
                     favorite_context['favorite_adapter'] = favorites
@@ -641,6 +644,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     workflow_id=body.workflow_id, episode_id=body.episode_id, question_id=body.question_id,
                     answer=accepted_answer or body.answer, expected_transitions=body.expected_transitions,
                     place_refs=place_refs, place_choice_fields=place_receipt.fields if place_receipt else None,
+                    cost_context=place_receipt.cost if place_receipt else None,
                     place_reader=place_reader,
                     place_resolver=PlaceIdentityResolver(place_reader) if place_reader is not None else None,
                     **favorite_context)

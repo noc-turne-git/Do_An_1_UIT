@@ -104,10 +104,13 @@ def store_place_receipt(payload, conversation, assistant_id, lookup, previous, *
     recent_places = (lookup.recent_places if lookup and lookup.recent else
                      previous.recent_places if previous else [])
     choices = lookup.choices if lookup else []
-    if recent is not None or choices:
+    # Keep the last estimate for later follow-ups. Its question is only open on the next turn.
+    cost = (lookup.cost if lookup else None) or (
+        previous.cost.model_copy(update={'pending': None}) if previous and previous.cost else None)
+    if recent is not None or choices or cost:
         metadata = PlaceReceipt(conversation_id=str(conversation.conversation_id), revision=conversation.revision,
                                 assistant_message_id=str(assistant_id), recent=recent, recent_places=recent_places,
-                                choices=choices, fields=lookup.fields if choices else None)
+                                choices=choices, fields=lookup.fields if choices else None, cost=cost)
         payload[PLACE_RECEIPT_KEY] = metadata.model_dump(mode='json')
     if memory_catalog_evidence:
         payload[MEMORY_CATALOG_RECEIPT_KEY] = [item.model_dump(mode='json') for item in memory_catalog_evidence]

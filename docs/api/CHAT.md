@@ -238,9 +238,23 @@ An offer may have an episode and open question while `workflow_id` is null.
 To select an option directly, send `destination_option_id`, its city as `content`,
 and the current `expected_revision`, `episode_id` and `question_id` with a new input ID.
 Text replies and combined selection and planning requests use the regular chat path.
-The schema-only tools `search_places(query, area?)`
-and `estimate_place_cost(place_ids, party_size)` immediately stop with
-`error_code=tool_status=NOT_IMPLEMENTED` and preserve the previous planning state.
+The schema-only tool `search_places(query, area?)` is not offered to the model. Calling it stops
+with `error_code=tool_status=TOOL_NOT_ALLOWED` and preserves the previous planning state.
+
+`estimate_place_cost` is a read-only tool for standalone cost questions. It accepts up to five venues
+(`places`, each with optional `nights` or `meals`) or general food cost (`area_meals`), plus optional
+`party_size`, `adults`, `children`, `children_ages`, `room_count` and `visit_date`. Omitted facts fall back to
+the latest estimate in the conversation, then to TripRequest. Editing the trip expires the older counts.
+
+- `tool_status` is `COMPLETED`, `PARTIAL`, `NEEDS_INPUT`, `NEEDS_CHOICE` or an error code. `PARTIAL` shows only
+  the known subtotal. An unknown price is never counted as zero.
+- A child fare or free entry applies only when the stored price data supports it. Otherwise tickets cover
+  the adults only, and food counts each child as one serving. A bare group size uses the adult price for all.
+- Area food cost uses the median of per-person meal prices from at least three venues and states the sample
+  count. Drinks, snacks and whole-table prices are excluded.
+- When a price is missing and Tavily is configured, the reply offers a web search. Accepting it uses
+  `get_travel_information` in the next turn. Web prices are unverified and never enter the total.
+
 A final decision has `kind` (conversation, information, compose_results or destination_next_step) and
 `response_instruction` plus `reply` for conversation/information. General knowledge and
 context questions return that reply directly. Current forecasts and upcoming events use

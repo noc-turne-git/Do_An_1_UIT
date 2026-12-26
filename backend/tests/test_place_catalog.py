@@ -94,3 +94,46 @@ def test_catalog_filters_and_limits_group_queries(monkeypatch, database):
 
         asyncio.run(search())
         transaction.rollback()
+
+
+@pytest.mark.postgres
+def test_area_food_prices_read_only_open_dining_places_with_a_price(monkeypatch, database):
+    from app.repositories.budget_catalog import BudgetCatalog
+
+    with database.engine.connect() as connection, connection.begin() as transaction:
+        connection.execute(text("""
+            INSERT INTO public.places
+                (place_id, name, primary_taxonomy, taxonomy_tags, business_status, area_id, source, price)
+            VALUES
+                ('food', 'Food', 'local_food', '{local_food}', NULL, 'da_lat', 'csv', '{"min": 1}'),
+                ('closed', 'Closed', 'restaurant', '{restaurant}', 'CLOSED_PERMANENTLY', 'da_lat', 'csv', '{"min": 1}'),
+                ('mock', 'Mock', 'restaurant', '{restaurant}', NULL, 'da_lat', 'mock', '{"min": 1}'),
+                ('no_price', 'No price', 'restaurant', '{restaurant}', NULL, 'da_lat', 'csv', NULL),
+                ('museum', 'Museum', 'museum', '{museum}', NULL, 'da_lat', 'csv', '{"min": 1}'),
+                ('elsewhere', 'Elsewhere', 'restaurant', '{restaurant}', NULL, 'hue', 'csv', '{"min": 1}')
+        """))
+        catalog = BudgetCatalog(database.engine)
+
+        async def query(statement, **params):
+            return connection.execute(statement, params).mappings().all()
+
+        monkeypatch.setattr(catalog, "_query", query)
+        rows = asyncio.run(catalog.fetch_area_food_prices("da_lat"))
+        assert [(row.place_id, row.embedding) for row in rows] == [("food", None)]
+        transaction.rollback()
+
+
+def test_area_food_query_binds_plain_taxonomy_values(monkeypatch):
+    from app.repositories.budget_catalog import BudgetCatalog
+
+    captured = {}
+
+    async def query(self, statement, **params):
+        captured.update(params)
+        return []
+
+    monkeypatch.setattr(BudgetCatalog, "_query", query)
+    assert asyncio.run(BudgetCatalog(None).fetch_area_food_prices("ha_noi")) == []
+    assert captured["area_id"] == "ha_noi"
+    assert captured["taxonomies"] == ["local_food", "restaurant", "seafood_dining", "street_food"]
+    assert all(type(value) is str for value in captured["taxonomies"])

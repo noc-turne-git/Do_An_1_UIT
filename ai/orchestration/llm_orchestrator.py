@@ -12,9 +12,13 @@ from ai.orchestration.orchestrator_contracts import FinishDecision
 from ai.orchestration.response_router import route_response
 from ai.orchestration.rolling_summary import compact
 from ai.orchestration.tool_policy import ChatToolPolicy
-from ai.prompts.orchestrator import DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT, TRAVEL_INFORMATION_PROMPT
+from ai.prompts.orchestrator import (
+    COST_PROMPT, COST_UNAVAILABLE_PROMPT, DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT,
+    TRAVEL_INFORMATION_PROMPT,
+)
 from ai.tools.travel_information import TravelInformationTool
 from ai.schemas.trip_tools import PlanTripArgs
+from ai.tools.budget.estimate_place_cost import EstimatePlaceCostTool
 from ai.tools.itinerary.plan_trip import PlanTripTool
 from ai.tools.places.get_place_details import PlaceDetailsTool
 from ai.tools.routing.estimate_route import EstimateRouteTool
@@ -31,7 +35,9 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
         # see both open questions for that exact overlap.
         place_choice_numbers = {str(ref.position) for ref in context.place_refs if ref.source == 'choice'}
         ambiguous_number = context.content.strip() in place_choice_numbers
-        args = None if context.saved_pace_requires_profile or ambiguous_number else exact_trip_answer(context)
+        # A short reply can also answer the cost question that was just asked.
+        cost_reply = context.cost_context is not None and context.cost_context.pending is not None
+        args = None if context.saved_pace_requires_profile or ambiguous_number or cost_reply else exact_trip_answer(context)
         if context.destination_option_id is not None:
             args = PlanTripArgs(action='destination_selection', changes=[],
                                 selected_option_id=context.destination_option_id)
@@ -56,6 +62,9 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
     travel_tool = TravelInformationTool(context, settings, place_reader, place_resolver)
     place_tool = PlaceDetailsTool(context, place_reader, place_resolver) if place_reader and place_resolver else None
     route_tool = EstimateRouteTool(context, place_reader, place_resolver, settings) if place_reader and place_resolver else None
+    budget_agent = getattr(graph, 'budget_agent', None)
+    cost_tool = (EstimatePlaceCostTool(context, place_reader, place_resolver, budget_agent)
+                 if place_reader and place_resolver and budget_agent is not None else None)
 
     async def favorites(args):
         return await favorite_adapter.prepare(args, references=context.place_refs, resolver=place_resolver,
@@ -70,11 +79,13 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
                               estimate_route=route_tool.execute if route_tool is not None else None,
                               manage_favorite_places=favorites if favorite_adapter is not None else None,
                               manage_travel_preferences=preferences if preference_adapter is not None else None,
-                              get_travel_information=travel_tool.execute)
+                              get_travel_information=travel_tool.execute,
+                              estimate_place_cost=cost_tool.execute if cost_tool is not None else None)
     policy = ChatToolPolicy()
     definition = AgentDefinition(name='llm_orchestrator', description='Select and coordinate travel tools',
         system_prompt=PROMPT + TRAVEL_INFORMATION_PROMPT + (DESTINATION_PROMPT if available is not None else '')
-        + (PLACE_DETAILS_PROMPT if place_tool is not None else '')
+        + (PLACE_DETAILS_PROMPT + (COST_PROMPT if cost_tool is not None else COST_UNAVAILABLE_PROMPT)
+           if place_tool is not None else '')
         + (ROUTE_PROMPT if route_tool is not None else '')
         + ('\nUse manage_favorite_places for explicit requests to save, list, edit a note on, or remove a saved place. '
            'A trip-only request or general preference is not a Saved Places action. '
@@ -148,6 +159,7 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
         turn = await route_response(settings, context, agent, tool, composer_llm=composer_llm,
                                     place_rejection=policy.place_rejection, favorite_rejection=policy.favorite_rejection,
                                     preference_rejection=policy.preference_rejection,
+                                    cost_rejection=policy.cost_rejection,
                                     travel_result=travel_tool.result)
     turn.favorite_turn |= favorite_context_used
     turn.memory_update = candidate

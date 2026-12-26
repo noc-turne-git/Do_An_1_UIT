@@ -82,6 +82,30 @@ def test_place_lookup_returns_the_existing_trip_as_its_baseline():
     assert data['assistant']['content'] == reply
 
 
+def test_cost_receipt_reaches_the_next_turn_without_changing_the_trip():
+    from ai.schemas.place_contracts import CostContext, CostPlaceFact, PlaceReceipt, PlaceReference
+    from support import confirmed_trip_request
+
+    app, session, user = setup_client()
+    trip = TripRequest.model_validate(confirmed_trip_request()).model_dump(mode='json')
+    conversation = ConversationRecord(conversation_id=uuid4(), user_id=user, revision=0, trip_request=trip)
+    session.scalar.return_value = conversation
+    hotel, museum = (PlaceReference(place_id=key, name=key, reference_id=f'ref:{key}', source='catalog')
+                     for key in ('hotel', 'museum'))
+    cost = CostContext(places=[CostPlaceFact(reference=hotel, nights=3)], adults=4, trip_facts='[]')
+    receipt = PlaceReceipt(conversation_id=str(conversation.conversation_id), revision=0,
+                           assistant_message_id=str(uuid4()), recent=museum, cost=cost)
+    turn = TurnResult(TripRequest.model_validate(trip), reply='OK', planning=False)
+    with (patch('app.api.chat.run_turn', return_value=turn) as run_turn, TestClient(app) as client,
+          patch('app.api.chat.load_place_receipt', return_value=receipt)):
+        response = client.post('/api/v1/chat/messages', json={
+            'conversation_id': str(conversation.conversation_id), 'content': 'Thêm một đêm thì sao?'})
+    assert response.status_code == 201, response.text
+    assert run_turn.call_args.kwargs['cost_context'] == cost
+    assert [ref.place_id for ref in run_turn.call_args.kwargs['place_refs']] == ['museum', 'hotel']
+    assert conversation.trip_request == trip and 'cost' not in response.text
+
+
 def test_foreign_or_missing_trip_cannot_send_or_read():
     app, session, _ = setup_client()
     session.scalar.return_value = None

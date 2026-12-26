@@ -5,7 +5,8 @@ from ai.schemas.trip_tools import PlanTripArgs, PlanTripResult, RecommendDestina
 from shared.travel_preferences import PATHS
 from ai.schemas.travel_preferences import TravelPreferenceArgs, ManagementResult, TOOL_NAME as PREFERENCES
 from ai.schemas.favorite_places import FavoriteArgs, FavoriteResult, TOOL_NAME as FAVORITES
-from ai.tools.budget.contracts import PlaceCost
+from ai.schemas.cost_tools import EstimatePlaceCostArgs, EstimatePlaceCostResult, TOOL_NAME as ESTIMATE_COST
+from ai.tools.budget.estimate_place_cost import TOOL_TIMEOUT_SECONDS as COST_TIMEOUT_SECONDS
 from ai.tools.places.get_place_details import TOOL_NAME, TOOL_TIMEOUT_SECONDS
 from ai.tools.places.search_contracts import SearchPlaces
 from ai.schemas.route_tools import EstimateRouteArgs, EstimateRouteResult
@@ -14,7 +15,8 @@ from ai.schemas.travel_information import TravelInformationArgs, TravelInformati
 
 
 def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, estimate_route=None,
-                   manage_favorite_places=None, manage_travel_preferences=None, get_travel_information=None):
+                   manage_favorite_places=None, manage_travel_preferences=None, get_travel_information=None,
+                   estimate_place_cost=None):
     tools = ToolRegistry()
     if get_travel_information is not None:
         tools.register(ToolDefinition(name='get_travel_information', input_schema=TravelInformationArgs,
@@ -54,6 +56,12 @@ def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_
                 'Use these exact onboarding choices; Other requires {option: Other, text: ...}. '
                 + ' | '.join(f'{path}: {", ".join(spec.choices)}' for path, spec in PATHS.items() if spec.choices)),
             handler=manage_travel_preferences, timeout=10, side_effects=False))
-    tools.register(ToolSpec(name='estimate_place_cost', input_schema=PlaceCost,
-        description='Ước lượng chi phí riêng cho các địa điểm đã chọn.'))
+    cost = dict(name=ESTIMATE_COST, input_schema=EstimatePlaceCostArgs,
+                description=f'Tính chi phí của tối đa {BATCH_LIMIT} địa điểm hoặc tiền ăn theo khu vực '
+                            'theo số người, phòng, đêm, bữa. Chỉ đọc, không lập hay sửa lịch.')
+    if estimate_place_cost is not None:
+        tools.register(ToolDefinition(**cost, output_schema=EstimatePlaceCostResult, handler=estimate_place_cost,
+                                      timeout=COST_TIMEOUT_SECONDS, side_effects=False))
+    else:
+        tools.register(ToolSpec(**cost))
     return tools

@@ -2,6 +2,7 @@
 from sqlalchemy import text
 
 from ai.agents.budget.contracts import CatalogPrice
+from ai.agents.recommendation.contracts import DINING
 from app.repositories.place_catalog import PlaceCatalog
 
 
@@ -33,6 +34,21 @@ class BudgetCatalog(PlaceCatalog):
             WHERE place_id = ANY(CAST(:ids AS text[])) {taxonomy_filter}
             ORDER BY place_id
         """), **params)
+        return [CatalogPrice.model_validate(row) for row in rows]
+
+    async def fetch_area_food_prices(self, area_id):
+        """Read dining prices of one area for a general meal estimate. Embeddings are not needed."""
+        rows = await self._query(text("""
+            SELECT place_id, name, area_id, primary_taxonomy, category,
+                   COALESCE(types, ARRAY[]::text[]) AS types,
+                   COALESCE(taxonomy_tags, ARRAY[]::text[]) AS taxonomy_tags, price
+            FROM public.places
+            WHERE area_id = :area_id AND source IS DISTINCT FROM 'mock'
+              AND primary_taxonomy = ANY(CAST(:taxonomies AS text[]))
+              AND business_status IS DISTINCT FROM 'CLOSED_PERMANENTLY'
+              AND jsonb_typeof(price) = 'object'
+            ORDER BY place_id
+        """), area_id=area_id, taxonomies=sorted(getattr(item, "value", item) for item in DINING))
         return [CatalogPrice.model_validate(row) for row in rows]
 
     async def fetch_price_references(self, taxonomies, legacy_ids, *, exclude_ids):

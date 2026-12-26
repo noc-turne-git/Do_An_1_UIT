@@ -202,11 +202,44 @@ Resolve relative calendar days against current_date when possible, keeping the d
 On an identity clarification or numbered selection, recover the specific question from the
 conversation if the user is still asking it. For general details or a request for the full opening
 hours schedule, leave answer_focus null to show just the catalog card.
-Read only published place facts. For independent group-cost, search or price calculation requests,
-explain briefly that this capability is unavailable. If both source price and a calculation are
-requested, ask for price alongside any other requested fields. Do not calculate or start planning
-for an independent calculation request. Catalog hours are schedules, not live open status.
+Read only published place facts. Never calculate a group cost from them yourself or start planning for
+a calculation request. For open-ended venue search requests, explain briefly that this capability is
+unavailable. Catalog hours are schedules, not live open status.
 After a validation rejection, correct only get_place_details or end the turn safely.
+"""
+
+COST_UNAVAILABLE_PROMPT = """
+Independent group-cost calculation is unavailable in this chat. Explain that briefly. If the source price
+is also requested, read it with get_place_details alongside any other requested fields.
+"""
+
+COST_PROMPT = """
+Use estimate_place_cost when the user asks how much something costs for people, nights, rooms or meals:
+one or more named venues, their total, or general food cost in an area. Also use it for a follow-up that
+changes a previous estimate. It is read-only: never call plan_trip or change TripRequest for a cost question,
+even while a planning question is open. For only a listed unit price or its source, use get_place_details.
+A cost question about the whole saved itinerary uses plan_trip with read_result.
+- places: one selector per distinct venue, with the same rules as get_place_details. Resolve "this hotel" or
+  "the three places above" from cost_context, place_refs and history, in order. Put nights on lodging and the
+  total number of meals per person on that dining venue. List each venue once.
+- area_meals: only when no venue is named, such as three meals a day for the group. Set meals_per_day, days
+  and area as stated. Leave unknown values null.
+- Counts: party_size alone when only a total is known. Send adults, children and children_ages when stated.
+  Never guess a composition, age, room count or number of nights. Leave unstated arguments null; the tool then
+  uses the latest estimate, then the saved trip. If party, nights or area are still missing, call the tool
+  anyway and it asks the user. Do not multiply or add prices yourself.
+- cost_context holds the facts of the latest estimate. Facts in the current message win over it, and it wins
+  over previous_request. For "one more person" or "one more night", repeat the same places and send the complete
+  updated count. For one more person with no stated age, add one adult when the composition is known, otherwise
+  raise party_size. Always resend all children and their ages when the composition changes.
+- cost_context.pending=input or choice means the last reply asked for that detail. Combine the answer with
+  cost_context and history, then call estimate_place_cost again instead of answering a trip question. For a
+  numbered choice, use its reference_id from place_refs together with the other places.
+- cost_context.pending=web_search means a web price search was offered. Only if the user accepts, call
+  get_travel_information in web_search mode with the venue name, city, year and the missing price, such as a child
+  ticket. In response_instruction require the source of every price, a clear statement that web prices are
+  unverified, and that they are not added to the earlier total. Never pass web prices to this tool.
+After a validation rejection, correct only estimate_place_cost or end the turn safely.
 """
 
 DESTINATION_PROMPT = """

@@ -15,7 +15,7 @@ from ai.agents.destination.agent import ExplicitDestinationAgent
 from ai.agents.llm import MockLLMAdapter
 from ai.agents.tools import ToolExecutor
 from ai.orchestration.context import TurnContext
-from ai.schemas.place_contracts import PlaceReference, PlaceTurnState
+from ai.schemas.place_contracts import CostContext, CostPlaceFact, PlaceReference, PlaceTurnState
 from app.api.auth import get_current_user_id
 from app.core.config import Settings
 from app.db.models import ConversationRecord, ConversationTurnRecord, PlaceRecord
@@ -51,6 +51,32 @@ def test_receipt_metadata_requires_same_conversation_revision_and_latest_assista
     assert load_place_receipt(session, conversation, [SimpleNamespace(role="assistant", message_id=uuid4()), user]) is None
     session.scalar.return_value = None
     assert load_place_receipt(session, conversation, [assistant, user]) is None
+
+
+def test_cost_facts_survive_other_turns_but_their_question_does_not():
+    conversation = SimpleNamespace(conversation_id=uuid4(), revision=4)
+    user, assistant = (SimpleNamespace(role=role, message_id=uuid4()) for role in ("user", "assistant"))
+    session = Mock()
+
+    def next_turn(lookup, previous):
+        payload = store_place_receipt({}, conversation, assistant.message_id, lookup, previous)
+        session.scalar.return_value = payload[PLACE_RECEIPT_KEY]
+        return load_place_receipt(session, conversation, [assistant, user])
+
+    # A general food estimate has no place, and its receipt must still be kept.
+    area = CostContext(meal_area="da_lat", meals_per_day=3, party_size=6, trip_facts="[]", pending="input")
+    receipt = next_turn(PlaceTurnState(cost=area), None)
+    assert receipt.cost == area and receipt.recent is None
+    receipt = next_turn(None, receipt)
+    assert receipt.cost == area.model_copy(update={"pending": None})
+    hotel = PlaceReference(place_id="hotel", name="Hotel", reference_id="cost:hotel", source="catalog")
+    stay = CostContext(places=[CostPlaceFact(reference=hotel, nights=3)], adults=4, trip_facts="[]")
+    receipt = next_turn(PlaceTurnState(recent=hotel, recent_places=[hotel], cost=stay), receipt)
+    museum = PlaceReference(place_id="museum", name="Museum", reference_id="catalog:1", source="catalog")
+    receipt = next_turn(PlaceTurnState(recent=museum), receipt)
+    assert receipt.recent == museum and receipt.cost == stay
+    assert "cost" not in store_place_receipt({}, conversation, assistant.message_id,
+                                             PlaceTurnState(recent=museum), None)[PLACE_RECEIPT_KEY]
 
 
 def test_itinerary_context_keeps_position_separate_from_place_identity():

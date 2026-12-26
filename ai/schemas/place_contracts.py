@@ -92,11 +92,37 @@ class PlaceReference(PlaceIdentity):
     activity_kind: Literal["visit", "meal", "hotel_breakfast", "check_in", "check_out"] | None = None
 
 
+class CostPlaceFact(Model):
+    reference: PlaceReference
+    nights: int | None = Field(default=None, ge=1)
+    meals: int | None = Field(default=None, ge=1)
+
+
+class CostContext(Model):
+    """Facts of the latest cost estimate. They never update TripRequest."""
+    places: list[CostPlaceFact] = Field(default_factory=list, max_length=BATCH_LIMIT)
+    nights: int | None = Field(default=None, ge=1)  # Shared by all requested places, even unresolved ones.
+    meals: int | None = Field(default=None, ge=1)
+    meal_area: str | None = None
+    meals_per_day: int | None = Field(default=None, ge=1)
+    days: int | None = Field(default=None, ge=1)
+    party_size: int | None = Field(default=None, ge=1)
+    adults: int | None = Field(default=None, ge=0)
+    children: int | None = Field(default=None, ge=0)
+    children_ages: list[int] = Field(default_factory=list)
+    room_count: int | None = Field(default=None, ge=1)
+    visit_date: date | None = None
+    # A later trip edit is newer than these facts, so counts expire with it.
+    trip_facts: str
+    pending: Literal["input", "choice", "web_search"] | None = None
+
+
 class PlaceTurnState(Model):
     recent: PlaceReference | None = None
     recent_places: list[PlaceReference] = Field(default_factory=list, max_length=BATCH_LIMIT)
     choices: list[PlaceReference] = Field(default_factory=list, max_length=BATCH_LIMIT * CHOICE_LIMIT)
     fields: DetailFields | None = None
+    cost: CostContext | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PlaceReceipt(PlaceTurnState):
