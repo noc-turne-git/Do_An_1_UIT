@@ -15,13 +15,15 @@ from ai.agents.destination.agent import ExplicitDestinationAgent
 from ai.agents.llm import MockLLMAdapter
 from ai.agents.tools import ToolExecutor
 from ai.orchestration.context import TurnContext
-from ai.schemas.place_contracts import CostContext, CostPlaceFact, PlaceReference, PlaceTurnState
+from ai.schemas.place_contracts import (
+    CostContext, CostPlaceFact, PlaceReference, PlaceTurnState, SearchContext, SearchCriteria,
+)
 from app.api.auth import get_current_user_id
 from app.core.config import Settings
 from app.db.models import ConversationRecord, ConversationTurnRecord, PlaceRecord
 from app.main import create_app
 from app.services.chat_context import (
-    PLACE_RECEIPT_KEY, itinerary_place_references, load_place_receipt, store_place_receipt,
+    PLACE_RECEIPT_KEY, itinerary_place_references, load_place_receipt, load_search_context, store_place_receipt,
 )
 from app.services.workflow_factory import get_graph_orchestrator
 from orchestrator_support import change, planning_call
@@ -77,6 +79,23 @@ def test_cost_facts_survive_other_turns_but_their_question_does_not():
     assert receipt.recent == museum and receipt.cost == stay
     assert "cost" not in store_place_receipt({}, conversation, assistant.message_id,
                                              PlaceTurnState(recent=museum), None)[PLACE_RECEIPT_KEY]
+
+
+def test_search_context_is_stored_once_and_read_without_the_latest_receipt():
+    conversation = SimpleNamespace(conversation_id=uuid4(), revision=4)
+    museum = PlaceReference(place_id="museum", name="Museum", reference_id="search:1:1", source="catalog", position=1)
+    search = SearchContext(criteria=SearchCriteria(area="Đà Lạt"), shown_ids=["museum"], results=[museum])
+    payload = store_place_receipt({}, conversation, uuid4(), PlaceTurnState(search=search), None)
+    session = Mock()
+    session.scalar.return_value = payload[PLACE_RECEIPT_KEY]["search"]
+    conversation.revision = 9  # Hidden favorite turns moved the conversation on.
+    assert load_search_context(session, conversation) == search
+    query = str(session.scalar.call_args.args[0])
+    assert "conversation_id" in query and "ORDER BY" in query
+    session.scalar.return_value = {"criteria": {"unknown": 1}}
+    assert load_search_context(session, conversation) is None
+    lookup = PlaceTurnState(recent=museum)
+    assert "search" not in store_place_receipt({}, conversation, uuid4(), lookup, None)[PLACE_RECEIPT_KEY]
 
 
 def test_itinerary_context_keeps_position_separate_from_place_identity():

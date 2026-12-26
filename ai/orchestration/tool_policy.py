@@ -3,6 +3,7 @@ from ai.tools.places.get_place_details import TOOL_NAME
 from ai.schemas.travel_preferences import TOOL_NAME as PREFERENCES
 from ai.schemas.cost_tools import TOOL_NAME as COST
 from ai.schemas.favorite_places import TOOL_NAME as FAVORITES
+from ai.schemas.search_tools import TOOL_NAME as SEARCH
 from ai.tools.routing.estimate_route import TOOL_NAME as ROUTE
 from ai.tools.travel_information import TOOL_NAME as TRAVEL
 
@@ -18,6 +19,7 @@ class ChatToolPolicy:
         self.route_rejection = None
         self.travel_rejection = None
         self.cost_rejection = None
+        self.search_rejection = None
 
     def tools_for_step(self, available):
         # Profile results are terminal and validated locally. Their UI schema is not model input.
@@ -35,6 +37,8 @@ class ChatToolPolicy:
             return [tool for tool in available if tool['name'] == ROUTE]
         if self.cost_rejection is not None:
             return [tool for tool in available if tool['name'] == COST]
+        if self.search_rejection is not None:
+            return [tool for tool in available if tool['name'] == SEARCH]
         return available
 
     def on_validation_retry(self, result):
@@ -50,6 +54,8 @@ class ChatToolPolicy:
             self.route_rejection = result
         if result.tool_name == COST:
             self.cost_rejection = result
+        if result.tool_name == SEARCH:
+            self.search_rejection = result
 
     def check_batch(self, calls, executed):
         if len(calls) != 1:
@@ -67,6 +73,8 @@ class ChatToolPolicy:
             return 'ROUTE_RETRY_REQUIRED'
         if self.cost_rejection is not None and call.name != COST:
             return 'PLACE_COST_RETRY_REQUIRED'
+        if self.search_rejection is not None and call.name != SEARCH:
+            return 'PLACE_SEARCH_RETRY_REQUIRED'
         if call.id in executed:
             return None  # The harness checks argument equality and replays the result.
         writers = {'plan_trip', 'recommend_destination'}
@@ -83,6 +91,9 @@ class ChatToolPolicy:
         if call.name == COST and any(c.name in writers and not self.validation_rejected(result)
                                      for c, result in executed.values()):
             return 'PLACE_COST_AFTER_PLANNING'
+        if call.name == SEARCH and any(c.name in writers and not self.validation_rejected(result)
+                                       for c, result in executed.values()):
+            return 'PLACE_SEARCH_AFTER_PLANNING'
         if call.name in writers and call.arguments.get('action') != 'read_result':
             if any(c.name in writers and c.arguments.get('action') != 'read_result'
                    and not self.validation_rejected(result) for c, result in executed.values()):
@@ -97,5 +108,5 @@ class ChatToolPolicy:
     def stop_after(self, result):
         if result.tool_name == TRAVEL and result.output.get('response_mode') == 'brief_weather':
             return True
-        return bool(result.tool_name in {TOOL_NAME, FAVORITES, PREFERENCES, ROUTE, COST} or result.error
+        return bool(result.tool_name in {TOOL_NAME, FAVORITES, PREFERENCES, ROUTE, COST, SEARCH} or result.error
                     or result.output['status'] != 'COMPLETED')

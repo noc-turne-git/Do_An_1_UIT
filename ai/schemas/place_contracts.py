@@ -6,7 +6,8 @@ from unicodedata import category
 
 from pydantic import Field, StrictBool, StrictFloat, StrictInt, field_validator, model_validator
 
-from shared.contracts import Model, NonEmpty, OpeningHours, SpecialHours, VisitDuration, WeeklyHours
+from shared.contracts import Clock, Model, NonEmpty, OpeningHours, SpecialHours, VisitDuration, WeeklyHours
+from shared.taxonomy import ServiceTag, Taxonomy
 
 
 class PlaceDetailField(StrEnum):
@@ -28,6 +29,7 @@ PlaceAnswerFocus = Annotated[NonEmpty, Field(max_length=4000)]
 DEFAULT_FIELDS = list(PlaceDetailField)
 CHOICE_LIMIT = 5
 BATCH_LIMIT = 5
+SEARCH_LIMIT = 10
 
 
 class PlaceSelector(Model):
@@ -117,12 +119,62 @@ class CostContext(Model):
     pending: Literal["input", "choice", "web_search"] | None = None
 
 
+SearchCategory = StrEnum("SearchCategory", {tag.value: tag.value for tag in (*Taxonomy, *ServiceTag)})
+SearchPrice = Annotated[StrictInt, Field(ge=0)]
+
+
+class SearchCriteria(Model):
+    """Catalog filters. Every set field is a hard condition except semantic_query, which ranks."""
+    area: PlaceKey | None = Field(default=None, description="City name only. Districts and streets go to name_query.")
+    categories: list[SearchCategory] | None = Field(default=None, min_length=1, max_length=len(SearchCategory))
+    name_query: PlaceKey | None = Field(default=None, description="Exact phrase in the name or address.")
+    semantic_query: Annotated[NonEmpty, Field(max_length=300)] | None = Field(
+        default=None, description="Qualities that no other argument can express, such as a beautiful view.")
+    keywords: list[Annotated[NonEmpty, Field(max_length=40)]] | None = Field(
+        default=None, min_length=1, max_length=10,
+        description="Short phrases that descriptions with the semantic_query quality would contain, with synonyms.")
+    min_price_vnd: SearchPrice | None = None
+    max_price_vnd: SearchPrice | None = None
+    max_price_exclusive: StrictBool | None = Field(
+        default=None, description="True for under/below the amount, false for at most the amount.")
+    min_rating: Annotated[float, Field(ge=0, le=5)] | None = None
+    radius_km: Annotated[float, Field(gt=0, le=30)] | None = None
+    open_now: StrictBool | None = None
+    open_on: date | None = None
+    open_time: Clock | None = None
+    use_preferences: StrictBool | None = None
+    sort_by: Literal["price", "rating", "distance"] | None = None
+    limit: Annotated[StrictInt, Field(ge=1, le=SEARCH_LIMIT)] | None = None
+
+    @model_validator(mode="after")
+    def price_bounds(self):
+        if self.min_price_vnd is not None and self.max_price_vnd is not None and self.min_price_vnd > self.max_price_vnd:
+            raise ValueError("min_price_vnd must not exceed max_price_vnd")
+        return self
+
+
+class SearchAnchor(Model):
+    reference: PlaceReference
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+class SearchContext(Model):
+    """The latest search in a conversation, so a follow-up can refine it without repeats."""
+    criteria: SearchCriteria
+    anchor: SearchAnchor | None = None
+    shown_ids: list[PlaceKey] = Field(default_factory=list)
+    results: list[PlaceReference] = Field(default_factory=list, max_length=SEARCH_LIMIT)
+    has_more: StrictBool = False
+
+
 class PlaceTurnState(Model):
     recent: PlaceReference | None = None
     recent_places: list[PlaceReference] = Field(default_factory=list, max_length=BATCH_LIMIT)
     choices: list[PlaceReference] = Field(default_factory=list, max_length=BATCH_LIMIT * CHOICE_LIMIT)
     fields: DetailFields | None = None
     cost: CostContext | None = Field(default=None, exclude_if=lambda value: value is None)
+    search: SearchContext | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PlaceReceipt(PlaceTurnState):

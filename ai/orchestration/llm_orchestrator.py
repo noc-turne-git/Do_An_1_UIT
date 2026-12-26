@@ -14,13 +14,14 @@ from ai.orchestration.rolling_summary import compact
 from ai.orchestration.tool_policy import ChatToolPolicy
 from ai.prompts.orchestrator import (
     COST_PROMPT, COST_UNAVAILABLE_PROMPT, DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT,
-    TRAVEL_INFORMATION_PROMPT,
+    SEARCH_PROMPT, SEARCH_UNAVAILABLE_PROMPT, TRAVEL_INFORMATION_PROMPT,
 )
 from ai.tools.travel_information import TravelInformationTool
 from ai.schemas.trip_tools import PlanTripArgs
 from ai.tools.budget.estimate_place_cost import EstimatePlaceCostTool
 from ai.tools.itinerary.plan_trip import PlanTripTool
 from ai.tools.places.get_place_details import PlaceDetailsTool
+from ai.tools.places.search_places import SearchPlacesTool
 from ai.tools.routing.estimate_route import EstimateRouteTool
 from ai.tools.registry import business_tools
 from ai.workflows.clarification.clarification_answers import exact_trip_answer
@@ -28,7 +29,8 @@ from ai.workflows.planning.service import PlanTripService
 
 
 async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarizer_llm=None,
-                      place_reader=None, place_resolver=None, favorite_adapter=None, preference_adapter=None, next_trip_adapter=None, preference_reference=None, **kwargs):
+                      place_reader=None, place_resolver=None, favorite_adapter=None, preference_adapter=None, next_trip_adapter=None, preference_reference=None,
+                      search_preferences=None, **kwargs):
     with trace_span('context_manager'):
         context = TurnContext(**kwargs)
         # A bare menu number can also be a valid traveler count. Let the model
@@ -66,6 +68,11 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
     cost_tool = (EstimatePlaceCostTool(context, place_reader, place_resolver, budget_agent)
                  if place_reader and place_resolver and budget_agent is not None else None)
 
+    search_tool = None
+    if place_tool is not None and hasattr(place_reader, 'search_places'):
+        search_tool = SearchPlacesTool(context, place_reader, place_resolver, settings, preferences=search_preferences,
+                                       favorites=getattr(favorite_adapter, 'matching_ids', None))
+
     async def favorites(args):
         return await favorite_adapter.prepare(args, references=context.place_refs, resolver=place_resolver,
                                               favorites=context.favorite_places)
@@ -80,11 +87,13 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
                               manage_favorite_places=favorites if favorite_adapter is not None else None,
                               manage_travel_preferences=preferences if preference_adapter is not None else None,
                               get_travel_information=travel_tool.execute,
-                              estimate_place_cost=cost_tool.execute if cost_tool is not None else None)
+                              estimate_place_cost=cost_tool.execute if cost_tool is not None else None,
+                              search_places=search_tool.execute if search_tool is not None else None)
     policy = ChatToolPolicy()
     definition = AgentDefinition(name='llm_orchestrator', description='Select and coordinate travel tools',
         system_prompt=PROMPT + TRAVEL_INFORMATION_PROMPT + (DESTINATION_PROMPT if available is not None else '')
         + (PLACE_DETAILS_PROMPT + (COST_PROMPT if cost_tool is not None else COST_UNAVAILABLE_PROMPT)
+           + (SEARCH_PROMPT if search_tool is not None else SEARCH_UNAVAILABLE_PROMPT)
            if place_tool is not None else '')
         + (ROUTE_PROMPT if route_tool is not None else '')
         + ('\nUse manage_favorite_places for explicit requests to save, list, edit a note on, or remove a saved place. '
@@ -159,7 +168,7 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
         turn = await route_response(settings, context, agent, tool, composer_llm=composer_llm,
                                     place_rejection=policy.place_rejection, favorite_rejection=policy.favorite_rejection,
                                     preference_rejection=policy.preference_rejection,
-                                    cost_rejection=policy.cost_rejection,
+                                    cost_rejection=policy.cost_rejection, search_rejection=policy.search_rejection,
                                     travel_result=travel_tool.result)
     turn.favorite_turn |= favorite_context_used
     turn.memory_update = candidate

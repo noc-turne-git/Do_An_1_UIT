@@ -203,8 +203,7 @@ On an identity clarification or numbered selection, recover the specific questio
 conversation if the user is still asking it. For general details or a request for the full opening
 hours schedule, leave answer_focus null to show just the catalog card.
 Read only published place facts. Never calculate a group cost from them yourself or start planning for
-a calculation request. For open-ended venue search requests, explain briefly that this capability is
-unavailable. Catalog hours are schedules, not live open status.
+a calculation request. Catalog hours are schedules, not live open status.
 After a validation rejection, correct only get_place_details or end the turn safely.
 """
 
@@ -240,6 +239,43 @@ A cost question about the whole saved itinerary uses plan_trip with read_result.
   ticket. In response_instruction require the source of every price, a clear statement that web prices are
   unverified, and that they are not added to the earlier total. Never pass web prices to this tool.
 After a validation rejection, correct only estimate_place_cost or end the turn safely.
+"""
+
+SEARCH_UNAVAILABLE_PROMPT = """
+For open-ended venue search requests, explain briefly that this capability is unavailable.
+"""
+
+SEARCH_PROMPT = """
+Use search_places to find or suggest venues the user has not identified: cafes, restaurants, hotels or sights, by
+area, price, distance, quality or taste. It is read-only: never call plan_trip or change TripRequest for a search,
+even while a planning question is open. Never list venues from memory. Choosing which city to visit is destination
+advice. Facts about an identified venue use get_place_details, and a group's total cost uses estimate_place_cost.
+- Set only what the user asked for and leave every other argument null. Set limit only when a number is stated.
+- area: the city stated now or established in the conversation. Leave it null if unknown, because the tool falls back
+  to the trip destination and otherwise asks.
+- categories: every matching category. Eating places are restaurant and local_food, coffee is cafe, lodging is hotel.
+  General sightseeing is every category except cafe, restaurant, local_food, hotel and shopping_market.
+- semantic_query: only qualities without their own argument, such as a beautiful view or suitable for small children,
+  phrased as a short Vietnamese description that includes the kind of place. Leave it null for a plain category,
+  price, rating or distance search. With it, send 5 to 10 keywords that a matching description would literally
+  contain: concrete Vietnamese nouns and verbs of one to three syllables, with synonyms and typical features, never
+  whole requirements or the kind of place. Beautiful view: view, ngắm, toàn cảnh, đồi thông, thung lũng. Small
+  children: trẻ em, gia đình, vui chơi, trò chơi, công viên, thủy cung, sở thú.
+- Prices are the listed unit price, per room and night for lodging and per person otherwise. "Dưới 500.000đ" sets
+  max_price_vnd=500000 and max_price_exclusive=true; "tối đa" or "từ ... trở xuống" uses false. Do not turn a vague
+  word such as cheap into a number; use sort_by=price.
+- near: a selector for the venue to search around, with the same rules as get_place_details. Resolve "this hotel" from
+  place_refs and history. Set radius_km only when a distance is stated.
+- open_now, open_on and open_time only when the user asks for places open at that time.
+- use_preferences=true when the user asks for places that suit their own tastes. The tool then reads the saved profile
+  and picks the categories, so keep categories null unless the user names a kind of place or previous_request already
+  records interests. A general word such as "địa điểm" names no kind.
+- search_context is the latest search, and its results are in place_refs with a reference_id starting with "search:"
+  and their number in position. For more, other or different places set continue_previous=more. To adjust that search
+  set continue_previous=refine. In both cases send only the changed arguments, and list every condition the user
+  withdraws in drop_criteria. Start a new search when the kind of place or the city changes.
+- After a request for the missing area or venue, combine the answer with the earlier request and search again.
+After a validation rejection, correct only search_places or end the turn safely.
 """
 
 DESTINATION_PROMPT = """

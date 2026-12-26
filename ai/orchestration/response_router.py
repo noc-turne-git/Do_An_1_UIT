@@ -17,6 +17,8 @@ from ai.schemas.favorite_places import (
 from ai.orchestration.cost_response import cost_turn
 from ai.schemas.cost_tools import TOOL_NAME as COST
 from ai.orchestration.place_response import memory_catalog_evidence, place_turn
+from ai.orchestration.search_response import search_turn
+from ai.schemas.search_tools import TOOL_NAME as SEARCH
 from ai.tools.places.get_place_details import TOOL_NAME
 from ai.tools.routing.estimate_route import TOOL_NAME as ROUTE_TOOL
 from ai.schemas.route_tools import EstimateRouteResult
@@ -198,7 +200,8 @@ def preference_turn(request, previous, consultation, outcome):
 
 
 async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
-                         favorite_rejection=None, preference_rejection=None, travel_result=None, cost_rejection=None):
+                         favorite_rejection=None, preference_rejection=None, travel_result=None, cost_rejection=None,
+                         search_rejection=None):
     terminal = agent.terminal_tool_result
     if (terminal and terminal.tool_name == PREFERENCES) or (terminal is None and preference_rejection is not None):
         result = terminal or preference_rejection
@@ -255,6 +258,10 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         turn = cost_turn(context, terminal or cost_rejection, web_available=settings.tavily_api_key is not None,
                          failure=agent.error.code if agent.error else None)
         _route('estimate_place_cost', turn.error or turn.tool_status, composer_skipped=True)
+        return turn
+    if (terminal and terminal.tool_name == SEARCH) or (terminal is None and search_rejection is not None):
+        turn = search_turn(context, terminal or search_rejection, failure=agent.error.code if agent.error else None)
+        _route('search_places', turn.error or turn.tool_status, composer_skipped=True)
         return turn
     if (terminal and terminal.tool_name == FAVORITES) or (terminal is None and favorite_rejection is not None):
         turn = favorite_turn(context, terminal or favorite_rejection)

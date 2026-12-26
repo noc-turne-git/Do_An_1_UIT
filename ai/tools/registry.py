@@ -8,7 +8,8 @@ from ai.schemas.favorite_places import FavoriteArgs, FavoriteResult, TOOL_NAME a
 from ai.schemas.cost_tools import EstimatePlaceCostArgs, EstimatePlaceCostResult, TOOL_NAME as ESTIMATE_COST
 from ai.tools.budget.estimate_place_cost import TOOL_TIMEOUT_SECONDS as COST_TIMEOUT_SECONDS
 from ai.tools.places.get_place_details import TOOL_NAME, TOOL_TIMEOUT_SECONDS
-from ai.tools.places.search_contracts import SearchPlaces
+from ai.schemas.search_tools import SearchPlacesArgs, SearchPlacesResult, TOOL_NAME as SEARCH_PLACES
+from ai.tools.places.search_places import TOOL_TIMEOUT_SECONDS as SEARCH_TIMEOUT_SECONDS
 from ai.schemas.route_tools import EstimateRouteArgs, EstimateRouteResult
 from ai.tools.routing.estimate_route import TOOL_NAME as ESTIMATE_ROUTE
 from ai.schemas.travel_information import TravelInformationArgs, TravelInformationResult
@@ -16,7 +17,7 @@ from ai.schemas.travel_information import TravelInformationArgs, TravelInformati
 
 def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_details=None, estimate_route=None,
                    manage_favorite_places=None, manage_travel_preferences=None, get_travel_information=None,
-                   estimate_place_cost=None):
+                   estimate_place_cost=None, search_places=None):
     tools = ToolRegistry()
     if get_travel_information is not None:
         tools.register(ToolDefinition(name='get_travel_information', input_schema=TravelInformationArgs,
@@ -33,8 +34,14 @@ def business_tools(plan_trip, *, timeout, recommend_destination=None, get_place_
             description='Gợi ý tối đa ba điểm đến từ available_destinations trước khi lập lịch.',
             input_schema=RecommendDestinationArgs, output_schema=PlanTripResult,
             handler=recommend_destination, timeout=timeout, propagate_exceptions=True))
-    tools.register(ToolSpec(name='search_places', input_schema=SearchPlaces,
-        description='Tra cứu địa điểm độc lập theo từ khóa và khu vực.'))
+    search = dict(name=SEARCH_PLACES, input_schema=SearchPlacesArgs,
+                  description='Tìm và gợi ý địa điểm trong catalog theo khu vực, danh mục, giá, khoảng cách hoặc sở thích. '
+                              'Chỉ đọc, không lập hay sửa lịch.')
+    if search_places is not None:
+        tools.register(ToolDefinition(**search, output_schema=SearchPlacesResult, handler=search_places,
+                                      timeout=SEARCH_TIMEOUT_SECONDS, side_effects=False))
+    else:
+        tools.register(ToolSpec(**search))
     if get_place_details is not None:
         tools.register(ToolDefinition(name=TOOL_NAME, input_schema=PlaceDetailsArgs, output_schema=PlaceLookupResult,
             description=f'Đọc dữ kiện catalog của tối đa {BATCH_LIMIT} địa điểm trong một lần gọi, '

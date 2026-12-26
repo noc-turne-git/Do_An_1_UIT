@@ -4,6 +4,7 @@ import asyncio
 from pydantic import ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import load_only
 
 from ai.agents.budget.hotel_prices import read_hotel_rate
 from ai.agents.recommendation.contracts import GooglePlace
@@ -63,6 +64,13 @@ PUBLIC_PLACES = """FROM public.places WHERE source IS DISTINCT FROM 'mock'
     AND place_id <> ALL(CAST(:virtual_ids AS text[]))"""
 PUBLIC_IDENTITIES = f"""SELECT place_id, name, area_id, address, google_place_id AS external_id
     {PUBLIC_PLACES}"""
+
+
+DISTANCE_KM = """6371 * 2 * asin(sqrt(least(1.0,
+                    power(sin(radians(latitude - :latitude) / 2), 2)
+                    + cos(radians(:latitude)) * cos(radians(latitude))
+                    * power(sin(radians(longitude - :longitude) / 2), 2)
+                )))"""
 
 
 def get_public_place(session, place_id):
@@ -170,11 +178,7 @@ def discover_places(session, *, city=None, latitude=None, longitude=None, limit=
     rows = session.execute(text(f"""
         WITH nearby AS (
             SELECT {columns},
-                6371 * 2 * asin(sqrt(least(1.0,
-                    power(sin(radians(latitude - :latitude) / 2), 2)
-                    + cos(radians(:latitude)) * cos(radians(latitude))
-                    * power(sin(radians(longitude - :longitude) / 2), 2)
-                ))) AS distance_km
+                {DISTANCE_KM} AS distance_km
             FROM public.places WHERE {available}
         )
         SELECT * FROM nearby WHERE distance_km <= 30
@@ -220,6 +224,70 @@ SEMANTIC_CANDIDATES = {
     """)
     for schema in ("public", "extensions")
 }
+
+
+# Cafes are stored as restaurants, so a dining search must tell them apart.
+IS_CAFE = f"""(COALESCE(types && CAST(:cafe_types AS text[]), false)
+    OR COALESCE(lower(ltrim(description)) LIKE '{CAFE_LABEL}%', false))"""
+# Whole words only: "quận 1" must not match "quận 10".
+SEARCH_TEXT = f"""(' ' || regexp_replace({NORMALIZED_NAME.replace("normalize(name,", "normalize(concat_ws(' | ', name, address),")},
+    '[^a-z0-9]+', ' ', 'g') || ' ')"""
+SEARCH_COLUMNS = (
+    PlaceRecord.name, PlaceRecord.area_id, PlaceRecord.google_place_id, PlaceRecord.source, PlaceRecord.description,
+    PlaceRecord.category, PlaceRecord.types, PlaceRecord.primary_taxonomy, PlaceRecord.taxonomy_tags,
+    PlaceRecord.address, PlaceRecord.rating, PlaceRecord.user_rating_count, PlaceRecord.business_status,
+    PlaceRecord.timezone, PlaceRecord.opening_hours, PlaceRecord.opening_hours_verified, PlaceRecord.price,
+    PlaceRecord.last_verified_at,
+)
+
+
+def search_public_places(session, *, area_id=None, categories=(), name_query=None, origin=None, radius_km=None,
+                         min_rating=None, exclude_ids=(), embedding_model):
+    """Return every catalog row that meets the hard filters. The caller ranks them."""
+    params = {"models": _compatible_models(embedding_model)}
+    query = select(PlaceRecord,
+        text("(embedding IS NOT NULL AND embedding_model = ANY(CAST(:models AS text[]))) IS TRUE AS embedded"),
+        text(f"{DISTANCE_KM if origin else 'CAST(NULL AS double precision)'} AS distance_km"),
+    ).options(load_only(*SEARCH_COLUMNS)).where(
+        text(VALID_LOCATION), PlaceRecord.source.is_distinct_from("mock"), PlaceRecord.place_id.not_in(VIRTUAL_IDS),
+        PlaceRecord.business_status.is_distinct_from("CLOSED_PERMANENTLY"))
+    if origin:
+        params.update(latitude=origin[0], longitude=origin[1], radius_km=radius_km)
+        query = query.where(text(f"{DISTANCE_KM} <= :radius_km"))
+    if area_id is not None:
+        query = query.where(PlaceRecord.area_id == area_id)
+    if min_rating is not None:
+        query = query.where(PlaceRecord.rating >= min_rating)
+    if exclude_ids:
+        query = query.where(PlaceRecord.place_id.not_in(exclude_ids))
+    if categories:
+        matches = ["taxonomy_tags && CAST(:tags AS text[])", "primary_taxonomy = ANY(CAST(:tags AS text[]))"]
+        params.update(tags=[tag for tag in categories if tag in CANONICAL_IDS],
+                      cafe_types=list(SERVICE_TYPES[ServiceTag.cafe]))
+        if ServiceTag.cafe.value in categories:
+            query = query.where(text(f"({' OR '.join([*matches, IS_CAFE])})"))
+        else:
+            query = query.where(text(f"({' OR '.join(matches)})"), text(f"NOT {IS_CAFE}"))
+    elif not name_query:
+        query = query.where(text(ACTIVITY_FILTER))  # Lodging needs an explicit category or name.
+    if name_query:
+        params.update(combining_marks=COMBINING_MARKS, name_query=f" {name_query} ")
+        query = query.where(text(f"strpos({SEARCH_TEXT}, :name_query) > 0"))
+    return session.execute(query.order_by(PlaceRecord.place_id), params).all()
+
+
+def search_distances(session, place_ids, embedding, embedding_model):
+    """Exact cosine distance for rows that already passed the filters."""
+    schema = session.execute(text("""SELECT n.nspname FROM pg_extension e JOIN pg_namespace n
+        ON n.oid = e.extnamespace WHERE e.extname = 'vector'""")).scalar()
+    if schema not in SEMANTIC_CANDIDATES:
+        return {}
+    rows = session.execute(text(f"""
+        SELECT place_id, embedding OPERATOR({schema}.<=>) CAST(:query AS {schema}.vector) AS distance
+        FROM public.places WHERE place_id = ANY(CAST(:ids AS text[]))
+            AND embedding IS NOT NULL AND embedding_model = ANY(CAST(:models AS text[]))
+    """), {"query": str(embedding), "ids": list(place_ids), "models": _compatible_models(embedding_model)})
+    return {row.place_id: row.distance for row in rows}
 
 
 class PlaceCatalog:

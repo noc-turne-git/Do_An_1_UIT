@@ -238,8 +238,16 @@ An offer may have an episode and open question while `workflow_id` is null.
 To select an option directly, send `destination_option_id`, its city as `content`,
 and the current `expected_revision`, `episode_id` and `question_id` with a new input ID.
 Text replies and combined selection and planning requests use the regular chat path.
-The schema-only tool `search_places(query, area?)` is not offered to the model. Calling it stops
-with `error_code=tool_status=TOOL_NOT_ALLOWED` and preserves the previous planning state.
+`search_places` is a read-only tool for finding venues without planning. It accepts `area`, `categories`,
+`name_query`, `near` with `radius_km` (3 km in a straight line by default), price bounds, `min_rating`, opening time,
+`use_preferences`, `sort_by` and `limit` (5 by default, at most 10). These are hard conditions: a price range must lie
+completely within the requested bounds, and places without the required data are only counted in the reply.
+`semantic_query` with `keywords` ranks the remaining places. Places without a comparable embedding or a matching
+keyword are left out. If the embedding request fails or takes over 6 seconds, keywords rank the places and the reply
+says so. Only permanently closed places are always excluded. `continue_previous` reuses the latest search of the
+conversation: `more` skips every place already shown, `refine` changes conditions, and `drop_criteria` removes them.
+`tool_status` is `COMPLETED`, `NO_RESULTS`, `NEEDS_INPUT`, `NEEDS_CHOICE` or an error code. TripRequest and the
+workflow never change. Without a catalog connection the tool is not offered to the model.
 
 `estimate_place_cost` is a read-only tool for standalone cost questions. It accepts up to five venues
 (`places`, each with optional `nights` or `meals`) or general food cost (`area_meals`), plus optional

@@ -15,8 +15,9 @@ from ai.schemas.place_contracts import (
 )
 from app.repositories.place_catalog import (
     fetch_place_identities, get_public_place, get_public_places, has_partial_place_name, has_public_place_area,
-    lookup_place_identities, lookup_place_identity_batch,
+    lookup_place_identities, lookup_place_identity_batch, search_distances, search_public_places,
 )
+from ai.schemas.search_tools import SearchHit
 from shared.contracts import SpecialHours, Trip, VisitDuration, WeeklyHours
 from shared.errors import ApplicationError
 
@@ -133,6 +134,26 @@ class CatalogPlaceReader:
             return results
 
         return await self._read(read)
+
+    async def search_places(self, **filters):
+        def read(session):
+            hits = []
+            for row, embedded, distance in search_public_places(session, **filters):
+                try:
+                    hits.append(SearchHit(place=project_details(row, SEARCH_FIELDS).place, embedded=embedded,
+                                          distance_km=distance))
+                except ValidationError:
+                    continue  # An unreadable row is not a result.
+            return hits
+
+        return await self._read(read)
+
+    async def search_distances(self, place_ids, embedding, embedding_model):
+        return await self._read(search_distances, place_ids, embedding, embedding_model)
+
+
+SEARCH_FIELDS = [PlaceDetailField.DESCRIPTION, PlaceDetailField.CLASSIFICATION, PlaceDetailField.ADDRESS,
+                 PlaceDetailField.RATING, PlaceDetailField.OPENING_HOURS, PlaceDetailField.PRICE]
 
 
 def get_catalog_place_reader(request: Request):

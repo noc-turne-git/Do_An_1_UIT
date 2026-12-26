@@ -56,6 +56,8 @@ flowchart TD
     Registry -->|estimate_route| Route[Resolve stop và định tuyến]
     Registry -->|estimate_place_cost| Cost[Đọc giá catalog và nhân số lượng bằng hàm giá của Agent C]
     Cost --> Router
+    Registry -->|search_places| Search[Lọc catalog bằng SQL, xếp hạng bằng từ khóa và embedding khi cần]
+    Search --> Router
     Registry -->|get_travel_information| TravelInfo[Open-Meteo miễn phí / Tavily basic]
     TravelInfo --> Result
     TravelInfo -->|brief_weather: dự báo một ngày| WeatherReply[Router render Markdown từ facts]
@@ -117,6 +119,7 @@ lịch thuộc workflow và episode.
 | get_place_details | Đọc một địa điểm theo PK đã xác thực, theo tên hoặc theo tham chiếu hội thoại. Resolver thuộc backend. Router hiển thị kết quả terminal bằng dữ kiện catalog. |
 | estimate_route | Resolve 2–5 điểm theo thứ tự qua `PlaceIdentityResolver` và `CatalogPlaceReader`, rồi dùng `AISettings.build_routing_provider()` cho từng phương tiện đường bộ. Trả từng chặng, tổng quãng đường/thời gian, provenance ước tính và geometry OSRM nếu có. Chat Router gửi payload có cấu trúc để khung bản đồ bên phải hiển thị; fallback Haversine không có geometry và không vẽ đường chim bay. Không gọi planning workflow. |
 | estimate_place_cost | Tính chi phí tối đa 5 địa điểm theo người, phòng, đêm, bữa, hoặc ước lượng tiền ăn theo khu vực. `ai/tools/budget/estimate_place_cost.py` xác định địa điểm qua `PlaceDetailsTool` và chọn dữ kiện theo thứ tự lượt hiện tại, `cost_context` của lần tính trước, TripRequest. `ai/agents/budget/quote.py` gọi lại `normalize_price` và quy tắc chia phòng của Agent C, không gọi LLM hay `BudgetAgent.evaluate`. `ai/orchestration/cost_response.py` dựng câu trả lời; `CostContext` nằm trong receipt `_place_lookup`. Không ghi TripRequest và không gọi planning workflow. |
+| search_places | Tìm và gợi ý địa điểm, độc lập với lập lịch. `ai/tools/places/search_places.py` xác định khu vực và điểm mốc, lọc giá, giờ mở cửa rồi xếp hạng; `place_catalog.search_public_places` lọc khu vực, danh mục, tên, khoảng cách bằng SQL. Chỉ gọi embedding khi có `semantic_query`; lỗi hoặc quá 6 giây thì xếp theo `keywords`. Favorite và Travel Preferences chỉ ảnh hưởng nhóm tìm kiếm hoặc thứ tự. `ai/orchestration/search_response.py` dựng câu trả lời, không gọi Composer. `SearchContext` nằm trong receipt `_place_lookup` và được `chat_context.load_search_context` đọc từ lần tìm gần nhất, kể cả khi có tool khác xen giữa. Không gọi Agent B, planning workflow hay ghi TripRequest. |
 | plan_trip | Kiểm tra các thay đổi có cấu trúc, gộp với TripRequest cũ, tiếp tục graph hoặc đọc kết quả. |
 | Response Router | Dùng snapshot để hiện tối đa 3 câu đã đánh số. conversation/information dùng nguyên văn FinishDecision.reply sau kiểm tra schema. Composer chỉ nhận purpose, response_instruction, status, facts, warnings. History, rolling summary và Context Builder tiếp tục thuộc Orchestrator. Question Builder và các nhánh phản hồi code giữ trách nhiệm hiện có. |
 | get_travel_information | Tool đọc weather qua Open-Meteo và web_search qua Tavily basic. Địa điểm cụ thể tái sử dụng PlaceDetailsTool/PlaceIdentityResolver; thành phố chuẩn hóa bằng catalog và geocoding Open-Meteo. Kết quả có nguồn, ngày truy xuất, warnings; timeout/quota/thiếu dữ liệu trả lỗi hoặc yêu cầu làm rõ. Không tạo Agent, database hay embedding. |

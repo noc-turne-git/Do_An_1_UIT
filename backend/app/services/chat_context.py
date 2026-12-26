@@ -6,7 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from ai.interface import GraphRun, empty_request
 from ai.logging import log_execution
 from ai.schemas.chat_memory import MEMORY_CATALOG_RECEIPT_KEY
-from ai.schemas.place_contracts import PlaceReceipt, PlaceReference
+from ai.schemas.place_contracts import PlaceReceipt, PlaceReference, SearchContext
 from ai.workflows.turns import DestinationConsultation, check_reference
 from app.db.models import ConversationTurnRecord, MessageRecord
 from app.repositories.conversation_memory import ConversationMemoryRepository
@@ -38,6 +38,24 @@ def load_place_receipt(session, conversation, history_rows):
             and receipt.assistant_message_id == str(assistant.message_id)):
         return receipt
     return None
+
+
+def load_search_context(session, conversation):
+    """Find the latest search even when turns of other tools came after it.
+
+    Favorite and preference turns are hidden from the chat history, so the latest
+    receipt alone would lose the search.
+    """
+    turn = ConversationTurnRecord
+    place = turn.response_payload[PLACE_RECEIPT_KEY]
+    payload = session.scalar(select(place['search']).join(
+        MessageRecord, MessageRecord.message_id == turn.message_id).where(
+        turn.conversation_id == conversation.conversation_id, place.has_key('search'))
+        .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).limit(1))
+    try:
+        return SearchContext.model_validate(payload) if payload else None
+    except ValidationError:
+        return None
 
 
 def itinerary_place_references(run):
@@ -107,10 +125,12 @@ def store_place_receipt(payload, conversation, assistant_id, lookup, previous, *
     # Keep the last estimate for later follow-ups. Its question is only open on the next turn.
     cost = (lookup.cost if lookup else None) or (
         previous.cost.model_copy(update={'pending': None}) if previous and previous.cost else None)
-    if recent is not None or choices or cost:
+    search = lookup.search if lookup else None
+    if recent is not None or choices or cost or search:
         metadata = PlaceReceipt(conversation_id=str(conversation.conversation_id), revision=conversation.revision,
                                 assistant_message_id=str(assistant_id), recent=recent, recent_places=recent_places,
-                                choices=choices, fields=lookup.fields if choices else None, cost=cost)
+                                choices=choices, fields=lookup.fields if choices else None, cost=cost,
+                                search=search)
         payload[PLACE_RECEIPT_KEY] = metadata.model_dump(mode='json')
     if memory_catalog_evidence:
         payload[MEMORY_CATALOG_RECEIPT_KEY] = [item.model_dump(mode='json') for item in memory_catalog_evidence]

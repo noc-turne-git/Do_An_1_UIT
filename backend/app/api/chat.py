@@ -40,7 +40,7 @@ from ai.workflows.planning.progress import PlanningStage, planning_progress
 from app.core.logging import log_chat_turn
 from app.services.chat_context import (
     fill_itinerary_identities, itinerary_place_references, load_chat_memory, load_consultation, load_place_receipt,
-    resume_context, stage_chat_memory, store_place_receipt,
+    load_search_context, resume_context, stage_chat_memory, store_place_receipt,
 )
 from app.services.catalog_place_reader import get_catalog_place_reader
 from app.services.place_identity_resolver import PlaceIdentityResolver
@@ -618,7 +618,12 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     cost_places = [fact.reference for fact in place_receipt.cost.places
                                    if fact.reference.place_id not in recent_ids] if place_receipt.cost else []
                     place_refs = (*place_receipt.choices, *recent_places, *cost_places, *place_refs)
+                search_context = load_search_context(session, conversation)
+                if search_context:
+                    place_refs = (*search_context.results, *place_refs)
                 favorite_context = {}
+                if suggestions.enabled:
+                    favorite_context['search_preferences'] = suggestions.search_mappings
                 if favorites.enabled:
                     favorite_context['favorite_adapter'] = favorites
                 if preferences.enabled:
@@ -645,6 +650,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     answer=accepted_answer or body.answer, expected_transitions=body.expected_transitions,
                     place_refs=place_refs, place_choice_fields=place_receipt.fields if place_receipt else None,
                     cost_context=place_receipt.cost if place_receipt else None,
+                    search_context=search_context,
                     place_reader=place_reader,
                     place_resolver=PlaceIdentityResolver(place_reader) if place_reader is not None else None,
                     **favorite_context)
