@@ -10,7 +10,7 @@ from ai.orchestration.context import TurnContext
 from ai.orchestration.context_builder import ContextBuilder
 from ai.orchestration.orchestrator_contracts import FinishDecision
 from ai.orchestration.response_router import route_response
-from ai.orchestration.rolling_summary import compact
+from ai.orchestration.rolling_summary import compact, cooling_down, record_attempt
 from ai.orchestration.tool_policy import ChatToolPolicy
 from ai.prompts.orchestrator import (
     ANALYSIS_PROMPT, COST_PROMPT, COST_UNAVAILABLE_PROMPT, DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT,
@@ -135,12 +135,16 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
             return selected
         prepared, full_bytes, sequences, sections = builder.build(request, input_index, memory)
         if not attempted:
-            reason = ('threshold' if memory.threshold_reached else
-                      'context_budget' if not builder.fits_size(request, full_bytes) else None)
-            if reason:
+            reason = builder.compaction_reason(request, input_index, memory)
+            if reason and cooling_down(context.conversation_id, memory):
+                attempted = True
+                log_execution(step='chat.memory.compaction', event_type='memory.compaction_skipped', phase='skipped',
+                              result={'reason': reason, 'reason_code': 'recent_failure'})
+            elif reason:
                 attempted = True
                 candidate = await compact(settings, memory, request_id=context.correlation_id,
                     conversation_id=context.conversation_id, reason=reason, llm=summarizer_llm)
+                record_attempt(context.conversation_id, memory, candidate is not None)
                 if candidate:
                     memory = memory.model_copy(update={'cursor': candidate.cursor, 'summary': candidate.summary,
                         'recent': tuple(turn for turn in memory.recent if turn.end_sequence > candidate.cursor),

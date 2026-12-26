@@ -2,6 +2,7 @@ import type { Element, Root } from 'hast'
 
 const separator = ' — '
 const placeTitle = 'Thông tin địa điểm'
+const costTitle = 'Ước tính chi phí'
 const scheduleLabel = /^(?:Thứ [2-7]|Chủ nhật|Ngoại lệ \d{2}\/\d{2}\/\d{4})$/
 const priceUnits = new Map([
   ['VND_PER_PERSON_VISIT', '/người/lượt'],
@@ -176,6 +177,32 @@ function renderPlaceCard(cardBlocks: Root['children'], saved: boolean) {
   return details
 }
 
+// Each "### place" block of a cost estimate uses the same card as place details.
+function renderCostCards(section: Root['children']) {
+  const children: Root['children'] = []
+  let index = 0
+  while (index < section.length) {
+    const heading = section[index]
+    if (heading.type !== 'element' || heading.tagName !== 'h3') {
+      children.push(heading)
+      index++
+      continue
+    }
+    let end = index + 1
+    while (end < section.length) {
+      const next = section[end]
+      if (next.type === 'element' && /^h[1-3]$/.test(next.tagName)) break
+      end++
+    }
+    const title: Element = { ...heading, tagName: 'h2', children: [
+      { type: 'text', value: 'Địa điểm' + separator }, ...heading.children,
+    ] }
+    children.push(renderPlaceCard([title, ...section.slice(index + 1, end)], false))
+    index = end
+  }
+  return children
+}
+
 export function formatPlaceDetails() {
   return (tree: Root) => {
     const blocks = tree.children.filter((node) => node.type !== 'text' || node.value.trim())
@@ -198,6 +225,10 @@ export function formatPlaceDetails() {
       const section = blocks.slice(sectionStart, index)
       if (firstText(section[0], 'h2').startsWith(placeTitle + separator)) {
         children.push(renderPlaceCard(section, false))
+        hasPlaceCard = true
+      } else if (firstText(section[0], 'h2') === costTitle) {
+        children.push(...renderCostCards(section))
+        if (block) children.push(block)
         hasPlaceCard = true
       } else {
         children.push(...section)

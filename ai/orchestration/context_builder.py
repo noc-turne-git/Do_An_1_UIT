@@ -2,8 +2,9 @@
 from dataclasses import dataclass
 
 from ai.agents.llm import LLMRequest
+from ai.agents.llm.tokens import estimator_name
 from ai.logging import log_execution
-from ai.schemas.chat_memory import CONTEXT_TARGET_BYTES, MemorySnapshot
+from ai.schemas.chat_memory import COMPACTION_MIN_HISTORY_BYTES, CONTEXT_TARGET_BYTES, MemorySnapshot
 
 SUMMARY_PRIORITY = ('verified_facts', 'pending_actions', 'user_needs', 'next_steps', 'actions_taken')
 
@@ -19,26 +20,22 @@ class ContextBuilder:
         return cls(CONTEXT_TARGET_BYTES, limits.max_context_bytes, limits.max_model_context_tokens)
 
     def fits(self, request: LLMRequest) -> bool:
-        return self.fits_size(request, request.context_bytes())
+        return request.conversation_bytes() <= self.target_bytes and self.fits_limits(request)
 
-    def fits_size(self, request: LLMRequest, size: int) -> bool:
-        return size <= self.target_bytes and self.fits_limits(request, size)
+    def fits_limits(self, request: LLMRequest) -> bool:
+        return (request.context_bytes() <= self.hard_bytes
+                and request.estimated_input_tokens() + request.max_output_tokens <= self.model_context_tokens)
 
-    def fits_limits(self, request: LLMRequest, size: int) -> bool:
-        return (size <= self.hard_bytes
-                and request.estimated_input_tokens(size) + request.max_output_tokens <= self.model_context_tokens)
-
-    def build(self, request: LLMRequest, input_index: int, memory: MemorySnapshot):
+    @staticmethod
+    def _projector(request, input_index, memory):
         # Tool exchanges and feedback after input_index remain byte-for-byte
         # equivalent. The projection contains the current input and canonical
         # business fields as mandatory data.
         source = request.messages[input_index]['content']
         mandatory = {key: value for key, value in source.items() if key not in {'history', 'rolling_summary'}}
-        historical_turns = (*memory.important, *memory.recent)
         turns = {turn.end_sequence: [
             {'role': message.role, 'content': message.content} for message in turn.messages
-        ] for turn in historical_turns}
-        important = [turn.end_sequence for turn in reversed(historical_turns) if turn.assistant.evidence]
+        ] for turn in (*memory.important, *memory.recent)}
         sections = memory.summary.model_dump(mode='json', exclude_none=True) if memory.summary else {}
 
         def project(selected_turns, selected_sections):
@@ -49,7 +46,30 @@ class ContextBuilder:
             messages = list(request.messages)
             messages[input_index] = dict(messages[input_index], content=content)
             return request.model_copy(update={'messages': messages})
+        return project, turns, sections
 
+    def compaction_reason(self, request: LLMRequest, input_index: int, memory: MemorySnapshot):
+        """Why summarizing the oldest turns would help this request, or None when it would not."""
+        if not memory.oldest:
+            return None
+        project, turns, sections = self._projector(request, input_index, memory)
+        base = project([], {})
+        if not self.fits_limits(base):
+            return None  # Prompt, tools and business state alone exceed the limit.
+        if memory.threshold_reached:
+            return 'threshold'  # Older turns leave the recent window, so the summary preserves them.
+        full = project(turns, sections)
+        if self.fits(full) or not self.fits(base):
+            return None
+        oldest = {turn.end_sequence for turn in memory.oldest}
+        remaining = project([seq for seq in turns if seq not in oldest], sections)
+        reclaimable = full.conversation_bytes() - remaining.conversation_bytes()
+        return 'context_budget' if reclaimable >= COMPACTION_MIN_HISTORY_BYTES else None
+
+    def build(self, request: LLMRequest, input_index: int, memory: MemorySnapshot):
+        project, turns, sections = self._projector(request, input_index, memory)
+        important = [turn.end_sequence for turn in reversed((*memory.important, *memory.recent))
+                     if turn.assistant.evidence]
         full = project(turns, sections)
         if self.fits(full):
             return full, full.context_bytes(), list(turns), list(sections)
@@ -62,9 +82,8 @@ class ContextBuilder:
         if turns:
             latest = max(turns)
             option = project([latest], picked_sections)
-            size = option.context_bytes()
-            if ((size <= self.target_bytes or current.context_bytes() >= self.target_bytes)
-                    and self.fits_limits(option, size)):
+            if ((option.conversation_bytes() <= self.target_bytes
+                    or current.conversation_bytes() >= self.target_bytes) and self.fits_limits(option)):
                 picked_turns.append(latest)
                 current = option
         for seq in important:
@@ -103,19 +122,14 @@ class ContextBuilder:
             messages[input_index] = dict(source, content={**source['content'], **fields})
             option = request.model_copy(update={'messages': messages})
             size = option.context_bytes()
-            # Keep bound favorites available when model schema definitions consume
-            # the soft target. Check the full request against the provider limits.
-            profile_schema = next((tool for tool in option.tools if tool['name'] == 'manage_travel_preferences'), None)
-            fits = self.fits_size(option, size)
-            if not fits and self.fits_limits(option, size):
+            # Keep bound favorites available when taxonomy values consume the
+            # soft target. Check the full request against the provider limits.
+            fits = self.fits(option)
+            if not fits and self.fits_limits(option):
                 baseline_messages = list(messages)
                 baseline_messages[input_index] = dict(messages[input_index], content={
                     key: value for key, value in messages[input_index]['content'].items() if key != 'value_types'})
-                baseline = option.model_copy(update={
-                    'messages': baseline_messages,
-                    'tools': [tool for tool in option.tools if tool is not profile_schema],
-                })
-                fits = self.fits_size(baseline, baseline.context_bytes())
+                fits = self.fits(option.model_copy(update={'messages': baseline_messages}))
             return option if size - original_size <= 1536 and fits else None
 
         if page is not None:
@@ -138,11 +152,14 @@ class ContextBuilder:
 
     def trace(self, prepared, *, agent, full_bytes, sequences, sections, memory):
         selected_bytes = prepared.context_bytes()
+        conversation_bytes = prepared.conversation_bytes()
         log_execution(step='chat.context_budget', event_type='memory.context', phase='selected',
             result={'agent': agent, 'candidate_bytes': full_bytes, 'selected_bytes': selected_bytes,
-                    'estimated_input_tokens': prepared.estimated_input_tokens(selected_bytes),
+                    'conversation_bytes': conversation_bytes,
+                    'estimated_input_tokens': prepared.estimated_input_tokens(),
+                    'token_estimator': estimator_name(prepared.model),
                     'reserved_output_tokens': prepared.max_output_tokens, 'target_bytes': self.target_bytes,
                     'hard_bytes': self.hard_bytes, 'model_context_tokens': self.model_context_tokens,
                     'selected_history_sequences': sequences,
                     'dropped_history_turns': len(memory.important) + len(memory.recent) - len(sequences),
-                    'summary_sections': sections, 'soft_budget_exceeded': selected_bytes > self.target_bytes})
+                    'summary_sections': sections, 'soft_budget_exceeded': conversation_bytes > self.target_bytes})
