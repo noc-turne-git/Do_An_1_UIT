@@ -13,12 +13,13 @@ from ai.orchestration.response_router import route_response
 from ai.orchestration.rolling_summary import compact
 from ai.orchestration.tool_policy import ChatToolPolicy
 from ai.prompts.orchestrator import (
-    COST_PROMPT, COST_UNAVAILABLE_PROMPT, DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT,
+    ANALYSIS_PROMPT, COST_PROMPT, COST_UNAVAILABLE_PROMPT, DESTINATION_PROMPT, PLACE_DETAILS_PROMPT, PROMPT, ROUTE_PROMPT,
     SEARCH_PROMPT, SEARCH_UNAVAILABLE_PROMPT, TRAVEL_INFORMATION_PROMPT,
 )
 from ai.tools.travel_information import TravelInformationTool
 from ai.schemas.trip_tools import PlanTripArgs
 from ai.tools.budget.estimate_place_cost import EstimatePlaceCostTool
+from ai.tools.itinerary.analyze_itinerary import AnalyzeItineraryTool
 from ai.tools.itinerary.plan_trip import PlanTripTool
 from ai.tools.places.get_place_details import PlaceDetailsTool
 from ai.tools.places.search_places import SearchPlacesTool
@@ -68,6 +69,7 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
     cost_tool = (EstimatePlaceCostTool(context, place_reader, place_resolver, budget_agent)
                  if place_reader and place_resolver and budget_agent is not None else None)
 
+    analysis_tool = AnalyzeItineraryTool(context) if context.previous is not None else None
     search_tool = None
     if place_tool is not None and hasattr(place_reader, 'search_places'):
         search_tool = SearchPlacesTool(context, place_reader, place_resolver, settings, preferences=search_preferences,
@@ -88,7 +90,8 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
                               manage_travel_preferences=preferences if preference_adapter is not None else None,
                               get_travel_information=travel_tool.execute,
                               estimate_place_cost=cost_tool.execute if cost_tool is not None else None,
-                              search_places=search_tool.execute if search_tool is not None else None)
+                              search_places=search_tool.execute if search_tool is not None else None,
+                              analyze_itinerary=analysis_tool.execute if analysis_tool is not None else None)
     policy = ChatToolPolicy()
     definition = AgentDefinition(name='llm_orchestrator', description='Select and coordinate travel tools',
         system_prompt=PROMPT + TRAVEL_INFORMATION_PROMPT + (DESTINATION_PROMPT if available is not None else '')
@@ -96,6 +99,7 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
            + (SEARCH_PROMPT if search_tool is not None else SEARCH_UNAVAILABLE_PROMPT)
            if place_tool is not None else '')
         + (ROUTE_PROMPT if route_tool is not None else '')
+        + (ANALYSIS_PROMPT if analysis_tool is not None else '')
         + ('\nUse manage_favorite_places for explicit requests to save, list, edit a note on, or remove a saved place. '
            'A trip-only request or general preference is not a Saved Places action. '
            'Use a verified place reference or the supplied name. Only the user can confirm the server card. '
@@ -169,6 +173,7 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
                                     place_rejection=policy.place_rejection, favorite_rejection=policy.favorite_rejection,
                                     preference_rejection=policy.preference_rejection,
                                     cost_rejection=policy.cost_rejection, search_rejection=policy.search_rejection,
+                                    analysis_rejection=policy.analysis_rejection,
                                     travel_result=travel_tool.result)
     turn.favorite_turn |= favorite_context_used
     turn.memory_update = candidate

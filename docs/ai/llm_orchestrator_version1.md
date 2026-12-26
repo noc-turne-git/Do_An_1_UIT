@@ -22,7 +22,7 @@ thành công; cho sửa lỗi validation tối đa một lần bằng feedback c
 | Context Builder | Model request và memory | Chọn history/summary theo budget trước từng request; giữ context nghiệp vụ và feedback |
 | Rolling summary | Các lượt cũ và summary đã lưu | Candidate summary/cursor; repository commit khi hoàn tất chat |
 | Orchestrator | System prompt, context, schema tool, tool exchange | ToolCall hoặc FinishDecision `{kind, focus, reply}`; focus tối đa 500 ký tự, reply chỉ có với conversation |
-| Tool registry | Handler được lắp theo lượt | plan_trip, recommend_destination, get_place_details, estimate_route, estimate_place_cost, search_places, manage_favorite_places |
+| Tool registry | Handler được lắp theo lượt | plan_trip, recommend_destination, get_place_details, estimate_route, estimate_place_cost, search_places, analyze_itinerary, manage_favorite_places |
 | Planning workflow | PlanTripArgs và trạng thái đã lưu | PlanTripResult, TurnResult; sở hữu cập nhật request, checkpoint, lịch và câu hỏi |
 | Place resolver / reader | Selector, reference, fields | Danh tính xác minh hoặc lựa chọn/thiếu dữ liệu; đọc dữ kiện catalog |
 | Response Router | AgentResult, kết quả tool, context | Chọn đúng một đường phản hồi; ưu tiên câu hỏi/trạng thái/lỗi nghiệp vụ |

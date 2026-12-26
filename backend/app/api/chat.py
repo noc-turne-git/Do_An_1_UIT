@@ -20,6 +20,7 @@ from app.repositories.workflows import try_chat_turn_lock
 from shared.contracts import CostRange, PriceStatus, TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
 from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
 from ai.planning.cost_projection import project_itinerary_costs
+from ai.planning.itinerary_analysis import ItineraryEvidence
 from ai.workflows.planning.graph_workflow import PlanningOutcome
 from ai.logging import log_execution, update_diagnostic_identity
 from app.services.workflow_factory import get_graph_orchestrator
@@ -651,6 +652,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     place_refs=place_refs, place_choice_fields=place_receipt.fields if place_receipt else None,
                     cost_context=place_receipt.cost if place_receipt else None,
                     search_context=search_context,
+                    earlier_itinerary=(partial(_earlier_itinerary_evidence, session, conversation.conversation_id)
+                                       if postgres else None),
                     place_reader=place_reader,
                     place_resolver=PlaceIdentityResolver(place_reader) if place_reader is not None else None,
                     **favorite_context)
@@ -1013,15 +1016,31 @@ def _displayed_itinerary_source(session, principal, conversation):
     latest = _latest_completed_itinerary(session, conversation.conversation_id)
     if latest is None:
         return None, None
+    return latest.itinerary_id, _itinerary_request(session, conversation.conversation_id, latest.itinerary_id)
+
+
+def _itinerary_request(session, conversation_id, itinerary_id):
     # Later turns may already carry an edited request, so read the turn that first returned this version.
     payload = ConversationTurnRecord.response_payload
     request = session.scalar(select(payload['trip_request'])
         .join(MessageRecord, MessageRecord.message_id == ConversationTurnRecord.message_id)
-        .where(ConversationTurnRecord.conversation_id == conversation.conversation_id,
+        .where(ConversationTurnRecord.conversation_id == conversation_id,
                payload['planning_outcome'].astext == 'completed',
-               payload['itinerary_id'].astext == str(latest.itinerary_id))
+               payload['itinerary_id'].astext == str(itinerary_id))
         .order_by(MessageRecord.memory_seq).limit(1))
-    return latest.itinerary_id, TripRequest.model_validate(request)
+    return TripRequest.model_validate(request)
+
+
+def _earlier_itinerary_evidence(session, conversation_id):
+    """What turn receipts still hold about the itinerary shown while a newer plan is unfinished."""
+    latest = _latest_completed_itinerary(session, conversation_id)
+    if latest is None:
+        return None
+    preview = latest.itinerary_preview
+    return ItineraryEvidence(itinerary=latest.itinerary, itinerary_id=str(latest.itinerary_id), source='history',
+        names=dict(preview.place_names) if preview else {},
+        request=_itinerary_request(session, conversation_id, latest.itinerary_id),
+        budget_vnd=preview.details.budget_total_vnd if preview and preview.details else None)
 
 
 @router.get('/conversations/{conversation_id}/checkpoint', response_model=ChatCheckpointView)

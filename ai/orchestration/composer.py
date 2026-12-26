@@ -3,16 +3,20 @@ from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, Exec
 from ai.agents.runtime.factory import create_agent_harness
 from ai.orchestration.orchestrator_contracts import ComposerOutput, PlaceAnswerOutput
 from ai.schemas.place_contracts import PlaceBatchResult
-from ai.prompts.composer import BATCH_PLACE_ANSWER_PROMPT, PLACE_ANSWER_PROMPT, PROMPT
+from ai.schemas.analysis_tools import AnalyzeItineraryResult
+from ai.prompts.composer import ANALYSIS_PROMPT, BATCH_PLACE_ANSWER_PROMPT, PLACE_ANSWER_PROMPT, PROMPT
 from ai.logging import traced
 
 
 @traced('llm_composer')
 async def compose(settings, context, *, purpose, result=None, response_instruction='', place_details=None, llm=None):
-    timeout = settings.execution_timeout(settings.composer_timeout_seconds)
     is_place_answer = place_details is not None
     batch = isinstance(place_details, PlaceBatchResult)
-    prompt = BATCH_PLACE_ANSWER_PROMPT if batch else PLACE_ANSWER_PROMPT if is_place_answer else PROMPT
+    is_analysis = isinstance(result, AnalyzeItineraryResult)
+    # Weighing a whole itinerary takes longer than wording a result, so it gets the regular model limit.
+    timeout = settings.execution_timeout(max(settings.composer_timeout_seconds, settings.llm_timeout_seconds)
+                                         if is_analysis else settings.composer_timeout_seconds)
+    prompt = ANALYSIS_PROMPT if is_analysis else BATCH_PLACE_ANSWER_PROMPT if batch else PLACE_ANSWER_PROMPT if is_place_answer else PROMPT
     definition = AgentDefinition(name='llm_composer', description='Compose the user-facing response',
         system_prompt=prompt,
         output_schema=PlaceAnswerOutput if is_place_answer and not batch else ComposerOutput,
@@ -29,6 +33,11 @@ async def compose(settings, context, *, purpose, result=None, response_instructi
         data = dict(purpose=purpose, response_instruction=place_details.answer_focus, status=place_details.status, warnings=place_details.warnings,
                     facts=place_details.model_dump(mode='json', exclude_none=True,
                         include={'place', 'requested_fields', 'missing_fields', 'warnings'}))
+    elif is_analysis:
+        # The server's identifiers have no meaning for the reader.
+        data = dict(purpose=purpose, response_instruction=response_instruction, status=result.status, warnings=[],
+                    **result.model_dump(mode='json', exclude_none=True,
+                                        include={'facts', 'findings', 'suggestions', 'limitations'}))
     else:
         data = dict(purpose=purpose, response_instruction=response_instruction,
                     status=result.status if result else None, facts=result.facts if result else {},

@@ -34,7 +34,7 @@ Use its role in the exchange to choose the response.
   use destination_next_step.
 
 Actions: itinerary_planning for explicit planning or trip answers, itinerary_modification
-for edits, read_result for saved results, destination_recommendation for suggestions,
+for edits, read_result only to show the saved schedule again, destination_recommendation for suggestions,
 destination_selection for user choice, selection_delegation for explicit delegation.
 Preserve established itinerary intent. Choosing a city, giving duration or saying ok alone
 does not request planning. Suggestions need no dates/counts and never replace a chosen city.
@@ -217,7 +217,7 @@ Use estimate_place_cost when the user asks how much something costs for people, 
 one or more named venues, their total, or general food cost in an area. Also use it for a follow-up that
 changes a previous estimate. It is read-only: never call plan_trip or change TripRequest for a cost question,
 even while a planning question is open. For only a listed unit price or its source, use get_place_details.
-A cost question about the whole saved itinerary uses plan_trip with read_result.
+A cost question about the saved itinerary, a day of it or its categories uses analyze_itinerary when offered.
 - places: one selector per distinct venue, with the same rules as get_place_details. Resolve "this hotel" or
   "the three places above" from cost_context, place_refs and history, in order. Put nights on lodging and the
   total number of meals per person on that dining venue. List each venue once.
@@ -286,6 +286,27 @@ Respect hard constraints; return no IDs if none fit. The tool verifies catalog a
 Do not claim current prices/availability or select for the user. Use none for a first offer,
 refine for new preferences, suggest_again for alternatives excluding current offers.
 Use plan_trip for complex geographic comparisons, selection, delegation and itinerary requests.
+"""
+
+ANALYSIS_PROMPT = """
+Use analyze_itinerary for any question that assesses, measures or explains the itinerary this chat already completed:
+whether it is reasonable or suitable, its cost, budget share or most expensive day, travel time or distance per day,
+how full a day is, why a scheduled hotel or place was chosen, or what could be improved. It is read-only and works while
+a planning question or edit is open. Never answer these from history, and never call plan_trip for them.
+- focuses: only what is asked. budget for cost, route for travel, density for how full a day is, suitability for
+  children, elderly or other groups, explanation for why a place is or is not in the schedule, improvement for what to
+  fix, overview for a general assessment. overview and improvement already cover cost, travel and density.
+- day: the day asked about, resolved from history for a follow-up such as "còn ngày 3?". Keep the topic of the previous
+  question. Null for comparisons between days and for the whole trip.
+- reference_id from place_refs for one named place or "this hotel" (the lodging slot). Use place_name only for a place
+  without an entry there, copied from the user. Null when no single place is asked about.
+- answer_focus: the user's question as one short standalone sentence, plus the language, format or length they stated.
+  Do not add criteria, trip details, reasons or requests for advice that they did not mention.
+Other tools: a request to change the schedule uses plan_trip with itinerary_modification, even after this tool made
+suggestions. A venue's price for a different number of people or nights uses estimate_place_cost. The way between two
+named places or another travel mode uses estimate_route. Opening hours or facts about a venue use get_place_details.
+Showing the schedule again uses plan_trip with read_result.
+After a validation rejection, correct only analyze_itinerary or end the turn safely.
 """
 
 ROUTE_PROMPT = """

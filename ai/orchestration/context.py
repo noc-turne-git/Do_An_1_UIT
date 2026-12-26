@@ -1,6 +1,7 @@
 """A validated server turn and its bounded, read-only projection for the orchestrator."""
 from dataclasses import dataclass, field
 import json
+from collections.abc import Callable
 from datetime import date
 from uuid import UUID
 
@@ -69,6 +70,8 @@ class TurnContext:
     memory: MemorySnapshot | None = None
     favorite_places: tuple[FavoriteChoice, ...] = ()
     favorite_page: ListFavorites | None = None
+    # Reads the latest itinerary this chat completed, for turns whose own run has none.
+    earlier_itinerary: Callable | None = None
     question: PendingQuestion | None = field(init=False)
     request: TripRequest = field(init=False)
 

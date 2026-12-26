@@ -1,7 +1,7 @@
 """Map verified outcomes to exactly one response path."""
 import json
 import re
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 from ai.agents.contracts import AgentStatus
 from ai.workflows.clarification.clarification_questions import LABELS, render_question
 from ai.workflows.planning.budget_interactions import CHILD_AGES_FIELD, CHILD_AGES_PENDING_REPLY
@@ -15,6 +15,7 @@ from ai.schemas.favorite_places import (
     FavoriteUnchanged, ListFavorites, TOOL_NAME as FAVORITES,
 )
 from ai.orchestration.cost_response import cost_turn
+from ai.schemas.analysis_tools import AnalyzeItineraryResult, TOOL_NAME as ANALYSIS
 from ai.schemas.cost_tools import TOOL_NAME as COST
 from ai.orchestration.place_response import memory_catalog_evidence, place_turn
 from ai.orchestration.search_response import search_turn
@@ -199,9 +200,36 @@ def preference_turn(request, previous, consultation, outcome):
     return turn
 
 
+async def analysis_turn(settings, context, terminal, *, failure=None, composer_llm=None):
+    """Itinerary questions are read-only, so the request and workflow pass through unchanged."""
+    turn = TurnResult(context.request, run=context.previous, consultation=context.consultation, planning=False)
+    error = failure or (terminal.error.code if terminal.error else None)
+    if error is None:
+        try:
+            result = AnalyzeItineraryResult.model_validate(terminal.output)
+            error = result.error_code
+        except ValidationError:
+            error = 'INVALID_TOOL_OUTPUT'
+    if error is not None:
+        turn.error = turn.tool_status = error
+        turn.reply = ('Mình chưa xác định được địa điểm bạn hỏi trong lịch trình. Bạn ghi rõ tên địa điểm giúp mình nhé.'
+                      if error == 'INVALID_PLACE_BINDING' else _error_message(error))
+    else:
+        turn.tool_status, turn.reply = result.status, result.message
+    completed = error is None and result.status == 'COMPLETED'
+    _route('analyze_itinerary', turn.tool_status, composer_skipped=not completed)
+    if completed:
+        turn.reply = await compose(settings, context, purpose='itinerary_analysis', result=result,
+                                   response_instruction=result.answer_focus, llm=composer_llm)
+        if not turn.reply:
+            turn.error = 'COMPOSER_FAILED'
+            turn.reply = 'Mình đã phân tích lịch trình nhưng chưa thể viết câu trả lời. Bạn thử lại nhé.'
+    return turn
+
+
 async def route_response(settings, context, agent, tool, *, composer_llm=None, place_rejection=None,
                          favorite_rejection=None, preference_rejection=None, travel_result=None, cost_rejection=None,
-                         search_rejection=None):
+                         search_rejection=None, analysis_rejection=None):
     terminal = agent.terminal_tool_result
     if (terminal and terminal.tool_name == PREFERENCES) or (terminal is None and preference_rejection is not None):
         result = terminal or preference_rejection
@@ -263,6 +291,9 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         turn = search_turn(context, terminal or search_rejection, failure=agent.error.code if agent.error else None)
         _route('search_places', turn.error or turn.tool_status, composer_skipped=True)
         return turn
+    if (terminal and terminal.tool_name == ANALYSIS) or (terminal is None and analysis_rejection is not None):
+        return await analysis_turn(settings, context, terminal or analysis_rejection, composer_llm=composer_llm,
+                                   failure=agent.error.code if agent.error else None)
     if (terminal and terminal.tool_name == FAVORITES) or (terminal is None and favorite_rejection is not None):
         turn = favorite_turn(context, terminal or favorite_rejection)
         _route('favorite_places', turn.error or turn.tool_status, composer_skipped=True)
