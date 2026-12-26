@@ -1,6 +1,6 @@
 # Eval v1 — chạy chat, lưu trace và tổng hợp metric
 
-Dataset: [dataset.json](dataset.json). Báo cáo gần nhất: [report.md](report.md). Runner dùng API chat của project để giữ STM, workflow, câu hỏi và lịch sử thực qua các lượt. Bộ này có 10 đoạn chat / 42 lượt user / 16 metric.
+Dataset: [dataset.json](dataset.json). Báo cáo gần nhất: [report.md](report.md). Runner dùng API chat của project để giữ STM, workflow, câu hỏi và lịch sử thực qua các lượt. Bộ này có 10 đoạn chat / 48 lượt user / 16 metric.
 
 ## Thư mục
 
@@ -125,20 +125,20 @@ python -B -m pytest evals/v1/test_runner.py -q
 
 ## Dataset và tiêu chí chi tiết
 
-[Dataset](dataset.json) hiện có `version: 5`. Có 10 scenario, 42 lượt user; sau mỗi lượt là phản hồi thật của hệ thống. Đúng 3 scenario `DL-01..03` chỉ ở Đà Lạt. Kết thúc có thể là tư vấn, nhắc lại nhu cầu, tạm dừng hoặc đọc lịch.
+[Dataset](dataset.json) hiện có `version: 6`. Có 10 scenario, 48 lượt user; sau mỗi lượt là phản hồi thật của hệ thống. Đúng 3 scenario `DL-01..03` chỉ ở Đà Lạt. Kết thúc có thể là tư vấn, nhắc lại nhu cầu, tạm dừng hoặc đọc lịch.
 
 | Scenario | Nội dung | Lượt user |
 | --- | --- | ---: |
-| DL-01 | Thời tiết + catalog; nhớ nhóm và sở thích | 4 |
+| DL-01 | Thời tiết + catalog; tìm thêm quán cà phê; nhớ nhu cầu | 6 |
 | DL-02 | Web + tuyến; đổi phương tiện, giữ thứ tự | 4 |
 | DL-03 | Thu thập nhu cầu; đổi ngân sách rồi lập lịch | 5 |
 | VN-04 | Gia đình Đà Nẵng; thêm người lớn, nhớ tuổi trẻ | 4 |
 | VN-05 | So Đà Nẵng/Nha Trang; chọn đích, chưa lập lịch | 4 |
 | VN-06 | Mỹ Khê/Hội An; hỏi xen kẽ rồi đảo chiều tuyến | 4 |
-| VN-07 | Web + catalog Nha Trang; đổi giới hạn tiền vé | 4 |
+| VN-07 | Web + catalog Nha Trang; đổi giới hạn vé, tính lại số người | 6 |
 | VN-08 | Hành lý Đà Nẵng; nhớ đồ đã bỏ và đồ cần giữ | 4 |
 | VN-09 | Thiếu số người; dừng workflow, đổi ngân sách dự kiến | 4 |
-| VN-10 | Huế; lập lịch từ dữ kiện cũ rồi đọc lại nếu đã có | 5 |
+| VN-10 | Huế; lập lịch, đọc lại và phân tích ngày 1/ngày 2 | 7 |
 
 ## Cách chạy
 
@@ -149,6 +149,28 @@ Mặc định 1 lần chạy, cùng model/provider/catalog. Các câu nhắc l�
 Chốt `run_date` theo Asia/Bangkok đầu scenario. `{{tomorrow}}` trong expected = ngày đó + 1; user vẫn gửi “ngày mai”. Ngày planning tháng 01/2027 là cố định; khi đổi phải sửa cả input/expected và tăng version.
 
 Các lượt multi-tool: `DL-01/T2`, `DL-02/T2`, `VN-07/T2`. Hai tool chạy nối tiếp trong cùng lượt user. Weather dùng `compose` để tiếp tục gọi tool; catalog/route đặt cuối vì policy kết thúc lượt sau chúng. Tool trước lỗi terminal thì ghi lý do, các yêu cầu chưa thực hiện vẫn fail.
+
+## Sáu lượt bổ sung cho ba tool mới
+
+Revision 6 thêm đúng 6 lượt, tổng 48 lượt trong 10 scenario; vẫn 3 scenario chỉ Đà Lạt và 16 metric:
+
+| Tool | Lượt | Nội dung |
+| --- | --- | --- |
+| `search_places` | DL-01/T3, T4 | Tìm 3 quán cà phê Đà Lạt tối đa 60 nghìn/người → tìm thêm 2 quán khác, giữ bộ lọc. |
+| `estimate_place_cost` | VN-07/T5, T6 | Tính tổng vé VinWonders Nha Trang cho 2 người lớn → thêm 1 người lớn, tính lại cho 3 người. |
+| `analyze_itinerary` | VN-10/T6, T7 | Phân tích thời gian di chuyển và mật độ ngày 1 → giữ chủ đề, chuyển sang ngày 2. |
+
+DL-01 chèn hai lượt sau T2; hai lượt nhớ lại/kết thúc cũ chuyển thành T5/T6. VN-07 và VN-10 nối thêm hai lượt ở cuối, giữ nguyên các lượt cũ. Folder tiếng Anh và scenario ID giữ nguyên; batch cũ không đổi snapshot hoặc số thứ tự lượt.
+
+Mỗi lượt mới chỉ yêu cầu một business tool. Cả ba tool đều terminal theo policy hiện tại nên không kỳ vọng gọi tiếp tool khác sau chúng trong cùng lượt. Search/cost có thể trả lời bằng code mà không gọi Composer; không phạt việc không có call Composer.
+
+Search chấp nhận catalog thiếu kết quả nhưng không cho bịa, nới giá hay lặp place_id đã hiển thị ở lượt tìm thêm. “Tối đa 60 nghìn” bao gồm 60.000; lượt tìm thêm giữ danh mục/thành phố/giá và dùng `continue_previous=more` khi có SearchContext. Nếu lượt trước lỗi và chưa có context, có thể tìm lại từ điều kiện trong history, phải ghi rõ tình trạng.
+
+Cost dùng giá catalog/quy tắc của tool cho tổng nhóm, phân biệt giá đơn vị và tổng; không lấy giá web đã tìm ở T2 để tự cộng vào tổng. Lượt thêm người tính đủ 3 người lớn, giữ địa điểm. Giá thiếu hoặc danh tính chưa resolve phải được ghi nhận đúng; không tự sửa TripRequest, số người chuyến đi hoặc hạn mức vé vì phép tính giả định.
+
+Analysis dùng `focuses=[route,density]`, `day=1` rồi `day=2`. Khi tool được cung cấp trong registry thì phải gọi tool; nếu tool trả `NO_ITINERARY` thì báo đúng. Chỉ chấp nhận direct thay thế khi tool thực sự chưa được cung cấp do thiếu workflow context. Không gọi planning/sửa lịch để cố tạo kết quả phân tích.
+
+Nếu chưa có accepted itinerary, ghi nhánh `missing_itinerary` trong review evidence; không coi nhánh này là đã kiểm chứng phân tích lịch thành công. Có artifact thật thì ghi `accepted_itinerary_analysis` và đối chiếu số liệu từng ngày với artifact/routing gốc. Đây là ghi chú evidence, không thêm metric. Không dùng lời tự đánh giá của analysis/Composer làm ground truth cho rubric lịch trình 5 tiêu chí, và không chấm lại chất lượng cùng một artifact ở lượt đọc/phân tích.
 
 ## Metric riêng
 
@@ -198,7 +220,7 @@ Mỗi tiêu chí ghi `true/false/null`, lý do và dẫn chứng; với lịch n
 
 Nếu lượt còn NEEDS_INPUT/BLOCKED/lỗi hoặc chỉ đọc lại artifact cũ thì cả 5 check này không áp dụng; không tính là 0% hay 100%. Các lượt tư vấn/tra cứu vẫn dùng `judge_checks` riêng. Ghi check ID, kết quả, artifact ID, ngày/chặng và evidence trong phần review; đặt `passed/total` theo các check thực sự chấm được. Bản rubric đầy đủ được nhúng trong `expected.json` của từng lượt khi prepare, đồng thời có tại `judge_rubrics.accepted_itinerary_quality` trong dataset.
 
-Dataset đã tăng lên revision 5. Những batch cũ giữ nguyên snapshot/rubric đã chạy; dùng batch mới để áp dụng rubric này. Việc chấm diễn ra offline, không sửa câu trả lời hoặc dữ liệu LLM.
+Dataset hiện ở revision 6, giữ rubric lịch trình 5 check đã duyệt. Những batch cũ giữ nguyên snapshot/rubric đã chạy; dùng batch mới để áp dụng rubric này. Việc chấm diễn ra offline, không sửa câu trả lời hoặc dữ liệu LLM.
 
 ## Ground truth và tổng hợp
 

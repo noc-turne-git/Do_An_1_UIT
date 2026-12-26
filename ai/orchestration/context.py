@@ -1,12 +1,14 @@
 """A validated server turn and its bounded, read-only projection for the orchestrator."""
 from dataclasses import dataclass, field
+import json
+from collections.abc import Callable
 from datetime import date
 from uuid import UUID
 
 from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
 from ai.schemas.chat_memory import MemorySnapshot
 from ai.workflows.planning.graph_workflow import GraphRun
-from ai.schemas.place_contracts import DetailFields, PlaceReference
+from ai.schemas.place_contracts import CostContext, DetailFields, PlaceReference, SearchContext
 from ai.schemas.favorite_places import FavoriteChoice, ListFavorites
 from ai.workflows.request_updates import empty_request
 from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
@@ -63,9 +65,13 @@ class TurnContext:
     trip_details: dict = field(default_factory=dict)
     place_refs: tuple[PlaceReference, ...] = ()
     place_choice_fields: DetailFields | None = None
+    cost_context: CostContext | None = None
+    search_context: SearchContext | None = None
     memory: MemorySnapshot | None = None
     favorite_places: tuple[FavoriteChoice, ...] = ()
     favorite_page: ListFavorites | None = None
+    # Reads the latest itinerary this chat completed, for turns whose own run has none.
+    earlier_itinerary: Callable | None = None
     question: PendingQuestion | None = field(init=False)
     request: TripRequest = field(init=False)
 
@@ -85,6 +91,18 @@ class TurnContext:
             self.question = next((q for q in previous.pending_questions if q.status == 'open'), None)
         source = previous.outputs.get('request_parser') if previous else None
         self.request = (source or self.seed or empty_request()).model_copy(deep=True)
+        if self.cost_context and self.cost_context.trip_facts != self.trip_cost_facts:
+            # The trip was edited after the estimate. Keep its places, not its older counts.
+            self.cost_context = CostContext(trip_facts=self.trip_cost_facts, meal_area=self.cost_context.meal_area,
+                places=[fact.model_copy(update={'nights': None}) for fact in self.cost_context.places])
+
+    @property
+    def trip_cost_facts(self) -> str:
+        """Identify the trip facts that a cost estimate can inherit."""
+        trip = self.request.trip
+        return json.dumps([self.request.travelers.model_dump(mode='json'), trip.model_dump(mode='json', include={
+            'start_date', 'end_date', 'duration_days', 'lodging_required', 'lodging_nights', 'room_requirement'})],
+            sort_keys=True)
 
     @property
     def saved_pace_requires_profile(self) -> bool:
@@ -155,6 +173,16 @@ class TurnContext:
             ]
         if self.place_choice_fields:
             projection['place_choice_fields'] = self.place_choice_fields
+        if self.cost_context:
+            projection['cost_context'] = self.cost_context.model_dump(
+                mode='json', exclude_defaults=True, exclude={'trip_facts': True, 'places': {
+                    '__all__': {'reference': {'address', 'external_id', 'source'}}}})
+        if self.search_context:
+            # The numbered results are already in place_refs.
+            projection['search_context'] = dict(
+                criteria=self.search_context.criteria.model_dump(mode='json', exclude_none=True),
+                near=self.search_context.anchor.reference.name if self.search_context.anchor else None,
+                shown=len(self.search_context.shown_ids), has_more=self.search_context.has_more)
         if self.memory is not None and run:
             projection['artifacts'] = run.state.artifacts.model_dump(mode='json', exclude_none=True)
         return {k: v for k, v in projection.items() if v is not None and v != {}}

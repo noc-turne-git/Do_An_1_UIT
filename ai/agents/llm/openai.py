@@ -1,62 +1,20 @@
 """Responses transport only; the shared harness owns execution and retry policy."""
 import json
-from copy import deepcopy
 
 from openai import (AsyncOpenAI, APIConnectionError, APITimeoutError,
                     APIError, APIStatusError, AuthenticationError, RateLimitError)
 
 from ai.agents.llm import LLMResponse, ToolCall, TransientLLMError, ProviderError
+from ai.agents.llm.payload import request_payload, strict_schema, tool_parameters  # noqa: F401
+from ai.agents.llm.tokens import prepare_encoder
 from ai.logging import log_execution, traced
-
-
-def strict_schema(schema, *, omit_titles=False):
-    # Reject dynamic maps before the SDK can silently close them.
-    def check(value, path):
-        if isinstance(value, dict):
-            # Pydantic labels repeat field names. Preserve properties named
-            # "title", whose values are themselves schema objects.
-            if omit_titles and isinstance(value.get('title'), str):
-                value.pop('title')
-            object_shape = (value.get('type') == 'object' or 'properties' in value or
-                            'patternProperties' in value or 'additionalProperties' in value)
-            if object_shape and value.get('additionalProperties') is not False:
-                raise ValueError(f'Incompatible strict JSON Schema at {path}: '
-                                 'object requires additionalProperties=false')
-            for key, child in value.items():
-                check(child, f'{path}/{key}')
-        elif isinstance(value, list):
-            for index, child in enumerate(value):
-                check(child, f'{path}/{index}')
-
-    result = deepcopy(schema)
-    check(result, '$')
-    # SDK's conversion preserves $refs and makes optional fields required.
-    from openai.lib._pydantic import _ensure_strict_json_schema
-    return _ensure_strict_json_schema(result, path=(), root=result)
-
-
-def _model_json(value):
-    return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
-
-
-def tool_parameters(schema):
-    parameters = strict_schema(schema, omit_titles=True)
-    # Responses strict mode cannot express a discriminated union at the root.
-    # Keep every branch constraint and the original runtime validator intact.
-    if parameters.get('oneOf') and parameters.get('discriminator'):
-        definitions = parameters.get('$defs', {})
-        branches = [definitions.get(item.get('$ref', '').removeprefix('#/$defs/'), item)
-                    for item in parameters['oneOf']]
-        if all(branch.get('type') == 'object' for branch in branches):
-            parameters['type'] = 'object'
-            return parameters, False
-    return parameters, True
 
 
 class OpenAILLMAdapter:
     def __init__(self, *, model, api_key=None, timeout=30, client=None, base_url=None,
                  include_encrypted_reasoning=False):
         self.model = model
+        prepare_encoder(model)
         self.include_encrypted_reasoning = include_encrypted_reasoning
         self._owns_client = client is None
         source = client if client is not None else AsyncOpenAI(
@@ -73,39 +31,9 @@ class OpenAILLMAdapter:
 
     @traced('llm.provider')
     async def respond(self, request):
-        items = []
-        for message in request.messages:
-            role = message['role']
-            if role == 'assistant' and 'provider_items' in message:
-                items.extend(deepcopy(message['provider_items']))
-            elif role == 'assistant' and 'tool_calls' in message:
-                items.extend(dict(type='function_call', call_id=c['id'], name=c['name'],
-                                  arguments=_model_json(c['arguments'])) for c in message['tool_calls'])
-            elif role == 'tool':
-                result = {'trust': 'untrusted_tool_result', 'output': message['output'], 'error': message['error']}
-                if message.get('argument_issues'):
-                    result['argument_issues'] = message['argument_issues']
-                items.append(dict(type='function_call_output', call_id=message['call_id'],
-                                  output=_model_json(result)))
-            else:
-                content = message.get('content', '')
-                items.append(dict(role=role, content=content if isinstance(content, str) else _model_json(content)))
         try:
-            payload = dict(
-                model=self.model, input=items, store=False, stream=True,
-                text={'format': {'type': 'json_schema', 'name': 'agent_output',
-                                 'schema': strict_schema(request.output_schema, omit_titles=True), 'strict': True}},
-                max_output_tokens=request.max_output_tokens)
-            # Empty tools and encrypted reasoning are optional Responses features.
-            # Omitting them improves compatibility with OpenAI-compatible gateways.
-            if request.tools:
-                if request.parallel_tool_calls is not None:
-                    payload['parallel_tool_calls'] = request.parallel_tool_calls
-                payload['tools'] = []
-                for tool in request.tools:
-                    parameters, strict = tool_parameters(tool['input_schema'])
-                    payload['tools'].append(dict(type='function', name=tool['name'],
-                        description=tool['description'], parameters=parameters, strict=strict))
+            payload = dict(model=self.model, store=False, stream=True,
+                           max_output_tokens=request.max_output_tokens, **request_payload(request))
             if self.include_encrypted_reasoning:
                 payload['include'] = ['reasoning.encrypted_content']
             log_execution(step='llm.provider', event_type='llm.provider_request', phase='sent',

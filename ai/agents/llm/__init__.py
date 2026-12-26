@@ -2,6 +2,8 @@
 from typing import Any, Literal, Protocol
 from pydantic import Field, model_validator
 from ai.agents.contracts import Contract
+from ai.agents.llm.payload import input_items, measured_payload, model_json, model_text
+from ai.agents.llm.tokens import PROVIDER_RESERVE_TOKENS, count_tokens
 
 class ToolCall(Contract):
     id: str = Field(min_length=1)
@@ -31,15 +33,20 @@ class LLMRequest(Contract):
     tools: list[dict[str, Any]]
     parallel_tool_calls: bool | None = None
     output_schema: dict[str, Any]
+    model: str | None = None
     max_output_tokens: int = 4096
     max_output_bytes: int = 65536
 
     def context_bytes(self) -> int:
-        return len(self.model_dump_json().encode('utf-8'))
+        return len(model_json(measured_payload(self)).encode('utf-8'))
 
-    def estimated_input_tokens(self, context_bytes: int) -> int:
-        # Byte-based bound for unknown provider tokenizers, including framing.
-        return context_bytes + 64 + 16 * (len(self.messages) + len(self.tools))
+    def conversation_bytes(self) -> int:
+        """Size without the system prompt and schemas, which no history selection can reduce."""
+        return len(model_json(input_items([message for message in self.messages
+            if message['role'] not in {'system', 'developer'}])).encode('utf-8'))
+
+    def estimated_input_tokens(self) -> int:
+        return count_tokens(model_text(measured_payload(self)), self.model) + PROVIDER_RESERVE_TOKENS
 
 class LLMAdapter(Protocol):
     async def respond(self, request: LLMRequest) -> LLMResponse: ...

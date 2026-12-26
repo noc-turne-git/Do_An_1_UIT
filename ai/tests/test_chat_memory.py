@@ -113,10 +113,9 @@ def test_context_pressure_triggers_one_compaction_below_threshold():
     from test_graph_workflow import workflow
 
     initial = snapshot()
-    huge = initial.recent[-1].assistant.model_copy(update={'content': 'ẵ' * 20000})
-    last = initial.recent[-1].model_copy(update={'assistant': huge})
-    initial = initial.model_copy(update={'threshold_reached': False, 'recent': (*initial.recent[:2], last),
-                                         'oldest': initial.oldest[:2]})
+    turns = tuple(turn.model_copy(update={'assistant': turn.assistant.model_copy(update={'content': 'ẵ' * size})})
+                  for turn, size in zip(initial.recent, (6000, 6000, 12000)))
+    initial = initial.model_copy(update={'threshold_reached': False, 'recent': turns, 'oldest': turns[:2]})
     summary_model = MockLLMAdapter([LLMResponse(kind='final', output=summary().model_dump(mode='json'))])
     main = MockLLMAdapter([finish('conversation')])
     turn = chat(workflow(), 'Hi', llm=main, summarizer_llm=summary_model, memory=initial)
@@ -124,8 +123,9 @@ def test_context_pressure_triggers_one_compaction_below_threshold():
     assert turn.memory_update.cursor == 4
     assert len(summary_model.requests) == 1
     request = main.requests[0]
-    assert request.context_bytes() <= 48 * 1024
-    assert request.messages[1]['content']['history'] == []
+    assert request.conversation_bytes() <= 48 * 1024
+    assert [message['content'] for message in request.messages[1]['content']['history']] == [
+        message.content for message in turns[2].messages]
 
 
 @pytest.mark.parametrize('compacts', [False, True])

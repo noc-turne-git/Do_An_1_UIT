@@ -48,27 +48,27 @@ Ngoài sáu lượt recent, Repository giữ tối đa sáu lượt cũ hơn có
 nghiệp vụ trong receipt và còn nằm sau cursor. Khi cursor tiến qua một lượt,
 summary chịu trách nhiệm giữ phần ngữ cảnh cũ đó.
 
-Chat API đọc memory sau quyền và kiểm tra revision. Orchestrator có tối đa một cơ hội compaction mỗi lượt. Với ít hơn chín lượt, áp lực budget có thể kích hoạt batch sớm và giữ lại ít nhất lượt hoàn chỉnh mới nhất. Nếu batch không vừa input budget của Summarizer, runtime thử tiền tố ngắn hơn theo lượt hoàn chỉnh trước khi gọi model. Lượt reply được checkpoint xử lý trực tiếp và replay receipt dùng đường hiện có. Lần kế tiếp đi qua Orchestrator sẽ xét compaction.
+Chat API đọc memory sau quyền và kiểm tra revision. Orchestrator có tối đa một cơ hội compaction mỗi lượt. Với ít hơn chín lượt, batch chỉ chạy sớm khi phần hội thoại vượt mục tiêu mềm và các lượt cũ chiếm ít nhất 8 KiB, đồng thời giữ lại ít nhất lượt hoàn chỉnh mới nhất. Không gọi Summarizer khi riêng prompt, tool và dữ liệu nghiệp vụ đã vượt giới hạn cứng, vì tóm tắt không giúp được. Sau một lần compaction lỗi, hội thoại chờ thêm ba lượt mới rồi mới thử lại; trạng thái chờ này nằm trong bộ nhớ của từng tiến trình backend. Nếu batch không vừa input budget của Summarizer, runtime thử tiền tố ngắn hơn theo lượt hoàn chỉnh trước khi gọi model. Lượt reply được checkpoint xử lý trực tiếp và replay receipt dùng đường hiện có. Lần kế tiếp đi qua Orchestrator sẽ xét compaction.
 
 Harness chỉ gửi kết quả validation hợp lệ sang runtime. Kết quả lỗi được lưu trong trace và phản hồi kiểm tra gửi lại chính Summarizer tối đa một lần. Khi timeout, lỗi thực thi, hết retry hoặc không có batch vừa budget, chat dùng summary cũ cùng lựa chọn history vẫn vừa budget. Summary mới và cursor được ghi cùng giao dịch hoàn tất assistant và receipt bằng cập nhật có điều kiện trên cursor đã đọc. Kết quả ghi từ lượt lỗi thời bị bỏ qua.
 
 ## Cấu hình và budget
 
-Context Builder ưu tiên cặp user/assistant hoàn chỉnh gần nhất trước evidence và summary để câu trả lời ngắn còn ngữ cảnh câu hỏi. Nếu riêng prompt/schema bắt buộc đã vượt mục tiêu mềm, cặp gần nhất được dành thêm tối đa 8 KiB; giới hạn byte cứng và model window vẫn áp dụng. Cặp quá lớn không được cắt hoặc viết lại để vừa budget.
+Context Builder ưu tiên cặp user/assistant hoàn chỉnh gần nhất trước evidence và summary để câu trả lời ngắn còn ngữ cảnh câu hỏi. Nếu riêng dữ liệu bắt buộc của lượt đã vượt mục tiêu mềm, cặp gần nhất vẫn được giữ khi còn trong giới hạn byte cứng và model window. Cặp quá lớn không được cắt hoặc viết lại để vừa budget.
 
 | Mục | Giá trị |
 | --- | --- |
 | `CHAT_MEMORY_ENABLED` | `true` mặc định, có thể tắt ở backend |
 | `CHAT_MODEL_CONTEXT_TOKENS` | `131072` mặc định, đặt theo context window của model đang chạy |
 | Recent History | 6 lượt hoàn chỉnh trước câu hiện tại |
-| Batch và ngưỡng | Tối đa 3 lượt mỗi đợt, khi có ít nhất 9 lượt chưa compact hoặc vượt budget |
+| Batch và ngưỡng | Tối đa 3 lượt mỗi đợt, khi có ít nhất 9 lượt chưa compact, hoặc khi vượt mục tiêu mềm và các lượt cũ chiếm ít nhất 8 KiB |
 | Số đợt | Tối đa 1 mỗi lượt đi qua Orchestrator |
 | Summary | Tối đa 4.096 UTF-8 bytes trên toàn bộ JSON |
 | `CHAT_SUMMARIZER_CALL_TIMEOUT_SECONDS` | 10 giây tối đa mỗi lần gọi mặc định, 20 giây tổng cộng nếu cần validation retry |
 | Summarizer | Tối đa 1.200 output token, 1 validation retry, 0 tool call |
-| Context | Mục tiêu 48 KiB trên request đã serialize, giới hạn cứng mặc định của Harness 256 KiB, kiểm tra model window có chừa output token |
+| Context | Mục tiêu mềm 48 KiB trên phần hội thoại (không tính system prompt, tool và output schema), giới hạn cứng mặc định của Harness 256 KiB trên toàn bộ payload gửi provider, kiểm tra model window có chừa output token |
 
-Nếu đủ chỗ, giữ tất cả nhóm có sẵn. Khi vượt budget, giữ system prompt, tool schemas, tin hiện tại, tool calls/results và validation feedback. Business context cần thiết được giữ cùng các phần bắt buộc. Phần còn lại lần lượt ưu tiên lượt có tham chiếu nghiệp vụ, các mục summary và rồi các lượt recent từ mới đến cũ. Summary được chọn theo thứ tự `verified_facts` → `pending_actions` → `user_needs` → `next_steps` → `actions_taken`. Loại từng lượt hoặc từng mục nguyên vẹn. Nếu riêng phần bắt buộc vượt mục tiêu mềm, request chỉ được gửi khi còn trong giới hạn cứng và model window. Ước lượng trước lúc gửi dùng UTF-8 bytes cộng overhead, còn token usage trong trace lấy từ provider khi có.
+Nếu đủ chỗ, giữ tất cả nhóm có sẵn. Khi vượt budget, giữ system prompt, tool schemas, tin hiện tại, tool calls/results và validation feedback. Business context cần thiết được giữ cùng các phần bắt buộc. Phần còn lại lần lượt ưu tiên lượt có tham chiếu nghiệp vụ, các mục summary và rồi các lượt recent từ mới đến cũ. Summary được chọn theo thứ tự `verified_facts` → `pending_actions` → `user_needs` → `next_steps` → `actions_taken`. Loại từng lượt hoặc từng mục nguyên vẹn. Nếu riêng phần bắt buộc vượt mục tiêu mềm, request chỉ được gửi khi còn trong giới hạn cứng và model window. Ước lượng trước lúc gửi đo đúng payload mà adapter gửi (`ai/agents/llm/payload.py`), không gồm output schema của tool. `ai/agents/llm/tokens.py` đếm bằng tokenizer `tiktoken` của model và cộng 2.560 token dự phòng cho phần provider tự thêm. Vocabulary được nạp ở luồng nền, lần đầu trên mỗi máy cần mạng để tải. Khi chưa có tokenizer, hệ thống tính hai ký tự ASCII hoặc một byte UTF-8 khác là một token. Trường `token_estimator` trong trace cho biết cách đã dùng, còn token usage trong trace lấy từ provider khi có.
 
 Nhánh `information` được Orchestrator trả lời trực tiếp bằng `reply`, dùng snapshot sau
 compaction và Context Builder như các lượt Orchestrator khác. Composer chỉ nhận `purpose`,

@@ -238,15 +238,50 @@ An offer may have an episode and open question while `workflow_id` is null.
 To select an option directly, send `destination_option_id`, its city as `content`,
 and the current `expected_revision`, `episode_id` and `question_id` with a new input ID.
 Text replies and combined selection and planning requests use the regular chat path.
-The schema-only tools `search_places(query, area?)`
-and `estimate_place_cost(place_ids, party_size)` immediately stop with
-`error_code=tool_status=NOT_IMPLEMENTED` and preserve the previous planning state.
+`search_places` is a read-only tool for finding venues without planning. It accepts `area`, `categories`,
+`name_query`, `near` with `radius_km` (3 km in a straight line by default), price bounds, `min_rating`, opening time,
+`use_preferences`, `sort_by` and `limit` (5 by default, at most 10). These are hard conditions: a price range must lie
+completely within the requested bounds, and places without the required data are only counted in the reply.
+`semantic_query` with `keywords` ranks the remaining places. Places without a comparable embedding or a matching
+keyword are left out. If the embedding request fails or takes over 6 seconds, keywords rank the places and the reply
+says so. Only permanently closed places are always excluded. `continue_previous` reuses the latest search of the
+conversation: `more` skips every place already shown, `refine` changes conditions, and `drop_criteria` removes them.
+`tool_status` is `COMPLETED`, `NO_RESULTS`, `NEEDS_INPUT`, `NEEDS_CHOICE` or an error code. TripRequest and the
+workflow never change. Without a catalog connection the tool is not offered to the model.
+
+`estimate_place_cost` is a read-only tool for standalone cost questions. It accepts up to five venues
+(`places`, each with optional `nights` or `meals`) or general food cost (`area_meals`), plus optional
+`party_size`, `adults`, `children`, `children_ages`, `room_count` and `visit_date`. Omitted facts fall back to
+the latest estimate in the conversation, then to TripRequest. Editing the trip expires the older counts.
+
+- `tool_status` is `COMPLETED`, `PARTIAL`, `NEEDS_INPUT`, `NEEDS_CHOICE` or an error code. `PARTIAL` shows only
+  the known subtotal. An unknown price is never counted as zero.
+- A child fare or free entry applies only when the stored price data supports it. Otherwise tickets cover
+  the adults only, and food counts each child as one serving. A bare group size uses the adult price for all.
+- Area food cost uses the median of per-person meal prices from at least three venues and states the sample
+  count. Drinks, snacks and whole-table prices are excluded.
+- When a price is missing and Tavily is configured, the reply offers a web search. Accepting it uses
+  `get_travel_information` in the next turn. Web prices are unverified and never enter the total.
+
+`analyze_itinerary` is a read-only tool for questions about the itinerary the chat already completed. It accepts one to
+three `focuses` (`overview`, `budget`, `route`, `density`, `suitability`, `explanation`, `improvement`), `answer_focus`,
+and an optional `day` and place (`reference_id` or `place_name`). It is offered once the conversation has a workflow.
+
+- `tool_status` is `COMPLETED`, `NEEDS_INPUT`, `NO_ITINERARY` or an error code. TripRequest and the workflow never change.
+- Code computes every figure from the saved snapshot. Composer receives `facts`, `findings`, `suggestions` and
+  `limitations`, with `llm_timeout_seconds` as its limit. The solver and the validator do not run again.
+- During an open edit it reads the itinerary accepted before the edit. While a new plan is unfinished it reads the latest
+  completed itinerary from the turn receipts. Missing artifacts drop only the facts they carry.
+- A total that differs from its activities adds a `COST_MISMATCH` finding and removes percentages and day rankings.
+- Days are ranked without lodging, because the whole stay is charged on the check-in day.
+- The solver stores no reason for choosing or dropping a place, so the reply lists recorded evidence only.
+
 A final decision has `kind` (conversation, information, compose_results or destination_next_step) and
 `response_instruction` plus `reply` for conversation/information. General knowledge and
 context questions return that reply directly. Current forecasts and upcoming events use
 `get_travel_information` (Open-Meteo weather / Tavily basic web_search); completed sourced
 facts and the same Orchestrator decision's response_instruction go to Composer.
-Composer receives only purpose, response_instruction, status, facts, warnings.
+Composer receives only purpose, response_instruction, status, facts, warnings, plus the notes of `analyze_itinerary`.
 A result claim without verified tool data is rejected. See
 [travel information](../ai/TRAVEL_INFORMATION.md) for provider configuration and limits.
 

@@ -208,3 +208,29 @@ it('formats successful place lookups after and between unsuccessful lookups', ()
   expect(screen.getByText('Mình chưa tìm thấy địa điểm này.').closest('.chat-place-details')).toBeNull()
   expect(screen.getByText('Bạn cho mình biết khu vực cụ thể nhé.').closest('.chat-place-details')).toBeNull()
 })
+
+it('shows each place of a cost estimate in a place details card', () => {
+  const source = 'https://www.flydalat.com/post/tong-hop-dia-diem-du-lich-da-lat'
+  const { container } = render(<ChatItinerary content={[
+    '## Ước tính chi phí', '**Tổng chi phí: khoảng 390.000đ**', 'Tính cho 3 người lớn — bạn vừa cung cấp.',
+    '### Dinh I', 'Thành tiền — 270.000đ', 'Cách tính — 90.000đ/người/lượt × 3 người', 'Loại giá — ước tính.',
+    'Mốc dữ liệu giá — 2026-12-11T23:31:00+07:00.', `Nguồn giá — ${source}`,
+    '### Thác Pongour', 'Mình chưa có giá dùng được của địa điểm này.',
+    '---', 'Bạn có muốn mình tìm giá tham khảo trên web không?',
+  ].join('\n\n')} />)
+
+  const cards = [...container.querySelectorAll('.chat-place-details')]
+  expect(cards.map((card) => card.querySelector('.chat-place-name')?.textContent)).toEqual(['Dinh I', 'Thác Pongour'])
+  expect([...cards[0].querySelectorAll('.chat-place-row')].map((row) =>
+    [...row.children].map((cell) => cell.textContent))).toEqual([
+    ['Thành tiền', '270.000đ'],
+    ['Cách tính', '90.000đ/người/lượt × 3 người'],
+    ['Loại giá', 'ước tính.'],
+    ['Ghi nhận giá', '23:31, 11/12/2026'],
+    ['Nguồn giá', 'www.flydalat.com'],
+  ])
+  expect(cards[0].querySelector('a')?.getAttribute('href')).toBe(source)
+  expect(cards[1].querySelector('.chat-place-note')?.textContent).toBe('Mình chưa có giá dùng được của địa điểm này.')
+  expect(screen.getByText('Tổng chi phí: khoảng 390.000đ').closest('.chat-place-details')).toBeNull()
+  expect(screen.getByText(/tìm giá tham khảo trên web/).closest('.chat-place-details')).toBeNull()
+})

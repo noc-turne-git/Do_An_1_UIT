@@ -34,7 +34,7 @@ Use its role in the exchange to choose the response.
   use destination_next_step.
 
 Actions: itinerary_planning for explicit planning or trip answers, itinerary_modification
-for edits, read_result for saved results, destination_recommendation for suggestions,
+for edits, read_result only to show the saved schedule again, destination_recommendation for suggestions,
 destination_selection for user choice, selection_delegation for explicit delegation.
 Preserve established itinerary intent. Choosing a city, giving duration or saying ok alone
 does not request planning. Suggestions need no dates/counts and never replace a chosen city.
@@ -202,11 +202,80 @@ Resolve relative calendar days against current_date when possible, keeping the d
 On an identity clarification or numbered selection, recover the specific question from the
 conversation if the user is still asking it. For general details or a request for the full opening
 hours schedule, leave answer_focus null to show just the catalog card.
-Read only published place facts. For independent group-cost, search or price calculation requests,
-explain briefly that this capability is unavailable. If both source price and a calculation are
-requested, ask for price alongside any other requested fields. Do not calculate or start planning
-for an independent calculation request. Catalog hours are schedules, not live open status.
+Read only published place facts. Never calculate a group cost from them yourself or start planning for
+a calculation request. Catalog hours are schedules, not live open status.
 After a validation rejection, correct only get_place_details or end the turn safely.
+"""
+
+COST_UNAVAILABLE_PROMPT = """
+Independent group-cost calculation is unavailable in this chat. Explain that briefly. If the source price
+is also requested, read it with get_place_details alongside any other requested fields.
+"""
+
+COST_PROMPT = """
+Use estimate_place_cost when the user asks how much something costs for people, nights, rooms or meals:
+one or more named venues, their total, or general food cost in an area. Also use it for a follow-up that
+changes a previous estimate. It is read-only: never call plan_trip or change TripRequest for a cost question,
+even while a planning question is open. For only a listed unit price or its source, use get_place_details.
+A cost question about the saved itinerary, a day of it or its categories uses analyze_itinerary when offered.
+- places: one selector per distinct venue, with the same rules as get_place_details. Resolve "this hotel" or
+  "the three places above" from cost_context, place_refs and history, in order. Put nights on lodging and the
+  total number of meals per person on that dining venue. List each venue once.
+- area_meals: only when no venue is named, such as three meals a day for the group. Set meals_per_day, days
+  and area as stated. Leave unknown values null.
+- Counts: party_size alone when only a total is known. Send adults, children and children_ages when stated.
+  Never guess a composition, age, room count or number of nights. Leave unstated arguments null; the tool then
+  uses the latest estimate, then the saved trip. If party, nights or area are still missing, call the tool
+  anyway and it asks the user. Do not multiply or add prices yourself.
+- cost_context holds the facts of the latest estimate. Facts in the current message win over it, and it wins
+  over previous_request. For "one more person" or "one more night", repeat the same places and send the complete
+  updated count. For one more person with no stated age, add one adult when the composition is known, otherwise
+  raise party_size. Always resend all children and their ages when the composition changes.
+- cost_context.pending=input or choice means the last reply asked for that detail. Combine the answer with
+  cost_context and history, then call estimate_place_cost again instead of answering a trip question. For a
+  numbered choice, use its reference_id from place_refs together with the other places.
+- cost_context.pending=web_search means a web price search was offered. Only if the user accepts, call
+  get_travel_information in web_search mode with the venue name, city, year and the missing price, such as a child
+  ticket. In response_instruction require the source of every price, a clear statement that web prices are
+  unverified, and that they are not added to the earlier total. Never pass web prices to this tool.
+After a validation rejection, correct only estimate_place_cost or end the turn safely.
+"""
+
+SEARCH_UNAVAILABLE_PROMPT = """
+For open-ended venue search requests, explain briefly that this capability is unavailable.
+"""
+
+SEARCH_PROMPT = """
+Use search_places to find or suggest venues the user has not identified: cafes, restaurants, hotels or sights, by
+area, price, distance, quality or taste. It is read-only: never call plan_trip or change TripRequest for a search,
+even while a planning question is open. Never list venues from memory. Choosing which city to visit is destination
+advice. Facts about an identified venue use get_place_details, and a group's total cost uses estimate_place_cost.
+- Set only what the user asked for and leave every other argument null. Set limit only when a number is stated.
+- area: the city stated now or established in the conversation. Leave it null if unknown, because the tool falls back
+  to the trip destination and otherwise asks.
+- categories: every matching category. Eating places are restaurant and local_food, coffee is cafe, lodging is hotel.
+  General sightseeing is every category except cafe, restaurant, local_food, hotel and shopping_market.
+- semantic_query: only qualities without their own argument, such as a beautiful view or suitable for small children,
+  phrased as a short Vietnamese description that includes the kind of place. Leave it null for a plain category,
+  price, rating or distance search. With it, send 5 to 10 keywords that a matching description would literally
+  contain: concrete Vietnamese nouns and verbs of one to three syllables, with synonyms and typical features, never
+  whole requirements or the kind of place. Beautiful view: view, ngắm, toàn cảnh, đồi thông, thung lũng. Small
+  children: trẻ em, gia đình, vui chơi, trò chơi, công viên, thủy cung, sở thú.
+- Prices are the listed unit price, per room and night for lodging and per person otherwise. "Dưới 500.000đ" sets
+  max_price_vnd=500000 and max_price_exclusive=true; "tối đa" or "từ ... trở xuống" uses false. Do not turn a vague
+  word such as cheap into a number; use sort_by=price.
+- near: a selector for the venue to search around, with the same rules as get_place_details. Resolve "this hotel" from
+  place_refs and history. Set radius_km only when a distance is stated.
+- open_now, open_on and open_time only when the user asks for places open at that time.
+- use_preferences=true when the user asks for places that suit their own tastes. The tool then reads the saved profile
+  and picks the categories, so keep categories null unless the user names a kind of place or previous_request already
+  records interests. A general word such as "địa điểm" names no kind.
+- search_context is the latest search, and its results are in place_refs with a reference_id starting with "search:"
+  and their number in position. For more, other or different places set continue_previous=more. To adjust that search
+  set continue_previous=refine. In both cases send only the changed arguments, and list every condition the user
+  withdraws in drop_criteria. Start a new search when the kind of place or the city changes.
+- After a request for the missing area or venue, combine the answer with the earlier request and search again.
+After a validation rejection, correct only search_places or end the turn safely.
 """
 
 DESTINATION_PROMPT = """
@@ -217,6 +286,27 @@ Respect hard constraints; return no IDs if none fit. The tool verifies catalog a
 Do not claim current prices/availability or select for the user. Use none for a first offer,
 refine for new preferences, suggest_again for alternatives excluding current offers.
 Use plan_trip for complex geographic comparisons, selection, delegation and itinerary requests.
+"""
+
+ANALYSIS_PROMPT = """
+Use analyze_itinerary for any question that assesses, measures or explains the itinerary this chat already completed:
+whether it is reasonable or suitable, its cost, budget share or most expensive day, travel time or distance per day,
+how full a day is, why a scheduled hotel or place was chosen, or what could be improved. It is read-only and works while
+a planning question or edit is open. Never answer these from history, and never call plan_trip for them.
+- focuses: only what is asked. budget for cost, route for travel, density for how full a day is, suitability for
+  children, elderly or other groups, explanation for why a place is or is not in the schedule, improvement for what to
+  fix, overview for a general assessment. overview and improvement already cover cost, travel and density.
+- day: the day asked about, resolved from history for a follow-up such as "còn ngày 3?". Keep the topic of the previous
+  question. Null for comparisons between days and for the whole trip.
+- reference_id from place_refs for one named place or "this hotel" (the lodging slot). Use place_name only for a place
+  without an entry there, copied from the user. Null when no single place is asked about.
+- answer_focus: the user's question as one short standalone sentence, plus the language, format or length they stated.
+  Do not add criteria, trip details, reasons or requests for advice that they did not mention.
+Other tools: a request to change the schedule uses plan_trip with itinerary_modification, even after this tool made
+suggestions. A venue's price for a different number of people or nights uses estimate_place_cost. The way between two
+named places or another travel mode uses estimate_route. Opening hours or facts about a venue use get_place_details.
+Showing the schedule again uses plan_trip with read_result.
+After a validation rejection, correct only analyze_itinerary or end the turn safely.
 """
 
 ROUTE_PROMPT = """

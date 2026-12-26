@@ -1,4 +1,5 @@
 """Run one tool-free, bounded compaction through the existing agent harness."""
+from collections import OrderedDict
 from time import monotonic
 
 from ai.agents.contracts import AgentContext, AgentDefinition, AgentStatus, ExecutionLimits
@@ -7,9 +8,28 @@ from ai.logging import log_execution
 from ai.orchestration.summary import validate_summary
 from ai.prompts.summarizer import PROMPT
 from ai.schemas.chat_memory import (
-    CONTEXT_TARGET_BYTES, SUMMARY_MAX_BYTES, SUMMARIZER_MAX_OUTPUT_TOKENS,
+    COMPACTION_BATCH, CONTEXT_TARGET_BYTES, SUMMARY_MAX_BYTES, SUMMARIZER_MAX_OUTPUT_TOKENS,
     MemorySnapshot, RollingSummary, SummaryUpdate,
 )
+
+
+_FAILED_LIMIT = 1024
+_failed = OrderedDict()
+
+
+def cooling_down(conversation_id, snapshot):
+    """Whether this process failed to compact this chat within the last few turns."""
+    failed_at = _failed.get(conversation_id)
+    return (failed_at is not None and
+            sum(turn.end_sequence > failed_at for turn in snapshot.recent) < COMPACTION_BATCH)
+
+
+def record_attempt(conversation_id, snapshot, succeeded):
+    _failed.pop(conversation_id, None)
+    if not succeeded and conversation_id is not None and snapshot.recent:
+        _failed[conversation_id] = snapshot.recent[-1].end_sequence
+        if len(_failed) > _FAILED_LIMIT:
+            _failed.popitem(last=False)
 
 
 async def compact(settings, snapshot: MemorySnapshot, *, request_id, conversation_id, reason, llm=None):
@@ -48,7 +68,7 @@ async def compact(settings, snapshot: MemorySnapshot, *, request_id, conversatio
             option = request.model_copy(update={'messages': messages})
             wire_bytes = option.context_bytes()
             if (batch_selected or (wire_bytes <= definition.limits.max_context_bytes
-                    and option.estimated_input_tokens(wire_bytes) + option.max_output_tokens
+                    and option.estimated_input_tokens() + option.max_output_tokens
                     <= settings.chat_model_context_tokens)):
                 batch, batch_selected = batch[:size], True
                 return option

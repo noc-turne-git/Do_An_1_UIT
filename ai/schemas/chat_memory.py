@@ -7,7 +7,10 @@ RECENT_TURNS = 6
 COMPACTION_BATCH = 3
 COMPACTION_THRESHOLD = RECENT_TURNS + COMPACTION_BATCH
 SUMMARY_MAX_BYTES = 4096
+# A summary may take SUMMARY_MAX_BYTES, so the turns it replaces must free at least as much again.
+COMPACTION_MIN_HISTORY_BYTES = 2 * SUMMARY_MAX_BYTES
 SUMMARIZER_MAX_OUTPUT_TOKENS = 1200
+# Soft target for the chat messages. The system prompt and tool schemas count toward the hard limits only.
 CONTEXT_TARGET_BYTES = 48 * 1024
 MEMORY_CATALOG_RECEIPT_KEY = '_memory_catalog_evidence'
 

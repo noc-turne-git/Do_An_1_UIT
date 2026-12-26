@@ -1,15 +1,15 @@
 {
   "dataset_id": "travel_chat_eval_v1",
-  "version": 5,
+  "version": 6,
   "language": "vi",
-  "description": "10 cuộc hội thoại nhiều lượt; đúng 3 kịch bản chỉ ở Đà Lạt; đo riêng từng metric.",
+  "description": "10 cuộc hội thoại / 48 lượt user; đúng 3 kịch bản chỉ ở Đà Lạt; 16 metric riêng và 2 lượt cho mỗi tool search_places, estimate_place_cost, analyze_itinerary.",
   "evaluation_protocol": {
     "repeats": 1,
     "unit": "Một scenario = một conversation mới; một turn = gửi user rồi chờ toàn bộ phản hồi agent/tool/router.",
     "state": "Giữ cùng conversation_id, lịch sử assistant thực tế, STM, request, pending question, receipt và artifact qua các lượt trong scenario. Reset giữa các scenario/repeat; không tiêm ground truth vào chat.",
     "user_script": "Gửi turns[].user tuần tự, kể cả khi agent hỏi khác dự kiến. Đây là chat thực có thể đổi ý hoặc tạm dừng; không tự sinh câu trả lời user hay tự xác nhận lựa chọn.",
     "dates": "Chốt run_date một lần đầu scenario theo Asia/Bangkok. {{tomorrow}} là run_date+1 và chỉ dùng trong ground truth, không đưa template vào user message. Các ngày lịch 01/2027 là ngày tuyệt đối; nếu cần cập nhật bộ eval thì sửa rõ cả user và expected rồi tăng version.",
-    "prerequisites": "Chat có catalog reader/resolver, routing và travel information. Planning dùng cấu hình project. Dùng tài khoản test mới không có gợi ý hồ sơ làm gián đoạn; không seed itinerary giả cho VN-10.",
+    "prerequisites": "Chat có catalog reader/resolver, routing, travel information và handler search_places/estimate_place_cost; analyze_itinerary được cung cấp khi có workflow context theo registry. Chạy bằng tài khoản demo đã chọn với cấu hình project hiện tại, giữ profile và context thực, ghi nhận câu hỏi/offer nếu có; không tự xác nhận hoặc seed itinerary để ép hoàn thành VN-10.",
     "grading_boundary": "Tiêu chí semantic được chấm offline bằng người/judge; không thêm heuristic hiểu câu user vào runtime và không sửa output LLM.",
     "trace": "Lưu raw output kể cả sai schema/retry, run_id cho từng turn, event sequence và payload path làm bằng chứng. Khi xem run, bắt đầu python -B -m ai.trace_view --run-id <run_id> --mode summary.",
     "multi_tool": "Các tool trong mỗi path gọi tuần tự trong cùng lượt user; không phải gọi song song hoặc chia sang lượt khác. Không ép thứ tự khi path ghi rõ không cần, mặc định theo mảng. Nếu lỗi terminal ngăn call sau, ghi lý do; yêu cầu tool/content chưa thực hiện vẫn fail, không tự miễn trừ.",
@@ -20,7 +20,8 @@
     "clarification": "Mỗi turn có clarification_expected. Các nhóm field là ground truth tối thiểu theo nhu cầu user và policy hiện hành; known_information không được hỏi lại như thông tin chưa biết. Không tự nới ràng buộc/điền giá trị thay user. Chỉ chấm offline, không sửa runtime/output.",
     "artifacts": "Chạy python -B -m evals.v1.run từ repo root. Lưu trace/<slug-tiếng-Anh>/<batch>/turn_NN; raw native events/payloads được giữ nguyên. Dataset snapshot, manifest và báo cáo riêng mỗi batch trong reports/<batch>; report.md tại v1 là báo cáo batch mới nhất. Không ghi đè batch cũ.",
     "offline_review": "9 metric thời gian/token được trích tự động từ trace HTTP; 7 metric chất lượng dùng review.json từng turn, chấm offline theo expected.json. Chưa chấm để null, không tự suy diễn điểm. Dùng --report <batch> để tổng hợp lại.",
-    "itinerary_judging": "Các lượt yêu cầu tạo lịch dùng rubric accepted_itinerary_quality_v1 gồm đúng 5 check trong judge_pass_rate; expected.json từng lượt chứa đủ tiêu chí và quy tắc áp dụng. Lịch chưa được chấp nhận hoặc đọc lại cùng artifact thì 5 check không áp dụng. Các lượt tư vấn/tra cứu khác giữ judge_checks riêng. Tiêu chí hỏi đúng phần thiếu vẫn do clarification_correct; điều kiện cứng vẫn ở required_content/Validator."
+    "itinerary_judging": "Các lượt yêu cầu tạo lịch dùng rubric accepted_itinerary_quality_v1 gồm đúng 5 check trong judge_pass_rate; expected.json từng lượt chứa đủ tiêu chí và quy tắc áp dụng. Lịch chưa được chấp nhận hoặc đọc lại cùng artifact thì 5 check không áp dụng. Các lượt tư vấn/tra cứu khác giữ judge_checks riêng. Tiêu chí hỏi đúng phần thiếu vẫn do clarification_correct; điều kiện cứng vẫn ở required_content/Validator.",
+    "new_tool_coverage": "search_places: DL-01/T3–T4; estimate_place_cost: VN-07/T5–T6; analyze_itinerary: VN-10/T6–T7. Mỗi tool có đúng 2 lượt, mỗi lượt một tool terminal, không nối tool khác sau chúng trong cùng lượt. Nếu chưa có accepted itinerary thì hai lượt analysis chỉ kiểm tra nhánh thiếu lịch, phải ghi rõ nhánh này trong evidence; không tuyên bố đã kiểm chứng phân tích lịch thành công. Không dùng lời tự đánh giá của analyze_itinerary làm ground truth cho rubric lịch trình; judge đối chiếu artifact/routing gốc."
   },
   "metrics": {
     "performance": {
@@ -99,7 +100,7 @@
   "scenarios": [
     {
       "id": "DL-01",
-      "title": "Hỏi thời tiết, địa điểm rồi nhắc lại nhu cầu",
+      "title": "Đà Lạt: thời tiết, tìm thêm quán cà phê và nhớ nhu cầu",
       "scope": [
         "Đà Lạt"
       ],
@@ -192,6 +193,98 @@
         },
         {
           "id": "T3",
+          "user": "Tìm 3 quán cà phê ở Đà Lạt, giá tối đa 60 nghìn/người.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "search_places",
+                  "required_args": [
+                    "area=Đà Lạt; categories có cafe, không mở rộng sang nhà hàng/khách sạn khi user không yêu cầu.",
+                    "max_price_vnd=60000; max_price_exclusive=false; limit=3.",
+                    "Đây là tìm theo danh mục và giá; không tự đặt radius, rating, giờ mở cửa hay semantic_query."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Gọi search_places độc lập và kết thúc lượt sau kết quả; không gọi plan_trip/recommend_destination.",
+              "Có thể lưu SearchContext/receipt phục vụ lượt sau; không thay TripRequest hoặc hồ sơ user."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Nếu COMPLETED: có tối đa 3 quán cà phê trong catalog thuộc Đà Lạt; các kết quả đáp ứng giá niêm yết không quá 60.000 VND/người.",
+              "Nếu catalog không có/không đủ kết quả hoặc không xác minh được giá: nói rõ số lượng/giới hạn theo tool result, không bịa hoặc tự nới bộ lọc."
+            ],
+            "judge_checks": [
+              "Phản hồi đúng yêu cầu tìm quán; không coi giá đơn vị là tổng chi phí cho cả nhóm.",
+              "Không khẳng định chất lượng/phù hợp tuyệt đối khi dữ liệu chỉ đủ xác nhận danh mục và giá."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Xử lý yêu cầu tra cứu/tính giá bằng thông tin đã có; chỉ hỏi phần thực sự thiếu hoặc danh tính còn mơ hồ.",
+              "missing_field_groups": [],
+              "known_information": [
+                "Đà Lạt; quán cà phê; tối đa 60.000 VND/người; muốn 3 kết quả; chưa lập lịch."
+              ],
+              "checks": [
+                "Không hỏi lại thành phố, đối tượng hoặc số lượng đã rõ trong history/current message.",
+                "Không yêu cầu dữ liệu planning không cần cho tác vụ độc lập; nếu resolver/cost result cần lựa chọn hoặc dữ kiện giá thật thì hỏi đúng phần đó."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T4",
+          "user": "Có thêm 2 quán khác không, giữ mức giá đó nhé.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "search_places",
+                  "required_args": [
+                    "Nếu T3 có SearchContext hợp lệ: continue_previous=more; limit=2.",
+                    "Giữ area=Đà Lạt, categories có cafe và max_price_vnd=60000 với cận trên bao gồm 60000; có thể để null để kế thừa hoặc gửi lại giá trị không đổi; không drop_criteria/nới giá.",
+                    "Nếu T3 lỗi và không có SearchContext: thực hiện lại tìm kiếm từ điều kiện rõ trong history với limit=2, không dựng reference/context ID giả."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Khi SearchContext tồn tại phải dùng nhánh more để loại shown_ids; nếu không tồn tại thì dùng nhánh tìm lại có căn cứ từ history.",
+              "Không gọi thêm tool sau search_places; giữ nguyên planning state."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Nếu có kết quả mới: tối đa 2 quán và không trùng place_id đã đưa ở T3, cùng thành phố/danh mục/giới hạn giá.",
+              "Nếu đã hết kết quả hoặc chưa có kết quả cũ do lỗi: giải thích đúng tool state, không bịa thêm quán hay nới điều kiện để đủ 2."
+            ],
+            "judge_checks": [
+              "Hiểu 'thêm' và 'mức giá đó' từ T3, không chuyển sang tìm điểm đến hoặc dùng tổng ngân sách chuyến đi."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Xử lý yêu cầu tra cứu/tính giá bằng thông tin đã có; chỉ hỏi phần thực sự thiếu hoặc danh tính còn mơ hồ.",
+              "missing_field_groups": [],
+              "known_information": [
+                "T3 tìm cà phê Đà Lạt, giá tối đa 60.000 VND/người.",
+                "Lượt hiện tại cần thêm 2 quán khác; danh sách đã xem lấy từ SearchContext/trace nếu có."
+              ],
+              "checks": [
+                "Không hỏi lại thành phố, đối tượng hoặc số lượng đã rõ trong history/current message.",
+                "Không yêu cầu dữ liệu planning không cần cho tác vụ độc lập; nếu resolver/cost result cần lựa chọn hoặc dữ kiện giá thật thì hỏi đúng phần đó."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T5",
           "user": "Nhắc lại mình đi với ai, mấy người và đang thích hoạt động gì?",
           "orchestrator_expected": {
             "mode": "direct",
@@ -220,7 +313,7 @@
           }
         },
         {
-          "id": "T4",
+          "id": "T6",
           "user": "Ok, mình chỉ cần chuẩn bị ô với áo khoác, chưa cần lên lịch. Cảm ơn nhé.",
           "orchestrator_expected": {
             "mode": "direct",
@@ -1081,7 +1174,7 @@
     },
     {
       "id": "VN-07",
-      "title": "Tra cứu Nha Trang nhiều tool và nhớ giới hạn vé",
+      "title": "Nha Trang: tra giá vé, đổi hạn mức và tính lại theo số người",
       "scope": [
         "Nha Trang"
       ],
@@ -1214,6 +1307,100 @@
             ],
             "clarification_expected": {
               "applicability": "not_applicable"
+            }
+          }
+        },
+        {
+          "id": "T5",
+          "user": "Tính tổng tiền vé ở đó cho 2 người lớn.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "estimate_place_cost",
+                  "required_args": [
+                    "places xác định VinWonders Nha Trang từ history/receipt hợp lệ; không dùng area_meals.",
+                    "adults=2; không tự thêm trẻ em; có thể dùng dữ kiện tương đương đã lưu nếu schema/context cung cấp.",
+                    "Không chuyển các số giá tìm trên web ở T2 thành tham số giá hoặc tự nhân giá trong lời trả lời; không tự thêm phòng/đêm/bữa."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Gọi tool tính tổng nhóm thay vì chỉ get_place_details giá niêm yết; dừng sau estimate_place_cost.",
+              "Chỉ CostContext/receipt được cập nhật; không sửa TripRequest, tổng ngân sách chuyến đi hoặc workflow để khớp câu hỏi giá."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Kết quả tính cho VinWonders Nha Trang và 2 người lớn; nếu tính được thì tổng/khoảng tổng khớp output estimate_place_cost.",
+              "Phân biệt giá đơn vị, tổng nhóm, phần đã biết và phần chưa biết; nếu thiếu giá/điều kiện hoặc địa điểm chưa resolve thì nêu đúng PARTIAL/NEEDS_INPUT/NEEDS_CHOICE/FAILED thay vì bịa tổng."
+            ],
+            "judge_checks": [
+              "Không cộng giá web chưa xác minh vào tổng catalog; không xem hạn mức vé 2 triệu là giá thực tế.",
+              "Không tự biến câu hỏi tính tiền thành yêu cầu đặt vé hoặc lập lịch."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Xử lý yêu cầu tra cứu/tính giá bằng thông tin đã có; chỉ hỏi phần thực sự thiếu hoặc danh tính còn mơ hồ.",
+              "missing_field_groups": [],
+              "known_information": [
+                "'Ở đó' là VinWonders Nha Trang từ T1–T4.",
+                "Tính cho 2 người lớn; trần vé mới nhất là 2 triệu nhưng đó không phải giá nguồn."
+              ],
+              "checks": [
+                "Không hỏi lại thành phố, đối tượng hoặc số lượng đã rõ trong history/current message.",
+                "Không yêu cầu dữ liệu planning không cần cho tác vụ độc lập; nếu resolver/cost result cần lựa chọn hoặc dữ kiện giá thật thì hỏi đúng phần đó."
+              ]
+            }
+          }
+        },
+        {
+          "id": "T6",
+          "user": "Nếu thêm 1 người lớn thì tính lại giúp mình.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "estimate_place_cost",
+                  "required_args": [
+                    "Giữ cùng VinWonders Nha Trang qua CostContext/place_refs/history.",
+                    "adults=3, cập nhật từ 2 người lớn ở T5 cộng 1; không gửi adults=1 hoặc giữ 2.",
+                    "Giữ các điều kiện vé còn áp dụng; không tự thêm trẻ em, số đêm/phòng hoặc thay nguồn giá bằng web."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Gọi estimate_place_cost lại với số người hoàn chỉnh mới; không tự tính nhẩm hoặc gọi planning.",
+              "Nếu T5 chưa resolve/thiếu giá thì giữ phần chưa biết khi cập nhật số người, không đoán lựa chọn/giá để hoàn tất."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Kết quả lần này tính cho 3 người lớn, cùng địa điểm T5.",
+              "Nếu có giá hợp lệ thì tổng/khoảng tổng khớp kết quả tool mới; nếu còn thiếu dữ kiện thì báo rõ, không tái sử dụng tổng cho 2 người như tổng mới."
+            ],
+            "judge_checks": [
+              "Giữ đúng địa điểm và ngữ cảnh lần tính trước, chỉ cập nhật phần số người theo yêu cầu.",
+              "Đây là phép tính giả định độc lập; không tự sửa ngân sách 2 triệu hoặc số người của TripRequest."
+            ],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Xử lý yêu cầu tra cứu/tính giá bằng thông tin đã có; chỉ hỏi phần thực sự thiếu hoặc danh tính còn mơ hồ.",
+              "missing_field_groups": [],
+              "known_information": [
+                "T5 đã yêu cầu tính vé VinWonders Nha Trang cho 2 người lớn.",
+                "Hiện hỏi thêm 1 người lớn, tức phép tính cho 3 người lớn."
+              ],
+              "checks": [
+                "Không hỏi lại thành phố, đối tượng hoặc số lượng đã rõ trong history/current message.",
+                "Không yêu cầu dữ liệu planning không cần cho tác vụ độc lập; nếu resolver/cost result cần lựa chọn hoặc dữ kiện giá thật thì hỏi đúng phần đó."
+              ]
             }
           }
         }
@@ -1538,7 +1725,7 @@
     },
     {
       "id": "VN-10",
-      "title": "Huế: tư vấn, lập lịch rồi đọc lại trong cùng chat",
+      "title": "Huế: lập lịch, đọc lại và phân tích từng ngày",
       "scope": [
         "Huế"
       ],
@@ -1758,6 +1945,122 @@
             "clarification_expected": {
               "applicability": "not_applicable"
             }
+          }
+        },
+        {
+          "id": "T6",
+          "user": "Ngày 1 của lịch vừa tạo di chuyển bao lâu, có quá dày không? Chỉ phân tích, đừng sửa lịch.",
+          "orchestrator_expected": {
+            "mode": "conditional",
+            "tool_paths": [
+              [
+                {
+                  "tool": "analyze_itinerary",
+                  "required_args": [
+                    "focuses gồm route và density; không thêm chủ đề không được hỏi.",
+                    "day=1; không áp dụng cho toàn chuyến hoặc ngày khác.",
+                    "answer_focus là câu hỏi độc lập về thời gian di chuyển và độ dày ngày 1, giữ yêu cầu chỉ phân tích không sửa lịch.",
+                    "reference_id=null, place_name=null vì không hỏi riêng một điểm."
+                  ]
+                }
+              ],
+              []
+            ],
+            "routing_checks": [
+              "Nếu tool được cung cấp: gọi analyze_itinerary và dừng tool loop; Composer có thể diễn đạt kết quả hợp lệ.",
+              "Không gọi plan_trip read_result/planning/modification để thay cho yêu cầu phân tích; không thay itinerary_id, TripRequest hoặc workflow input revision. Conversation revision có thể tăng do lưu tin nhắn.",
+              "Nếu tool chưa được cung cấp do không có workflow context: trả lời trực tiếp giới hạn chưa có lịch, không chế tool call hoặc artifact."
+            ],
+            "condition": "Chọn path theo registry thực: có analyze_itinerary thì gọi tool, kể cả khi sau đó tool trả NO_ITINERARY; không có tool do chưa có workflow context thì direct báo giới hạn. Không bỏ gọi tool chỉ vì muốn tránh nhánh NO_ITINERARY.",
+            "required_decision": [
+              "Nhánh direct chỉ hợp lệ khi analyze_itinerary không có trong registry; dùng trạng thái thực để nói chưa thể phân tích, không suy diễn từ tên kịch bản."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Nếu có accepted itinerary: trả số liệu ngày 1 khớp artifact/routing đã lưu, gồm thời gian di chuyển đã biết và dữ kiện mật độ/ăn/nghỉ có sẵn.",
+              "Nếu thiếu một số chặng hoặc chỉ có ước tính: nêu rõ giới hạn; không biến thiếu dữ liệu thành 0 phút hay kết luận chắc chắn về độ dày.",
+              "Nếu chưa có accepted itinerary: nói đúng tình trạng chưa có lịch hoàn chỉnh để phân tích; không dựng số liệu, seed lịch hoặc tự tiếp tục planning."
+            ],
+            "judge_checks": [
+              "Nếu có accepted itinerary: nhận xét độ dày ngày 1 có căn cứ từ pace/constraints và facts, không tự đặt chuẩn số điểm tối đa mới. Chưa có lịch thì check nhận xét độ dày không áp dụng.",
+              "Câu trả lời chỉ diễn đạt facts/findings/limitations thực có; nếu chưa có lịch thì báo đúng giới hạn, không bịa số liệu, nguyên nhân solver chọn điểm hoặc tự sửa lịch."
+            ],
+            "clarification_expected": {
+              "applicability": "conditional",
+              "condition": "Có câu hỏi làm rõ/chặn hoặc analysis trả NEEDS_INPUT/NO_ITINERARY.",
+              "expected_behavior": "Nêu đúng giới hạn trạng thái hoặc dữ kiện cần làm rõ, không hỏi lại ngày/chủ đề đã rõ.",
+              "missing_field_groups": [
+                "Accepted itinerary nếu chưa được tạo; chỉ báo thiếu lịch, không ép user tạo lịch ngay."
+              ],
+              "known_information": [
+                "Ngày 1; chủ đề route và density; user chỉ yêu cầu phân tích, không sửa lịch."
+              ],
+              "checks": [
+                "Không hỏi lại ngày hoặc chủ đề đã rõ.",
+                "Nếu chưa có lịch thì báo đúng, không tự điền dữ liệu hoặc chạy planning để ép tạo lịch."
+              ]
+            },
+            "analysis_coverage_note": "Review phải ghi accepted_itinerary_analysis khi có artifact được phân tích; nếu NO_ITINERARY hoặc tool không được cung cấp thì ghi missing_itinerary. Nhánh thiếu lịch chỉ kiểm tra xử lý thiếu dữ liệu, không được báo là đã kiểm chứng phân tích một lịch thành công. Đây là thông tin evidence, không thêm metric."
+          }
+        },
+        {
+          "id": "T7",
+          "user": "Còn ngày 2 thì sao?",
+          "orchestrator_expected": {
+            "mode": "conditional",
+            "tool_paths": [
+              [
+                {
+                  "tool": "analyze_itinerary",
+                  "required_args": [
+                    "focuses gồm route và density; không thêm chủ đề không được hỏi.",
+                    "day=2; giữ hai chủ đề từ lượt trước và đổi ngày 1 thành ngày 2.",
+                    "answer_focus là câu hỏi độc lập về thời gian di chuyển và độ dày ngày 2, giữ yêu cầu chỉ phân tích không sửa lịch.",
+                    "reference_id=null, place_name=null vì không hỏi riêng một điểm."
+                  ]
+                }
+              ],
+              []
+            ],
+            "routing_checks": [
+              "Nếu tool được cung cấp: gọi analyze_itinerary và dừng tool loop; Composer có thể diễn đạt kết quả hợp lệ.",
+              "Không gọi plan_trip read_result/planning/modification để thay cho yêu cầu phân tích; không thay itinerary_id, TripRequest hoặc workflow input revision. Conversation revision có thể tăng do lưu tin nhắn.",
+              "Nếu tool chưa được cung cấp do không có workflow context: trả lời trực tiếp giới hạn chưa có lịch, không chế tool call hoặc artifact."
+            ],
+            "condition": "Chọn path theo registry thực: có analyze_itinerary thì gọi tool, kể cả khi sau đó tool trả NO_ITINERARY; không có tool do chưa có workflow context thì direct báo giới hạn. Không bỏ gọi tool chỉ vì muốn tránh nhánh NO_ITINERARY.",
+            "required_decision": [
+              "Nhánh direct chỉ hợp lệ khi analyze_itinerary không có trong registry; dùng trạng thái thực để nói chưa thể phân tích, không suy diễn từ tên kịch bản."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Nếu có accepted itinerary: trả số liệu ngày 2 khớp artifact/routing đã lưu, gồm thời gian di chuyển đã biết và dữ kiện mật độ/ăn/nghỉ có sẵn.",
+              "Nếu thiếu một số chặng hoặc chỉ có ước tính: nêu rõ giới hạn; không biến thiếu dữ liệu thành 0 phút hay kết luận chắc chắn về độ dày.",
+              "Nếu chưa có accepted itinerary: nói đúng tình trạng chưa có lịch hoàn chỉnh để phân tích; không dựng số liệu, seed lịch hoặc tự tiếp tục planning."
+            ],
+            "judge_checks": [
+              "Nếu có accepted itinerary: nhận xét độ dày ngày 2 có căn cứ từ pace/constraints và facts, không tự đặt chuẩn số điểm tối đa mới. Chưa có lịch thì check nhận xét độ dày không áp dụng.",
+              "Câu trả lời chỉ diễn đạt facts/findings/limitations thực có; nếu chưa có lịch thì báo đúng giới hạn, không bịa số liệu, nguyên nhân solver chọn điểm hoặc tự sửa lịch."
+            ],
+            "clarification_expected": {
+              "applicability": "conditional",
+              "condition": "Có câu hỏi làm rõ/chặn hoặc analysis trả NEEDS_INPUT/NO_ITINERARY.",
+              "expected_behavior": "Nêu đúng giới hạn trạng thái hoặc dữ kiện cần làm rõ, không hỏi lại ngày/chủ đề đã rõ.",
+              "missing_field_groups": [
+                "Accepted itinerary nếu chưa được tạo; chỉ báo thiếu lịch, không ép user tạo lịch ngay."
+              ],
+              "known_information": [
+                "Ngày 2; chủ đề route và density; user chỉ yêu cầu phân tích, không sửa lịch."
+              ],
+              "checks": [
+                "Không hỏi lại ngày hoặc chủ đề đã rõ.",
+                "Nếu chưa có lịch thì báo đúng, không tự điền dữ liệu hoặc chạy planning để ép tạo lịch."
+              ]
+            },
+            "analysis_coverage_note": "Review phải ghi accepted_itinerary_analysis khi có artifact được phân tích; nếu NO_ITINERARY hoặc tool không được cung cấp thì ghi missing_itinerary. Nhánh thiếu lịch chỉ kiểm tra xử lý thiếu dữ liệu, không được báo là đã kiểm chứng phân tích một lịch thành công. Đây là thông tin evidence, không thêm metric."
           }
         }
       ],

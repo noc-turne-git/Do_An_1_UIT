@@ -8,7 +8,7 @@ from time import monotonic
 from pydantic import TypeAdapter, ValidationError
 from ai.agents.contracts import (AgentContext, AgentDefinition, AgentError, AgentResult,
                         AgentStatus, ExecutionEvent)
-from ai.agents.tools import ToolDefinition, ToolExecutor, ToolRegistry
+from ai.agents.tools import ToolExecutor, ToolRegistry
 
 from ai.agents.llm import (LLMAdapter, LLMRequest, LLMResponse, ToolCall,
                             MockLLMAdapter, TransientLLMError, ProviderError)
@@ -103,8 +103,6 @@ class AgentHarness:
                         continue
                     spec = dict(name=tool.name, description=tool.description,
                                 input_schema=TypeAdapter(tool.input_schema).json_schema())
-                    if isinstance(tool, ToolDefinition):
-                        spec['output_schema'] = TypeAdapter(tool.output_schema).json_schema()
                     available.append(spec)
                 output_adapter = TypeAdapter(definition.output_schema)
                 executed = {}
@@ -133,6 +131,7 @@ class AgentHarness:
                                          tools=tools_for_step(available) if tools_for_step else available,
                                          parallel_tool_calls=getattr(tool_policy, 'parallel_tool_calls', None),
                                          output_schema=output_adapter.json_schema(),
+                                         model=getattr(self.llm, 'model', None),
                                          max_output_tokens=definition.limits.max_output_tokens,
                                          max_output_bytes=definition.limits.max_output_bytes)
                     if prepare_request is not None:
@@ -143,7 +142,7 @@ class AgentHarness:
                     bound_continuation = step == 1 and initial_tool_call is not None
                     model_limit = definition.limits.max_model_context_tokens
                     if not bound_continuation and model_limit is not None and (
-                        request.estimated_input_tokens(context_bytes) + request.max_output_tokens > model_limit
+                        request.estimated_input_tokens() + request.max_output_tokens > model_limit
                     ):
                         return failure('MAX_MODEL_CONTEXT')
                     # A server-bound continuation uses the same budgets, policy,
