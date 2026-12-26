@@ -5,7 +5,7 @@ from ai.agents.llm import LLMRequest, MockLLMAdapter
 from ai.agents.runtime.harness import AgentHarness
 from ai.orchestration.context_builder import ContextBuilder, SUMMARY_PRIORITY
 from ai.schemas.chat_memory import MemoryMessage, MemorySnapshot, MemoryTurn, ReceiptEvidence, RollingSummary
-from ai.schemas.favorite_places import FavoriteChoice
+from ai.schemas.favorite_places import FavoriteChoice, ListFavorites
 
 
 def request_and_memory():
@@ -117,3 +117,28 @@ def test_favorite_context_yields_to_existing_request_and_limits_unicode():
     assert {k: v for k, v in content.items() if k != 'favorite_places'} == prepared.messages[1]['content']
     no_room = ContextBuilder(prepared.context_bytes(), 8192, 16000)
     assert no_room.with_favorites(prepared, 1, choices) is prepared
+
+
+def test_bound_favorites_survive_schemas_over_soft_target_within_hard_limits():
+    request, _ = request_and_memory()
+    request.tools.append({'name': 'get_travel_information', 'description': 'schema ' * 8000})
+    choice = FavoriteChoice(reference_id='issued:1', place_id='cafe-1', name='Cafe', area_id='hoi_an')
+    page = ListFavorites(action='list', filter={'area_id': 'hoi_an'}, limit=1, offset=1)
+    before = request.model_dump()
+    size = request.context_bytes()
+    builder = ContextBuilder(48 * 1024, size + 1536, size + 8192)
+    assert size > builder.target_bytes
+    selected = builder.with_favorites(request, 1, (choice,), page)
+    content = selected.messages[1]['content']
+    assert content['favorite_next_page'] == page.model_dump(mode='json', exclude_none=True)
+    assert content['favorite_places']['items'] == [choice.model_dump(mode='json', exclude_none=True)]
+    assert selected.context_bytes() - size <= 1536
+    assert selected.tools == request.tools
+    assert selected.messages[2:] == request.messages[2:]
+    assert request.model_dump() == before
+    for limited in (
+        ContextBuilder(builder.target_bytes, size, size + 8192),
+        ContextBuilder(builder.target_bytes, size + 1536,
+                       request.estimated_input_tokens(size) + request.max_output_tokens),
+    ):
+        assert limited.with_favorites(request, 1, (choice,), page) is request
