@@ -4,8 +4,19 @@ from ai.agents.runtime.factory import create_agent_harness
 from ai.orchestration.orchestrator_contracts import ComposerOutput, PlaceAnswerOutput
 from ai.schemas.place_contracts import PlaceBatchResult
 from ai.schemas.analysis_tools import AnalyzeItineraryResult
-from ai.prompts.composer import ANALYSIS_PROMPT, BATCH_PLACE_ANSWER_PROMPT, PLACE_ANSWER_PROMPT, PROMPT
+from ai.schemas.cost_tools import EstimatePlaceCostResult
+from ai.prompts.composer import ANALYSIS_PROMPT, BATCH_PLACE_ANSWER_PROMPT, PLACE_ANSWER_PROMPT, PROMPT, WEB_PRICE_PROMPT
 from ai.logging import traced
+
+
+def _web_price_facts(result):
+    # Both lists follow the order of the request.
+    items = [item for item in result.items if item.missing == 'web_price']
+    return dict(party=result.party.model_dump(mode='json', exclude={'source'}),
+                visit_date=result.context.visit_date.isoformat() if result.context.visit_date else None,
+                room_count=result.context.room_count,
+                places=[dict(evidence.model_dump(mode='json', exclude={'query'}), nights=item.nights, meals=item.meals)
+                        for item, evidence in zip(items, result.web_prices, strict=True)])
 
 
 @traced('llm_composer')
@@ -13,10 +24,11 @@ async def compose(settings, context, *, purpose, result=None, response_instructi
     is_place_answer = place_details is not None
     batch = isinstance(place_details, PlaceBatchResult)
     is_analysis = isinstance(result, AnalyzeItineraryResult)
-    # Weighing a whole itinerary takes longer than wording a result, so it gets the regular model limit.
+    is_web_price = isinstance(result, EstimatePlaceCostResult)
+    # Weighing a whole itinerary or several web sources takes longer than wording a result, so both get the regular model limit.
     timeout = settings.execution_timeout(max(settings.composer_timeout_seconds, settings.llm_timeout_seconds)
-                                         if is_analysis else settings.composer_timeout_seconds)
-    prompt = ANALYSIS_PROMPT if is_analysis else BATCH_PLACE_ANSWER_PROMPT if batch else PLACE_ANSWER_PROMPT if is_place_answer else PROMPT
+                                         if is_analysis or is_web_price else settings.composer_timeout_seconds)
+    prompt = WEB_PRICE_PROMPT if is_web_price else ANALYSIS_PROMPT if is_analysis else BATCH_PLACE_ANSWER_PROMPT if batch else PLACE_ANSWER_PROMPT if is_place_answer else PROMPT
     definition = AgentDefinition(name='llm_composer', description='Compose the user-facing response',
         system_prompt=prompt,
         output_schema=PlaceAnswerOutput if is_place_answer and not batch else ComposerOutput,
@@ -38,13 +50,22 @@ async def compose(settings, context, *, purpose, result=None, response_instructi
         data = dict(purpose=purpose, response_instruction=response_instruction, status=result.status, warnings=[],
                     **result.model_dump(mode='json', exclude_none=True,
                                         include={'facts', 'findings', 'suggestions', 'limitations'}))
+    elif is_web_price:
+        data = dict(purpose=purpose, response_instruction=response_instruction, status=result.status,
+                    facts=_web_price_facts(result), warnings=[])
     else:
         data = dict(purpose=purpose, response_instruction=response_instruction,
                     status=result.status if result else None, facts=result.facts if result else {},
                     warnings=result.warnings if result else [])
+
+    def cites_a_source(output):
+        if not any(source.url in output.text for evidence in result.web_prices for source in evidence.sources):
+            raise ValueError('A web price answer must link at least one URL from sources, copied exactly')
+
     try:
         response = await harness.run(definition, AgentContext(request_id=context.correlation_id,
-            conversation_id=context.conversation_id, input_data=data))
+            conversation_id=context.conversation_id, input_data=data),
+            validate_output=cites_a_source if is_web_price else None)
         if response.status == AgentStatus.SUCCESS:
             text = response.output.text
             return text

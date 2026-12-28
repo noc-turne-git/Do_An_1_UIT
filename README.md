@@ -25,8 +25,9 @@ Nếu chưa có cấu hình, sao chép `.env.example` thành `.env.local` ở g�
 | AI trong `backend/.env` | `LLM_PROVIDER=openai`, `OPENAI_MODEL`, `OPENAI_API_KEY`; catalog, embedding và nhà cung cấp giá theo các biến trong file mẫu. |
 
 Database phát triển cần schema phù hợp [Database.md](docs/architecture/Database.md),
-Supabase Auth và extension `vector`. Schema được mô tả là phiên bản trong code,
-**chưa được đưa lên Supabase chính**. Cấu hình biến môi trường không tự đồng bộ schema.
+Supabase Auth và extension `vector`. Cấu hình biến môi trường
+không tự đồng bộ schema. Khi phát triển, Frontend, Backend và AI
+dùng chung DB local; Supabase dùng để đăng nhập. Xem [nguồn catalog](docs/architecture/Database.md#nguồn-catalog-và-đồng-bộ).
 
 Publishable/anon key dùng xác minh token qua Supabase Auth. `DATABASE_URL` là kết nối
 SQL phía server. Service role key không được đưa vào frontend hoặc dùng thay key xác minh token.

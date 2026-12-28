@@ -6,7 +6,10 @@ from ortools.sat.python import cp_model
 from ai.planning import engine as engine_module
 from ai.planning.engine import CPSATPlanningEngine
 from ai.planning.extraction import extract_itinerary
-from ai.planning.neighborhoods import search_routes, spending_ceiling, spends_better, time_order, timed as timed_route
+from ai.planning.neighborhoods import (
+    search_routes, seed_full_model, service_rank, spending_ceiling, time_order, timed as timed_route,
+)
+from ai.planning.objectives import EARLY_BUDGET_WEIGHT, search_value
 from ai.planning.scheduling_policy import ROAD_POLICIES, road_policy
 from ai.planning.solvers.alns import RouteSearch
 from ai.planning.solvers.cp_sat import build_model
@@ -103,7 +106,8 @@ def test_motorbike_road_cost_is_soft_and_matches_the_validator(trip):
     assert ROAD_POLICIES[TransportMode.CAR].daily_soft_meters == 15_000
 
 
-def test_dearer_equivalent_does_not_replace_the_incumbent(trip):
+def test_spending_has_one_fixed_price_and_stops_paying_at_the_floor(trip):
+    trip.optimization.budget_profile = 'utilization'
     built = build_model(trip)
     search = RouteSearch(built)
     hotel = next(iter(search.hotels))
@@ -121,7 +125,79 @@ def test_dearer_equivalent_does_not_replace_the_incumbent(trip):
     cost = next(place for place in dearer.candidate_places if place.place_id == meal).estimated_total_cost
     cost.min, cost.max = cost.min+20_000, cost.max+20_000
     dearer.price_snapshots.pop(meal, None)
-    assert not spends_better(timed(dearer), timed(trip))
+    before, after = timed(trip), timed(dearer)
+    amount = trip.budget.amount
+    share = [route.solver.value(route.built.cost_midpoint_twice)/(2*amount) for route in (before, after)]
+    gained = float(EARLY_BUDGET_WEIGHT)*(min(share[1], .9)-min(share[0], .9))
+    assert after.rank[1]-before.rank[1] == pytest.approx(gained, abs=1e-6)
+
+    # Above the floor the same price increase is worth nothing.
+    for p in (trip, dearer):
+        p.budget.amount = int(share[0]*amount/.95)
+        p.budget.flexibility, p.budget.max_overrun_percent = 'flexible', 50
+    rich, richer = timed(trip), timed(dearer)
+    quality = [search_value(route.built, route.solver.value) for route in (rich, richer)]
+    assert quality[1] <= quality[0]+1e-9
+
+
+def test_one_missing_meal_costs_more_than_repeating_restaurants(trip):
+    search = RouteSearch(build_model(trip))
+    hotel = next(iter(search.hotels))
+    days = search.construct(hotel)
+    per_day = [[key for key in keys if search.nodes[di][key].kind == 'meal'] for di, keys in enumerate(days)]
+    di, key = next((di, keys[0]) for di, keys in enumerate(per_day) if keys)
+    missing = (*days[:di], tuple(k for k in days[di] if k != key), *days[di+1:])
+    # Even if every other meal were a repeat, serving the slot must rank first.
+    assert search.trip_cost(hotel, missing)[0]-search.trip_cost(hotel, days)[0] > .5*(search.meal_slots-1)
+    assert search.violation > search.missing_rank
+
+
+def test_a_move_over_the_cap_is_paid_for_by_cheaper_services(trip):
+    cheaper = pricier_worse_copy(trip, 'food')
+    search = RouteSearch(build_model(trip))
+    hotel = next(iter(search.hotels))
+    days = tuple(tuple(key for key in keys if not key.startswith(cheaper)) for keys in search.construct(hotel))
+    days = search.best_insertion(hotel, days, 0, 'food:lunch') if 'food:lunch' not in days[0] else days
+    search.limit = search.upper_cost(days)-1
+    trimmed = search.fit_budget(days)
+    assert trimmed is not None and search.upper_cost(trimmed) <= search.limit
+    search.locked = {node.place_id for nodes in search.nodes for node in nodes.values()}
+    assert search.fit_budget(days) is None
+
+
+def test_full_model_starts_from_the_timed_route(trip):
+    import time
+    built = build_model(trip)
+    route, _ = routed(trip)
+    now = time.monotonic()
+    seeded = seed_full_model(built, route, parameters(), now, now+10, engine_module.SolutionRecorder(built, None, None))
+    assert seeded is not None
+    assert service_rank(built, seeded)[0] == route.rank[0]
+    assert service_rank(built, seeded)[1] == pytest.approx(route.rank[1], abs=.02)
+
+
+def test_ceiling_allows_repeats_when_the_pool_has_too_few_restaurants(trip):
+    for day in trip.time_constraints.days:
+        day.meal_windows = [meal for meal in day.meal_windows if meal.type == 'lunch']
+    built = build_model(trip)
+    strict, loose = spending_ceiling(built, 5, 42), spending_ceiling(built, 5, 42, repeats=True)
+    assert strict is None and loose is not None
+
+
+def test_route_search_never_uses_a_dearer_identical_hotel(trip):
+    trip.optimization.budget_profile = 'utilization'
+    twin = trip.hotel_candidates[0].model_copy(deep=True, update={'place_id': 'twin', 'nightly_cost': 900_000})
+    if twin.room_rate is not None:
+        twin.room_rate = None
+        trip.hotel_candidates[0].room_rate = None
+    for matrix in (trip.travel_time_matrix, trip.travel_distance_matrix):
+        i = matrix.locations.index(trip.hotel_candidates[0].place_id)
+        for row in matrix.values:
+            row.append(row[i])
+        matrix.values.append(list(matrix.values[i]))
+        matrix.locations.append('twin')
+    trip.hotel_candidates.append(twin)
+    assert 'twin' not in RouteSearch(build_model(trip)).hotels
 
 
 def test_spending_ceiling_bounds_every_full_schedule(trip):

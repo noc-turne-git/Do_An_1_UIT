@@ -535,6 +535,48 @@
       "title": "EstimatedRoutingProvenance",
       "type": "object"
     },
+    "ExperienceType": {
+      "enum": [
+        "beach",
+        "bay_lagoon",
+        "island",
+        "boat_tour",
+        "waterfall",
+        "stream",
+        "lake",
+        "cave",
+        "mountain",
+        "viewpoint",
+        "sand_dune",
+        "nature_reserve",
+        "farm_garden",
+        "urban_park",
+        "bridge",
+        "square_landmark",
+        "walking_street",
+        "village",
+        "craft_village",
+        "pagoda_temple",
+        "church",
+        "assembly_hall",
+        "palace_tomb",
+        "old_house",
+        "historic_site",
+        "museum",
+        "market",
+        "shopping_center",
+        "specialty_shop",
+        "theme_park",
+        "water_park",
+        "hot_spring",
+        "wildlife",
+        "cable_car",
+        "theatre_show",
+        "sport_play"
+      ],
+      "title": "ExperienceType",
+      "type": "string"
+    },
     "InterestConstraint": {
       "additionalProperties": false,
       "properties": {
@@ -925,6 +967,11 @@
           ],
           "default": null,
           "title": "Target Budget Percent"
+        },
+        "allow_restaurant_repeats": {
+          "default": false,
+          "title": "Allow Restaurant Repeats",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1638,6 +1685,17 @@
     "PlanningPlace": {
       "additionalProperties": false,
       "properties": {
+        "experience_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExperienceType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "dish_types": {
           "anyOf": [
             {
@@ -2259,6 +2317,47 @@
       "title": "RoadRoutingProvenance",
       "type": "object"
     },
+    "RoutingQuality": {
+      "additionalProperties": false,
+      "description": "How far the travel times rest on a road network instead of straight-line estimates.",
+      "properties": {
+        "confidence": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "network_pairs": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Network Pairs",
+          "type": "integer"
+        },
+        "estimated_pairs": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Estimated Pairs",
+          "type": "integer"
+        },
+        "unavailable_pairs": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Unavailable Pairs",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "confidence",
+        "network_pairs",
+        "estimated_pairs",
+        "unavailable_pairs"
+      ],
+      "title": "RoutingQuality",
+      "type": "object"
+    },
     "ServiceTag": {
       "description": "Only expose services with a retrieval path and a planning predicate.",
       "enum": [
@@ -2266,6 +2365,44 @@
       ],
       "title": "ServiceTag",
       "type": "string"
+    },
+    "SharedPass": {
+      "additionalProperties": false,
+      "description": "One ticket for several venues, charged once per ``valid_days`` consecutive days.",
+      "properties": {
+        "product_key": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Product Key",
+          "type": "string"
+        },
+        "place_ids": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Place Ids",
+          "type": "array"
+        },
+        "cost": {
+          "$ref": "#/$defs/CostRange"
+        },
+        "valid_days": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Valid Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "product_key",
+        "place_ids",
+        "cost"
+      ],
+      "title": "SharedPass",
+      "type": "object"
     },
     "SolverConfig": {
       "additionalProperties": false,
@@ -2776,6 +2913,38 @@
       "title": "Schema Version",
       "type": "string"
     },
+    "candidate_exclusions": {
+      "additionalProperties": {
+        "enum": [
+          "not_selected",
+          "avoided",
+          "unsupported_group",
+          "map_only",
+          "shared_purchase_unsupported",
+          "boat_transit_unsupported",
+          "price_missing",
+          "normalized_price_missing",
+          "zero_cost_without_free_status",
+          "role_score_missing",
+          "lodging_ineligible",
+          "road_route_unavailable"
+        ],
+        "type": "string"
+      },
+      "title": "Candidate Exclusions",
+      "type": "object"
+    },
+    "routing_quality": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RoutingQuality"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "budget_guidance": {
       "anyOf": [
         {
@@ -2926,6 +3095,13 @@
       },
       "title": "Price Snapshots",
       "type": "object"
+    },
+    "shared_passes": {
+      "items": {
+        "$ref": "#/$defs/SharedPass"
+      },
+      "title": "Shared Passes",
+      "type": "array"
     },
     "price_limits": {
       "items": {

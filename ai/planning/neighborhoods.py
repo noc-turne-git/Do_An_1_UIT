@@ -5,25 +5,28 @@ import time
 
 from ortools.sat.python import cp_model
 
-from ai.planning.constraints import budget_floor_twice, budget_limit, legacy_transport_rate
-from ai.planning.objectives import budget_quality_utility, budget_search_utility
-from ai.planning.scheduling_policy import day_bounds, visit_preferences
+from ai.planning.constraints import (
+    add_pass_purchases, budget_floor_twice, budget_limit, legacy_transport_rate, pass_by_place,
+)
+from ai.planning.objectives import budget_search_utility, search_value
+from ai.planning.scheduling_policy import day_bounds
 from ai.planning.solvers.alns import RouteSearch
 from ai.planning.solvers.cp_sat import build_model
 
-# Shares of the search window: a first feasible order, the main search, then
-# better use of the budget at the quality already reached.
-ROUNDS = (("first", .35, .04), ("quality", .75, .02), ("budget", 1., .004))
-# The estimate and the exact timing differ by a few thousandths.
-BUDGET_QUALITY_MARGIN = .002
+# Shares of the search window and temperatures: a first feasible order, the main
+# search, then small improvements. Every round uses the same objective.
+ROUNDS = (("first", .4, .03), ("main", .75, .02), ("polish", 1., .004))
 MIN_TIMING_SECONDS = .4
+# Later moves rarely change lodging, because the stops around it are already
+# tuned. Try several hotels briefly, keep the best two, then commit to one.
+HOTEL_TRIALS = ((6, .15), (2, .3))
 
 
 @dataclass
 class TimedRoute:
     built: object
     solver: object
-    quality: float
+    rank: tuple  # See service_rank.
 
 
 def time_order(planning_input, hotel, days, weights):
@@ -46,52 +49,14 @@ def time_order(planning_input, hotel, days, weights):
     return built
 
 
-def spending_quality(route):
-    """Utility without its charge for spending, so a dearer order must bring more value."""
-    built, value = route.built, route.solver.value
-    p = built.input
-    quality = budget_quality_utility(built) if p.optimization.budget_profile == "utilization" else built.utility
-    result = value(quality)/built.utility_scale
-    if p.optimization.budget_profile == "economical":
-        cost, denominator = built.objective_components["C_total"][0]
-        result += p.weights.gamma*value(cost)/denominator
-    return result
-
-
-def service_guard(route):
-    """Measures that extra spending may not make worse; larger is better."""
-    built, value = route.built, route.solver.value
-    scores = {hotel.place_id: hotel.score for hotel in built.input.hotel_candidates}
-    return (value(built.meal_priority) if built.meal_priority is not None else 0,
-            sum(scores[key]*value(chosen) for key, chosen in built.hotel_vars.items()),
-            -value(built.distance), -value(built.travel))
-
-
-def spends_better(candidate, best):
-    """Accept more spending only when the trip improves and no protected measure drops."""
-    p = best.built.input
-    floor = budget_floor_twice(p)
-    before = min(floor, best.solver.value(best.built.cost_midpoint_twice))
-    after = min(floor, candidate.solver.value(candidate.built.cost_midpoint_twice))
-    for day, new, old in zip(p.time_constraints.days, candidate.built.day_visit_counts, best.built.day_visit_counts):
-        target = visit_preferences(day, p.target_activities_per_day)[0] or 0
-        if candidate.solver.value(new) > max(target, best.solver.value(old)):
-            return False
-    return (after > before and spending_quality(candidate) > spending_quality(best)
-            and all(new >= old for new, old in zip(service_guard(candidate), service_guard(best))))
+def service_rank(built, solver):
+    """Meals and distinct restaurants first, then the value every phase searches for."""
+    priority = solver.value(built.meal_priority) if built.meal_priority is not None else 0
+    return priority, search_value(built, solver.value)
 
 
 def timed(built, solver):
-    route = TimedRoute(built, solver, 0.)
-    route.quality = spending_quality(route)
-    return route
-
-
-def improves(candidate, best):
-    """Quality decides. The full utility only separates equal quality."""
-    ranks = [(route.quality, route.solver.value(route.built.utility)/route.built.utility_scale)
-             for route in (candidate, best)]
-    return ranks[0] > ranks[1]
+    return TimedRoute(built, solver, service_rank(built, solver))
 
 
 def replace_poor_value(built, solver, parameters, started, deadline, callback):
@@ -121,10 +86,34 @@ def replace_poor_value(built, solver, parameters, started, deadline, callback):
         return None
     if replacement.solve(candidate.model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return None
-    route, before = timed(candidate, replacement), timed(built, solver)
-    same_meals = built.meal_priority is None or (
-        replacement.value(candidate.meal_priority) >= solver.value(built.meal_priority))
-    return route if same_meals and route.quality >= before.quality else None
+    route = timed(candidate, replacement)
+    return route if route.rank >= service_rank(built, solver) else None
+
+
+def seed_full_model(built, route, parameters, started, deadline, callback):
+    """Replay a timed route in the full model so the CP-SAT phases can start from it."""
+    model = built.model.clone()
+    for nodes, arcs, chosen in zip(built.nodes, built.arcs, route.built.nodes, strict=True):
+        numbers = {node.key: index for index, node in enumerate(nodes, 2)}
+        stops = [node for node in chosen if route.solver.value(node.present)]
+        stops.sort(key=lambda node: route.solver.value(node.start))
+        order = [0, *(numbers[node.key] for node in stops), 1]
+        path = set(zip(order, order[1:]))
+        if not path <= arcs.keys():
+            return None
+        for edge, arc in arcs.items():
+            model.add(arc == (edge in path))
+        for node, small in ((node, next((item for item in stops if item.key == node.key), None)) for node in nodes):
+            model.add(node.present == (small is not None))
+            if small is not None:
+                model.add_hint(node.start, route.solver.value(small.start))
+    model.maximize(built.utility)
+    solver = cp_model.CpSolver()
+    solver.parameters.copy_from(parameters)
+    solver.parameters.repair_hint = False
+    if not callback.set_phase_limit(solver, started, deadline):
+        return None
+    return solver if solver.solve(model, callback) in (cp_model.OPTIMAL, cp_model.FEASIBLE) else None
 
 
 def search_routes(built, parameters, started, deadline, callback):
@@ -132,24 +121,27 @@ def search_routes(built, parameters, started, deadline, callback):
     p = built.input
     search = RouteSearch(built, seed=parameters.random_seed)
     weights = built.flexible_cost_inputs[1] if built.flexible_cost_inputs is not None else None
-    spend = (weights is not None and p.optimization.target_budget_percent is None
-             and not isinstance(built.cost_midpoint_twice, int))
     options = [(search.cost(hotel, days), hotel, days) for hotel in (search.hotels or (None,))
                if (days := search.construct(hotel)) is not None]
     if not options:
         return None, []
-    _, hotel, days = min(options, key=lambda option: option[0])
     begun, best, rounds = time.monotonic(), None, []
+    options.sort(key=lambda option: option[0])
+    for keep, share in HOTEL_TRIALS if len(options) > 1 else ():
+        options = options[:keep]
+        until = begun+share*(deadline-begun)
+        for position, (_, hotel, days) in enumerate(options):
+            now = time.monotonic()
+            hotel, days, value, _ = search.run(hotel, days, now+(until-now)/(len(options)-position), temperature=.04)
+            options[position] = value, hotel, days
+        options.sort(key=lambda option: option[0])
+    _, hotel, days = options[0]
+    trials = time.monotonic()-begun
     reserve = MIN_TIMING_SECONDS
-    for name, share, temperature in ROUNDS if spend else ROUNDS[:1]+(("quality", 1., .02),):
+    for name, share, temperature in ROUNDS:
         until = min(begun+share*(deadline-begun), deadline-reserve)
         if best is not None and until-time.monotonic() < reserve:
             continue
-        if name == "budget":
-            value = best.solver.value
-            if value(best.built.cost_midpoint_twice) >= budget_floor_twice(p):
-                break
-            search.protect_quality(hotel, days, BUDGET_QUALITY_MARGIN)
         before = time.monotonic()
         order = search.run(hotel, days, until, temperature=temperature)
         searched = time.monotonic()
@@ -167,8 +159,8 @@ def search_routes(built, parameters, started, deadline, callback):
         accepted = False
         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             route = timed(candidate, solver)
-            accepted = best is None or (spends_better(route, best) if name == "budget" else improves(route, best))
-        rounds.append(dict(round=name, moves=order[3], swaps=cleaned[2], search_seconds=searched-before,
+            accepted = best is None or route.rank > best.rank
+        rounds.append(dict(round=name, moves=order[3], swaps=cleaned[2], search_seconds=searched-before+(0 if rounds else trials),
                            timing_seconds=time.monotonic()-searched, accepted=accepted,
                            status=cp_model.CpSolver().status_name(status) if candidate is not None else "NO_ROUTE"))
         if accepted:
@@ -180,11 +172,13 @@ def search_routes(built, parameters, started, deadline, callback):
     return best, rounds
 
 
-def spending_ceiling(built, seconds, seed, *, hotels=None, visit_caps=None):
+def spending_ceiling(built, seconds, seed, *, hotels=None, visit_caps=None, repeats=False, capped=True):
     """Upper bound on expected cost under the hard cap with every meal and no repeated venue.
 
+    `repeats` drops the last condition, for pools or budgets that cannot serve
+    every meal at a different venue.
     `hotels` and `visit_caps` narrow the claim to trips that keep the lodging
-    score and do not add stops.
+    score and do not add stops. Without `capped` it bounds what the candidates offer.
 
     Clocks, routes and preferences are left out, so no itinerary with full meals
     and distinct venues can spend more than the returned amount.
@@ -201,6 +195,7 @@ def spending_ceiling(built, seconds, seed, *, hotels=None, visit_caps=None):
     if allowed is not None:
         model.add(sum(var for key, var in hotels.items() if key in allowed) == 1)
     expected = high = 0
+    tickets, ticket_uses = pass_by_place(p), defaultdict(lambda: [[] for _ in built.nodes])
     venues = defaultdict(list)
     for index, (day, nodes) in enumerate(zip(p.time_constraints.days, built.nodes, strict=True)):
         left, right = day_bounds(day)
@@ -214,11 +209,14 @@ def spending_ceiling(built, seconds, seed, *, hotels=None, visit_caps=None):
             if node.kind == "hotel_breakfast":
                 model.add(chosen <= hotels[node.place_id])
             elif node.kind in {"visit", "meal"}:
-                venues[node.place_id].append(chosen)
+                venues[(index, node.place_id) if repeats and node.kind == "meal" else node.place_id].append(chosen)
                 if node.kind == "visit":
                     visits.append(chosen)
             if node.meal:
                 slots[node.meal].append(chosen)
+            if node.place_id in tickets:
+                ticket_uses[tickets[node.place_id].product_key][index].append((chosen, node))
+                continue
             expected += node.expected_twice*chosen
             high += node.cost_high*chosen
         if visit_caps is not None:
@@ -227,7 +225,15 @@ def spending_ceiling(built, seconds, seed, *, hotels=None, visit_caps=None):
             model.add_exactly_one(choices)
     for choices in venues.values():
         model.add_at_most_one(choices)
-    model.add(high <= budget_limit(p.budget))
+    for ticket in p.shared_passes:
+        uses = ticket_uses[ticket.product_key]
+        node = next((node for day in uses for _, node in day), None)
+        if node:
+            bought = sum(add_pass_purchases(model, ticket, [[chosen for chosen, _ in day] for day in uses]))
+            expected += node.expected_twice*bought
+            high += node.cost_high*bought
+    if capped:
+        model.add(high <= budget_limit(p.budget))
     model.maximize(expected)
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = seconds

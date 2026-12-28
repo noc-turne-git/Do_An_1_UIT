@@ -62,10 +62,10 @@ class AISettings(BaseSettings):
     places_response_cache: bool = False
     places_cache_dir: Path = Path(".places-cache")
     places_environment: Literal["development", "production"] = "production"
-    place_score_w1: float = Field(default=.45, ge=0, le=1)
-    place_score_w2: float = Field(default=.25, ge=0, le=1)
-    place_score_w3: float = Field(default=.10, ge=0, le=1)
-    place_score_w4: float = Field(default=.20, ge=0, le=1)
+    place_score_w1: float = Field(default=.40, ge=0, le=1)
+    place_score_w2: float = Field(default=.20, ge=0, le=1)
+    place_score_w3: float = Field(default=.25, ge=0, le=1)
+    place_score_w4: float = Field(default=.15, ge=0, le=1)
     place_score_must_visit_bonus: float = Field(default=.1, ge=0, allow_inf_nan=False)
     place_score_m: float = Field(default=50, gt=0, allow_inf_nan=False)
     place_score_c: float = Field(default=4.2, ge=4.2, le=4.2)

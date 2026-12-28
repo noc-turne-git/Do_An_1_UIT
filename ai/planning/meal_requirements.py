@@ -81,6 +81,20 @@ def same_day_meal_limit(requirements, day, place_id, trip_days):
                max(r.minimum_count for r in named))
 
 
+def trip_meal_limit(p, place_id):
+    """Meals one restaurant may serve over the trip. None lifts the limit.
+
+    Repeats need the user's word: a general permission, a requested revisit, a named
+    meal requirement, or an accepted itinerary that already contains them.
+    """
+    if p.optimization.allow_restaurant_repeats or place_id in p.revisit_counts:
+        return None
+    named = sum(r.minimum_count for r in p.meal_requirements if r.place_id == place_id)
+    accepted = sum(item.kind == "meal" and item.place_id == place_id
+                   for item in (p.baseline.activities if p.baseline else ()))
+    return max(1, named, accepted)
+
+
 def meal_service_fits(place, day, meal, duration):
     duration = max(duration, meal.duration_minutes)
     hours = place.opening_hours

@@ -27,6 +27,19 @@ PATHS = {
     'wrappingUp.notes': PreferencePath('Interests', text_limit=2000),
     'nextTrip': PreferencePath(''),
 }
+# Vietnamese names of the interests that chat can list in a question.
+INTEREST_LABELS = {
+    'Outdoors': 'Hoạt động ngoài trời', 'Live music': 'Nhạc sống', 'Art & museums': 'Nghệ thuật và bảo tàng',
+    'Bars & nightlife': 'Quán bar và vui chơi về đêm', 'Sports games': 'Xem thi đấu thể thao',
+    'Fitness': 'Tập luyện thể thao', 'Shopping': 'Mua sắm', 'Movies & theater': 'Phim ảnh và sân khấu',
+    'Comedy shows': 'Chương trình hài', 'Wellness & spa': 'Chăm sóc sức khỏe và spa',
+    'Fine dining & gourmet': 'Ẩm thực cao cấp', 'Local street food': 'Ẩm thực đường phố',
+    'Cafes/bistros': 'Quán cà phê hoặc quán ăn nhỏ', 'Family restaurants': 'Nhà hàng gia đình',
+    'Vegetarian / vegan eateries': 'Quán chay hoặc thuần chay', 'Food trucks': 'Xe bán đồ ăn',
+    'Ethnic cuisine': 'Ẩm thực các dân tộc', 'Farm-to-table': 'Ẩm thực từ nông trại',
+    'Fast casual': 'Quán ăn nhanh chất lượng', 'Pub / tavern food': 'Đồ ăn tại quán bia',
+    'Bakeries': 'Tiệm bánh', 'Coffee shops': 'Quán cà phê',
+}
 Path = Literal['travelStyle.companions', 'travelStyle.budget', 'travelStyle.splurges',
                'accommodation.styles', 'accommodation.loyaltyPrograms', 'foodPreferences.restaurants',
                'foodPreferences.dietaryRestrictions', 'wrappingUp.activities', 'wrappingUp.notes', 'nextTrip']

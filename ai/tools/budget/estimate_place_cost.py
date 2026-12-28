@@ -2,7 +2,11 @@
 
 Prices come from Agent C's catalog and rules. The handler never calls an LLM.
 Omitted facts fall back to the latest estimate in the chat, then to TripRequest.
+A place missing from the catalog is searched on the web once per conversation. Its
+excerpts are returned with their sources and never enter the catalog total.
 """
+import asyncio
+
 from ai.agents.budget.contracts import confirmed_lodging_nights
 from ai.agents.budget.quote import MINIMUM_AREA_SAMPLES, area_meal_rate, is_lodging, quote_place, total_items
 from ai.agents.destination.catalog import AREA_CITIES, area_key
@@ -10,12 +14,13 @@ from ai.schemas.cost_tools import (
     TOOL_NAME, AreaMealCost, CostItem, CostParty, CostValidationError, EstimatePlaceCostArgs, EstimatePlaceCostResult,
 )
 from ai.schemas.place_contracts import (
-    CostContext, CostPlaceFact, PlaceBatchResult, PlaceDetailField, PlaceDetailsArgs, PlaceReference, PlaceSelector,
+    BATCH_LIMIT, CostContext, CostPlaceFact, PlaceBatchResult, PlaceDetailField, PlaceDetailsArgs, PlaceReference,
+    PlaceSelector, WebPriceEvidence, WebPriceSource,
 )
 from ai.tools.places.get_place_details import PlaceDetailsTool
 from shared.errors import ApplicationError
 
-TOOL_TIMEOUT_SECONDS = 15
+TOOL_TIMEOUT_SECONDS = 30  # The web search alone may take travel_information_timeout_seconds.
 
 
 def failed(code, *, retryable=False, **details):
@@ -23,8 +28,9 @@ def failed(code, *, retryable=False, **details):
 
 
 class EstimatePlaceCostTool:
-    def __init__(self, context, reader, resolver, budget_agent):
+    def __init__(self, context, reader, resolver, budget_agent, *, web_search=None):
         self.context = context
+        self.web_search = web_search  # Async: query -> TravelInformationResult. None when not configured.
         self.place_tool = PlaceDetailsTool(context, reader, resolver)
         self.catalog = budget_agent.catalog
         self.metadata = budget_agent.metadata.rows
@@ -98,15 +104,21 @@ class EstimatePlaceCostTool:
                 context=context.model_copy(update={'pending': 'choice' if choices else 'input'}))
 
         quantities = {fact.reference.place_id: fact for fact in facts}
+        web = await self._web_prices({
+            item.request_index: args.places[item.request_index - 1] for item in raw.items
+            if item.result.status == 'NOT_FOUND' and args.places[item.request_index - 1].place_name})
         items, keys = [], []
         for item in raw.items:
             place = found.get(item.request_index)
             record = records.get(place.place_id) if place else None
             if record is None:
+                request = args.places[item.request_index - 1]
                 items.append(CostItem(place_id=place.place_id if place else None, status='UNPRICED',
+                    nights=request.nights or context.nights, meals=request.meals or context.meals,
                     name=place.name if place else item.label or f'Địa điểm {item.request_index}',
-                    missing='price' if place else
-                    'not_found' if item.result.status == 'NOT_FOUND' else 'invalid_price'))
+                    missing='price' if place else 'invalid_price' if item.result.status != 'NOT_FOUND' else
+                    'not_found' if item.request_index not in web else
+                    'web_price' if web[item.request_index] else 'web_unavailable'))
                 keys.append(None)
                 continue
             fact = quantities[place.place_id]
@@ -116,10 +128,37 @@ class EstimatePlaceCostTool:
             items.append(quote)
             keys.append(key)
         items, total, known = total_items(items, keys)
+        web_prices = [evidence for evidence in web.values() if evidence]
+        kept = [evidence for evidence in context.web_prices if evidence not in web_prices]
+        context = context.model_copy(update={'web_prices': [*web_prices, *kept][:BATCH_LIMIT]})
         return EstimatePlaceCostResult(
             status='COMPLETED' if total[0] is not None else 'PARTIAL', party=party, nights_source=nights_source,
             rooms_source=(rooms_source or 'default') if lodging else None, items=items,
-            total_min=total[0], total_max=total[1], known_min=known[0], known_max=known[1], context=context)
+            total_min=total[0], total_max=total[1], known_min=known[0], known_max=known[1], context=context,
+            web_prices=web_prices, answer_focus=args.answer_focus)
+
+    async def _web_prices(self, places):
+        """Evidence per request index, or None when the search found nothing usable."""
+        if self.web_search is None or not places:
+            return {}
+        return dict(zip(places, await asyncio.gather(*map(self._web_price, places.values()))))
+
+    async def _web_price(self, place):
+        previous = self.context.cost_context
+        for evidence in previous.web_prices if previous else ():
+            if (area_key(evidence.place_name) == area_key(place.place_name)
+                    and (place.area is None or area_key(evidence.area or '') == area_key(place.area))):
+                return evidence
+        kind = 'phòng' if place.nights else 'món ăn' if place.meals else 'vé'
+        area = place.area if place.area and area_key(place.area) not in area_key(place.place_name) else None
+        query = ' '.join(filter(None, ('Giá', kind, place.place_name, area, str(self.context.current_date.year))))
+        result = await self.web_search(query)
+        if result.status != 'COMPLETED':
+            return None
+        return WebPriceEvidence(place_name=place.place_name, area=place.area, query=query,
+            retrieved_at=result.facts['retrieved_at'], sources=[
+                WebPriceSource(**{key: source[key] for key in WebPriceSource.model_fields})
+                for source in result.facts['sources']])
 
     async def _area(self, args):
         previous, request = self.context.cost_context, args.area_meals
@@ -136,7 +175,7 @@ class EstimatePlaceCostTool:
             return EstimatePlaceCostResult(status='NEEDS_INPUT', scope='area', party=party, needs=needs,
                                            context=context.model_copy(update={'pending': 'input'}))
         count, low, high = area_meal_rate(await self.catalog.fetch_area_food_prices(area), self.metadata)
-        portions = party.total * meals_per_day * days
+        portions = (party.meal_payers or party.total) * meals_per_day * days
         total = (low * portions, high * portions) if low is not None else (None, None)
         return EstimatePlaceCostResult(
             status='COMPLETED' if low is not None else 'PARTIAL', scope='area', party=party, context=context,
@@ -224,6 +263,7 @@ class EstimatePlaceCostTool:
             for field in ('nights', 'meals', 'meal_area', 'meals_per_day', 'days'):
                 facts.setdefault(field, getattr(previous, field))
             facts.setdefault('places', previous.places)
+            facts.setdefault('web_prices', previous.web_prices)
             if facts['room_count'] is None and previous.party_size == counts.get('party_size'):
                 facts['room_count'] = previous.room_count
         return CostContext(**counts, **facts, visit_date=args.visit_date or (previous.visit_date if previous else None)

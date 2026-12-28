@@ -162,15 +162,18 @@ def test_free_child_does_not_lower_the_fare_checked_by_a_price_cap(snapshot):
                              maximum=item.price_max, booking_max=item.booking_max_total_vnd) == "ABOVE_LIMIT"
 
 
-def test_admission_policy_is_unchanged_for_children(snapshot):
+def test_missing_child_admission_uses_the_adult_fare_as_an_estimate(snapshot):
     museum = place("museum")
     data = input_for(museum, adults=2, amount=3_000_000, nights=0)
     data.request.travelers.children, data.request.travelers.children_ages = 1, [4]
     row = price_row(museum)
     row.price["agent_c_budget"] = reviewed(unit=Unit.VISIT, service_scope="admission", requires_conditions=True)
     evaluation, _ = run(snapshot, data, [row])
-    assert evaluation.places[0].price_status == "UNKNOWN"
-    assert "published_audience_details_required" in evaluation.places[0].warnings
+    fare, = evaluation.places
+    assert fare.price_status == "ESTIMATED"
+    assert (fare.price_min, fare.price_max) == (fare.published_price.default_rate.min_vnd,
+                                                fare.published_price.default_rate.max_vnd)
+    assert "child_fare_estimated_from_adult" in fare.warnings
 
 
 def test_missing_meal_message_separates_price_from_opening_hours(graph_data, monkeypatch):

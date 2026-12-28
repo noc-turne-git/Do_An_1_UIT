@@ -453,6 +453,7 @@ def test_required_restaurant_uses_compatible_meal_and_role_score(dataset):
 
 def test_meal_requirement_binds_place_role_and_day(dataset):
     p = problem(dataset, "A", optional_places="Q R S X", days=2, meals=["lunch", "dinner"])
+    p.optimization.allow_restaurant_repeats = True
     p.must_visit_place_ids.append("S")
     restaurant = next(place for place in p.candidate_places if place.place_id == "S")
     restaurant.primary_taxonomy = Taxonomy.local_food
@@ -537,7 +538,7 @@ def test_chat_prefers_all_meals_at_distinct_restaurants_when_feasible(dataset):
     assert result.metrics["objective_components"]["M_repeat"] == 0
 
 
-def test_chat_can_repeat_restaurant_across_days_when_no_alternative_exists(dataset):
+def test_chat_repeats_a_restaurant_across_days_only_with_the_users_permission(dataset):
     p = problem(dataset, "A", optional_places="S", meals=["lunch", "dinner"], budget=200000)
     p.weights, p.optimization = chat_optimization(p.budget)
     for meal in p.time_constraints.days[0].meal_windows:
@@ -547,7 +548,19 @@ def test_chat_can_repeat_restaurant_across_days_when_no_alternative_exists(datas
     assert ItineraryValidator().check(shortfall.itinerary, p).validation.suggested_action == "ask_user"
     p = problem(dataset, "A", optional_places="S", days=2, meals=["lunch"], budget=200000)
     p.weights, p.optimization = chat_optimization(p.budget)
+    for day in p.time_constraints.days:
+        day.meal_windows[0].required = False
+    strict = solve(p)
+    assert strict.metrics["meals_scheduled"] == 1
+    checked = ItineraryValidator().check(strict.itinerary, p, metrics=strict.metrics).validation
+    assert checked.is_valid and checked.suggested_action == "ask_user"
+    assert [w.expected for w in checked.warnings if w.rule == "meal_coverage"] == ["repeat_not_allowed"]
+    p.optimization.allow_restaurant_repeats = True
     result = solve(p)
+    assert ItineraryValidator().check(result.itinerary, p, metrics=result.metrics).validation.is_valid
+    refused = ItineraryValidator().check(result.itinerary, p.model_copy(update={
+        "optimization": p.optimization.model_copy(update={"allow_restaurant_repeats": False})})).validation
+    assert "meal_repeat" in {v.rule for v in refused.violations}
     assert result.metrics["meals_scheduled"] == 2
     assert result.metrics["objective_components"]["M_repeat"] == pytest.approx(1/6)
 

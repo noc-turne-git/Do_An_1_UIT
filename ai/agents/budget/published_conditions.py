@@ -1,22 +1,30 @@
-"""Applicability of the reviewed catalog's planning rates."""
+"""Applicability of published planning rates to one trip.
+
+Generic service scopes live here. Everything tied to one venue or ticket comes from
+``price_rules``.
+"""
 from datetime import date
 
 from .contracts import Unit
+from .price_rules import price_rules
+from .price_validation import TariffAudience
 
-# Schema 1 stores guards as prose. Automatic applicability is limited to the
-# reviewed publication until the catalog can publish machine-readable guards.
-REVIEWED_DATASET = "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc"
 PUBLIC_ACCESS = {
     "public_park_or_lakeside",
-    "open_nature_access", "open_village_walk", "public_beach_access", "public_market_walk",
-    "public_street_or_view", "worship_site_public_access", "showroom_visit",
+    "open_nature_access", "open_village_walk", "public_beach", "public_beach_access", "public_market_walk",
+    "public_street_or_view", "public_walk", "worship_site_public_access", "showroom_visit",
 }
+# The default rate of these scopes is the basic adult ticket or serving.
 STANDARD_ADULT = {
     "admission", "basic_activity_per_person", "basic_heritage_admission", "basic_park_admission",
-    "hot_spring_basic_pool", "main_dish_meal", "managed_nature_admission", "museum_admission",
-    "scenic_garden_admission", "shared_dish_meal", "shared_seafood_meal", "show_seat", "snack_per_person",
+    "bird_site_admission", "cable_car_and_park", "cafe_visit", "hot_spring_basic_pool",
+    "hue_citadel_shared_admission", "main_dish_meal", "managed_beach_admission", "managed_nature_admission",
+    "museum_admission", "orchard_basic_visit", "round_trip_cable_car", "scenic_garden_admission",
+    "shared_dish_meal", "shared_seafood_meal", "show_seat", "snack_per_person", "snack_serving",
     "theme_park_day_pass", "water_park_day_pass",
 }
+KNOWN_FARES = {"ESTIMATED", "VERIFIED_PRICE", "DOCUMENTED_PRICE"}
+STANDARD_ROUTES = {"LLM_ESTIMATE_IF_NEEDED", "MATCH_PRODUCT", "RESOLVE_PARENT_PASS"}
 FOOD_SCOPES = {
     "main_dish_meal", "assembled_shared_dish_meal", "buffet_meal", "shared_dish_meal", "shared_seafood_meal",
     "cafe_visit", "snack_serving", "snack_per_person",
@@ -26,33 +34,7 @@ ADULT_SCENARIOS = {"island_ferry_round_trip"}
 TOUR_SCOPES = {
     "guided_tour", "shared_bay_itinerary", "shared_boat_experience", "shared_day_cruise", "shared_island_tour",
 }
-# These fees cover the same listed venues for a single visit. A product key
-# for an optional route, conditional combo or different fare is not enough.
-SINGLE_VISIT_PASSES = {
-    "hue_citadel_admission", "hoa_lu_ancient_capital", "da_lat_robin_round_trip",
-    "hon_thom_cable_car_aquatopia", "cu_lao_cham_access", "ta_cu_gate",
-    "sa_pa_suoi_vang_thac_tinh_yeu",
-}
-NAMED_CRUISE_ROUTES = {"ha_long_route_1", "ha_long_route_2", "ha_long_route_3"}
-
-# These records give concrete reasons why the standard fare cannot be inferred
-# from party composition alone, including multiple routes or special eligibility.
-SERVICE_DETAILS_REQUIRED = {
-    "curated-ha_long-3d6be98fc1d5",  # Access to Núi Bài Thơ
-    "curated-nha_trang-028b710076ae",  # Restricted access to Bình Ba
-    "est-nha_trang-e30f893e0180",  # Access to Mũi Đôi
-    "candidate-sa_pa-63383b3c3f14",  # Long trek to Núi Ngũ Chỉ Sơn
-    "curated-ninh_binh-d14e7dc0e164", "curated-ninh_binh-ba1943c0eefc",  # Tràng An height and route
-    "est-ninh_binh-f770a98ed96b",  # Walking or boat at Động Thiên Hà
-    "curated-nha_trang-dd0462a20293",  # Seasonal/restricted Hòn Nội access
-}
-UNRESOLVED_EVIDENCE = {
-    "gen-can_tho-c1d2e3f4a519", "candidate-da_lat-1ef5a50cbf8f", "curated-da_lat-52cde734b779",
-    "curated-da_nang-71f66d24d591", "curated-ha_noi-13621835ccd4", "curated-ha_noi-5ed3ad258a13",
-    "gen-ha_noi-d1e2f3a4b505", "curated-hoi_an-296c30a2264c", "curated-nha_trang-1aeda15f3cf6",
-    "curated-nha_trang-60d2935d173f", "curated-nha_trang-621d985e7ab0", "candidate-ninh_binh-d689faead27d",
-    "curated-ninh_binh-45d310a0e2d7", "gen-phu_quoc-b1c2d3e4f516", "candidate-sa_pa-bbc8f0c85178",
-}
+SHARED_SCOPES = TOUR_SCOPES | {"island_round_trip_and_admission", "boat_and_admission"}
 
 
 def unit_for_service(scope, source, comparison):
@@ -70,14 +52,15 @@ def unit_for_service(scope, source, comparison):
 
 
 def standard_planning_rate(published, place_id, selection, unit, required):
-    """Return (warning, blocker) for an audited planning scenario."""
+    """Return (warning, blocker) for a planning scenario of the default service."""
     rate, policy, trip = published.default_rate, published.resolution, selection.trip
     scope = rate.service_scope
-    if published.dataset_sha256 != REVIEWED_DATASET or not trip:
+    if not trip:
         return None, "published_conditions_required"
-    if place_id in UNRESOLVED_EVIDENCE:
+    rule = price_rules().place(place_id, published)
+    if rule.block == "unresolved_evidence":
         return None, "published_identity_or_evidence_unresolved"
-    if place_id in SERVICE_DETAILS_REQUIRED:
+    if rule.block == "restricted_access":
         return None, "published_service_details_required"
     if scope in PUBLIC_ACCESS and rate.price_status in {"ESTIMATED_FREE", "VERIFIED_FREE"}:
         if required and scope in {"public_street_or_view", "showroom_visit"} and not selection.service_scope:
@@ -92,7 +75,13 @@ def standard_planning_rate(published, place_id, selection, unit, required):
         diners = selection.calculation_inputs.get("actual_attendees", trip.party_size)
         if type(diners) is not int or diners < 1 or not trip.party_size or diners > trip.party_size:
             return None, "published_diner_count_required"
-    if scope in STANDARD_ADULT and rate.price_status == "ESTIMATED" and policy.route == "LLM_ESTIMATE_IF_NEEDED":
+    if rule.required_window and not any(
+            start <= rule.required_window[0] and end >= rule.required_window[1]
+            for start, end in trip.activity_windows):
+        return None, "published_tour_outside_trip_window"
+    if scope in PUBLIC_ACCESS and rate.price_status in KNOWN_FARES:
+        return "published_standard_scope_estimate", None
+    if rule.standard_estimate:
         return "published_standard_adult_estimate", None
     if scope in ADULT_SCENARIOS and unit == Unit.ROUND_TRIP and not required:
         return "published_round_trip_scenario_estimate", None
@@ -102,103 +91,116 @@ def standard_planning_rate(published, place_id, selection, unit, required):
         return "published_day_cruise_scenario_estimate", None
     if scope == "show_seat" and policy.route == "DIRECT":
         return "published_seat_range_estimate", None
-    if place_id in {"seed-ha_noi-den-ngoc-son", "curated-ninh_binh-f29b094a160a",
-                    "curated-da_lat-e64eff4b6e6c", "curated-phu_quoc-19d8bed2b452",
-                    "curated-phu_quoc-37ca29ff436c", "curated-can_tho-65ae84e95204"}:
-        if place_id == "curated-can_tho-65ae84e95204" and not any(
-            start <= 300 and end >= 420 for start, end in trip.activity_windows
-        ):
-            return None, "published_tour_outside_trip_window"
+    if (rate.shared_cost_key or policy.shared_cost_key_candidate) in price_rules().products and scope in SHARED_SCOPES:
+        return "published_tour_scenario_estimate", None
+    direct = policy.route == "DIRECT" and scope == "admission"
+    if scope in STANDARD_ADULT and rate.price_status in KNOWN_FARES and (direct or policy.route in STANDARD_ROUTES):
         return "published_standard_adult_estimate", None
     return None, "published_service_details_required"
 
 
-def estimated_pass_context(published, selection, product, party_size, required):
-    trip = selection.trip
-    named_cruise = product in NAMED_CRUISE_ROUTES and selection.service_scope == product
-    if (published.dataset_sha256 != REVIEWED_DATASET or (product not in SINGLE_VISIT_PASSES and not named_cruise)
-            or not trip or len(trip.dates) != 1 or trip.dates[0] is None or not party_size
-            or (product != "hue_citadel_admission" and (not trip.adults or trip.children != 0))):
-        return None
-    if required and product not in {"hue_citadel_admission", "hoa_lu_ancient_capital"} and not selection.service_scope:
-        return None
-    return trip
+def shared_ticket_fares(published, product, trip):
+    """Group totals (low, high) of one shared ticket, or the fact that is still missing."""
+    rate = published.default_rate
+    if not trip or not trip.adults or trip.children is None:
+        return None, "published_audience_details_required"
+    if not trip.children:
+        return None, None
+    fares = price_rules().child_fares(product, published)
+    if not fares:
+        return None, "published_audience_details_required"
+    if needs_child_ages([fare.audience for fare in fares], trip):
+        return None, "published_child_ages_required"
+    total = 0
+    for age, height in children_facts(trip):
+        matches = [fare for fare in fares if fits(fare.audience, age, height)]
+        if len(matches) != 1:
+            return None, "published_audience_details_required"
+        total += matches[0].fare_vnd
+    return (rate.min_vnd * trip.adults + total, rate.max_vnd * trip.adults + total), None
 
 
-def estimated_pass_key(published, selection, product, party_size, required):
-    trip = estimated_pass_context(published, selection, product, party_size, required)
-    if trip is None or (product == "hue_citadel_admission" and citadel_child_fare(published, trip) is None):
-        return None
-    return f"estimate:{product}:{trip.dates[0]}:{party_size}"
+def children_facts(trip):
+    """Pair each child's age and height. A partial list is unusable, so it reads as unknown."""
+    count = trip.children or 0
+    ages = trip.children_ages if len(trip.children_ages) == count else (None,) * count
+    heights = trip.children_heights_cm if len(trip.children_heights_cm) == count else (None,) * count
+    return list(zip(ages, heights, strict=True))
 
 
-def missing_eligible_ages(trip, minimum, maximum):
-    return (trip.children is not None and len(trip.children_ages) < trip.children
-            and all(minimum <= age <= maximum for age in trip.children_ages))
-
-
-def citadel_age_required(published, selection, product, party_size, required):
-    if product != "hue_citadel_admission":
+def fits(audience, age, height):
+    """Whether known facts put this child in the tariff. Missing facts never do."""
+    by_age = audience.min_age is not None or audience.max_age is not None
+    by_height = audience.min_height_cm is not None or audience.max_height_cm is not None
+    if audience.group == "everyone" and not (by_age or by_height):
+        return True
+    if not (by_age or by_height) or (by_age and age is None) or (by_height and height is None):
         return False
-    trip = estimated_pass_context(published, selection, product, party_size, required)
-    return (trip is not None and trip.adults is not None and missing_eligible_ages(trip, 7, 12)
-            and "trẻ 7–12 tuổi 40.000 VND theo biểu" in published.default_rate.conditions)
+    return ((not by_age or (audience.min_age or 0) <= age <= (120 if audience.max_age is None else audience.max_age))
+            and (not by_height or (audience.min_height_cm or 0) <= height
+                 < (999 if audience.max_height_cm is None else audience.max_height_cm)))
 
 
-def citadel_child_fare(published, trip):
-    if trip.adults and trip.children == 0:
-        return 0
-    if (not trip.children or len(trip.children_ages) != trip.children
-            or not all(7 <= age <= 12 for age in trip.children_ages)):
+def needs_child_ages(audiences, trip):
+    """Another age can settle the fare: some are unknown and every known one has a fare."""
+    aged = [item for item in audiences if item.min_age is not None or item.max_age is not None]
+    return bool(aged and trip.children and len(trip.children_ages) < trip.children
+                and all(any(fits(item, age, None) for item in aged) for age in trip.children_ages))
+
+
+def rate_audiences(published, place_id):
+    """Structured audience of each tariff, from the catalog or the reviewed labels."""
+    labels = {item.label: item.audience for item in price_rules().place(place_id, published).audiences}
+    result = {}
+    for index, rate in enumerate(published.resolution.conditional_rates):
+        if rate.get("audience"):
+            result[index] = TariffAudience.model_validate(rate["audience"])
+        elif found := [labels[text] for text in rate.get("conditions") or () if text in labels]:
+            result[index] = found[0]
+    return result
+
+
+def audience_tariff_counts(audiences, trip):
+    """Match every traveler to exactly one tariff, or return None to keep the adult-fare estimate."""
+    if not trip.adults or trip.children is None:
         return None
-    # In schema 1 the child fare is preserved in the audited source guard.
-    if "trẻ 7–12 tuổi 40.000 VND theo biểu" in published.default_rate.conditions:
-        return 40000
-    return None
-
-
-def uses_reviewed_child_age_tariff(published, place_id):
-    return published.dataset_sha256 == REVIEWED_DATASET and place_id == "curated-ha_long-616120fea2a1"
-
-
-def reviewed_child_tariff_counts(rates, trip):
-    return match_tariff_audiences(rates, {"Vé người lớn": trip.adults,
-                                         "Vé trẻ 7–16 tuổi hoặc học sinh phổ thông theo biểu phí": trip.children})
-
-
-def tariff_counts(published, place_id, selection):
-    """Return applicable tariff index/count pairs for the reviewed published rules."""
-    trip = selection.trip
-    if published.dataset_sha256 != REVIEWED_DATASET or not trip or not trip.party_size:
+    adults = [index for index, audience in audiences.items() if audience.group in {"adult", "everyone"}]
+    if len(adults) != 1:
         return None
-    rates = published.resolution.conditional_rates
-    if uses_reviewed_child_age_tariff(published, place_id):
-        if len(trip.children_ages) != trip.children or not all(7 <= age <= 16 for age in trip.children_ages):
+    counts = {adults[0]: trip.adults}
+    for age, height in children_facts(trip):
+        fares = [index for index, audience in audiences.items() if fits(audience, age, height)]
+        if len(fares) != 1:
             return None
-        return reviewed_child_tariff_counts(rates, trip)
-    if place_id == "candidate-hoi_an-ee2941c9c1a5" and trip.adults and trip.children == 0:
-        return match_tariff_audiences(rates, {
-            "Vé vào cổng người lớn, tách thuyết minh và hoạt động bổ sung": trip.adults,
-        })
-    return None
-
-
-def match_tariff_audiences(rates, audiences):
-    counts = {}
-    for label, count in audiences.items():
-        if not count:
-            continue
-        options = [index for index, rate in enumerate(rates)
-                   if isinstance(rate.get("conditions"), list) and label in rate["conditions"]]
-        if len(options) != 1 or options[0] in counts:
-            return None
-        counts[options[0]] = count
+        counts[fares[0]] = counts.get(fares[0], 0) + 1
     return counts
+
+
+def tariff_counts(published, place_id, trip):
+    """Applicable tariff index and count pairs, plus whether a child age is still missing."""
+    audiences = rate_audiences(published, place_id)
+    if not audiences or not trip or not trip.party_size:
+        return None, False
+    counts = audience_tariff_counts(audiences, trip)
+    return counts, counts is None and needs_child_ages(audiences.values(), trip)
+
+
+def day_fare(published, place_id, dates):
+    """Adult range over the day types this trip covers. An undated trip covers all of them."""
+    rules = price_rules()
+    fares = {fare.day_type: fare for fare in rules.place(place_id, published).day_fares}
+    if not fares:
+        return None
+    kinds = {rules.day_type(day) for day in dates} if dates and None not in dates else set(fares)
+    if not kinds <= fares.keys():
+        return None
+    chosen = [fares[kind] for kind in kinds]
+    return min(fare.adult_min_vnd for fare in chosen), max(fare.adult_max_vnd for fare in chosen)
 
 
 def monument_applicable(published, selection):
     # Catalog evidence names a tariff effective from 10 August 2026. The
     # exact participating monument(s) must still be selected explicitly.
     trip = selection.trip
-    return (trip is None or published.dataset_sha256 != REVIEWED_DATASET
+    return (trip is None or not price_rules().reviewed(published)
             or bool(trip.dates) and all(day is not None and day >= date(2026, 8, 10) for day in trip.dates))

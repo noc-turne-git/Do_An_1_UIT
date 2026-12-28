@@ -19,19 +19,12 @@ trước khi tạo clone. Supabase Auth và LLM chat vẫn cần cấu hình h�
 
 ## Dữ liệu và phạm vi
 
-Snapshot của `public.places` có 976 bản ghi: 14 khu vực và 9 bản ghi chưa gán khu
-vực. Clone dùng schema canonical của repo trên PostgreSQL 17 + pgvector local.
-Ban đầu chỉ sao chép catalog. Lượt chat demo tiếp theo đã liên kết đúng ID/profile
-`demo@example.com` sau đăng nhập Supabase Auth thật; không sao chép mật khẩu,
-token hoặc lịch sử chat cũ. Đây không phải bản sao toàn bộ Supabase.
-[Báo cáo chat dùng đúng Qwen Docker](../../logs/live-demo-qwen-20261220/report.md).
+Catalog local là dữ liệu phát triển chung của Frontend, Backend và AI, dùng schema canonical của repo
+trên PostgreSQL 17 + pgvector. `prepare` và `dev:all` chỉ chép `public.places` từ Supabase khi bảng ở local
+đang trống, nên không ghi đè dữ liệu đã cải tiến.
+Xem [nguồn catalog](../architecture/Database.md#nguồn-catalog-và-đồng-bộ).
 
-Snapshot gốc giữ nguyên cả vector/model/hash/timestamp cũ trong
-`logs/agent-b-qwen/source-catalog.json`. Khi tạo clone, bốn cột embedding được để
-trống rồi sinh bằng Qwen; catalog nguồn chỉ được đọc trong transaction
-`READ ONLY`. SHA-256 toàn bộ catalog nguồn được đối chiếu lại sau khi hoàn thành.
-Trigger `updated_at` ở clone có thể chạy khi ghi vector mới; các trường document
-phải khớp snapshot và `embedding_hash` phải khớp `place_text` hiện tại.
+Vector có `embedding_hash` còn khớp `place_text` được giữ lại, các vector khác được sinh lại bằng Qwen.
 
 | Thành phần | Địa chỉ / cấu hình |
 | --- | --- |
@@ -87,8 +80,7 @@ Get-Content logs/agent-b-qwen/state.json
 Get-Content logs/agent-b-qwen/prepare.stdout.log -Tail 3
 ```
 
-Trạng thái `ready` chỉ được ghi sau khi kiểm tra toàn bộ ID/document/vector,
-metadata và hash nguồn trước/sau. Raw HTTP request/response được lưu **trước**
+Trạng thái `ready` chỉ được ghi sau khi kiểm tra toàn bộ ID/document/vector và metadata. Raw HTTP request/response được lưu **trước**
 validation tại `logs/agent-b-qwen/embedding-http/`, không chứa API key. Giữ các
 file này khi điều tra lỗi; không chỉ dựa vào dòng tiến độ hoặc stdout.
 

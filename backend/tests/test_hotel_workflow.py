@@ -489,7 +489,7 @@ def test_llm_absent_room_object_preserves_budget_preferences():
         PreferenceAnalysis.model_validate(payload | {"room_requirement": {"room_count": 0, "occupancies": []}})
 
 
-@pytest.mark.parametrize("included", [[], ["accommodation"], ["accommodation", "local_transport"]])
+@pytest.mark.parametrize("included", [[], ["accommodation"], ["accommodation", "local_transport"], ["local_transport"]])
 def test_planning_budget_scope_without_transport_rate(dataset, snapshot, included):
     from ai.planning.constraints import budget_cost_categories
 
@@ -499,8 +499,9 @@ def test_planning_budget_scope_without_transport_rate(dataset, snapshot, include
     handoff = prepare_planning_handoff(uuid4(), data, output, 1.1, ScoreWeights())
     params = solver_parameters(data.places[0].place_id)
     assert output.trip_budget.transport_reserve_per_person is None
-    assert sum(output.trip_budget.group_budgets.values()) == output.trip_budget.total_per_person
-    if "local_transport" in included:
+    assert sum(output.trip_budget.group_budgets.values()) == (
+        0 if included == ["local_transport"] else output.trip_budget.total_per_person)
+    if included == ["local_transport"]:
         assert "transport_budget_out_of_scope" in handoff.blockers
         with pytest.raises(ApplicationError) as err:
             build_planning_input(handoff, **params)
@@ -508,7 +509,9 @@ def test_planning_budget_scope_without_transport_rate(dataset, snapshot, include
     else:
         planning = build_planning_input(handoff, **params)
         assert planning.travel_cost_per_km is None
-        assert budget_cost_categories(planning) == (included or ["food", "accommodation", "attraction_tickets"])
+        assert "transport_budget_out_of_scope" not in handoff.blockers
+        assert budget_cost_categories(planning) == (
+            [item for item in included if item != "local_transport"] or ["food", "accommodation", "attraction_tickets"])
 
 
 def test_partial_stay_uses_hotel_through_checkout_then_leaves_open_boundaries(dataset, snapshot):

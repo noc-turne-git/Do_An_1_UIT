@@ -4,15 +4,46 @@
 loại món ăn. `null` nghĩa là chưa đủ thông tin, `[]` nghĩa là không có dịch vụ
 tương ứng. `meal_service_evidence` lưu nguồn và cơ sở ước lượng. Migration
 `20261221_meal_services` thêm ba cột này. Dữ liệu bổ sung từ tên catalog được
-ghi rõ là ước lượng, không được coi là menu đã xác minh. Solver dùng taxonomy
-để phạt lặp trải nghiệm và `dish_types` để phạt lặp món ở quán chuyên một món.
+ghi rõ là ước lượng, không được coi là menu đã xác minh. Solver dùng
+`experience_type` để phạt lặp trải nghiệm, dùng taxonomy khi cột này null, và dùng
+`dish_types` để phạt lặp món ở quán chuyên một món.
+
+`places.experience_type` là một mã trong danh sách đóng của `shared/experience_types.py`
+(ví dụ `bridge`, `beach`, `museum`). `null` nghĩa là chưa phân loại được.
+`experience_evidence` (JSONB) lưu phương pháp và cơ sở gắn nhãn. Migration
+`20261228_experience_type` thêm hai cột và CHECK tương ứng. Nhãn được suy từ tên,
+taxonomy và `data/experience_type_review.json`, chưa đối chiếu nguồn bên ngoài.
+Chạy `python -B scripts/backfill_experience_types.py --target local` để xem trước,
+thêm `--apply` để ghi. Cần chạy lại sau khi nhập địa điểm mới.
 
 ## Phạm vi hiện tại
 
-Đây là schema của **bản code đang phát triển, chưa được đưa lên Supabase chính**.
-Tài liệu đối chiếu [ORM](../../backend/app/db/models.py),
-[SQL](../../backend/alembic/sql) và [định nghĩa schema bổ sung](../../backend/alembic/versions).
-Không suy ra rằng database được trỏ bởi `.env` đã có đầy đủ các bảng/cột này.
+Supabase và database local cùng ở revision `20261228_experience_type` (kiểm tra ngày
+28/12/2026). Tài liệu đối chiếu [ORM](../../backend/app/db/models.py),
+[SQL](../../backend/alembic/sql) và [migration](../../backend/alembic/versions).
+
+### Nguồn catalog và đồng bộ
+
+Môi trường phát triển dùng một DB local cho Frontend, Backend và AI. Bản đồ, ô tìm kiếm và màn chi tiết
+đọc `/api/v1/places`, cùng bảng `public.places` mà AI truy vấn. Supabase chỉ còn được dùng để đăng nhập.
+Sửa dữ liệu địa điểm trực tiếp ở local; `npm run dev:all` tạo lại vector cho nội dung đã đổi.
+
+`dev:all` không đọc dữ liệu từ Supabase. Ngoại lệ duy nhất là khi bảng `places` ở local đang trống:
+catalog được chép về một lần. Các lệnh sau chỉ chạy khi được gọi và không ghi lên Supabase:
+
+```powershell
+.venv/Scripts/python.exe -X utf8 -B scripts/sync_catalog.py check   # kiểm tra local, thống kê khác biệt với Supabase
+.venv/Scripts/python.exe -X utf8 -B scripts/sync_catalog.py pull    # chỉ thêm địa điểm local chưa có
+```
+
+`pull --overwrite-local` thay các dòng đã sửa ở local bằng bản Supabase. Giá trị cũ được lưu vào
+`logs/catalog-sync/` trước khi ghi.
+
+Khi đăng nhập trên DB local, Backend tạo hồ sơ trống cho tài khoản đã được Supabase Auth xác minh.
+Chuyến đi, hội thoại và sở thích cũ trên Supabase không được chép về.
+
+Khi khởi động, API ghi lỗi nếu thiếu cột hoặc vector khác model truy vấn
+(`backend/app/db/compatibility.py`). `npm run dev:all` từ chối mở backend trong các trường hợp này.
 
 ORM mô tả bảng ứng dụng; CHECK, trigger, RLS, embedding và một số bảng kỹ thuật
 được định nghĩa bằng SQL. Không dùng `create_all()` để thay thế schema SQL.
@@ -25,6 +56,29 @@ giữ metadata bằng chứng catalog cho một assistant message. Xem [Short-te
 Revision `20261223_merge_memory_solver` nối `20261222_trip_pref_ledger` và
 `20261223_optional_dates`. Dùng `alembic upgrade canonical@head` để áp dụng các
 migration còn thiếu trên nhánh canonical. Nhánh prototype `0001` lưu lịch sử riêng.
+
+### Chuẩn hóa chất lượng catalog
+
+`data/catalog_quality_review.json` lưu các giá trị đã duyệt cùng nguồn: giá vé theo đối tượng, quán ăn sáng,
+khách sạn, phân loại và tọa độ. Script chỉ ghi vào database local, mỗi nhóm một transaction:
+
+```powershell
+.venv/Scripts/python.exe -X utf8 -B scripts/apply_catalog_quality.py all           # xem trước
+.venv/Scripts/python.exe -X utf8 -B scripts/apply_catalog_quality.py all --apply   # ghi và lưu giá trị cũ
+.venv/Scripts/python.exe -X utf8 -B scripts/apply_catalog_gaps.py all [--apply]      # phần bổ sung, chạy sau script trên
+.venv/Scripts/python.exe -X utf8 -B scripts/agent_b_qwen_local.py prepare          # tạo embedding cho dòng mới hoặc đã đổi
+.venv/Scripts/python.exe -X utf8 -B scripts/catalog_quality.py measure <thư mục>   # đo độ đầy đủ, chỉ đọc
+```
+
+- `data/catalog_gap_review.json` lưu phần bổ sung: giá còn thiếu, rating, giờ mở cửa, hồ sơ khách sạn và kết quả đối chiếu tọa độ.
+- `price.room_profile` của khách sạn ghi loại phòng, giá/đêm, sức chứa, giờ nhận/trả phòng và chính sách trẻ em.
+  Mỗi mục có trạng thái `VERIFIED`, `ESTIMATED` hoặc `UNKNOWN`. Agent C vẫn tính theo `hotel_budget`.
+- `price.min`, `price.max` và `price.price_status` luôn khớp với `price.agent_c_budget.default_rate`.
+- `conditional_rates[].audience` ghi vé áp dụng cho ai: `adult`, `child` hoặc `everyone`, kèm giới hạn tuổi
+  (tính cả hai đầu) hoặc chiều cao. Vé trẻ em bắt buộc có giới hạn.
+- `price.review` ghi ngày duyệt, nguồn và mức bằng chứng. Không có nguồn thì giữ `UNKNOWN`.
+- `price.hotel_budget.policy_status` ghi rõ chính sách nào của khách sạn chưa biết. `UNKNOWN` không có nghĩa là miễn phí.
+- `pull --overwrite-local` thay các chỉnh sửa này bằng bản Supabase. Chạy lại script để khôi phục.
 
 ## Quan hệ chính
 

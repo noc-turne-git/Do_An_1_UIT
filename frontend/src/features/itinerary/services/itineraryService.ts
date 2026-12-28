@@ -54,6 +54,7 @@ export type SavedItinerary = {
       time_blocks?: ScheduleTimeBlock[]
       activities: (ItineraryPrice & {
         place_id: string
+        shared_pass_key?: string
         arrival_time: string
         start_time: string
         departure_time: string

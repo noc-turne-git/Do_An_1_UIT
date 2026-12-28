@@ -6,15 +6,18 @@ from sqlalchemy import or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ai.agents.destination.catalog import area_key
+from ai.schemas.place_contracts import InterestOption
 from ai.workflows.planning.travel_preference_suggestions import (MAPPING_VERSION, SuggestionCard, SuggestionCardView, mapping_for, suggestions,
                                                                   apply_suggestions)
 from ai.workflows.turns import StaleTurn
 from app.db.models import TripRecord, PlaceRecord, ConversationTurnRecord
 from app.repositories.profile_preferences import ProfilePreferences
 from app.repositories.place_catalog import AREA_FILTER, CAFE_LABEL, HOTEL_AREA_FILTER, _compatible_models
-from app.services.travel_preferences import digest, retrieval_items
+from app.services.travel_preferences import digest, item_key, retrieval_items
 from shared.taxonomy import SERVICE_TYPES
+from shared.travel_preferences import INTEREST_LABELS
 
+INTEREST_PATHS = ('wrappingUp.activities', 'foodPreferences.restaurants')
 RETRIEVAL_PATHS = ('accommodation.styles', 'foodPreferences.restaurants', 'wrappingUp.activities')
 
 
@@ -61,15 +64,28 @@ class ChatPreferenceSuggestions:
             condition).limit(1)
         return self.session.scalar(query) is not None
 
-    def search_mappings(self):
-        """Catalog scopes and tags of the saved preferences, for a read-only place search."""
+    def search_interests(self):
+        """Saved activities and food tastes the user can pick for a read-only place search.
+
+        Food is one option next to activities, and one option per taste when no activity is saved.
+        """
         try:
             with self.session.begin_nested():
                 raw = self.source()
         except SQLAlchemyError:
             return []
-        mapped = [mapping_for(item['path'], item['value']) for item in retrieval_items(raw, RETRIEVAL_PATHS)] if raw else []
-        return [(scope, mapping) for scope, mapping, _ in filter(None, mapped)]
+        options = {path: [] for path in INTEREST_PATHS}
+        for item in retrieval_items(raw, INTEREST_PATHS) if raw else ():
+            path, value = item['path'], item['value']
+            mapped = mapping_for(path, value)
+            options[path].append(InterestOption(
+                id=item_key(path, value), categories=[mapped[1]] if mapped else [],
+                label=value['text'] if isinstance(value, dict) else INTEREST_LABELS[value]))
+        activities, food = (options[path] for path in INTEREST_PATHS)
+        if activities and food:
+            food = [InterestOption(id='foodPreferences', label=f"Ăn uống ({', '.join(item.label for item in food)})",
+                                   categories=list(dict.fromkeys(tag for item in food for tag in item.categories)))]
+        return [*activities, *food]
 
     def candidates(self, request, raw, dispositions):
         values = retrieval_items(raw, RETRIEVAL_PATHS)

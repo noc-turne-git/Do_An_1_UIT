@@ -70,6 +70,8 @@ def target_metrics(target, evaluation, times=None):
             eligible.add(place.place_id)
         if place.price_status == PriceStatus.UNKNOWN or place.price_min is None or place.price_max is None:
             continue
+        if target.price_range_vnd is not None and place.price_max < target.price_range_vnd.min:
+            continue
         unit = place.comparison_unit or place.price_unit
         if target.comparison_unit is not None and unit != target.comparison_unit:
             continue
@@ -90,7 +92,8 @@ def assess_progress(target, outcome, accepted_ids, before, after) -> Literal[
         changed = after.identity_resolved and not before.identity_resolved
     elif target.purpose == SearchPurpose.WITHIN_REFERENCE:
         changed = after.within_reference > before.within_reference
-    elif target.purpose in {SearchPurpose.PRICED_ALTERNATIVE, SearchPurpose.RECHECK_SAME_PLACE}:
+    elif target.purpose in {SearchPurpose.PRICED_ALTERNATIVE, SearchPurpose.RECHECK_SAME_PLACE,
+                            SearchPurpose.SUPPLY_GAP}:
         changed = after.priced > before.priced
     else:
         changed = after.eligible > before.eligible

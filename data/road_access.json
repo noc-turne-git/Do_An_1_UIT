@@ -25,5 +25,27 @@
     "longitude": 109.2028926,
     "source": "https://www.openstreetmap.org/way/891787474",
     "reference": "https://mia.vn/cam-nang-du-lich/ben-tau-du-lich-nha-trang-21160"
+  },
+  "curated-nha_trang-911db894907d": {
+    "label": "Bến phà Đảo Khỉ",
+    "latitude": 12.3613467,
+    "longitude": 109.2112493,
+    "source": "https://www.openstreetmap.org/node/7350763566"
+  },
+  "curated-da_nang-a29ad7176213": {
+    "label": "Ga cáp treo Suối Mơ, chân núi Bà Nà",
+    "latitude": 16.0256556,
+    "longitude": 108.0303402,
+    "source": "OpenStreetMap, Ga Suối Mơ (aerialway=station)",
+    "visit_minutes": 240,
+    "visit_note": "Nửa ngày, gồm cáp treo hai chiều từ ga chân núi."
+  },
+  "curated-da_nang-8892ac137329": {
+    "label": "Ga cáp treo Suối Mơ, chân núi Bà Nà",
+    "latitude": 16.0256556,
+    "longitude": 108.0303402,
+    "source": "OpenStreetMap, Ga Suối Mơ (aerialway=station)",
+    "visit_minutes": 90,
+    "visit_note": "Ước tính 30 phút tham quan, cộng cáp treo hai chiều từ ga chân núi."
   }
 }

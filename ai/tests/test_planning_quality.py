@@ -30,6 +30,7 @@ def test_different_restaurants_share_a_specialty_penalty_and_validator_checks_it
     for place in trip.candidate_places:
         if is_restaurant(place):
             place.dish_types = ['chicken_rice']
+    trip.optimization.allow_restaurant_repeats = True
     result = solve(trip)
     meals = sum(a.kind == 'meal' for d in result.itinerary.days for a in d.activities)
     same_day = sum(max(0,sum(a.kind == 'meal' for a in d.activities)-1) for d in result.itinerary.days)
@@ -530,6 +531,7 @@ def test_start_only_dinner_reaches_solver_and_validator(trip, hard):
     requirement = PlaceMealRequirement(role='dinner', first_day=1, last_day=2, minimum_count=2,
         earliest_start='18:30', is_hard=hard, provenance={'source':'user','evidence':'Dinner at 18:30'})
     trip.meal_requirements = [requirement]
+    trip.optimization.allow_restaurant_repeats = True  # The fixture has a single dinner restaurant.
     for day in trip.time_constraints.days:
         next(m for m in day.meal_windows if m.type=='dinner').required = True
     result = solve(trip)

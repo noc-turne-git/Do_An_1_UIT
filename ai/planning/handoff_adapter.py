@@ -3,6 +3,7 @@ from math import floor
 from time import monotonic
 
 from ai.agents.budget.contracts import Group, Price, PriceStatus
+from ai.agents.budget.price_rules import price_rules
 from ai.agents.destination.agent import constraint_areas
 from ai.agents.destination.catalog import area_key
 from ai.agents.recommendation.agent import banned_place_types, classifier_constraints, _hotel_amenity_requirements
@@ -20,10 +21,10 @@ from ai.planning.requirement_intent import (
     ROOM_CLARIFICATION, normalize_requirement_intent, room_booking_clauses,
     unresolved_requirements, unresolved_room_booking,
 )
-from ai.planning.routing_matrix import Coordinates, RoutingMatrixProvider, with_open_endpoints
+from ai.planning.routing_matrix import Coordinates, RoutingMatrixProvider, routing_quality, with_open_endpoints
 from ai.planning.road_routing import OSRMRoutingMatrix, UnroutablePlace
-from shared.budget_scope import requests_transport_cost
-from shared.contracts import PlanningHotel, PlanningInput, PlanningPlace, PlanningRoomRate, PriceSnapshot, TravelMatrix
+from shared.budget_scope import requests_only_transport_cost
+from shared.contracts import PlanningHotel, PlanningInput, PlanningPlace, PlanningRoomRate, PriceSnapshot, SharedPass, TravelMatrix
 from shared.errors import ApplicationError
 from shared.transport import selected_transport, transport_mode
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
@@ -54,6 +55,20 @@ def _price_snapshot(item, party_size, artifact_id):
         confidence=item.confidence, source_urls=sources, conditions=conditions, evidence=evidence,
         evaluation_artifact_id=artifact_id,
     )
+
+
+def _shared_passes(activities, evaluated, snapshots):
+    """Group scheduled visits by the ticket Agent C resolved for them."""
+    members = {}
+    for place in activities:
+        if place.activity_role == "visit" and (key := evaluated[place.place_id].shared_cost_key):
+            members.setdefault(key, []).append(place.place_id)
+    passes = []
+    for key, ids in sorted(members.items()):
+        rule = price_rules().products.get(key)
+        passes.append(SharedPass(product_key=key, place_ids=sorted(ids), cost=snapshots[ids[0]].group_cost(),
+                                 valid_days=rule.valid_days if rule else 1))
+    return passes
 
 
 def _routing_locations(handoff: PlanningHandoff, endpoint_ids: set[str]) -> dict[str, Coordinates]:
@@ -153,8 +168,9 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     exclusions = shared_purchase_exclusions(handoff.budget_evaluation, set(handoff.must_visit_place_ids),
                                            set(handoff.avoid_place_ids))
     if required := [item.place_id for item in exclusions if item.required]:
-        raise ApplicationError("shared_purchase_unsupported", ", ".join(required))
-    excluded = {item.place_id for item in exclusions}
+        code = next(item.reason_code for item in exclusions if item.required)
+        raise ApplicationError(code, ", ".join(required))
+    excluded = {item.place_id: item.reason_code for item in exclusions}
     if handoff.conflicts:
         raise ApplicationError("handoff_conflict", ", ".join(handoff.conflicts))
     if (travel_time_matrix is None) != (travel_distance_matrix is None):
@@ -165,8 +181,8 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
     budget = handoff.request.budget.model_copy(update={
         "amount": handoff.total_group_budget_vnd, "scope": "whole_trip", "currency": "VND",
     })
-    if requests_transport_cost(budget):
-        raise ApplicationError("transport_budget_out_of_scope", "The requested budget includes transport")
+    if requests_only_transport_cost(budget):
+        raise ApplicationError("transport_budget_out_of_scope", "The requested budget covers only transport")
     trip_budget = handoff.budget_evaluation.trip_budget
     if (budget.amount is None and handoff.request.budget.amount is not None) or not trip_budget.party_size:
         raise ApplicationError("group_budget_unavailable", "Agent C must establish the group budget and party")
@@ -227,6 +243,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         raise ApplicationError("lodging_unmodelable", "A required hotel has no active stay")
 
     activities = []
+    hotel_ids = {hotel.place_id for hotel in hotels}
     pins, omissions = [], []
     exclusions = {}
     protected = must | (selected_place_ids or set()) | {
@@ -240,7 +257,12 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         if key in avoid:
             exclusions[key] = "avoided"
             continue
+        if item.group == Group.ACCOMMODATION:
+            if nights and key not in hotel_ids:
+                exclusions[key] = excluded.get(key, "lodging_ineligible")
+            continue
         if item.group not in {Group.FOOD, Group.SIGHTSEEING}:
+            exclusions[key] = "unsupported_group"
             continue
         # A pier enables pickup/drop-off. It cannot pay for a shared boat
         # ticket or turn a trip to the pier into a completed island visit.
@@ -254,7 +276,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             exclusions[key] = "map_only"
             continue
         if key in excluded:
-            exclusions[key] = "shared_purchase_unsupported"
+            exclusions[key] = excluded[key]
             continue
         if item.price_min is None or item.price_max is None:
             exclusions[key] = "price_missing"
@@ -292,6 +314,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             continue
         activities.append(PlanningPlace(
             dish_types=place.dish_types,
+            experience_type=place.experience_type,
             place_id=key, types=types, score_places=score, meal_scores=meal_scores,
             primary_taxonomy=place.primary_taxonomy, taxonomy_tags=list(tags), activity_role="meal" if is_meal else "visit",
             budget_category=category,
@@ -303,10 +326,6 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
             constraints=place.constraints, data_quality=place.data_quality,
             suitable_time_slots=place.recommendation.suitable_time_slots,
         ))
-    log_execution(step="planning_input_builder", event_type="planning.adapter_selection", phase="completed",
-                  result={"eligible_activity_ids": [place.place_id for place in activities],
-                          "eligible_hotel_ids": [hotel.place_id for hotel in hotels],
-                          "excluded": exclusions})
     if not required_activities <= {place.place_id for place in activities}:
         raise ApplicationError("required_place_unmodelable", "A required place lacks a compatible solver price or score")
     required_groups = []
@@ -377,6 +396,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
                     group["place_ids"] = [pid for pid in group["place_ids"] if pid != key]
                 activities, hotels = remaining, stays
                 omissions.append(name)
+                exclusions[key] = "road_route_unavailable"
                 active.remove(key)
         travel_time_matrix, travel_distance_matrix = matrices.time, matrices.distance
         log_execution(step="planning_input_builder", event_type="planning.routing_timing", phase="completed",
@@ -439,7 +459,16 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         if place_id in revisit_counts and revisit_counts[place_id] != item.occurrences:
             raise ApplicationError("planning_input_inconsistent", "Conflicting counts for the same revisit venue")
         revisit_counts[place_id] = item.occurrences
+    if request.allow_restaurant_repeats:
+        optimization = optimization.model_copy(update={"allow_restaurant_repeats": True})
+    quality = routing_quality(travel_time_matrix)
+    log_execution(step="planning_input_builder", event_type="planning.adapter_selection", phase="completed",
+                  result={"eligible_activity_ids": [place.place_id for place in activities],
+                          "eligible_hotel_ids": [hotel.place_id for hotel in hotels],
+                          "excluded": exclusions,
+                          "routing_quality": quality.model_dump() if quality else None})
     return PlanningInput(
+        candidate_exclusions=exclusions, routing_quality=quality,
         road_access_points={key: point for key, point in access_points.items() if key in ids},
         map_only_places=pins, routing_omissions=omissions, required_place_groups=required_groups,
         trip_id=handoff.trip_id, budget=budget, time_constraints=times,
@@ -451,6 +480,7 @@ def build_planning_input(handoff, *, weights, optimization, solver_config,
         travel_cost_per_km=travel_cost_per_km,
         hotel_service_minutes=next(iter(service_lengths)) if len(service_lengths) == 1 else 15,
         interest_types=mapped_interests, price_snapshots=snapshots,
+        shared_passes=_shared_passes(activities, evaluated, snapshots),
         price_limits=handoff.price_limits, meal_requirements=handoff.meal_requirements, revisit_counts=revisit_counts,
         visit_requirements=visit_requirements,
     )

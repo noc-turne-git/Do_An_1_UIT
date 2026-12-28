@@ -13,19 +13,19 @@ import numpy as np
 from numpy.lib.stride_tricks import as_strided
 
 from ai.planning.constraints import (
-    MEALS, MISSED_MEAL_WEIGHT, REPEATED_RESTAURANT_WEIGHT, budget_floor_twice, budget_limit, legacy_transport_rate,
-    unlimited_cost_reference,
+    MEALS, MISSED_MEAL_WEIGHT, REPEATED_RESTAURANT_WEIGHT, budget_floor_twice, budget_limit,
+    covered_by_pass, legacy_transport_rate, pass_by_place, unlimited_cost_reference,
 )
 from ai.planning.objectives import EARLY_BUDGET_WEIGHT, EARLY_TRAVEL_WEIGHT, PREFERENCE_COVERAGE_WEIGHT
-from ai.planning.meal_requirements import meal_matches, same_day_meal_limit
+from ai.planning.meal_requirements import meal_matches, same_day_meal_limit, trip_meal_limit
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
 from ai.planning.scheduling_policy import (
-    CHECK_IN_REST_MAX, CHECK_IN_REST_WEIGHT, CROSS_DAY_REPEAT_PENALTY, DISH_REPEAT_WEIGHT, EVENING_BONUS,
-    EXCESS_GAP_WEIGHT, EXTRA_REPEAT_STEP, IDLE_MINUTE_WEIGHT, IDLE_WEIGHT, LONG_GAP_MINUTES, LONG_GAP_WEIGHT,
-    PREFERRED_REPEAT_PENALTY, REPEAT_PENALTY, REST_ORIGINS, SHOPPING_REPEAT_PENALTY, TIME_SCALE, TIME_SLOTS,
-    WITHIN_ALLOWANCE_WEIGHT, check_in_rest_target, day_bounds, dish_allowance, eligible_visit_count,
-    evening_opportunity, full_day, gap_allowance, meal_specialty, preferred_categories, preferred_node_window,
-    road_policy, score_denominators, type_day_allowance, visit_category, visit_mismatch, visit_preferences,
+    CHECK_IN_REST_MAX, CHECK_IN_REST_WEIGHT, DISH_REPEAT_WEIGHT, EVENING_BONUS,
+    EXCESS_GAP_WEIGHT, IDLE_MINUTE_WEIGHT, IDLE_WEIGHT, LONG_GAP_MINUTES, LONG_GAP_WEIGHT,
+    REST_ORIGINS, TIME_SCALE, TIME_SLOTS,
+    MAJOR_ATTRACTION_WEIGHT, WITHIN_ALLOWANCE_WEIGHT, check_in_rest_target, day_bounds, dish_allowance, eligible_visit_count,
+    evening_opportunity, full_day, gap_allowance, major_attractions, meal_specialty, preferred_node_window,
+    repeat_rules, road_policy, score_denominators, visit_category, visit_mismatch, visit_preferences,
     visit_shortfall_weight,
 )
 from shared.contracts import clock_minutes
@@ -40,7 +40,10 @@ MAX_CACHED_PREFIXES = 20_000  # About 3 KB each on a full day.
 # One broken hard rule outweighs every quality term. Orders may cross a rule on
 # the way to a better one, and CP-SAT rejects any that still break it.
 VIOLATION = 10.
-QUALITY_GUARD = 20.
+# Meals rank ahead of distinct restaurants, and both ahead of quality. One missing
+# meal outweighs every possible repeat, as in the solver's `meal_priority`.
+REPEAT_RANK = .5
+MAX_REPAIRS = 6
 
 
 def supported(p):
@@ -56,38 +59,42 @@ class RouteSearch:
         self.days = p.time_constraints.days
         self.nodes = [{node.key: node for node in nodes} for nodes in built.nodes]
         self.places = {place.place_id: place for place in p.candidate_places}
-        self.hotels = {hotel.place_id: hotel for hotel in p.hotel_candidates}
+        self.hotels = {hotel.place_id: hotel for hotel in p.hotel_candidates
+                       if hotel.place_id not in built.dominated_hotels}
         self.index = {key: i for i, key in enumerate(p.travel_time_matrix.locations)}
         self.minutes = p.travel_time_matrix.values
         self.meters = p.travel_distance_matrix.values
         self.road = road_policy(p.travel_distance_matrix.mode)
         self.limit, self.floor = budget_limit(p.budget), budget_floor_twice(p)
         self.cost_reference = p.budget.amount or unlimited_cost_reference(p) or 1
-        # When set, orders worse than this one pay for the difference and only the
-        # distance to the spending floor is left to improve.
-        self.reference = None
         self.window_total = sum(right-left for left, right in built.windows)
         supply = eligible_visit_count(p)
         self.visit_den, self.meal_den, _ = score_denominators(p, supply)
         self.shortfall = visit_shortfall_weight(p, supply)
         self.count = len(self.days)
+        self.tickets = pass_by_place(p)
         self.utilization = p.optimization.budget_profile == "utilization"
-        self.preferred = preferred_categories(p)
+        self.variety = repeat_rules(p)
+        self.major = major_attractions(p)
         self.meal_slots = sum(len(day.meal_windows) for day in self.days)
+        self.missing_rank = REPEAT_RANK*(self.meal_slots+1)
+        self.violation = VIOLATION+self.missing_rank  # Skipping a meal never excuses a broken rule.
         # Entries a user or a hard rule asked for stay wherever the incumbent put them.
         self.locked = (set(p.must_visit_place_ids)
                        | {rule.place_id for rule in [*p.meal_requirements, *p.price_limits]
                           if rule.is_hard and rule.place_id}
                        | {pid for group in p.required_place_groups for pid in group.place_ids})
         self.tags = {key: planning_place_tags(place) for key, place in self.places.items()}
-        self.tags |= {key: (Taxonomy.hotel,) for key in self.hotels}
+        self.tags |= {hotel.place_id: (Taxonomy.hotel,) for hotel in p.hotel_candidates}
         self.banned = {key for key, tags in self.tags.items() for cap in p.price_limits
                        if cap.is_hard and (cap.quantifier == "all" or cap.place_reference)
                        and price_target_matches(cap, key, tags)
                        and snapshot_limit_status(cap, p.price_snapshots.get(key)) != "MET"}
+        self.banned |= built.dominated_hotels
         self.distance_limit = (p.travel_distance_matrix.provenance.daily_distance_limit_m
                                if p.travel_distance_matrix.provenance else None)
         self.coverage = self._coverage_rules()
+        self.trip_limits = {key: trip_meal_limit(p, key) for key in self.places}
         self.specialty = {key: meal_specialty(place) for key, place in self.places.items()}
         self.category = {key: visit_category(place) for key, place in self.places.items()}
         self.timing_cache, self.prefix_cache, self.fixed_cache, self.day_data = {}, {}, {}, []
@@ -211,11 +218,11 @@ class RouteSearch:
                             + self.road.daily_excess_weight_per_km*max(0, distance-self.road.daily_soft_meters)
                             )/(1000*self.window_total)
         if self.distance_limit is not None and distance > self.distance_limit:
-            cost += VIOLATION
+            cost += self.violation
         chosen = [nodes[key] for key in keys]
         activities = sum(node.kind in {"visit", "meal", "hotel_breakfast"} for node in chosen)
         counts = data["counts"]
-        cost += VIOLATION*(counts.min.is_hard*max(0, counts.min.value-activities)
+        cost += self.violation*(counts.min.is_hard*max(0, counts.min.value-activities)
                            + counts.max.is_hard*max(0, activities-counts.max.value)
                            + counts.target.is_hard*abs(activities-counts.target.value))
         visits = [node for node in chosen if node.kind == "visit"]
@@ -239,13 +246,13 @@ class RouteSearch:
         fit = sum(data["mismatch"][n.key] for n in visits)
         for category, uses in Counter(self.category[n.place_id] for n in visits).items():
             if category:
-                fit += (SHOPPING_REPEAT_PENALTY if category == "shopping_market" else REPEAT_PENALTY)*(uses-1)
+                fit += self.variety[category].daily_cost(uses)
         cost += w.delta*(pace+fit/self.visit_den)
         served = data["lodging"].union(*(data["serves"][key] for key in keys))
         for n, (hard, _) in enumerate(data["wanted"]):
             if n in served:
                 continue
-            cost += VIOLATION if hard else (w.delta/(data["soft"]*5*self.count)
+            cost += self.violation if hard else (w.delta/(data["soft"]*5*self.count)
                                             + (float(PREFERENCE_COVERAGE_WEIGHT)/sum(d["soft"] for d in self.day_data)
                                                if self.utilization else 0))
         self.fixed_cache[di, hotel, keys] = cost
@@ -314,15 +321,16 @@ class RouteSearch:
         p, w = self.p, self.p.weights
         restaurants, dishes, categories = Counter(), Counter(), Counter()
         expected = high = meals = daily_dishes = 0
-        violations = 0.
+        violations, bought = 0., {}
         served_nodes = [(self.days[di], self.nodes[di][key]) for di, keys in enumerate(days) for key in keys
                         ] if self.coverage else ()
         for di, keys in enumerate(days):
             types, served, venues = set(), Counter(), Counter()
             for key in keys:
                 node = self.nodes[di][key]
-                expected += node.expected_twice
-                high += node.cost_high
+                if not (self.tickets and covered_by_pass(self.tickets.get(node.place_id), di, bought)):
+                    expected += node.expected_twice
+                    high += node.cost_high
                 meals += bool(node.meal)
                 if node.kind == "meal":
                     venues[node.place_id] += 1
@@ -338,59 +346,101 @@ class RouteSearch:
             categories.update(types)
             dishes.update(served)
             daily_dishes += sum(n-1 for n in served.values())
+        violations += sum(max(0, uses-limit) for key, uses in restaurants.items()
+                          if (limit := self.trip_limits[key]) is not None)
         for minimum, matches, distinct in self.coverage:
             found = [node.place_id for day, node in served_nodes if matches(day, node)]
             violations += max(0, minimum-len(set(found) if distinct else found))
         meal_den = len(MEALS)*self.count
-        # Coverage and distinct restaurants rank ahead of every other term.
-        cost = (self.meal_slots-meals)*(MISSED_MEAL_WEIGHT/meal_den+1)
-        cost += VIOLATION*violations
+        major_missed = self.major and not any(
+            self.nodes[di][key].kind == "visit" and self.nodes[di][key].place_id in self.major
+            for di, keys in enumerate(days) for key in keys)
+        cost = (self.meal_slots-meals)*(MISSED_MEAL_WEIGHT/meal_den+self.missing_rank)
+        cost += self.violation*violations
+        cost += MAJOR_ATTRACTION_WEIGHT*bool(major_missed)
         if self.limit is not None and high > self.limit:
-            cost += VIOLATION*(.1+(high-self.limit)/self.limit)
-        cost += sum(n-1 for n in restaurants.values())*(REPEATED_RESTAURANT_WEIGHT/meal_den+.5)
+            cost += self.violation*(1+(high-self.limit)/self.limit)
+        cost += sum(n-1 for n in restaurants.values())*(REPEATED_RESTAURANT_WEIGHT/meal_den+REPEAT_RANK)
         excess = max(sum(max(0, n-dish_allowance(self.count)) for n in dishes.values()), daily_dishes)
         cost += DISH_REPEAT_WEIGHT*excess/meal_den
         cost += WITHIN_ALLOWANCE_WEIGHT*max(0, sum(n-1 for n in dishes.values())-excess)/meal_den
-        fit = 0
-        for category, uses in categories.items():
-            over = max(0, uses-type_day_allowance(self.count))
-            fit += over*(PREFERRED_REPEAT_PENALTY if category in self.preferred
-                         else CROSS_DAY_REPEAT_PENALTY+EXTRA_REPEAT_STEP*(over-1))
+        fit = sum(self.variety[category].trip_cost(uses) for category, uses in categories.items())
         cost += w.delta*fit/self.visit_den
         if hotel is not None:
             cost -= w.alpha*.05*self.hotels[hotel].score/100
         amount, money = 2*self.cost_reference, 0.
         gap = max(0, self.floor-expected)/amount if self.floor is not None else 0.
-        if self.reference is not None:
-            return cost, gap
         if p.budget.amount and p.optimization.target_budget_percent is not None:
             money += w.gamma*abs(expected/amount-p.optimization.target_budget_percent/100)
         elif p.optimization.budget_profile not in {"utilization", "no_target"}:
             money += w.gamma*expected/amount
             # Below the floor, spending is neither charged nor rewarded.
             money += min(float(EARLY_BUDGET_WEIGHT), w.gamma)*gap
+        elif self.utilization:
+            money += float(EARLY_BUDGET_WEIGHT)*gap
         return cost, money
 
     def cost(self, hotel, days, ceiling=inf):
         """Skip the timing estimate once the other terms already exceed the ceiling."""
-        total, money = self.trip_cost(hotel, days)
-        reference = None
-        if self.reference is not None:
-            reference = self.reference["quality"]
-            total += self._reference_violations(hotel, days)
-            quality_limit = reference+max(0., ceiling-money)/QUALITY_GUARD
-        else:
-            quality_limit = ceiling-money
+        total = sum(self.trip_cost(hotel, days))
         for di, keys in enumerate(days):
             total += self.fixed_cost(di, hotel, keys)
         # Evening bonuses are the only negative timing term.
-        if total > quality_limit+.05:
+        if total > ceiling+.05:
             return inf
         for di, keys in enumerate(days):
             total += self.timing_cost(di, hotel, keys)
-        if reference is not None:
-            return QUALITY_GUARD*max(0., total-reference)+money
-        return total+money
+        return total
+
+    def upper_cost(self, days):
+        """Group cost at the top of every price range, the basis of the hard cap."""
+        total, bought = 0, {}
+        for di, keys in enumerate(days):
+            for key in keys:
+                node = self.nodes[di][key]
+                if not (self.tickets and covered_by_pass(self.tickets.get(node.place_id), di, bought)):
+                    total += node.cost_high
+        return total
+
+    def fit_budget(self, days):
+        """Pay for a move by trading other services down until the trip fits the hard cap.
+
+        A dearer hotel or one more meal often needs several cheaper choices at once.
+        Single moves cannot reach that trade because each step alone breaks the cap.
+        """
+        for _ in range(MAX_REPAIRS):
+            excess = self.upper_cost(days)-self.limit
+            if excess <= 0:
+                return days
+            used = Counter(self.nodes[i][key].place_id for i, keys in enumerate(days) for key in keys)
+            options = []
+            for di, keys in enumerate(days):
+                today = {self.nodes[di][key].place_id for key in keys}
+                for position, key in enumerate(keys):
+                    node = self.nodes[di][key]
+                    if node.kind not in {"visit", "meal"} or not node.cost_high or node.place_id in self.locked:
+                        continue
+                    if node.kind == "visit":
+                        if node.place_id in self.major and sum(used[key] for key in self.major) == 1:
+                            continue  # Pay for the only major attraction with other services.
+                        options.append((False, node.score, node.cost_high, di, position, None))
+                    for option in self.day_data[di]["options"][node.meal]:
+                        other = self.nodes[di][option]
+                        saving = node.cost_high-other.cost_high
+                        repeated = bool(used[other.place_id])
+                        if saving > 0 and other.place_id not in today and not (repeated and node.kind == "visit"):
+                            options.append((repeated, node.score-other.score, saving, di, position, option))
+            if not options:
+                return None
+            enough = [item for item in options if item[2] >= excess]
+            # Distinct venues first, then the smallest loss of score. With no single
+            # trade large enough, take the largest savings.
+            ranked = (sorted(enough, key=lambda item: item[:3]) if enough
+                      else sorted(options, key=lambda item: (item[0], -item[2])))
+            *_, di, position, option = ranked[min(int(self.random.expovariate(1/3)), len(ranked)-1)]
+            route = (*days[di][:position], *((option,) if option else ()), *days[di][position+1:])
+            days = (*days[:di], route, *days[di+1:])
+        return None
 
     def with_hotel(self, hotel, days):
         """Swap lodging services, dropping a breakfast the new hotel does not serve."""
@@ -525,46 +575,32 @@ class RouteSearch:
                 placed = {self.nodes[i][k].place_id for i, route in enumerate(days) for k in route}
                 if self.nodes[di][key].place_id in self.p.must_visit_place_ids and self.nodes[di][key].place_id not in placed:
                     days = self.best_insertion(hotel, days, di, key) or days
-        return days
+        return self.with_major(hotel, days)
 
-    def quality(self, hotel, days):
-        """Quality cost with no money term."""
-        return self.trip_cost(hotel, days)[0]+sum(
-            self.fixed_cost(di, hotel, keys)+self.timing_cost(di, hotel, keys) for di, keys in enumerate(days))
-
-    def distance(self, hotel, days):
-        return sum(self.meters[a][z] or 0 for di, keys in enumerate(days)
-                   for stops in (self.route(di, hotel, keys),) for a, z in zip(stops, stops[1:]))
-
-    def visit_counts(self, days):
-        return [sum(self.nodes[di][key].kind == "visit" for key in keys) for di, keys in enumerate(days)]
-
-    def _reference_violations(self, hotel, days):
-        """More spending may not come from worse lodging, longer roads or extra stops."""
-        reference = self.reference
-        worse = self.distance(hotel, days) > reference["distance"]
-        worse += hotel is not None and self.hotels[hotel].score < reference["hotel_score"]
-        worse += sum(max(0, now-limit) for now, limit in zip(self.visit_counts(days), reference["visits"]))
-        return worse
-
-    def protect_quality(self, hotel, days, margin):
-        """Switch to spending more of the budget without losing quality."""
-        self.reference = None
-        self.reference = dict(
-            quality=self.quality(hotel, days)-margin, distance=self.distance(hotel, days),
-            hotel_score=self.hotels[hotel].score if hotel is not None else 0,
-            visits=[max(count, data["goal"] or 0) for count, data in zip(self.visit_counts(days), self.day_data)])
+    def with_major(self, hotel, days):
+        """Start from a major attraction. Adding one later takes several moves at once."""
+        placed = {self.nodes[di][key].place_id for di, keys in enumerate(days) for key in keys}
+        if not self.major or placed & self.major:
+            return days
+        choices = []
+        for di, data in enumerate(self.day_data):
+            for key in data["options"][None]:
+                if self.nodes[di][key].place_id in self.major and (route := self.best_insertion(hotel, days, di, key)):
+                    if self.limit is None or (route := self.fit_budget(route)):
+                        choices.append((self.cost(hotel, route), route))
+        return min(choices, default=(0., days))[1]
 
     def drop_poor_value(self, hotel, days, deadline, *, keep_ties=False):
-        """Swap out services that a cheaper one replaces at no lower score or trip quality.
+        """Swap out services that a cheaper one replaces at no lower score or trip value.
 
-        `keep_ties` leaves services alone when score and trip quality are both equal.
+        Trip value includes the price of missing the spending floor, so a swap
+        never undoes spending that the search judged worthwhile. `keep_ties`
+        leaves services alone when score and trip value are both equal.
         """
         def better(value, score, old_score):
             return value < current-1e-9 or value <= current and (score > old_score or not keep_ties)
 
-        reference, self.reference = self.reference, None
-        current = self.quality(hotel, days)
+        current = self.cost(hotel, days)
         swaps = 0
         improved = True
         while improved and time.monotonic() < deadline:
@@ -574,7 +610,7 @@ class RouteSearch:
                         or candidate.nightly_cost >= self.hotels[hotel].nightly_cost
                         or (moved := self.with_hotel(other, days)) is None):
                     continue
-                value = self.quality(other, moved)
+                value = self.cost(other, moved)
                 if better(value, candidate.score, self.hotels[hotel].score):
                     hotel, days, current, improved = other, moved, value, True
                     swaps += 1
@@ -591,14 +627,13 @@ class RouteSearch:
                                 or other.expected_twice >= node.expected_twice):
                             continue
                         route = (*days[di][:position], option, *days[di][position+1:])
-                        value = self.quality(hotel, (*days[:di], route, *days[di+1:]))
+                        value = self.cost(hotel, (*days[:di], route, *days[di+1:]))
                         if better(value, other.score, node.score) and (best is None or value < best[0]):
                             best = value, route
                     if best is not None:
                         current, days = best[0], (*days[:di], best[1], *days[di+1:])
                         improved = True
                         swaps += 1
-        self.reference = reference
         return hotel, days, swaps
 
     def run(self, hotel, days, deadline, *, temperature=.04):
@@ -614,6 +649,8 @@ class RouteSearch:
             for _ in range(20):
                 moves += 1
                 new_hotel, new_days = self.move(*state)
+                if new_days is not None and self.limit is not None and self.upper_cost(new_days) > self.limit:
+                    new_days = self.fit_budget(new_days)
                 if new_days is None:
                     continue
                 ceiling = current+heat*4 if current < inf else inf

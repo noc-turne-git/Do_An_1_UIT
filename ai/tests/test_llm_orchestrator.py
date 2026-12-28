@@ -100,6 +100,22 @@ def test_repeated_write_and_parallel_calls_never_run_twice():
     assert turn.tool_status == 'COMPLETED'
 
 
+@pytest.mark.parametrize('scope,noticed', [
+    (['food', 'accommodation'], True), (['food', 'local_transport'], False), (None, False)])
+@pytest.mark.parametrize('composed', [True, False])
+def test_accepted_plan_reply_says_transport_is_not_priced(scope, noticed, composed):
+    graph = workflow()
+    previous = chat(graph, 'Lập lịch', planning_call(), seed=TripRequest.model_validate(request('EXPLICIT'))).run
+    for itinerary in (previous.final_result, previous.outputs['planning_engine']):
+        itinerary.budget_cost_categories = scope
+    composer = MockLLMAdapter([dict(kind='final', output=dict(text='Lịch trình đã sẵn sàng.'))] if composed else [])
+    turn = chat(graph, 'Xem lại', planning_call(action='read_result'), finish(), previous=previous, composer=composer)
+    assert turn.tool_status == 'COMPLETED'
+    text = 'Lịch trình đã sẵn sàng.' if composed else 'Lịch trình đã được kiểm tra và chấp nhận.'
+    notice = '\n\nLưu ý: Chi phí trong lịch trình chưa bao gồm tiền di chuyển.' if noticed else ''
+    assert turn.reply == text + notice
+
+
 def test_schema_failure_and_timeout_do_not_commit_or_compose():
     graph = workflow()
     composer = MockLLMAdapter([])

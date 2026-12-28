@@ -178,8 +178,11 @@ function renderPlaceCard(cardBlocks: Root['children'], saved: boolean) {
 }
 
 // Each "### place" block of a cost estimate uses the same card as place details.
-function renderCostCards(section: Root['children']) {
+// The title and any lines above the first card are not shown; the total is the closing sentence after the cards.
+function renderCostCards(fullSection: Root['children']) {
   const children: Root['children'] = []
+  const firstCard = fullSection.findIndex((node) => node.type === 'element' && node.tagName === 'h3')
+  const section = firstCard > 0 ? fullSection.slice(firstCard) : fullSection
   let index = 0
   while (index < section.length) {
     const heading = section[index]

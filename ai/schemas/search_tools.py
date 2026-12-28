@@ -52,7 +52,8 @@ SearchWarning = Literal[
 
 
 class SearchValidationError(Model):
-    code: Literal['INVALID_PLACE_BINDING', 'INVALID_CRITERIA', 'NO_PREVIOUS_SEARCH']
+    code: Literal['INVALID_PLACE_BINDING', 'INVALID_CRITERIA', 'NO_PREVIOUS_SEARCH',
+                  'INVALID_INTEREST_SELECTION']
     field: str
     valid_reference_ids: list[str] = Field(default_factory=list)
 
@@ -70,7 +71,7 @@ class SearchPlacesResult(Model):
     price_straddles: int = Field(default=0, ge=0)
     hours_unknown: int = Field(default=0, ge=0)
     quality_unknown: int = Field(default=0, ge=0)
-    needs: Literal['area', 'anchor', 'criteria'] | None = None
+    needs: Literal['area', 'anchor', 'criteria', 'interests'] | None = None
     reason: Literal['AREA_NOT_IN_CATALOG', 'ANCHOR_NOT_FOUND', 'ANCHOR_WITHOUT_COORDINATES'] | None = None
     choices: list[PlaceReference] = Field(default_factory=list, max_length=CHOICE_LIMIT)
     warnings: list[SearchWarning] = Field(default_factory=list)

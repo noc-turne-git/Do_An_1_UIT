@@ -1,9 +1,11 @@
 """estimate_place_cost: arithmetic, chat context and the read-only boundary. Offline."""
 import asyncio
+import json
 from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -14,6 +16,7 @@ from ai.config import AISettings
 from ai.schemas.cost_tools import CostParty, EstimatePlaceCostArgs
 from ai.schemas.place_contracts import PlaceDetailsData, PlaceDetailsResult, PlaceReference, PlaceResolution
 from ai.tools.budget.estimate_place_cost import EstimatePlaceCostTool
+from ai.tools.travel_information import TravelInformationTool
 from orchestrator_support import chat, finish, planning_call
 from shared.contracts import TripRequest
 from shared.errors import ApplicationError
@@ -98,7 +101,7 @@ def call(**arguments):
     return dict(kind='tools', tool_calls=[dict(id='cost', name='estimate_place_cost', arguments=arguments)])
 
 
-def ask(text, *script, budget=None, outcomes=None, last=None, previous=None, graph=None, llm=None, settings=None, **kwargs):
+def ask(text, *script, composer=None, budget=None, outcomes=None, last=None, previous=None, graph=None, llm=None, settings=None, **kwargs):
     """One chat turn. `last` carries the receipt exactly like the API does."""
     graph = graph or workflow()
     graph.budget_agent = budget or Budget()
@@ -106,7 +109,7 @@ def ask(text, *script, budget=None, outcomes=None, last=None, previous=None, gra
     if last is not None:
         kwargs.update(cost_context=last.place_lookup.cost,
                       place_refs=(*last.place_lookup.choices, *last.place_lookup.recent_places))
-    return chat(graph, text, llm=llm or MockLLMAdapter(script), composer=MockLLMAdapter([]), previous=previous,
+    return chat(graph, text, llm=llm or MockLLMAdapter(script), composer=composer or MockLLMAdapter([]), previous=previous,
                 place_reader=reader(), place_resolver=resolver(outcomes), settings=settings, **kwargs)
 
 
@@ -129,15 +132,23 @@ def test_lodging_never_exceeds_the_occupancy_behind_the_price():
 def test_meals_multiply_people_and_meals_without_an_unsupported_child_discount():
     assert quote(ROWS['eatery'], party(6))[0].total_max == 480000
     assert quote(ROWS['eatery'], party(6), meals=2)[0].total_min == 600000
-    # The planner lets under-fives eat free by policy. The price data does not say so.
-    assert quote(ROWS['eatery'], party(5, 1, [4]))[0].total_min == 300000
+    # Same rule as the planner: under-fives do not need their own portion.
+    item, _ = quote(ROWS['eatery'], party(5, 1, [4]), meals=2)
+    assert (item.total_min, item.charged_people) == (500000, 5)
+    assert quote(ROWS['eatery'], party(5, 1, [5]))[0].total_min == quote(ROWS['eatery'], party(5, 1))[0].total_min == 300000
 
 
-def test_missing_child_fare_keeps_the_adult_part_only():
+def test_missing_child_fare_uses_the_adult_fare_like_the_planner():
     item, _ = quote(ROWS['museum'], party(2, 2))
-    assert (item.status, item.missing, item.total_min, item.charged_people) == ('PARTIAL', 'child_price', 200000, 2)
+    assert (item.status, item.price_group, item.total_min, item.charged_people) == ('PRICED', 'estimated', 400000, 4)
+    assert item.child_fare_estimated and not quote(ROWS['museum'], party(2))[0].child_fare_estimated
+
+
+def test_unknown_child_age_keeps_the_adult_part_only():
+    item, _ = quote(ROWS['citadel'], party(2, 1))
+    assert (item.status, item.missing, item.total_min, item.charged_people) == ('PARTIAL', 'child_ages', 400000, 2)
     items, total, known = total_items([item], [None])
-    assert total == (None, None) and known == (200000, 200000)
+    assert total == (None, None) and known == (400000, 400000)
 
 
 def test_published_child_tariff_and_missing_ages():
@@ -245,7 +256,7 @@ def test_current_facts_win_over_the_trip_which_stays_unchanged():
     trip = TripRequest.model_validate(data)
     before = trip.model_dump_json()
     default = ask('q', call(places=[dict(place_name='Eatery')]), seed=trip)
-    assert 'theo thông tin chuyến đi' in default.reply and '100.000–160.000đ' in default.reply
+    assert 'cho 2 người lớn' in default.reply and '100.000–160.000đ' in default.reply
     stated = ask('6 người thì sao', call(places=[dict(place_name='Eatery')], party_size=6), last=default, seed=trip)
     assert '300.000–480.000đ' in stated.reply
     again = ask('2 bữa', call(places=[dict(place_name='Eatery', meals=2)]), last=stated, seed=trip)
@@ -292,10 +303,106 @@ def test_ambiguous_name_keeps_counts_until_the_choice():
 @pytest.mark.parametrize('key,offered', [(None, False), ('test-key', True)])
 def test_missing_price_offers_a_web_search_only_when_configured(key, offered):
     settings = AISettings(_env_file=None, tavily_api_key=key)
-    turn = ask('q', call(places=[dict(place_name='Museum')], adults=2, children=2), settings=settings)
-    assert turn.tool_status == 'PARTIAL' and 'chưa phải tổng' in turn.reply and '200.000đ' in turn.reply
+    turn = ask('q', call(places=[dict(place_name='Citadel')], adults=2, children=2), settings=settings)
+    assert turn.tool_status == 'PARTIAL' and 'chưa phải tổng' in turn.reply and '400.000đ' in turn.reply
     assert ('trên web' in turn.reply) is offered
     assert (turn.place_lookup.cost.pending == 'web_search') is offered
+
+
+MISSING_PLACE = PlaceResolution(result=PlaceDetailsResult(status='NOT_FOUND', error_code='PLACE_NOT_FOUND'))
+SOURCE = dict(title='Giá vé', url='https://park.example/ve', content='Vé tiêu chuẩn 1.050.000đ/người')
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """Serve the web search offline and record every query sent to the provider."""
+    import ai.orchestration.llm_orchestrator as module
+    state = SimpleNamespace(queries=[], response=httpx.Response(200, json={'results': [SOURCE]}))
+
+    def handler(sent):
+        state.queries.append(json.loads(sent.content)['query'])
+        return state.response
+    monkeypatch.setattr(module, 'TravelInformationTool', lambda context, settings, *a:
+        TravelInformationTool(context, settings, transport=httpx.MockTransport(handler)))
+    return state
+
+
+def wording(*texts):
+    return MockLLMAdapter([dict(kind='final', output=dict(text=text)) for text in texts])
+
+
+def ask_park(*, composer, text='Giá vé Park?', places=(dict(place_name='Park', area='Nha Trang'),), key='test-key', **kwargs):
+    return ask(text, call(places=list(places), adults=2, answer_focus='Tổng vé cho 2 người lớn, tối đa 1,5 triệu?'),
+               settings=AISettings(_env_file=None, tavily_api_key=key), outcomes={'Park': MISSING_PLACE},
+               composer=composer, **kwargs)
+
+
+def test_place_missing_from_the_catalog_is_priced_from_the_web_in_the_same_turn(web):
+    answer = '1.050.000đ × 2 = 2.100.000đ ([park.example](https://park.example/ve))'
+    composer = wording(answer)
+    turn = ask_park(composer=composer)
+    assert web.queries == ['Giá vé Park Nha Trang 2026']
+    assert turn.error is None and turn.tool_status == 'PARTIAL' and turn.reply.endswith('\n\n---\n\n' + answer)
+    assert 'Bạn có muốn' not in turn.reply and turn.place_lookup.cost.pending is None
+    payload = composer.requests[0].messages[1]['content']
+    assert set(payload) == {'purpose', 'response_instruction', 'status', 'facts', 'warnings'}
+    assert payload['response_instruction'] == 'Tổng vé cho 2 người lớn, tối đa 1,5 triệu?'
+    assert payload['facts']['party']['adults'] == 2
+    assert payload['facts']['places'][0]['sources'][0]['url'] == SOURCE['url']
+
+
+def test_follow_up_reuses_the_saved_sources_without_another_search(web):
+    cited = f"Giá {SOURCE['url']}"
+    first = ask_park(composer=wording(cited))
+    # Another estimate, then a trip edit, happen in between.
+    other = ask('q', call(places=[dict(place_name='Eatery')], adults=2), last=first)
+    data = request()
+    data['travelers'].update(adults=3)
+    llm = MockLLMAdapter([call(places=[dict(place_name='PARK', area='Nha Trang')], adults=3)])
+    composer = wording(cited)
+    again = ask('3 người thì sao', llm=llm, last=other, seed=TripRequest.model_validate(data), composer=composer,
+                settings=AISettings(_env_file=None, tavily_api_key='test-key'), outcomes={'PARK': MISSING_PLACE})
+    assert len(web.queries) == 1 and again.error is None
+    assert composer.requests[0].messages[1]['content']['facts']['party']['adults'] == 3
+    sent = llm.requests[0].messages[-1]['content']['cost_context']['web_prices'][0]
+    assert sent['place_name'] == 'Park' and 'sources' not in sent
+    # The same name in another city is another place.
+    ask_park(composer=wording(cited), places=[dict(place_name='Park', area='Phú Quốc')], last=again)
+    assert len(web.queries) == 2
+
+
+def test_web_prices_never_enter_the_catalog_total(web):
+    turn = ask_park(composer=wording(f"Giá {SOURCE['url']}"),
+                    places=[dict(place_name='Eatery'), dict(place_name='Park', area='Nha Trang')])
+    assert 'Phần đã biết là 100.000–160.000đ.' in turn.reply and 'chưa phải tổng' in turn.reply
+
+
+@pytest.mark.parametrize('response', [httpx.Response(429), httpx.Response(200, json={'results': []})])
+def test_failed_web_search_keeps_the_estimate_and_does_not_offer_the_same_search(web, response):
+    web.response = response
+    turn = ask_park(composer=MockLLMAdapter([]))
+    assert turn.tool_status == 'PARTIAL' and 'chưa tra được giá trên web' in turn.reply
+    assert 'Bạn có muốn' not in turn.reply and turn.place_lookup.cost.web_prices == []
+
+
+def test_no_web_search_without_a_key_or_before_the_party_is_known(web):
+    assert 'chưa tìm thấy' in ask_park(composer=MockLLMAdapter([]), key=None).reply
+    turn = ask('q', call(places=[dict(place_name='Park')]), outcomes={'Park': MISSING_PLACE},
+               settings=AISettings(_env_file=None, tavily_api_key='test-key'))
+    assert turn.tool_status == 'NEEDS_INPUT' and web.queries == []
+
+
+def test_uncited_wording_is_returned_once_then_replaced_by_the_source_list(web):
+    fixed = ask_park(composer=wording('Khoảng 1 triệu', f"Khoảng 1 triệu {SOURCE['url']}"))
+    assert fixed.error is None and fixed.reply.endswith(SOURCE['url'])
+    turn = ask_park(composer=wording('Khoảng 1 triệu', 'Khoảng 1 triệu'))
+    assert turn.error == 'COMPOSER_FAILED' and 'Khoảng 1 triệu' not in turn.reply
+    assert '[park.example](<https://park.example/ve>)' in turn.reply
+
+
+def test_reply_states_that_children_use_the_adult_fare():
+    turn = ask('q', call(places=[dict(place_name='Museum')], adults=2, children=2))
+    assert turn.tool_status == 'COMPLETED' and '400.000đ' in turn.reply and 'theo giá người lớn' in turn.reply
 
 
 def test_three_places_total_and_not_found():

@@ -1,5 +1,5 @@
 import { fetchMapAreas, fetchMapPlaces, type CatalogMapRow } from './mapPlaceService'
-import { apiRequest, type ApiError } from '../../../services/api/client'
+import { apiRequest } from '../../../services/api/client'
 import { requireSupabase } from '../../../lib/supabase'
 export type DiscoveryLocation = { city: string } | { latitude: number; longitude: number }
 
@@ -25,14 +25,7 @@ export function discoverPlaces(location: DiscoveryLocation, signal: AbortSignal)
   return apiRequest<DiscoveryResult>(`/api/v1/places/discover?${params}`, { signal })
 }
 
-export async function fetchCatalogPlaceDetail(placeId: string, signal: AbortSignal) {
-  try {
-    return await apiRequest<CatalogMapRow & { description: string | null }>(`/api/v1/places/${encodeURIComponent(placeId)}`, { signal })
-  } catch (error) {
-    if ((error as ApiError).status === 404) return null
-    throw error
-  }
-}
+export { fetchPlaceDetail as fetchCatalogPlaceDetail } from './mapPlaceService'
 
 async function savedRequest<T>(userId: string, suffix: string, init: RequestInit) {
   const { data, error } = await requireSupabase().auth.getSession()

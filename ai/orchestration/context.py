@@ -8,7 +8,7 @@ from uuid import UUID
 from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
 from ai.schemas.chat_memory import MemorySnapshot
 from ai.workflows.planning.graph_workflow import GraphRun
-from ai.schemas.place_contracts import CostContext, DetailFields, PlaceReference, SearchContext
+from ai.schemas.place_contracts import ALL_INTERESTS, CostContext, DetailFields, PlaceReference, SearchContext
 from ai.schemas.favorite_places import FavoriteChoice, ListFavorites
 from ai.workflows.request_updates import empty_request
 from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
@@ -94,6 +94,7 @@ class TurnContext:
         if self.cost_context and self.cost_context.trip_facts != self.trip_cost_facts:
             # The trip was edited after the estimate. Keep its places, not its older counts.
             self.cost_context = CostContext(trip_facts=self.trip_cost_facts, meal_area=self.cost_context.meal_area,
+                web_prices=self.cost_context.web_prices,
                 places=[fact.model_copy(update={'nights': None}) for fact in self.cost_context.places])
 
     @property
@@ -176,13 +177,21 @@ class TurnContext:
         if self.cost_context:
             projection['cost_context'] = self.cost_context.model_dump(
                 mode='json', exclude_defaults=True, exclude={'trip_facts': True, 'places': {
-                    '__all__': {'reference': {'address', 'external_id', 'source'}}}})
+                    '__all__': {'reference': {'address', 'external_id', 'source'}}},
+                    'web_prices': {'__all__': {'query', 'sources'}}})
         if self.search_context:
             # The numbered results are already in place_refs.
             projection['search_context'] = dict(
                 criteria=self.search_context.criteria.model_dump(mode='json', exclude_none=True),
                 near=self.search_context.anchor.reference.name if self.search_context.anchor else None,
                 shown=len(self.search_context.shown_ids), has_more=self.search_context.has_more)
+            if self.search_context.interest_options:
+                # The numbers match the ones in the question.
+                projection['search_context']['interest_options'] = [
+                    dict(number=1, id=ALL_INTERESTS), *(dict(number=number, id=option.id, label=option.label)
+                    for number, option in enumerate(self.search_context.interest_options, 2))]
+            if self.search_context.pending:
+                projection['search_context']['open_question'] = self.search_context.pending
         if self.memory is not None and run:
             projection['artifacts'] = run.state.artifacts.model_dump(mode='json', exclude_none=True)
         return {k: v for k, v in projection.items() if v is not None and v != {}}

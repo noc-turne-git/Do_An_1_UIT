@@ -37,9 +37,11 @@ def test_canonical_migrations_join_consultation_and_place_catalog():
 
     scripts = ScriptDirectory.from_config(Config(str(ROOT / 'alembic.ini')))
     head = scripts.get_revision('canonical@head')
-    assert set(scripts.get_heads()) == {'0001', '20261224_merge_tool_memory'}
-    assert head.revision == '20261224_merge_tool_memory'
-    assert set(head.down_revision) == {'20261222_tool_merge', '20261223_merge_memory_solver'}
+    assert set(scripts.get_heads()) == {'0001', '20261228_experience_type'}
+    assert head.revision == '20261228_experience_type'
+    merged = scripts.get_revision(head.down_revision)
+    assert merged.revision == '20261224_merge_tool_memory'
+    assert set(merged.down_revision) == {'20261222_tool_merge', '20261223_merge_memory_solver'}
     assert set(scripts.get_revision('20261222_tool_merge').down_revision) == {
         '20261223_optional_dates', '20261221_saved_place_notes'}
     assert set(scripts.get_revision('20261223_merge_memory_solver').down_revision) == {

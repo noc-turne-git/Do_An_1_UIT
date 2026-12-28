@@ -11,6 +11,8 @@ from ai.agents.recommendation.agent import (
     GoogleRecommendationAgent, RecommendationResult, initial_recommendation,
 )
 from ai.agents.recommendation.contracts import GooglePlace
+from ai.agents.recommendation.scoring import popularity
+from ai.agents.recommendation.selection import variety_cap
 from ai.config import AISettings
 from ai.workflows.planning.budget_interactions import (
     apply_budget_answer, budget_questions, discard_stale_price_facts, effective_budget_facts,
@@ -22,7 +24,7 @@ from ai.schemas.interaction_contracts import (
 )
 from ai.workflows.planning.search_progress import TargetMetrics, assess_progress, target_metrics
 from ai.workflows.planning.search_quota import SearchLimits, reserve_search
-from ai.workflows.planning.search_targets import build_search_targets, solver_search_targets
+from ai.workflows.planning.search_targets import build_search_targets, solver_search_targets, supply_gap_targets
 from ai.planning.place_references import match_place_references
 from test_budget_acceptance import input_for, place, price_row, run, snapshot
 from test_interaction_contracts import batch_payload
@@ -90,6 +92,62 @@ def test_optional_reference_has_a_single_workflow_allowance(batch_payload):
     assert consumed.optional
     assert reserve_search(limits, [consumed], 1, [optional], capability=usage) is None
     assert reserve_search(limits, [consumed], 1, [target], capability=usage) is not None
+
+
+def test_supply_gaps_become_one_search_per_revision(snapshot, batch_payload):
+    museum = place("museum")
+    data = input_for(museum, amount=50_000_000, includes=("tickets", "food"))
+    evaluation, _ = run(snapshot, data, [price_row(museum)])
+    area = SupplementalSearchRequest.model_validate(batch_payload).targets[0].area
+    supported = {(SearchPurpose.SUPPLY_GAP, role) for role in ("activities", "lunch")}
+    found = {item.target.role: item for item in supply_gap_targets(evaluation, data, area, 0, supported)}
+    assert set(found) == {"activities", "lunch"} and all(item.supported for item in found.values())
+    visits = found["activities"].target
+    assert visits.price_range_vnd.min > 0 and visits.comparison_unit and "museum" in visits.excluded_place_ids
+    assert supply_gap_targets(evaluation, data, area, 0, set()) == []
+    ranked = supply_gap_targets(evaluation, data, area, 0, supported, limit=1)
+    gaps = [gap for gap in evaluation.supply_gaps if gap.shortfall_group_vnd and gap.role in {"visit", "lunch"}]
+    largest = max(gaps, key=lambda gap: gap.shortfall_group_vnd).role
+    assert [item.target.role for item in ranked] == ["activities" if largest == "visit" else largest]
+
+    limits, usage = SearchLimits(), SearchUsage(catalog_queries=3)
+    first = reserve_search(limits, [], 0, [visits], capability=usage)
+    assert first.supply_gap and reserve_search(limits, [first], 0, [visits], capability=usage) is None
+    assert reserve_search(limits, [first], 1, [visits], capability=usage) is not None
+    # The required searches of this revision keep their own allowance.
+    required, = SupplementalSearchRequest.model_validate(batch_payload).targets
+    regular = reserve_search(limits, [first], 0, [required], capability=usage)
+    assert reserve_search(limits, [first, regular], 0, [required], capability=usage) is not None
+
+
+def test_gap_search_skips_boats_varies_types_and_keeps_the_pool_scale(batch_payload):
+    prototype = candidate("base")
+
+    def row(key, kind, rating, **fields):
+        return GooglePlace(**{**dict(
+            place_id=key, name=key, location=prototype.location, types=("theme_park_entertainment",),
+            primary_type="theme_park_entertainment", business_status=None, rating=rating, user_rating_count=100,
+            opening_hours=prototype.opening_hours, hours_known=False, always_open=True, price_level=None,
+            taxonomy_tags=("theme_park_entertainment",), price_record_present=True, experience_type=kind), **fields})
+
+    rows = [row("boat", "island", 4.9, types=("island",)), *(row(f"park-{i}", "theme_park", 4.8) for i in range(3)),
+            row("zoo", "wildlife", 4.1)]
+    catalog = SimpleNamespace(fetch_gap_candidates=AsyncMock(return_value=rows))
+    agent = GoogleRecommendationAgent(AISettings(_env_file=None), catalog=catalog)
+    template = batch_payload["targets"][0]
+    template["area"]["area_id"] = area_key(batch_payload["destination"].selected_region.city)
+    batch_payload["request"]["trip"]["timezone"] = "Asia/Ho_Chi_Minh"
+    batch_payload["request"]["additional_constraints"] = []
+    batch_payload["popularity_cap"] = 1e6
+    batch_payload["quota"]["max_new_candidates"] = 3
+    batch_payload["targets"] = [dict(
+        target_id="gap", purpose="SUPPLY_GAP", role="activities", group="SIGHTSEEING", requested_count=3, required=False,
+        area=template["area"], price_range_vnd={"min": 300000, "max": 900000}, comparison_unit="VND_PER_PERSON_VISIT")]
+    result = asyncio.run(agent.search_supplemental(SupplementalSearchRequest.model_validate(batch_payload)))
+    assert variety_cap(len(batch_payload["time_constraints"]["days"])) == 2
+    assert [p.place_id for p in result.candidates] == ["park-0", "park-1", "zoo"]
+    assert all(p.recommendation.score.popularity == pytest.approx(popularity(100, 1e6)) for p in result.candidates)
+    assert catalog.fetch_gap_candidates.await_args.kwargs["price_range"].min == 300000
 
 
 def test_new_ids_alone_do_not_improve_exact_slot(batch_payload):
@@ -221,6 +279,8 @@ def test_real_c_output_maps_conditional_price_fact_and_target(snapshot):
     item = place("must-meal", "restaurant", must=True)
     data = input_for(item, amount=500_000, includes=("food",))
     rows = [price_row(item, low=40_000, scope="main_dish_meal", unit=Unit.MEAL, requires_conditions=True)]
+    # A direct tariff with conditions needs a confirmation before it is used.
+    rows[0].price["agent_c_budget"]["resolution"]["route"] = "DIRECT"
     evaluation, _ = run(snapshot, data, rows)
     questions = budget_questions(ID, 0, evaluation, data)
     issued = next(draft.question for draft in questions if draft.question.issue == "PRICE_FACTS")

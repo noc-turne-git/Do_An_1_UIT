@@ -11,10 +11,10 @@ from ai.agents.budget.contracts import (
     BudgetDiagnostic, BudgetEvaluation, BudgetInput, Group, PositiveCount, PriceStatus, RequiredCostAssessment,
 )
 from ai.agents.budget.demand import normalize_input
-from ai.agents.budget.prices import requires_shared_purchase
+from ai.agents.budget.prices import needs_boat_transit, requires_shared_purchase
 from ai.agents.budget.coverage import availability
 from ai.agents.recommendation.features import applies, supported
-from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION, has_room_night_evidence, room_occupancies
+from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION, charged_rooms, has_room_night_evidence, room_occupancies
 from ai.workflows.planning.score_aggregation import PlaceScores, ScoreWeights, aggregate_scores
 from ai.schemas.interaction_contracts import RouteReason
 from ai.workflows.planning.interaction_policy import confirmed_overrun
@@ -22,6 +22,7 @@ from ai.planning.endpoint_references import resolve_endpoint_days
 from ai.planning.place_references import bind_meal_requirements, bind_price_limits, match_place_references, resolve_budget_must_visits
 from ai.planning.meal_requirements import meal_matches, meal_service_fits
 from ai.planning.requirement_intent import unresolved_requirements
+from shared.budget_scope import requests_only_transport_cost
 from shared.contracts import (
     ArtifactReferences, Contract, CostRange, DestinationResult, Location, Minutes, Model, NonEmpty, TimeConstraints,
     PlaceMealRequirement, PlacePriceLimit, TripRequest,
@@ -72,9 +73,10 @@ class EndpointLocation(Location):
 
 
 class SharedPurchaseExclusion(Model):
+    """A priced service the engine cannot schedule: an unresolved ticket or an unknown sailing time."""
     place_id: str
     required: bool
-    reason_code: Literal["shared_purchase_unsupported"] = "shared_purchase_unsupported"
+    reason_code: Literal["shared_purchase_unsupported", "boat_transit_unsupported"] = "shared_purchase_unsupported"
     product_key: str | None
     source_urls: list[str]
     evidence_warnings: list[str]
@@ -83,12 +85,13 @@ class SharedPurchaseExclusion(Model):
 def shared_purchase_exclusions(evaluation, must, avoid):
     exclusions = []
     for item in evaluation.places:
-        if not requires_shared_purchase(item) or (item.place_id in avoid and item.place_id not in must):
+        if not (requires_shared_purchase(item) or needs_boat_transit(item)) or (item.place_id in avoid and item.place_id not in must):
             continue
         published = item.published_price
         sources = [*item.source_urls, *(published.default_rate.source_urls if published else [])]
         exclusions.append(SharedPurchaseExclusion(
             place_id=item.place_id, required=item.place_id in must,
+            reason_code="boat_transit_unsupported" if needs_boat_transit(item) else "shared_purchase_unsupported",
             product_key=item.shared_cost_key or item.shared_product_key,
             source_urls=list(dict.fromkeys(sources)), evidence_warnings=item.warnings,
         ))
@@ -165,19 +168,21 @@ class PlanningHandoff(Contract):
                     or item.published_price is None or item.price_status == PriceStatus.UNKNOWN):
                 raise ValueError("Lodging option differs from the active role, price or candidate")
             rate = item.published_price.default_rate
-            rooms = len(option.room_occupancies)
+            hotel_estimate = item.published_price.normalization_version == HOTEL_RATE_VERSION
+            rooms = (charged_rooms(item.published_price, option.room_occupancies) if hotel_estimate
+                     else len(option.room_occupancies))
             if (rate.unit != "VND_PER_ROOM_NIGHT" or rate.min_vnd is None or rate.max_vnd is None
                     or (rooms * rate.min_vnd, rooms * rate.max_vnd) !=
                     (item.booking_total_vnd, item.booking_max_total_vnd)
-                    or (item.published_price.hotel_reference_occupancy is not None
-                        and max(option.room_occupancies) > item.published_price.hotel_reference_occupancy)):
+                    or not rooms):
                 raise ValueError("Lodging allocation differs from the evaluated room-night price")
             if item.room_occupancies and item.published_price.normalization_version == HOTEL_RATE_VERSION:
                 preference = budget.preference
                 requirement = self.request.trip.room_requirement or preference.room_requirement
                 if (preference.room_allocation_unclear
                         or option.room_occupancies != room_occupancies(
-                            budget.party_size, item.published_price.hotel_reference_occupancy, requirement)
+                            budget.party_size, item.published_price.hotel_reference_occupancy, requirement,
+                            item.published_price.hotel_max_occupancy)
                         or item.price_status != rate.price_status or item.source_urls != rate.source_urls):
                     raise ValueError("Lodging estimate differs from the trip room requirement or source")
         return self
@@ -292,7 +297,7 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
         blockers.append("no_candidates")
     if budget.total_per_person is None and (request.budget.amount is not None or request.should_ask("budget.amount")):
         blockers.append("per_person_budget_unavailable")
-    if "transport_budget_out_of_scope" in budget.warnings:
+    if requests_only_transport_cost(request.budget):
         blockers.append("transport_budget_out_of_scope")
     for category in request.budget.includes:
         if f"unsupported_budget_category:{category}" in budget.warnings:
@@ -358,6 +363,9 @@ def prepare_planning_handoff(trip_id, upstream: BudgetInput, evaluation: BudgetE
     scores = aggregate_scores(evaluation.places, ceiling, weights)
     shared_exclusions = shared_purchase_exclusions(evaluation, must, avoid)
     warnings.extend(f"{item.reason_code}:{item.place_id}" for item in shared_exclusions if not item.required)
+    # What the pool still lacks after the targeted search. This never blocks a schedule.
+    warnings.extend(f"supply_gap:{gap.reason}:{gap.role}:{gap.shortfall_group_vnd or gap.missing}"
+                    for gap in evaluation.supply_gaps)
     if places and not any(r.final_rank for place in scores for r in place.ratings):
         warnings.append("no_ranked_candidates")
     readiness = ("USER_ACTION_REQUIRED" if conflicts or any(item.required for item in shared_exclusions) else "INSUFFICIENT_DATA" if blockers else

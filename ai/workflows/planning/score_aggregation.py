@@ -13,8 +13,9 @@ Score = Annotated[float, Field(ge=0, le=100)]
 
 
 class ScoreWeights(Model):
-    place_weight: float = Field(default=.6, ge=0, le=1)
-    budget_weight: float = Field(default=.4, ge=0, le=1)
+    # Budget fit stays a diagnostic. The engine owns the spending trade-off.
+    place_weight: float = Field(default=1., ge=0, le=1)
+    budget_weight: float = Field(default=0., ge=0, le=1)
 
     @model_validator(mode="after")
     def validate_total(self):

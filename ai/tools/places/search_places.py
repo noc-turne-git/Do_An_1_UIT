@@ -20,7 +20,7 @@ from ai.agents.recommendation.embeddings import embed_texts, embedding_client
 from ai.agents.recommendation.scoring import pool_cap, popularity, quality
 from ai.logging import log_execution
 from ai.schemas.place_contracts import (
-    PlaceDetailField, PlaceDetailsArgs, PlaceReference, SearchAnchor, SearchContext, SearchCriteria,
+    ALL_INTERESTS, PlaceDetailField, PlaceDetailsArgs, PlaceReference, SearchAnchor, SearchContext, SearchCriteria,
 )
 from ai.schemas.search_tools import (
     DEFAULT_LIMIT, DEFAULT_RADIUS_KM, TOOL_NAME, SearchItem, SearchPlacesArgs, SearchPlacesResult,
@@ -35,7 +35,7 @@ TOOL_TIMEOUT_SECONDS = 30
 EMBEDDING_TIMEOUT_SECONDS = 6
 VECTOR_CACHE_SIZE = 128
 DROPPED_FIELDS = {'semantic_query': ('semantic_query', 'keywords'), 'max_price_vnd': ('max_price_vnd', 'max_price_exclusive'),
-                  'near': ('near', 'radius_km'), 'open_hours': ('open_now', 'open_on', 'open_time')}
+                  'near': ('near', 'radius_km'), 'use_preferences': ('use_preferences', 'interest_ids'), 'open_hours': ('open_now', 'open_on', 'open_time')}
 RANK_OFFSET = 60  # The usual reciprocal rank fusion constant.
 _vectors = OrderedDict()
 
@@ -116,6 +116,14 @@ class SearchPlacesTool:
         dropped = {name for item in args.drop_criteria or () for name in DROPPED_FIELDS.get(item, (item,))}
         if args.semantic_query is not None:
             dropped.add('keywords')  # They described the previous quality.
+        if args.use_preferences is False:
+            dropped.add('interest_ids')
+        if args.interest_ids is not None:
+            dropped.add('categories')  # They described the previous interests.
+            known = self.context.search_context.interest_options if self.context.search_context else []
+            valid = [ALL_INTERESTS, *(option.id for option in known)]
+            if not set(args.interest_ids) <= set(valid):
+                return failed('INVALID_INTEREST_SELECTION', field='interest_ids', valid_reference_ids=valid)
         kept = {key: value for key, value in kept.items() if key not in dropped}
         try:
             criteria = SearchCriteria.model_validate({**kept, **given})
@@ -144,8 +152,14 @@ class SearchPlacesTool:
             [area_id] = areas
             criteria = criteria.model_copy(update={'area': AREA_CITIES[area_id]})
 
-        categories, preferred, warnings = self._preferences(criteria)
-        if criteria.use_preferences and not (categories or preferred or criteria.semantic_query or criteria.name_query):
+        wants_interests = criteria.use_preferences or criteria.interest_ids is not None
+        interests = self._interests() if wants_interests else []
+        if (len(interests) > 1 and criteria.interest_ids is None and args.continue_previous != 'more'
+                and not (criteria.categories or criteria.semantic_query or criteria.name_query)):
+            return SearchPlacesResult(status='NEEDS_INPUT', needs='interests', context=SearchContext(
+                criteria=criteria, anchor=anchor, interest_options=interests, pending='interests'))
+        categories, preferred, warnings = self._preferences(criteria, interests)
+        if wants_interests and not (categories or preferred or criteria.semantic_query or criteria.name_query):
             return self._needs('criteria', criteria, anchor, warnings=warnings)
         shown = list(previous.shown_ids) if previous else []
         skipped = shown if args.continue_previous == 'more' else []
@@ -169,6 +183,7 @@ class SearchPlacesTool:
             position=index) for index, hit in enumerate(chosen, 1)]
         context = SearchContext(criteria=criteria, anchor=anchor, # An exhausted follow-up keeps the earlier numbered results.
                                 results=references or (previous.results if previous else []), has_more=len(ordered) > limit,
+                                interest_options=interests,
                                 shown_ids=list(dict.fromkeys([*shown, *(ref.place_id for ref in references)])))
         log_execution(step=TOOL_NAME, event_type='places.search', phase='completed', result={
             'mode': mode, 'criteria': criteria.model_dump(mode='json', exclude_none=True), 'matches': len(ordered),
@@ -210,16 +225,21 @@ class SearchPlacesTool:
             place_id=place.place_id, name=place.name, area_id=place.area_id, address=place.address,
             external_id=place.external_id, reference_id=f'search:near:{place.place_id}'[:256], source='catalog'))
 
-    def _preferences(self, criteria):
+    def _interests(self):
+        return list(self.preferences() or ()) if self.preferences is not None else []
+
+    @staticmethod
+    def _preferences(criteria, interests):
         """Saved preferences pick the categories when none is given. Otherwise they only affect the order."""
         categories = list(criteria.categories or ())
-        if not criteria.use_preferences:
+        if not criteria.use_preferences and criteria.interest_ids is None:
             return categories, frozenset(), []
-        mapped = self.preferences() if self.preferences is not None else None
-        tags = frozenset(mapping for scope, mapping in mapped or () if scope != 'lodging')
+        picked = criteria.interest_ids or [ALL_INTERESTS]
+        tags = frozenset(tag.value for option in interests if picked == [ALL_INTERESTS] or option.id in picked
+                         for tag in option.categories)
         if categories and not tags.intersection(categories):
             tags = frozenset()
-        return categories or sorted(tags), tags, [] if tags else ['PREFERENCES_UNAVAILABLE']
+        return categories or sorted(tags), tags, [] if tags or criteria.interest_ids and categories else ['PREFERENCES_UNAVAILABLE']
 
     @staticmethod
     def _price(hits, criteria):

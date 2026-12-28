@@ -285,18 +285,20 @@ def accept_answer(previous, parsed, question, raw, supplied=None, *, destination
         destination_action = 'refine'
     proposal = question.constraint_proposal
     confirmed = supplied.constraint_confirmed if supplied else None
+    # Fields left out of a dumped request while they hold their default.
+    empty = {"omitted_meals": None, "allow_restaurant_repeats": False}
     if proposal:
         if supplied is None or supplied.confirmed_proposal_id != proposal.proposal_id or confirmed is None:
             raise InvalidAnswer('Explicit confirmation of the specific proposal is required')
         for path in proposal.fields:
-            current = before.get(path) if path == "omitted_meals" else read_path(before, path)
+            current = before.get(path, empty[path]) if path in empty else read_path(before, path)
             if current != proposal.current_values[path]:
                 raise InvalidAnswer('Constraint proposal is stale')
             if path in {'meta', 'destination'} or path.startswith((
                     'meta.', 'destination.selection_', 'destination.destination_source')):
                 raise InvalidAnswer('Proposal cannot change authority or provenance')
             value = proposal.proposed_values[path] if confirmed else proposal.current_values[path]
-            if path == "omitted_meals" and value is None:
+            if value is None and path in empty:
                 value = []
             write_path(data, path, value)
             if confirmed:

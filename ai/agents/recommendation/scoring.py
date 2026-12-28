@@ -13,16 +13,31 @@ def pool_cap(counts, *, cap_floor=500, percentile=.95):
     return max(cap_floor, ordered[low] + (ordered[high] - ordered[low]) * (index - low))
 
 
+# A missing observation is unknown, not bad. It ranks below a typical rated venue
+# and above a poorly rated one. A stored count of zero stays zero.
+UNRATED_QUALITY = .7
+UNKNOWN_POPULARITY = .3
+MATCHED_NEED, OTHER_NEED = .8, .5
+
+
 def quality(rating, count, *, prior=4.2, prior_count=50):
     if rating is None:
-        return .3
+        return UNRATED_QUALITY
     if count is None:
         return prior / 5
     return (count * rating + prior_count * prior) / (count + prior_count) / 5
 
 
 def popularity(count, cap):
-    return min(1., log1p(count or 0) / log1p(cap))
+    if count is None:
+        return UNKNOWN_POPULARITY
+    return min(1., log1p(count) / log1p(cap))
+
+
+def need_relevance(matched, similarity=None):
+    """Fit to the stated interests. Structured tags count as much as text similarity."""
+    need = MATCHED_NEED if matched else OTHER_NEED
+    return need if similarity is None else (need + similarity) / 2
 
 
 def score(rating, count, cap, relevance, availability, must_visit, settings):

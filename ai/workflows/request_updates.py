@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from shared.contracts import (DestinationFieldDecision, LEGACY_DECLINED_DECISIONS, Model,
                               TRIP_COLLECTION_FIELDS, TripFieldState, TripRequest)
 from ai.workflows.date_normalization import DATE_PATHS, InvalidCalendarDate, normalize_trip_dates
+from ai.agents.destination.needs import contradictions
 from ai.agents.destination.resolution import clear_region_fields
 from ai.agents.destination.catalog import area_key
 from ai.agents.destination.timezone import timezone_or_none
@@ -22,7 +23,7 @@ DECISIONS = TripFieldState | DestinationFieldDecision
 DESTINATION_SELECTION_PATHS = frozenset({'destination.selection_mode', 'destination.city'})
 NON_NULL_COLLECTION_FIELDS = frozenset({
     'destination.candidate_cities', 'destination.preferred_areas', 'destination.must_visit',
-    'destination.avoid_places', 'travelers.children_ages', 'budget.includes', 'budget.excludes',
+    'destination.avoid_places', 'travelers.children_ages', 'travelers.children_heights_cm', 'budget.includes', 'budget.excludes',
     'daily_preferences', 'must_do', 'additional_constraints', 'omitted_meals', 'revisits', 'visit_requirements',
 })
 
@@ -248,6 +249,8 @@ def apply_changes(previous: TripRequest, output: RequestPatch, *, current_date=N
             mapped = {i.text for i in request.preferences.taxonomy_interests if i.query and i.origin}
             if set(request.preferences.interests or ()) - mapped:
                 raise ValueError("Provide preferences.taxonomy_interests with text, query and origin for each interest")
+        if issues := contradictions(request, seen):
+            raise ValueError("; ".join(issues))
     request.meta.parser_status = 'clarifying' if request.missing_fields else 'ready'
     return request
 

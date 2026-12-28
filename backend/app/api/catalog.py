@@ -72,6 +72,28 @@ def explore(session: DB, q: Label | None = None, category: Label | None = None, 
         PlaceRecord.user_rating_count.desc().nulls_last(), PlaceRecord.place_id).limit(limit).offset(offset)).all()
 
 
+class PlaceIndexView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    place_id: str
+    area_id: str | None
+    name: str
+    address: str | None
+    latitude: float | None
+    longitude: float | None
+    primary_taxonomy: str | None
+    category: str | None
+    taxonomy_tags: list[str] | None
+    types: list[str] | None
+
+
+@router.get('/places/index', response_model=list[PlaceIndexView])
+def place_index(session: DB):
+    """Every public place without photos, prices or descriptions, for map search and area names."""
+    columns = [getattr(PlaceRecord, name) for name in PlaceIndexView.model_fields]
+    return session.execute(filtered_places(None, None, None).with_only_columns(*columns).where(
+        PlaceRecord.business_status.is_distinct_from('CLOSED_PERMANENTLY')).order_by(PlaceRecord.place_id)).all()
+
+
 @router.get('/places/{place_id}', response_model=PlaceView)
 def get_place(place_id: str, session: DB):
     row = get_public_place(session, place_id)

@@ -133,13 +133,6 @@ async function loadProfile(session: Session | null) {
   let data: ProfileResponse | undefined
   let error = false
   try { data = await apiRequest<ProfileResponse>('/api/v1/profile', { headers: { Authorization: 'Bearer ' + session.access_token } }) } catch { error = true }
-  if (!data) {
-    // Keep authentication and existing profile settings available during an API outage.
-    // Typed preference changes still need the server-projected inventory.
-    const fallback = await requireSupabase().from('profiles').select('preferences, first_name, last_name').eq('id', session.user.id).single()
-    if (fallback.data) data = { ...fallback.data, travel_preferences: null } as unknown as ProfileResponse
-    error = Boolean(fallback.error)
-  }
   if (request !== profileRequest || useAuthStore.getState().user?.id !== session.user.id) return
   const preferences = cleanPreferences(data?.preferences ?? {})
   const user = sessionUser(session)

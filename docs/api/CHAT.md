@@ -256,12 +256,17 @@ the latest estimate in the conversation, then to TripRequest. Editing the trip e
 
 - `tool_status` is `COMPLETED`, `PARTIAL`, `NEEDS_INPUT`, `NEEDS_CHOICE` or an error code. `PARTIAL` shows only
   the known subtotal. An unknown price is never counted as zero.
-- A child fare or free entry applies only when the stored price data supports it. Otherwise tickets cover
-  the adults only, and food counts each child as one serving. A bare group size uses the adult price for all.
+- Children follow the planner's rules. Without a stored child fare they pay the adult fare, and the reply says so.
+  When the fare depends on an unknown age, tickets cover the adults only and the reply asks for ages. Children
+  under five need no food portion. A bare group size uses the adult price for all.
 - Area food cost uses the median of per-person meal prices from at least three venues and states the sample
   count. Drinks, snacks and whole-table prices are excluded.
-- When a price is missing and Tavily is configured, the reply offers a web search. Accepting it uses
-  `get_travel_information` in the next turn. Web prices are unverified and never enter the total.
+- When a place is not in the catalog and Tavily is configured, the tool searches the web in the same turn. Composer words
+  the prices and the group total from the excerpts, and must link a source. `tool_status` stays `PARTIAL`.
+- When a catalog place has no usable price, the reply offers a web search. Accepting it uses
+  `get_travel_information` in the next turn. Web prices are unverified and never enter the catalog total.
+- The conversation keeps the web sources in `CostContext.web_prices`, so the same place is not searched twice. A repeated
+  price question calls the tool again, which reuses those sources.
 
 `analyze_itinerary` is a read-only tool for questions about the itinerary the chat already completed. It accepts one to
 three `focuses` (`overview`, `budget`, `route`, `density`, `suitability`, `explanation`, `improvement`), `answer_focus`,

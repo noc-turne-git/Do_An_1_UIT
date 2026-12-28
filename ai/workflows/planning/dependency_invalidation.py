@@ -101,9 +101,10 @@ def missing_visit_targets(request, pool):
 
 
 def budget_projection(request, destination, time_constraints, pool, facts):
-    # Visit times do not change prices. New venues enter through the pool.
+    # Visit times and permitted repeats do not change prices. New venues enter through the pool.
     payload = _request_payload(request)
     payload.pop("visit_requirements", None)
+    payload.pop("allow_restaurant_repeats", None)
     return (payload, " ".join(request.meta.raw_prompt.split()),
             destination, time_constraints, pool, facts)
 

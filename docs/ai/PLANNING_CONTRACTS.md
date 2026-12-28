@@ -65,8 +65,17 @@ Trạng thái nguồn gồm VERIFIED_PRICE, VERIFIED_FREE, DOCUMENTED_PRICE, EST
 
 ## Phạm vi vé dùng chung
 
-`PlanningHandoff.shared_purchase_exclusions` giữ ID, vai trò bắt buộc, mã `shared_purchase_unsupported`, khóa sản phẩm nếu biết, liên kết nguồn và cảnh báo của Agent C. Ứng viên tùy chọn bị loại khỏi tập đủ điều kiện để Solver chọn được phương án khác. Ứng viên bắt buộc chặn trước Solver và tiếp tục nằm trong yêu cầu đến khi khách xác nhận thay đổi. Biểu giá độc lập có nguồn và điều kiện được xác nhận vẫn có thể áp dụng. CP-SAT chưa có biến mua sản phẩm dùng chung.
+`PlanningHandoff.shared_purchase_exclusions` giữ ID, vai trò bắt buộc, mã `shared_purchase_unsupported`, khóa sản phẩm nếu biết, liên kết nguồn và cảnh báo của Agent C. Ứng viên tùy chọn bị loại khỏi tập đủ điều kiện để Solver chọn được phương án khác. Ứng viên bắt buộc chặn trước Solver và tiếp tục nằm trong yêu cầu đến khi khách xác nhận thay đổi. Biểu giá độc lập có nguồn và điều kiện được xác nhận vẫn có thể áp dụng. Danh sách này còn ghi điểm phải đi tàu với mã `boat_transit_unsupported`.
+
+Vé chung đã có giá nằm trong `PlanningInput.shared_passes`, gồm khóa sản phẩm, các điểm được dùng, giá cả nhóm và số ngày hiệu lực. CP-SAT, tìm kiếm tuyến và Validator tính tiền một lần cho mỗi kỳ hiệu lực. Lượt đến đầu tiên mang toàn bộ giá vé, các lượt sau có chi phí 0. Mọi lượt thuộc vé đều có `Activity.shared_pass_key`.
+
+`PlanningInput.candidate_exclusions` ghi một mã lý do cho mỗi ứng viên bị loại. Tập mã nằm ở `ExclusionReason` trong
+`shared/contracts.py`. Input cũ không có trường này.
 
 ## Ước tính di chuyển
+
+`PlanningInput.routing_quality` cho biết độ tin cậy của ma trận theo số cặp điểm có hướng: `HIGH` khi mọi cặp lấy từ
+mạng đường bộ, `MEDIUM` khi dưới một nửa là ước tính đường chim bay, `LOW` cho các trường hợp còn lại. Độ tin cậy này
+không gồm tình trạng giao thông.
 
 `Itinerary.routing_estimate` giữ phương tiện, tổng khoảng cách tính theo mét và provenance của ma trận. `summary.total_travel_minutes` là tổng trên cùng các chặng có dữ liệu. Đầu mở không có bằng chứng tuyến đường. Phương tiện công cộng dùng ước tính tọa độ và thời gian phụ trợ, với tuyến, trạm dừng, vùng phục vụ và lịch chạy chưa xác minh. Lịch cũ có thể thiếu trường ước tính này.

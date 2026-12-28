@@ -7,7 +7,8 @@ import pytest
 from ai.agents.budget.contracts import BudgetDiagnostic, PriceSelection, PriceTripContext, PublishedPrice, Unit
 from ai.agents.budget.demand import day_limits, normalize_input
 from ai.agents.budget.prices import resolve_published_price
-from ai.agents.budget.published_conditions import REVIEWED_DATASET, monument_applicable
+from ai.agents.budget.price_rules import price_rules
+from ai.agents.budget.published_conditions import monument_applicable
 from ai.workflows.planning.budget_interactions import apply_budget_answer, budget_questions
 from ai.workflows.planning.graph_workflow import LangGraphOrchestrator
 from ai.schemas.interaction_contracts import ConfirmedBudgetFacts, InteractionAnswer
@@ -18,7 +19,7 @@ from test_budget_prices import published_payload, snapshot
 
 def reviewed(**rate):
     payload = published_payload(**rate)
-    return payload | {"dataset_sha256": REVIEWED_DATASET}
+    return payload | {"dataset_sha256": price_rules().evidence_version}
 
 
 def trip(**changes):
@@ -30,7 +31,7 @@ def trip(**changes):
 
 
 def test_date_effective_tariff_is_not_confirmed_for_an_undated_trip():
-    published = SimpleNamespace(dataset_sha256=REVIEWED_DATASET)
+    published = SimpleNamespace(dataset_sha256=price_rules().evidence_version)
     assert monument_applicable(published, PriceSelection(trip=trip(dates=(date(2026, 12, 22),))))
     assert not monument_applicable(published, PriceSelection(trip=trip(dates=(None,))))
 
@@ -135,7 +136,9 @@ def test_unconfirmed_lakeside_estimate_does_not_ask_for_child_ages(snapshot):
         price_status="ESTIMATED", requires_conditions=True,
     )
     evaluation, _ = run(snapshot, data, [row])
-    assert "published_audience_details_required" in evaluation.places[0].warnings
+    fare, = evaluation.places
+    assert (fare.price_min, fare.price_max) == (0, 30_000)
+    assert "child_fare_estimated_from_adult" in fare.warnings
     assert not [draft for draft in budget_questions(uuid4(), 0, evaluation, data)
                 if "travelers.children_ages" in draft.question.fields]
 
@@ -226,12 +229,10 @@ def test_single_day_shared_admission_deduplicates_only_reviewed_product():
     gate, palace = (resolve(payload, place=place) for place in ("gate", "palace"))
     assert gate.price_min == 200000 and gate.shared_cost_key == palace.shared_cost_key
     multiple_days = trip(dates=(date(2026, 12, 22), date(2026, 12, 23)), nights=1)
-    assert resolve(payload, context=multiple_days).shared_cost_key is None
+    assert resolve(payload, context=multiple_days).shared_cost_key == gate.shared_cost_key
     missing_age = resolve(payload, context=trip(children=1, party_size=3))
     assert missing_age.price_min is None
     assert "published_child_ages_required" in missing_age.warnings
-    several_days = resolve(payload, context=multiple_days.model_copy(update={"children": 1, "party_size": 3}))
-    assert "published_child_ages_required" not in several_days.warnings
     family = trip(adults=1, children=1, children_ages=(8,))
     price = resolve(payload, context=family)
     assert price.price_min == 120000 and price.shared_cost_key == gate.shared_cost_key
@@ -343,3 +344,55 @@ def test_agent_c_does_not_ask_known_party_for_seafood_attendees(snapshot):
     questions = budget_questions(uuid4(), 0, evaluation, data)
     assert not any('actual_attendees' in q.question.fields for q in questions)
     assert data.price_selections == {}
+
+
+def family_fare(snapshot, children=1, place_id="venue", **rate):
+    venue = place(place_id)
+    data = input_for(venue, adults=2, amount=3_000_000, nights=0)
+    data.request.travelers.children = children
+    row = price_row(venue)
+    row.price["agent_c_budget"] = reviewed(**{"unit": Unit.VISIT, "requires_conditions": True} | rate)
+    evaluation, _ = run(snapshot, data, [row])
+    return evaluation.places[0]
+
+
+@pytest.mark.parametrize("scope", ["public_beach", "public_walk", "public_beach_access"])
+@pytest.mark.parametrize("status", ["VERIFIED_FREE", "ESTIMATED_FREE"])
+def test_public_access_is_free_for_families(snapshot, scope, status):
+    fare = family_fare(snapshot, min_vnd=0, max_vnd=0, service_scope=scope, price_status=status)
+    assert (fare.price_max, fare.price_status) == (0, status)
+    assert "child_fare_estimated_from_adult" not in fare.warnings
+
+
+def test_verified_free_admission_needs_no_child_fare(snapshot):
+    fare = family_fare(snapshot, min_vnd=0, max_vnd=0, service_scope="admission", price_status="VERIFIED_FREE",
+                       requires_conditions=False)
+    assert (fare.price_max, fare.price_status) == (0, "VERIFIED_FREE")
+
+
+def test_verified_adult_fare_becomes_an_estimate_for_children(snapshot):
+    rate = dict(min_vnd=50_000, max_vnd=80_000, service_scope="admission", price_status="VERIFIED_PRICE",
+                requires_conditions=False)
+    adults, family = family_fare(snapshot, 0, **rate), family_fare(snapshot, 1, **rate)
+    assert adults.price_status == "VERIFIED_PRICE" and "child_fare_estimated_from_adult" not in adults.warnings
+    assert (family.price_min, family.price_max) == (adults.price_min, adults.price_max) == (50_000, 80_000)
+    assert family.price_status == "ESTIMATED" and family.confidence <= .7
+    assert "child_fare_estimated_from_adult" in family.warnings
+
+
+def test_shared_pass_never_falls_back_to_the_adult_fare(snapshot):
+    fare = family_fare(snapshot, min_vnd=50_000, max_vnd=50_000, service_scope="admission",
+                       price_status="VERIFIED_PRICE", shared_cost_key="regional_pass")
+    assert fare.price_min is None and "child_fare_estimated_from_adult" not in fare.warnings
+
+
+def test_reference_price_ignores_free_venues_when_paid_ones_exist():
+    from ai.agents.budget.guidance import typical_price
+    assert typical_price([0, 0, 0, 40_000, 60_000]) == 50_000
+    assert typical_price([0, 0]) == 0
+
+
+def test_default_weights_do_not_penalize_paid_places():
+    from ai.config import AISettings
+    weights = AISettings(_env_file=None).score_aggregation_weights
+    assert (weights.place_weight, weights.budget_weight) == (1, 0)

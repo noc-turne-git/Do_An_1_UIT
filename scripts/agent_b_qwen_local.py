@@ -1,12 +1,11 @@
 """Prepare an isolated local catalog and Qwen vectors without writing the source DB.
 
-init: generate local credentials; prepare: migrate + snapshot/clone + resumable backfill;
-verify: validate the entire clone; configure: promote the local pair and retain remote;
-ensure: reuse or prepare the catalog; serve: launch backend with the selected profile.
+init: generate local credentials; prepare: migrate + resumable backfill; copies Supabase only into an empty catalog;
+verify: validate the local catalog and vectors; configure: promote the local pair and retain remote;
+ensure: same as prepare, used by dev:all; serve: launch backend with the selected profile.
 """
 import argparse
 import asyncio
-import csv
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -40,10 +39,6 @@ PROFILE_KEYS = ("DATABASE_URL", "PLACE_EMBEDDING_MODEL", "PLACE_EMBEDDING_BASE_U
                 "PLACE_EMBEDDING_API_KEY", "PLACE_EMBEDDING_DIMENSIONS")
 OUTPUT = ROOT / "logs/agent-b-qwen"
 STATE = OUTPUT / "state.json"
-MERGED_APPLY = ROOT / "logs/catalog-merge-apply.json"
-MERGED_SNAPSHOT = OUTPUT / "catalog-merged.json"
-VECTOR_FIELDS = {"embedding", "embedding_model", "embedding_hash", "embedded_at"}
-LOCAL_UPDATED_FIELDS = VECTOR_FIELDS | {"updated_at"}
 
 
 def save(path, payload):
@@ -171,25 +166,6 @@ def target_engine():
     return create_engine(settings.database_url.get_secret_value(), connect_args={"connect_timeout": 10})
 
 
-def source_snapshot():
-    source = remote_settings()
-    url = make_url(source.database_url.get_secret_value()).set(drivername="postgresql+psycopg")
-    if url.host == "127.0.0.1" and url.port == 55437:
-        raise RuntimeError("Source and target must be different")
-    engine = create_engine(url, isolation_level="REPEATABLE READ", connect_args={
-        "connect_timeout": 10, "options": "-c default_transaction_read_only=on -c statement_timeout=30000"})
-    try:
-        with engine.connect() as connection:
-            connection.execute(text("SET TRANSACTION READ ONLY"))
-            if connection.execute(text("SHOW transaction_read_only")).scalar_one() != "on":
-                raise RuntimeError("Source connection must be read-only")
-            rows = connection.execute(text("SELECT to_jsonb(p) FROM public.places p ORDER BY place_id")).scalars().all()
-        digest = sha256(json.dumps(rows, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
-        return {"captured_at": now(), "source_transaction_read_only": True, "sha256": digest, "rows": rows}
-    finally:
-        engine.dispose()
-
-
 def migrate_empty(engine):
     from alembic import command
     from alembic.config import Config
@@ -197,8 +173,8 @@ def migrate_empty(engine):
     with engine.begin() as connection:
         existing = inspect(connection).get_table_names(schema="public")
         if existing:
-            if not (OUTPUT / "source-catalog.json").exists() or "alembic_version" not in existing:
-                raise RuntimeError("Refusing a nonempty database without the matching local snapshot")
+            if "alembic_version" not in existing or "places" not in existing:
+                raise RuntimeError("Refusing a nonempty database that was not created by these migrations")
         else:
             connection.execute(text("""DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
@@ -215,74 +191,10 @@ def migrate_empty(engine):
     command.upgrade(config, "canonical@head")
 
 
-# Local additions stay separate from the immutable remote snapshot.
-def local_places():
-    return [{
-        "place_id": "local-nha_trang-cafe-culture", "area_id": "nha_trang",
-        "name": "Café Culture", "types": ["cafe", "coffee_shop", "food"],
-        "primary_taxonomy": "restaurant", "taxonomy_tags": ["restaurant"],
-        "description": "Quán cà phê và brunch. https://cafeculturebrunchclub.com/",
-        "address": "120/25-26 Nguyễn Thiện Thuật, Nha Trang",
-        "latitude": 12.2388, "longitude": 109.1967, "business_status": "OPERATIONAL",
-        "opening_hours_verified": True, "last_verified_at": "2026-12-21T00:00:00+07:00",
-        "opening_hours": {"timezone": "Asia/Ho_Chi_Minh", "special_hours": [],
-                          "weekly_schedule": [{"weekday": i, "open": "09:00", "close": "15:30",
-                                               "is_closed": False} for i in range(2, 8)]},
-        "visit_duration": {"min_minutes": 30, "typical_minutes": 45, "max_minutes": 60,
-                           "source": "estimated", "confidence": 0.5},
-        "price": {"currency": "VND", "min": 65000, "max": 90000, "price_status": "ESTIMATED", "scope": "cafe_visit",
-                  "unit": "VND_PER_PERSON_VISIT", "source_urls": ["https://cafeculturebrunchclub.com/menu/"],
-                  "meal_option": {"currency": "VND", "min": 140000, "max": 330000,
-                                  "price_status": "ESTIMATED", "scope": "main_dish_meal",
-                                  "unit": "VND_PER_PERSON_MEAL",
-                                  "source_urls": ["https://cafeculturebrunchclub.com/menu/"]}},
-    }]
-
-
-def merged_catalog_count():
-    """Return the explicitly applied merge size for this local target, if any."""
-    if not MERGED_APPLY.exists():
-        return None
-    try:
-        report = json.loads(MERGED_APPLY.read_text(encoding="utf-8"))
-        target = report.get("sources", {}).get("docker_qwen", {}).get("target", {})
-        if (report.get("mode") != "applied_with_backups"
-                or target.get("host") != "127.0.0.1"
-                or target.get("port") != 55437
-                or target.get("database") != DB_NAME):
-            return None
-        count = report.get("apply", {}).get("merged_place_ids")
-        return count if isinstance(count, int) and count > 0 else None
-    except (OSError, json.JSONDecodeError, TypeError):
-        return None
-
-
-def merged_catalog_snapshot(engine):
-    """Adopt the intentionally merged catalog as the document baseline once."""
-    if MERGED_SNAPSHOT.exists():
-        return json.loads(MERGED_SNAPSHOT.read_text(encoding="utf-8"))
-    expected_count = merged_catalog_count()
-    if expected_count is None:
-        return None
-    with engine.connect() as connection:
-        rows = connection.execute(text("""
-            SELECT to_jsonb(p) - ARRAY[
-                'embedding', 'embedding_model', 'embedding_hash', 'embedded_at'
-            ] AS row
-            FROM public.places p ORDER BY place_id
-        """)).scalars().all()
-    if len(rows) != expected_count:
-        return None
-    digest = sha256(json.dumps(rows, sort_keys=True, ensure_ascii=False,
-                               separators=(",", ":")).encode()).hexdigest()
-    snapshot = {"captured_at": now(), "catalog_kind": "merged", "sha256": digest, "rows": rows}
-    save(MERGED_SNAPSHOT, snapshot)
-    return snapshot
-
-
 def invalidate_embeddings_needing_regeneration(engine):
     """Clear vectors whose document or metadata no longer matches the Qwen contract."""
     from math import isfinite
+    from scripts.sync_catalog import source_timestamps
 
     with engine.connect() as connection:
         rows = connection.execute(text("""
@@ -306,7 +218,7 @@ def invalidate_embeddings_needing_regeneration(engine):
         if not valid:
             stale_ids.append(row["place_id"])
     if stale_ids:
-        with engine.begin() as connection:
+        with engine.begin() as connection, source_timestamps(connection):
             connection.execute(text("""
                 UPDATE public.places
                 SET embedding=NULL, embedding_model=NULL, embedding_hash=NULL, embedded_at=NULL
@@ -315,83 +227,9 @@ def invalidate_embeddings_needing_regeneration(engine):
     return len(stale_ids)
 
 
-def reviewed_locations():
-    """Apply only the two reviewed corrections to the old Nha Trang snapshot."""
-    original = {
-        # Market building, https://www.openstreetmap.org/relation/16755650
-        "curated-nha_trang-6849908705c7": (12.276, 109.213, "Đường Vĩnh Hải, Vĩnh Hải, Nha Trang, Khánh Hòa"),
-        # Visitor parking, https://www.openstreetmap.org/node/11668326621
-        "curated-nha_trang-54ce345e7e5e": (12.4235, 109.08, "Xã Ninh Sim, Ninh Hòa, Khánh Hòa"),
-    }
-    with (ROOT / "data/places_nha_trang.csv").open(encoding="utf-8-sig", newline="") as source:
-        for row in csv.DictReader(source):
-            key = row["place_id"]
-            if key in original:
-                yield key, original[key], dict(latitude=float(row["latitude"]),
-                                               longitude=float(row["longitude"]), address=row["address"])
-
-
-def add_local_places(engine):
-    guard_target(engine.url)
-    with engine.begin() as connection:
-        access = json.loads((ROOT / "data/road_access.json").read_text(encoding="utf-8"))
-        for key, point in access.items():
-            connection.execute(text("""
-                UPDATE public.places SET routing_latitude=:latitude, routing_longitude=:longitude,
-                    routing_label=:label
-                WHERE place_id=:id AND routing_latitude IS NULL AND routing_longitude IS NULL
-                    AND routing_label IS NULL
-            """), dict(point, id=key))
-        for key, (lat, lon, address), corrected in reviewed_locations():
-            # Address is part of place_text. generate() rebuilds these two vectors.
-            connection.execute(text("""
-                UPDATE public.places SET latitude=:latitude, longitude=:longitude, address=:address,
-                    embedding=NULL, embedding_model=NULL, embedding_hash=NULL, embedded_at=NULL
-                WHERE place_id=:id AND area_id='nha_trang'
-                    AND latitude=:old_lat AND longitude=:old_lon AND address=:old_address
-            """), dict(corrected, id=key, old_lat=lat, old_lon=lon, old_address=address))
-        for place in local_places():
-            columns = ", ".join(place)
-            connection.execute(text(f"INSERT INTO public.places ({columns}) SELECT {columns} "
-                                    "FROM jsonb_populate_record(NULL::public.places, CAST(:data AS jsonb)) "
-                                    "ON CONFLICT (place_id) DO NOTHING"), {"data": json.dumps(place)})
-            if "meal_option" in place["price"]:
-                # Upgrade only the local seed's original beverage quote.
-                old = {k: v for k, v in place["price"].items() if k != "meal_option"}
-                connection.execute(text("""UPDATE public.places SET price=CAST(:price AS jsonb)
-                    WHERE place_id=:id AND price=CAST(:old AS jsonb)"""),
-                    {"price": json.dumps(place["price"]), "old": json.dumps(old), "id": place["place_id"]})
-
-
-def clone_catalog(engine):
-    snapshot_path = OUTPUT / "source-catalog.json"
-    if snapshot_path.exists():
-        snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
-    else:
-        snapshot = source_snapshot()
-        save(snapshot_path, snapshot)
-    with engine.begin() as connection:
-        count = connection.execute(text("SELECT count(*) FROM public.places")).scalar_one()
-        if count:
-            merged_count = merged_catalog_count()
-            source_count_ok = len(snapshot["rows"]) <= count <= len(snapshot["rows"]) + len(local_places())
-            merged_count_ok = merged_count is not None and count == merged_count
-            if not source_count_ok and not merged_count_ok:
-                raise RuntimeError("Clone count differs from the saved snapshot; refusing to overwrite")
-            return snapshot
-        columns = set(connection.execute(text("SELECT column_name FROM information_schema.columns "
-                                              "WHERE table_schema='public' AND table_name='places'")).scalars())
-        source_columns = set().union(*(row.keys() for row in snapshot["rows"]))
-        if source_columns - columns:
-            raise RuntimeError(f"Canonical clone schema lacks source fields: {sorted(source_columns - columns)}")
-        rows = [{key: value for key, value in row.items() if key not in VECTOR_FIELDS} for row in snapshot["rows"]]
-        # PostgreSQL converts the JSON values using the canonical column types.
-        statement = text("INSERT INTO public.places SELECT (jsonb_populate_record(NULL::public.places, CAST(:payload AS jsonb))).*")
-        connection.execute(statement, [{"payload": json.dumps(row, ensure_ascii=False)} for row in rows])
-    return snapshot
-
-
 async def generate(engine, state, batch_size):
+    from scripts.sync_catalog import source_timestamps
+
     settings = trial_settings().model_copy(update={"llm_timeout_seconds": 180, "disable_execution_timeouts": False})
     evidence = OUTPUT / "embedding-http"
     evidence.mkdir(parents=True, exist_ok=True)
@@ -422,7 +260,7 @@ async def generate(engine, state, batch_size):
                         "model": MODEL, "embedding_hash": sha256(content.encode()).hexdigest(),
                         "force": False, "hotels_only": False, "hotel_ids": []}
                        for row, content, vector in zip(rows, contents, vectors, strict=True)]
-            with engine.begin() as connection:
+            with engine.begin() as connection, source_timestamps(connection):
                 updated = connection.execute(UPDATE_BATCH, updates).rowcount
                 if updated != len(rows):
                     raise RuntimeError("Catalog changed during embedding; batch rolled back")
@@ -432,85 +270,70 @@ async def generate(engine, state, batch_size):
             print(f"Qwen embeddings: {completed}/{state['total']}; batch {len(rows)} in {state['last_batch_seconds']:.1f}s", flush=True)
 
 
-def verify(engine, *, allow_missing=False):
+def verify(engine):
+    """Validate every local vector against its document. Local catalog edits are expected."""
     from math import isfinite
 
-    snapshot = merged_catalog_snapshot(engine)
-    merged = snapshot is not None
-    if snapshot is None:
-        snapshot = json.loads((OUTPUT / "source-catalog.json").read_text(encoding="utf-8"))
-    expected = {row["place_id"]: row for row in snapshot["rows"]}
-    if not merged:
-        for key, original, corrected in reviewed_locations():
-            row = expected.get(key)
-            if row and (row["latitude"], row["longitude"], row["address"]) == original:
-                expected[key] = {**row, **corrected}
-        for place in local_places():
-            if place["place_id"] in expected:
-                raise RuntimeError("Local addition conflicts with source snapshot")
-            expected[place["place_id"]] = place
     with engine.connect() as connection:
-        rows = connection.execute(text("SELECT to_jsonb(p) FROM public.places p ORDER BY place_id")).scalars().all()
-    if {row["place_id"] for row in rows} != expected.keys():
-        raise RuntimeError("Clone IDs differ from source snapshot")
+        rows = connection.execute(text("""
+            SELECT place_id, name, area_id, types, primary_taxonomy, taxonomy_tags, address, description,
+                   embedding::text AS embedding, embedding_model, embedding_hash, embedded_at
+            FROM public.places ORDER BY place_id
+        """)).mappings().all()
+    if not rows:
+        raise RuntimeError("The local catalog is empty; run prepare first")
     areas = {}
     for row in rows:
-        before = expected[row["place_id"]]
-        if any(row[key] != value for key, value in before.items() if key not in LOCAL_UPDATED_FIELDS):
-            # timestamptz JSON formatting may differ by session timezone; clone
-            # and source are compared below via typed UTC values for those fields.
-            differing = [key for key, value in before.items() if key not in LOCAL_UPDATED_FIELDS and row[key] != value]
-            for key in differing:
-                if key not in {"created_at", "updated_at", "last_verified_at"} or not row[key] or not before[key]:
-                    raise RuntimeError(f"Clone source field changed: {row['place_id']}.{key}")
-                if datetime.fromisoformat(row[key]) != datetime.fromisoformat(before[key]):
-                    raise RuntimeError(f"Clone timestamp changed: {row['place_id']}.{key}")
         areas[row["area_id"] or "unassigned"] = areas.get(row["area_id"] or "unassigned", 0) + 1
-        if allow_missing and row["embedding"] is None:
-            continue
-        vector = json.loads(row["embedding"]) if isinstance(row["embedding"], str) else row["embedding"]
+        vector = json.loads(row["embedding"]) if row["embedding"] else None
         if (row["embedding_model"] != MODEL or not vector or len(vector) != 1024
                 or not all(isfinite(value) for value in vector) or not any(vector)
                 or row["embedding_hash"] != sha256(place_text(row).encode()).hexdigest() or not row["embedded_at"]):
             raise RuntimeError(f"Invalid Qwen vector metadata: {row['place_id']}")
-    return {"verified": len(rows), "areas": areas, "model": MODEL, "dimensions": 1024,
-            "catalog_kind": "merged" if merged else "source_clone", "verified_at": now()}
+    return {"verified": len(rows), "areas": areas, "model": MODEL, "dimensions": 1024, "verified_at": now()}
 
 
 async def prepare(batch_size):
-    OUTPUT.mkdir(parents=True, exist_ok=True)
+    """Migrate, then embed new or edited places. Only an empty catalog is copied from Supabase."""
+    from scripts.sync_catalog import copy_rows, read_source, summary
+
     engine = target_engine()
-    state = {"status": "preparing", "started_at": now(), "source_database_writes": 0}
+    state = {"status": "preparing", "started_at": now()}
     save(STATE, state)
     try:
-        if not (OUTPUT / "source-catalog.json").exists():
-            save(OUTPUT / "source-catalog.json", source_snapshot())
         migrate_empty(engine)
-        snapshot = clone_catalog(engine)
-        add_local_places(engine)
-        from scripts.backfill_meal_catalog import backfill
-        backfill(engine)
-        invalidated = invalidate_embeddings_needing_regeneration(engine)
-        count = verify(engine, allow_missing=True)["verified"]
-        state.update(status="embedding", total=count, invalidated_embeddings=invalidated,
-                     source_sha256=snapshot["sha256"])
+        with engine.connect() as connection:
+            total = connection.execute(text("SELECT count(*) FROM public.places")).scalar_one()
+        if not total:
+            print("Local catalog is empty; copying it once from Supabase (read-only).", flush=True)
+            state["initial_copy"] = summary(copy_rows(engine, read_source()))
+            total = state["initial_copy"]["source_rows"]
+        state["invalidated_embeddings"] = invalidate_embeddings_needing_regeneration(engine)
+        state.update(status="embedding", total=total)
         save(STATE, state)
         await generate(engine, state, batch_size)
-        state.update(verification=verify(engine), status="verifying_source")
+        state.update(verification=verify(engine), status="ready", finished_at=now())
         save(STATE, state)
-        after = source_snapshot()
-        state["source_fingerprint_unchanged"] = after["sha256"] == snapshot["sha256"]
-        state["source_after_sha256"] = after["sha256"]
-        if not state["source_fingerprint_unchanged"]:
-            raise RuntimeError("Source catalog changed since snapshot; inspect before claiming source parity")
-        state.update(status="ready", finished_at=now())
-        save(STATE, state)
+        print(f"Local catalog ready: {total} places with valid Qwen vectors.", flush=True)
     except Exception as exc:
         state.update(status="failed", error={"type": type(exc).__name__, "message": str(exc)}, updated_at=now())
         save(STATE, state)
         raise
     finally:
         engine.dispose()
+
+
+def require_compatible(settings, probe=None):
+    """Refuse to serve a database that this code or this encoder cannot read."""
+    from app.db.compatibility import check_database
+
+    report = check_database(settings)
+    if not report["schema"]["ok"]:
+        raise RuntimeError(f"Database schema does not match the code: {report['schema']}")
+    if not report["embedding"]["ok"]:
+        raise RuntimeError(f"Stored vectors do not match the query model: {report['embedding']}")
+    if probe is not None and not probe["ok"]:
+        raise RuntimeError(f"The query encoder does not reproduce the stored vectors: {probe}")
 
 
 def main():
@@ -530,29 +353,7 @@ def main():
         configure_primary()
     elif args.action in {"prepare", "ensure"}:
         with preparation_lock():
-            ready = STATE.exists() and json.loads(STATE.read_text(encoding="utf-8")).get("status") == "ready"
-            if args.action == "ensure" and ready:
-                engine = target_engine()
-                try:
-                    migrate_empty(engine)
-                    add_local_places(engine)
-                    from scripts.backfill_meal_catalog import backfill
-                    backfill(engine)
-                    invalidated = invalidate_embeddings_needing_regeneration(engine)
-                    count = verify(engine, allow_missing=True)["verified"]
-                    state = json.loads(STATE.read_text(encoding="utf-8"))
-                    state["total"] = count
-                    state["invalidated_embeddings"] = invalidated
-                    save(STATE, state)
-                    asyncio.run(generate(engine, state, args.batch_size))
-                    verification = verify(engine)
-                    state["verification"] = verification
-                    save(STATE, state)
-                    print(f"Qwen catalog ready: {verification['verified']} valid vectors.")
-                finally:
-                    engine.dispose()
-            else:
-                asyncio.run(prepare(args.batch_size))
+            asyncio.run(prepare(args.batch_size))
     elif args.action == "verify":
         engine = target_engine()
         try:
@@ -563,18 +364,20 @@ def main():
         if args.profile == "qwen":
             if not STATE.exists() or json.loads(STATE.read_text(encoding="utf-8"))["status"] != "ready":
                 parser.error("The complete Qwen catalog must be ready before serving")
+            from scripts.sync_catalog import probe_encoder
+
+            settings = trial_settings()
             engine = target_engine()
             try:
                 verify(engine)
+                # Also loads the model before the first request.
+                probe = asyncio.run(probe_encoder(engine, settings))
             finally:
                 engine.dispose()
-            settings = trial_settings()
-            async def warmup():
-                async with embedding_client(settings) as client:
-                    await embed_texts(client, settings, ["Kiểm tra khởi động embedding địa điểm."])
-            asyncio.run(warmup())
+            require_compatible(settings, probe)
         else:
             settings = remote_settings()
+            require_compatible(settings)
         overrides = {"DATABASE_URL": settings.database_url.get_secret_value(),
             "PLACE_EMBEDDING_MODEL": settings.place_embedding_model,
             "PLACE_EMBEDDING_BASE_URL": settings.place_embedding_base_url,

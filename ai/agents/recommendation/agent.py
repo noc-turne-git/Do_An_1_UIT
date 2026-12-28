@@ -20,16 +20,20 @@ from ai.planning.place_references import match_place_references, place_key, requ
 from ai.planning.endpoint_references import endpoint_matches, endpoint_references
 from shared.contracts import PlaceCandidate, RecommendationReport
 from shared.errors import ApplicationError
+from shared.experience_types import requested_types
 from shared.taxonomy import Taxonomy as CatalogTaxonomy, interest_taxonomies, matches_interest, place_taxonomies, place_services
 from .availability import availability, fits_operational_day
-from .contracts import Match, Taxonomy
+from .contracts import DINING, Match, Taxonomy
 from .features import applies, supported, verify_features
 from .search_plan import build_groups
 from .embeddings import embed_texts, embedding_client
 from .google_places import GoogleHTTP, GooglePlacesProvider
 from .limiter import GoogleLimiter, TripAllowance
-from .scoring import export_score, pool_cap, score
-from .selection import ORDER, allocate_demand, demand, priority_order, reserve_required_meals, select, selection_key
+from .scoring import export_score, need_relevance, pool_cap, score
+from .selection import (
+    ORDER, allocate_demand, demand, fit_supply, priority_order, reserve_required_meals, select, selection_key,
+    split_repeats, variety_cap,
+)
 
 logger = logging.getLogger(__name__)
 DETERMINISTIC_CONSTRAINTS = {"avoid_place_type", "avoid_region", "require_region"}
@@ -211,6 +215,24 @@ def candidate_limit(group, quotas):
     return quota + (3 * quota + 9) // 10
 
 
+# Read this many times the group limit so that other experience types and dishes are visible.
+VARIETY_RETRIEVAL = 3
+# Score at least this many places per sightseeing group. Retrieval order is semantic, so a
+# small quota would otherwise drop the best-rated places before scoring.
+MIN_SCORED_VISITS = 10
+
+
+def exempt_experiences(request):
+    """Experience types the traveller asked for. Variety never limits them."""
+    found = set()
+    for interest in request.preferences.taxonomy_interests:
+        found |= requested_types(interest.taxonomy_ids, interest.text)
+    for item in request.visit_requirements:
+        if item.taxonomy:
+            found |= requested_types([item.taxonomy])
+    return found
+
+
 def trim_pool(pool, groups, quotas):
     result = {identifier: match for identifier, match in pool.items() if match.must_visit}
     for group in groups:
@@ -319,8 +341,9 @@ class GoogleRecommendationAgent:
         check_reference_conflict(request.destination)
         settings = self.settings
         dining, others = demand(days, settings.place_pool_alpha, settings.place_pool_single_day_alpha)
+        supply = await self._activity_supply(region.city, request, excluded)
         plan = build_groups(request, dining, others, settings.min_avg_per_group,
-                            google_city=region.city if self.catalog is None else None)
+                            google_city=region.city if self.catalog is None else None, supply=supply)
         interests = request.preferences.taxonomy_interests
         interest_groups = [[*i.taxonomy_ids, *i.service_tags] for i in interests]
         requested_tags = list(dict.fromkeys(t for tags in interest_groups for t in tags))
@@ -330,14 +353,16 @@ class GoogleRecommendationAgent:
         hard_groups.extend([meal.taxonomy] for meal in request.meal_requirements if meal.is_hard and meal.taxonomy)
         hard_groups.extend([item.taxonomy or item.service_tag] for item in request.visit_requirements
                            if item.is_hard and item.place_reference is None)
-        quotas = allocate_demand(plan, dining, others)
+        exempt = exempt_experiences(request)
+        quotas = fit_supply(plan, allocate_demand(plan, dining, others), supply, variety_cap(len(days)), exempt)
         groups = sorted((g for g in plan if quotas[g.taxonomy]), key=priority_order)
         warnings = []
         options = {"issues": issues} if issues is not None else {}
         if self.catalog is not None:
             allowance = TripAllowance(0)
             matches = await self._collect_catalog(region.city, request, days, groups, quotas, excluded,
-                                                  warnings, interest_groups=interest_groups, **options)
+                                                  warnings, interest_groups=interest_groups, exempt=exempt,
+                                                  min_scored=MIN_SCORED_VISITS if supply else 0, **options)
         else:
             identity = execution_identity.get() or {}
             allowance = TripAllowance(2 * len(plan), trip_id=identity.get("trip_id"))
@@ -414,7 +439,8 @@ class GoogleRecommendationAgent:
                              if p.place_id not in reserved and p.source.type != "user_requested"]
             favorite_ids = self.favorite_lookup(candidate_ids)
         chosen, quotas = select(activities, groups, quotas, limit - hotel_min, reserved_ids=reserved,
-                                favorite_ids=favorite_ids, favorite_bonus=bonus, days=days)
+                                favorite_ids=favorite_ids, favorite_bonus=bonus, days=days,
+                                exempt_types=exempt)
         if hotel_pool:
             hotel_pool.sort(key=lambda p: p.place_id not in reserved)
             hotel_slots = limit - len(chosen)
@@ -439,8 +465,17 @@ class GoogleRecommendationAgent:
         result.issues = issues or []
         return result
 
+    async def _activity_supply(self, city, request, excluded):
+        """Count what the destination offers, or None when the source cannot be counted."""
+        query = getattr(self.catalog, "activity_supply", None)
+        if query is None:
+            return None
+        rows = await query(city, excluded=excluded, banned_types=banned_place_types(request),
+                           min_rating=max(3., self.settings.place_min_rating))
+        return {Taxonomy(tag): types for tag, types in rows.items()}
+
     async def _collect_catalog(self, city, request, days, groups, quotas, excluded, warnings, *,
-                               issues=None, interest_groups=()):
+                               issues=None, interest_groups=(), exempt=(), min_scored=0):
         settings = self.settings
         timezone = request.trip.timezone
         has_places, vector_schema = await self.catalog.embedding_status(city, settings.place_embedding_model)
@@ -495,19 +530,33 @@ class GoogleRecommendationAgent:
         seen = excluded | avoided_ids | pool.keys()
         retrieved = {}
         query_taxonomies = {group.taxonomy.value for group in groups}
+        spare, repeats = [], Counter()
         for group, embedding in zip(groups, embeddings):
             primary = group.taxonomy.value
             alternatives = dict.fromkeys(
                 tag.value for tags in interest_groups if primary in tags for tag in tags
                 if isinstance(tag, CatalogTaxonomy) and tag != CatalogTaxonomy.hotel and tag.value not in query_taxonomies
             )
+            wanted = candidate_limit(group, quotas)
+            if group.taxonomy not in DINING:
+                wanted = max(wanted, min_scored)
             for tag in (primary, *alternatives):
                 candidates = await self.catalog.fetch_candidates_by_taxonomy(
-                    city, timezone, tag, limit=candidate_limit(group, quotas),
+                    city, timezone, tag, limit=wanted * VARIETY_RETRIEVAL,
                     excluded=seen, banned_types=banned_types, min_rating=max(3., settings.place_min_rating),
                     embedding=embedding, embedding_model=settings.place_embedding_model, vector_schema=vector_schema,
                 )
                 accepted = False
+                if len(candidates) > wanted:
+                    rows = [p for p in candidates if p.place_id not in seen and keep(p)]
+                    used, cap = Counter(), variety_cap(len(days))
+                    varied, held = split_repeats(rows, wanted, cap, used, exempt)
+                    fillers = held[:wanted - len(varied)]
+                    repeats[group.taxonomy in DINING] += len(fillers)
+                    chosen_ids = {p.place_id for p in (*varied, *fillers)}
+                    others, _ = split_repeats(held[len(fillers):], len(held), cap, used, exempt)
+                    spare.extend((rank, group, p) for rank, p in enumerate(others, wanted))
+                    candidates = [p for p in candidates if p.place_id in chosen_ids or p.place_id in seen or not keep(p)]
                 for rank, place in enumerate(candidates):
                     if place.place_id in seen:
                         continue
@@ -522,6 +571,15 @@ class GoogleRecommendationAgent:
                         accepted = True
                 if accepted:
                     break
+        # A group made of repeats lends its surplus to varied venues of other groups.
+        for rank, group, place in sorted(spare, key=lambda entry: (entry[0], ORDER[entry[1].taxonomy])):
+            dining = group.taxonomy in DINING
+            if repeats[dining] and place.place_id not in seen:
+                seen.add(place.place_id)
+                pool[place.place_id] = Match(place, group.taxonomy, rank)
+                retrieved[place.place_id] = {"taxonomy": group.taxonomy.value, "retrieval_rank": rank,
+                                             "outcome": "retained_for_variety"}
+                repeats[dining] -= 1
         log_execution(step="place_agent", event_type="recommendation.retrieval", phase="completed",
                       result={"catalog_candidates": retrieved})
         return pool
@@ -698,9 +756,7 @@ class GoogleRecommendationAgent:
         primary = place_taxonomies(place.primary_type, ())
         matched = [tag.value for tag in requested_tags if tag in (*tags, *place_services(place))]
         duration = place.visit_duration.typical_minutes if place.visit_duration else 60
-        relevance = place.semantic_relevance
-        if relevance is None:
-            relevance = .8 if matched else .5
+        relevance = need_relevance(matched, place.semantic_relevance)
         available = availability(place, days, duration)
         value = score(place.rating, place.user_rating_count, cap, relevance, available,
                       bool(match.must_visit), self.settings)
@@ -712,6 +768,7 @@ class GoogleRecommendationAgent:
             name=place.name,
             supported_meals=list(place.supported_meals) if place.supported_meals is not None else None,
             dish_types=list(place.dish_types) if place.dish_types is not None else None,
+            experience_type=place.experience_type,
             category=match.taxonomy.value, types=list(place.types), google_maps_url=None,
             primary_taxonomy=primary[0] if primary else None, taxonomy_tags=list(tags),
             rating=place.rating, user_rating_count=place.user_rating_count, business_status=place.business_status,

@@ -31,9 +31,11 @@ from .demand import (
 )
 from .estimation import Reference, accept_estimate, can_estimate, reference_scope, sample_stats, select_samples
 from .prices import (
-    MEALS, PriceMetadata, cafe_meal_record, charge_meal_payers, normalize_price, profile, read_published_price, requires_shared_purchase, snapshot_matches,
-    tariff_children,
+    MEALS, PriceMetadata, cafe_meal_record, charge_meal_payers, estimate_with_adult_fare, normalize_price, profile, read_published_price, requires_shared_purchase, snapshot_matches,
+    tariff_children, needs_boat_transit, unify_shared_fares, BOAT_TRANSIT,
 )
+from .price_rules import price_rules
+from .supply import supply_gaps
 from .hotel_prices import HOTEL_RATE_VERSION, room_occupancies
 from .guidance import build_guidance, demand_costs, role_supply
 from .scoring import complete_visit_references, evaluate_places, per_person_minimum, required_costs
@@ -199,24 +201,37 @@ class BudgetAgent:
             if published and published.normalization_version == HOTEL_RATE_VERSION:
                 rooms = ()
                 if data.confirmed_nights and not room_allocation_unclear:
-                    rooms = room_occupancies(context.party_size, published.hotel_reference_occupancy, room_requirement)
+                    rooms = room_occupancies(context.party_size, published.hotel_reference_occupancy, room_requirement,
+                                             published.hotel_max_occupancy)
                 selection = selection.model_copy(update={
                     "trip": trip if data.confirmed_nights else trip.model_copy(update={"nights": 0}),
                     "room_occupancies": rooms,
                 })
             selections[key] = selection
             row = records.get(key)
-            prices[key] = normalize_price(
-                row, self.metadata.rows.get(key), role, unit, selection=selection,
-                children=data.request.travelers.children, party_size=context.party_size,
+            source = row, self.metadata.rows.get(key), role, unit
+            options = dict(
+                selection=selection, children=data.request.travelers.children, party_size=context.party_size,
                 shared_scope_in_area=bool(row and row.area_id in self.metadata.pass_areas.get(selection.service_scope, ())),
                 published_record=published_record, required=key in must,
                 document_charge=key in limits_by_place,
             )
+            ages_askable = key in must and data.request.should_ask("travelers.children_ages")
+            prices[key] = estimate_with_adult_fare(normalize_price(*source, **options), *source,
+                                                   ages_askable=ages_askable, **options)
             if key not in confirmed_attendance:
                 prices[key] = self._charge_food(group, prices[key], data)
             if prices[key].price_source == "LEGACY" and prices[key].shared_cost_key:
                 prices[key].shared_product_key = selection.service_scope
+
+        unify_shared_fares(prices)
+        for place in data.places:
+            published = published_records[place.place_id][0]
+            if profiles[place.place_id][0] == Group.SIGHTSEEING and price_rules().needs_boat(
+                    place.place_id, scope=published.default_rate.service_scope if published else None,
+                    product=prices[place.place_id].shared_product_key, types=place.types,
+                    visit_minutes=place.visit_duration.typical_minutes):
+                prices[place.place_id].warnings.append(BOAT_TRANSIT)
 
         original_roles = roles_by_group(demand_counts(preference, context.nights))
         price_results = defaultdict(dict)
@@ -321,6 +336,8 @@ class BudgetAgent:
             must_visit_resolutions=resolved,
             diagnostics=diagnostics, required_cost=cost,
             price_limit_results=dict(price_results),
+            supply_gaps=supply_gaps(data, context, profiles, prices, meal_roles, avoid | outside_hard_limits, counts,
+                                    references, guidance),
         )
 
     async def _ask(self, task, prompt, schema, payload, calls, warnings, attempts):
@@ -404,7 +421,7 @@ class BudgetAgent:
             key = place.place_id
             group, role, unit = profiles[key]
             price = prices[key]
-            if (price.price_min is not None or requires_shared_purchase(price) or group not in context.groups or group in {Group.TRANSPORT, Group.ACCOMMODATION}
+            if (price.price_min is not None or requires_shared_purchase(price) or needs_boat_transit(price) or group not in context.groups or group in {Group.TRANSPORT, Group.ACCOMMODATION}
                     or (price.published_price is not None and price.price_fallback_reason is None)
                     or any(warning in {"published_tariff_invalid", "published_calculation_invalid",
                                        "legacy_tariff_invalid", "price_calculation_invalid"}

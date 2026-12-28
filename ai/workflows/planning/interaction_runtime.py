@@ -11,7 +11,9 @@ from ai.schemas.interaction_contracts import (
 )
 from ai.workflows.planning.interaction_policy import PolicyInput, SearchOpportunity, select_route
 from ai.workflows.planning.search_quota import reserve_search
-from ai.workflows.planning.search_targets import build_search_targets, empty_pool_target, solver_search_targets, work_key
+from ai.workflows.planning.search_targets import (
+    build_search_targets, empty_pool_target, solver_search_targets, supply_gap_targets, work_key,
+)
 
 
 def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_limit=False, solver_replan=False,
@@ -63,8 +65,11 @@ def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_li
             targets.extend(solver_search_targets(
                 outputs["planning_engine"], outputs["constraint_planner"], outputs["place_agent"], area,
                 revision, capabilities, aliases=interaction.aliases,
-                missing_meals=outputs["validator"].warnings if "validator" in outputs else (),
+                findings=(findings := outputs["validator"].warnings if "validator" in outputs else ()),
             ))
+            if evaluation and any(item.rule == "budget_target" and item.expected == "candidates" for item in findings):
+                targets.extend(supply_gap_targets(evaluation, budget_input, area, revision, capabilities,
+                                                  aliases=interaction.aliases, limit=limits.targets_per_batch))
         elif not outputs["place_agent"]:
             targets.append(empty_pool_target(revision, area, capabilities))
         if evaluation and not solver_replan:
@@ -77,6 +82,8 @@ def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_li
             ))
             targets.extend(build_search_targets(evaluation, budget_input, area, revision, capabilities,
                                                 aliases=interaction.aliases))
+            targets.extend(supply_gap_targets(evaluation, budget_input, area, revision, capabilities,
+                                              aliases=interaction.aliases, limit=limits.targets_per_batch))
             if interaction.approved_subarea_ids:
                 for area_id in interaction.approved_subarea_ids:
                     approved = area.model_copy(update={"area_id": area_id})
@@ -112,6 +119,8 @@ def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_li
         item for item in targets if item.supported and item.work_key not in interaction.closed_work_keys
         and reserve_search(limits, interaction.search_charges, revision, [item.target], capability=search_usage)
     ]
+    # A shortage that remains after its single search is reported by the handoff, not as a quota failure.
+    required_work = [item for item in targets if item.reason != RouteReason.SUPPLY_GAP]
     stale_cost = bool(evaluation and any(
         question.reason == RouteReason.REQUIRED_COST_CONFLICT and question.basis in interaction.closed_question_bases
         for question in (draft.opportunity for draft in drafts)
@@ -132,7 +141,7 @@ def collect_interactions(run, budget_input, agent, limits, *, shared_purchase_li
         optional_batches_remaining=int(any(i.reason == RouteReason.OPTIONAL_REFERENCE for i in reserved_targets)),
         search_stop=interaction.search_stop or (
             RouteReason.QUOTA_EXHAUSTED if any(item.supported and item.work_key not in interaction.closed_work_keys
-                                               for item in targets) and not reserved_targets else
-            RouteReason.UNSUPPORTED if targets and all(not item.supported for item in targets) else None),
+                                               for item in required_work) and not reserved_targets else
+            RouteReason.UNSUPPORTED if required_work and all(not item.supported for item in required_work) else None),
     ))
     return decision, drafts, targets, scope_key, search_usage

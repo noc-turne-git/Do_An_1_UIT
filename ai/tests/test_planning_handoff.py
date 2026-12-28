@@ -79,8 +79,8 @@ def test_ranking_separates_roles_and_groups_and_preserves_upstream():
               evaluated(candidate('high-dinner', .98), {'lunch': 50, 'dinner': 100}),
               evaluated(candidate('other-group'), {'lunch': 100}, group='SIGHTSEEING')]
     before = [p.model_dump_json() for p in places]
-    result = aggregate_scores(places, 1.1, ScoreWeights())
-    assert result == aggregate_scores(reversed(places), 1.1, ScoreWeights())
+    result = aggregate_scores(places, 1.1, ScoreWeights(place_weight=.6, budget_weight=.4))
+    assert result == aggregate_scores(reversed(places), 1.1, ScoreWeights(place_weight=.6, budget_weight=.4))
     indexed = {p.place_id: {r.role: r for r in p.ratings} for p in result}
     assert indexed['a']['lunch'].final_score == pytest.approx(.6 * (1.018 / 1.1 * 100) + .4 * 80)
     assert (indexed['a']['lunch'].final_rank, indexed['b']['lunch'].final_rank) == (1, 2)
@@ -109,7 +109,7 @@ def test_unknown_missing_or_invalid_score_is_not_ranked():
               evaluated(candidate('missing'), {'lunch': None, 'dinner': -1}),
               evaluated(candidate('invalid'), {'lunch': 101}),
               evaluated(candidate('valid', 1.1), {'lunch': 100})]
-    ratings = {p.place_id: p.ratings for p in aggregate_scores(places, 1.1, ScoreWeights())}
+    ratings = {p.place_id: p.ratings for p in aggregate_scores(places, 1.1, ScoreWeights(place_weight=.6, budget_weight=.4))}
     for key in ('unknown', 'legacy', 'missing', 'invalid'):
         assert all(r.final_score is r.final_rank is None and r.final_status == 'INSUFFICIENT_DATA' for r in ratings[key])
     assert ratings['valid'][0].final_rank == 1 and ratings['valid'][0].final_score == 100
@@ -404,6 +404,9 @@ def test_cafe_and_map_pins_do_not_become_meals_or_fake_road_stops(graph_data, pi
     p = build_planning_input(handoff, **params)
     assert calls == [{"optional", "required"}, {"required"}]
     assert p.routing_omissions == ["optional"]
+    assert p.candidate_exclusions["optional"] == "road_route_unavailable"
+    assert p.candidate_exclusions[pin_id] == "map_only"
+    assert p.routing_quality.confidence == ("LOW" if p.routing_quality.estimated_pairs else "HIGH")
     assert [marker.place_id for marker in p.map_only_places] == [pin_id]
     place, = p.candidate_places
     assert place.activity_role == "visit" and "cafe" in place.types and place.meal_scores is None
@@ -481,7 +484,7 @@ def test_adapter_transfers_different_final_scores_per_meal(graph_data):
     agent.evaluate.side_effect = evaluate_meals
     request = TripRequest.model_validate(fixture("trip_request"))
     request.preferences.interests = ["restaurant"]
-    result = execute(build(graph_data, score_weights=ScoreWeights()), request)
+    result = execute(build(graph_data, score_weights=ScoreWeights(place_weight=.6, budget_weight=.4)), request)
     handoff = result.outputs["planning_input_builder"]
     p = build_planning_input(handoff, weights=default_weights(), optimization=default_optimization(),
                              solver_config=default_solver_config())
@@ -513,6 +516,7 @@ def test_museum_interest_survives_catalog_handoff_and_real_planning(graph_data, 
     )
     catalog = Mock(
         embedding_status=AsyncMock(return_value=(True, None)), fetch_references=AsyncMock(return_value=[]),
+        activity_supply=AsyncMock(return_value={"culture_history": {"museum": 1}}),
         fetch_candidates_by_taxonomy=AsyncMock(side_effect=lambda city, timezone, taxonomy, **kw:
                                               [museum] if taxonomy == "museum" else []),
     )

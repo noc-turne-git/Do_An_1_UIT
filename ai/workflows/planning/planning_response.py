@@ -8,8 +8,12 @@ from ai.planning.place_references import untyped_must_do
 
 PLANNING_MESSAGES = {
     "shared_purchase_unsupported": (
-        "Phiên bản này chưa tính được chi phí của một vé dùng chung cho nhiều điểm. "
+        "Mình chưa có đủ giá hoặc phạm vi của vé dùng chung cho điểm này. "
         "Bạn có thể giữ yêu cầu hoặc chọn điểm có giá vé riêng."
+    ),
+    "boat_transit_unsupported": (
+        "Điểm này phải đi tàu và mình chưa có thời gian đi tàu để xếp vào lịch trình. "
+        "Bạn có thể giữ yêu cầu hoặc chọn điểm đi được bằng đường bộ."
     ),
     "blocked": ("Chưa đủ dữ liệu để lập lịch trình cho yêu cầu này. "
                 "Bạn có thể bổ sung thông tin hoặc điều chỉnh yêu cầu chuyến đi."),
@@ -59,6 +63,8 @@ def _activity_cost(activity, currency):
         return "Chưa có giá"
     if activity.price_status == "ESTIMATED_FREE":
         return "Ước tính miễn phí"
+    if activity.shared_pass_key and cost.max == 0:
+        return "Đã gồm trong vé chung"
     if activity.price_status == "VERIFIED_FREE":
         return {"check_out": "Không tính thêm", "hotel_breakfast": "Đã bao gồm"}.get(
             activity.kind, "Miễn phí")

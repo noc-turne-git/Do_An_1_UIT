@@ -1,4 +1,6 @@
 """Render a validated cost estimate and keep its places and facts for follow-ups."""
+from urllib.parse import urlparse
+
 from pydantic import ValidationError
 
 from ai.agents.destination.catalog import AREA_CITIES, area_key
@@ -6,6 +8,7 @@ from ai.orchestration.place_response import PRICE_STATUS
 from ai.schemas.cost_tools import EstimatePlaceCostResult
 from ai.schemas.place_contracts import PlaceDetailField, PlaceTurnState
 from ai.workflows.turns import TurnResult
+from shared.contracts import FREE_MEAL_BELOW_AGE
 
 UNITS = {
     'VND_PER_PERSON_MEAL': '/người/bữa', 'VND_PER_PERSON_VISIT': '/người/lượt', 'VND_PER_PERSON_NIGHT': '/người/đêm',
@@ -26,6 +29,8 @@ MISSING = {
     'service_details': 'Giá phụ thuộc loại vé hoặc dịch vụ cụ thể, nên mình chưa thể nhân cho cả đoàn.',
     'invalid_price': 'Dữ liệu giá đã lưu chưa đủ tin cậy để tính.',
     'not_found': 'Mình chưa tìm thấy địa điểm này trong danh mục.',
+    'web_price': 'Nơi này chưa có trong danh mục, nên mình tra giá trên web ở phần bên dưới.',
+    'web_unavailable': 'Mình chưa tìm thấy địa điểm này trong danh mục và cũng chưa tra được giá trên web.',
 }
 WEB_OFFER = ('Bạn có muốn mình tìm giá tham khảo trên web cho phần còn thiếu không? '
              'Giá tìm được sẽ kèm nguồn, ghi rõ là chưa xác minh và không cộng vào tổng trên.')
@@ -47,6 +52,14 @@ def _party(party):
     if party.children:
         ages = f" ({', '.join(map(str, party.children_ages))} tuổi)" if party.children_ages else ''
         text += f' và {party.children} trẻ em{ages}'
+    return text
+
+
+def _child_portions(party):
+    free = party.total - (party.meal_payers or party.total)
+    text = f'Tạm tính {free} trẻ dưới {FREE_MEAL_BELOW_AGE} tuổi không tốn suất ăn riêng.' if free else ''
+    if party.children > free:
+        text += f"{' ' if text else ''}{'Trẻ còn lại' if free else 'Trẻ em'} được tính như một suất vì dữ liệu giá không có mức riêng."
     return text
 
 
@@ -83,8 +96,10 @@ def _item(item, party):
         lines.append(MISSING[item.missing])
     if item.price_group != 'unknown':
         lines.append(f"Loại giá — {PRICE_STATUS.get(item.price_status, item.price_status)}.")
+    if item.child_fare_estimated:
+        lines.append('Chưa có giá vé riêng cho trẻ em, nên tạm tính trẻ em theo giá người lớn.')
     if item.category in {'meal', 'cafe', 'snack'} and party.children and item.total_min is not None:
-        lines.append('Trẻ em được tính như một suất vì dữ liệu giá không có mức riêng.')
+        lines.append(_child_portions(party))
     if item.catalog_warning == 'hotel_estimate_inventory_unconfirmed':
         lines.append('Chưa xác nhận phòng trống, giá theo ngày ở, thuế và phụ thu.')
     lines.extend(f'Điều kiện giá — {_line(condition)}' for condition in item.conditions if condition.strip())
@@ -94,16 +109,33 @@ def _item(item, party):
     return [f'### {_line(item.name)}', *lines]
 
 
-def _total(result):
+def _closing(result, party):
+    """The last sentence answers the cost question directly; web-only results are answered by the web text."""
     if result.total_min is not None:
         free = result.total_max == 0
         approximate = result.area_meals or any(item.price_group == 'estimated' for item in result.items)
         amount = 'miễn phí (0đ)' if free else _money(result.total_min, result.total_max)
-        return f"**Tổng chi phí: {'khoảng ' if approximate and not free else ''}{amount}**"
+        return (f"Vậy tổng chi phí là {'khoảng ' if approximate and not free else ''}{amount} "
+                f'cho {_party(party)} — {SOURCES[party.source]}.')
     if result.known_min is not None:
-        return (f'**Phần đã biết: {_money(result.known_min, result.known_max)}**\n\n'
+        return (f'Phần đã biết là {_money(result.known_min, result.known_max)}. '
                 'Đây chưa phải tổng chi phí vì còn khoản chưa có giá.')
-    return '**Chưa tính được tổng chi phí** vì chưa có giá phù hợp.'
+    if result.web_prices:
+        return None
+    return 'Chưa tính được tổng chi phí vì chưa có giá phù hợp.'
+
+
+def _offers_web_search(result, web_available):
+    """Offer a search only for prices that this turn has not already looked up on the web."""
+    return web_available and result.status == 'PARTIAL' and (result.scope == 'area' or any(
+        item.missing not in {None, 'web_price', 'web_unavailable'} for item in result.items))
+
+
+def web_source_list(result):
+    """Fallback when the found prices could not be worded: the sources alone, without any amount."""
+    links = [f'- [{urlparse(source.url).netloc}](<{source.url}>)'
+             for evidence in result.web_prices for source in evidence.sources]
+    return 'Mình tìm được các nguồn sau nhưng chưa tổng hợp được giá. Bạn mở nguồn để xem giúp mình nhé.\n\n' + '\n'.join(links)
 
 
 def render_cost(result, *, web_available):
@@ -120,34 +152,44 @@ def render_cost(result, *, web_available):
         return f"Để tính chi phí, bạn cho mình biết thêm {', '.join(questions[need] for need in result.needs)} nhé."
 
     party = result.party
-    lines = ['## Ước tính chi phí', _total(result), f'Tính cho {_party(party)} — {SOURCES[party.source]}.']
+    lines = ['## Ước tính chi phí']
+    for item in result.items:
+        lines.extend(_item(item, party))
+    notes = []
     if result.nights_source in {'trip', 'previous'}:
-        lines.append(f'Số đêm lấy {SOURCES[result.nights_source]}.')
+        notes.append(f'Số đêm lấy {SOURCES[result.nights_source]}.')
     if result.rooms_source == 'default' and any(item.rooms for item in result.items):
-        lines.append('Số phòng tạm chia theo sức chứa của giá đã lưu. Bạn có thể cho mình số phòng khác.')
+        notes.append('Số phòng tạm chia theo sức chứa của giá đã lưu. Bạn có thể cho mình số phòng khác.')
     area = result.area_meals
     if area:
         city = AREA_CITIES.get(area.area_id, area.area_id)
         if area.unit_min is None:
-            lines.append(f'Mình mới có {area.sample_count} mẫu giá bữa ăn phù hợp tại {city}, '
+            notes.append(f'Mình mới có {area.sample_count} mẫu giá bữa ăn phù hợp tại {city}, '
                          f'chưa đủ {area.minimum_samples} mẫu để ước lượng.')
         else:
-            lines.extend([
-                f'Cách tính — {_money(area.unit_min, area.unit_max)}/người/bữa × {party.total} người × '
+            notes.extend([
+                f'Cách tính — {_money(area.unit_min, area.unit_max)}/người/bữa × {party.meal_payers or party.total} người × '
                 f'{area.meals_per_day} bữa/ngày × {area.days} ngày',
                 f'Đây là ước lượng theo khu vực, dùng trung vị của {area.sample_count} quán tại {city} '
                 'có giá theo người/bữa. Giá không tách riêng bữa sáng, trưa, tối và chưa gồm đồ uống ngoài.'])
             if party.children:
-                lines.append('Trẻ em được tính như một suất vì dữ liệu giá không có mức riêng.')
-    for item in result.items:
-        lines.extend(_item(item, party))
-    if web_available and result.status == 'PARTIAL':
+                notes.append(_child_portions(party))
+    closing = _closing(result, party)
+    if notes or closing:
+        lines.append('---')
+        lines.extend(notes)
+        if closing:
+            lines.append(closing)
+    if _offers_web_search(result, web_available):
         lines.extend(['---', WEB_OFFER])
     return '\n\n'.join(lines)
 
 
 def cost_turn(context, terminal, *, web_available=False, failure=None):
-    """Cost questions are read-only, so the request and workflow pass through unchanged."""
+    """Cost questions are read-only, so the request and workflow pass through unchanged.
+
+    Returns the validated result too, because prices found on the web still need wording.
+    """
     state = PlaceTurnState()
     turn = TurnResult(context.request, run=context.previous, consultation=context.consultation,
                       planning=False, place_lookup=state)
@@ -167,11 +209,11 @@ def cost_turn(context, terminal, *, web_available=False, failure=None):
             'AGENT_TIMEOUT': 'Mình tính hơi lâu và chưa có kết quả. Bạn thử lại nhé.',
         }.get(error, 'Mình chưa xác thực được yêu cầu tính chi phí. '
                      'Bạn gửi lại tên địa điểm, số người và số đêm hoặc số bữa nhé.')
-        return turn
+        return turn, None
     turn.tool_status = result.status
     turn.reply = render_cost(result, web_available=web_available)
     state.cost = result.context
-    if result.status == 'PARTIAL' and web_available:
+    if _offers_web_search(result, web_available):
         state.cost = result.context.model_copy(update={'pending': 'web_search'})
     references = [fact.reference for fact in result.context.places]
     if references and result.scope == 'places':
@@ -180,4 +222,4 @@ def cost_turn(context, terminal, *, web_available=False, failure=None):
         state.fields = [PlaceDetailField.PRICE]
         state.choices = [choice.model_copy(update={'position': index})
                          for index, choice in enumerate(result.choices, 1)]
-    return turn
+    return turn, result

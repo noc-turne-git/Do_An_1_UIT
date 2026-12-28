@@ -1,9 +1,13 @@
 """Verify tokens with Supabase Auth; never trust an unverified JWT subject."""
 from dataclasses import dataclass
 from uuid import UUID
+import json
+
 import httpx
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -17,6 +21,25 @@ class ChatPrincipal:
     @property
     def is_authenticated(self) -> bool:
         return self.user_id is not None
+
+
+def ensure_local_account(app, account):
+    """Give a verified Supabase account a profile when the app runs on a local database.
+
+    On Supabase the Auth service owns auth.users, so nothing is written there.
+    """
+    url, engine = app.state.settings.database_url, getattr(app.state, 'database', None) and app.state.database.engine
+    if engine is None or make_url(url.get_secret_value()).host not in {'127.0.0.1', 'localhost'}:
+        return
+    known = app.state.local_accounts
+    if account['id'] in known:
+        return
+    metadata = account.get('user_metadata') or {}
+    names = {key: metadata[key] for key in ('first_name', 'last_name', 'full_name', 'avatar_url') if metadata.get(key)}
+    with engine.begin() as connection:  # the auth.users trigger creates the profile
+        connection.execute(text("""INSERT INTO auth.users(id, raw_user_meta_data) VALUES (:id, CAST(:names AS jsonb))
+            ON CONFLICT (id) DO NOTHING"""), {'id': account['id'], 'names': json.dumps(names)})
+    known.add(account['id'])
 
 
 def get_current_user_id(request: Request,
@@ -35,9 +58,12 @@ def get_current_user_id(request: Request,
             raise HTTPException(401, 'Invalid or expired access token')
         if response.status_code != 200:
             raise HTTPException(503, 'Authentication provider unavailable')
-        return UUID(response.json()['id'])
+        account = response.json()
+        user_id = UUID(account['id'])
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         raise HTTPException(503, 'Authentication provider unavailable') from None
+    ensure_local_account(request.app, account)
+    return user_id
 
 
 def get_chat_principal(request: Request,

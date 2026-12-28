@@ -100,6 +100,15 @@ def _gaps(result):
     ) if count]
 
 
+def _interest_question(context):
+    where = (f' quanh {_text(context.anchor.reference.name)}' if context.anchor
+             else f' ở {_text(context.criteria.area)}' if context.criteria.area else '')
+    options = '\n'.join(f'{number}. {label}' for number, label in enumerate(
+        ('Tất cả', *(_text(option.label) for option in context.interest_options)), 1))
+    return (f'Được chứ! Mình thấy bạn có lưu mấy sở thích này nè 😊 Lần này bạn muốn mình tìm{where} theo mục nào?'
+            f'\n\n{options}\n\nBạn trả lời bằng số hay bằng tên đều được, chọn nhiều mục cũng không sao nhé!')
+
+
 def render_search(result):
     if result.status == 'NEEDS_CHOICE':
         lines = ['Mình tìm thấy các địa điểm sau. Bạn muốn tìm quanh địa điểm nào?']
@@ -108,6 +117,8 @@ def render_search(result):
             lines.append(_text(f'Địa điểm {index} — {choice.name}' + (f' · {qualifier}' if qualifier else '')))
         return '\n\n'.join(lines)
     notices = [NOTICES[code] for code in result.warnings if code in NOTICES]
+    if result.needs == 'interests':
+        return _interest_question(result.context)
     if result.status == 'NEEDS_INPUT':
         question = {
             'area': 'Bạn muốn tìm ở thành phố nào?',

@@ -6,7 +6,7 @@ from itertools import combinations
 from math import asin, ceil, cos, isfinite, radians, remainder, sin, sqrt
 from typing import Protocol
 
-from shared.contracts import EstimatedRoutingProvenance, RoutingLeg, TravelMatrix
+from shared.contracts import EstimatedRoutingProvenance, RoutingLeg, RoutingQuality, TravelMatrix
 from shared.errors import ApplicationError
 from shared.planning_endpoints import VIRTUAL_IDS
 from shared.transport import TransportMode, transport_mode
@@ -94,6 +94,20 @@ def itinerary_routing_legs(planning, days) -> list[RoutingLeg]:
             legs.append(RoutingLeg(day=day.day, from_place_id=origin, to_place_id=destination,
                                    duration_minutes=duration, distance_m=distance, method=method))
     return legs
+
+
+def routing_quality(matrix: TravelMatrix) -> RoutingQuality | None:
+    """Summarize directed pairs between real, distinct places. Unknown provenance has no rating."""
+    if matrix.provenance is None:
+        return None
+    real = [i for i, place_id in enumerate(matrix.locations) if place_id not in VIRTUAL_IDS]
+    pairs = [(i, j) for i in real for j in real if i != j]
+    unavailable = sum(matrix.values[i][j] is None for i, j in pairs)
+    known = len(pairs) - unavailable
+    estimated = known if matrix.provenance.method == "HAVERSINE" else len(matrix.estimated_pairs)
+    confidence = "HIGH" if not estimated else "MEDIUM" if 2 * estimated < known else "LOW"
+    return RoutingQuality(confidence=confidence, network_pairs=known - estimated, estimated_pairs=estimated,
+                          unavailable_pairs=unavailable)
 
 
 # Walking assumes at most 15 km of transfers (about 3 h 45 min at 4 km/h),

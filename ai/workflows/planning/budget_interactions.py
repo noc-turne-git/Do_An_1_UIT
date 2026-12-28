@@ -4,8 +4,8 @@ from uuid import NAMESPACE_URL, uuid5
 
 from ai.agents.budget.hotel_prices import HOTEL_RATE_VERSION
 from ai.agents.budget.contracts import Unit, confirmed_lodging_nights
-from ai.agents.budget.prices import profile, requires_shared_purchase, resolve_published_price
-from ai.agents.budget.published_conditions import SERVICE_DETAILS_REQUIRED, UNRESOLVED_EVIDENCE
+from ai.agents.budget.prices import needs_boat_transit, profile, requires_shared_purchase, resolve_published_price
+from ai.agents.budget.price_rules import price_rules
 from ai.planning.constraints import map_only
 
 from ai.workflows.planning.dependency_invalidation import fingerprint
@@ -174,10 +174,12 @@ def budget_questions(workflow_id, revision, evaluation, data, *, child_ages_aske
         if (place is None or place.published_price is None
                 or place.published_price.normalization_version == HOTEL_RATE_VERSION):
             continue
+        if needs_boat_transit(place):
+            continue  # The engine cannot schedule it, so a price answer would not help.
         if map_only(place.candidate) or (not diagnostic.required and place.candidate.location.road_access
                                           and requires_shared_purchase(place)):
             continue
-        if not diagnostic.required and (place.place_id in SERVICE_DETAILS_REQUIRED | UNRESOLVED_EVIDENCE
+        if not diagnostic.required and (price_rules().place(place.place_id, place.published_price).block
                                         or diagnostic.role == "meal" and place.candidate.supported_meals == []):
             continue
         fact_keys = _PRICE_FIELDS.keys() & set(diagnostic.facts_to_confirm)

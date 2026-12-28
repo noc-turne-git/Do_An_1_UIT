@@ -1,7 +1,10 @@
 """Extract selected CP-SAT arcs and times; never construct a replacement schedule."""
 from shared.contracts import Activity, Itinerary, ItineraryDay
 from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
-from ai.planning.constraints import activity_cost_status, budget_cost_categories, clock, cost_group, cost_in_scope, legacy_transport_rate, money_status
+from ai.planning.constraints import (
+    activity_cost_status, budget_cost_categories, clock, cost_group, cost_in_scope, covered_by_pass,
+    legacy_transport_rate, money_status, pass_by_place,
+)
 from ai.planning.scheduling_policy import day_bounds, visit_preferences
 from ai.planning.routing_matrix import itinerary_routing_legs
 from ai.planning.objectives import budget_diagnostics
@@ -14,6 +17,7 @@ def snapshot(built, value):
     total_low, total_high, total_waiting, score_places = 0, 0, 0, 0
     visit_minutes, meal_minutes, service_minutes = 0, 0, 0
     day_metrics = []
+    tickets, bought = pass_by_place(p), {}
     transport_priced = legacy_transport_rate(p) is not None
     breakdown = {g: dict(min=0, max=0) for g in ("activities", "food", "accommodation")}
     if transport_priced:
@@ -57,19 +61,23 @@ def snapshot(built, value):
                         day_rest += rest
                     if previous_end + rest < leave:
                         time_blocks.append(dict(kind='free_time', start_time=clock(previous_end+rest), end_time=clock(leave)))
-                price_status = activity_cost_status(p, node.place_id, node.kind, node.low, node.high)
+                ticket = tickets.get(node.place_id)
+                covered = covered_by_pass(ticket, di, bought)
+                node_low, node_high = (0, 0) if covered else (node.low, node.high)
+                price_status = activity_cost_status(p, node.place_id, node.kind, node_low, node_high)
                 activities.append(Activity(place_id=node.place_id, types=node.types, arrival_time=clock(arrival),
                     start_time=clock(start), departure_time=clock(departure),
                     travel_minutes_from_previous=None if open_start else travel,
-                    estimated_total_cost=dict(min=node.low, max=node.high), price_status=price_status,
-                    kind=node.kind, meal_type=node.meal))
+                    estimated_total_cost=dict(min=node_low, max=node_high), price_status=price_status,
+                    kind=node.kind, meal_type=node.meal,
+                    shared_pass_key=ticket.product_key if ticket else None))
                 route.append(node.key)
                 group = cost_group(node.kind, node.budget_category)
-                breakdown[group]["min"] += node.low
-                breakdown[group]["max"] += node.high
+                breakdown[group]["min"] += node_low
+                breakdown[group]["max"] += node_high
                 if cost_in_scope(p.budget, group):
-                    low += node.low
-                    high += node.high
+                    low += node_low
+                    high += node_high
                     estimated_free_day |= price_status == "ESTIMATED_FREE"
                 if node.kind == "visit":
                     visit_minutes += node.duration

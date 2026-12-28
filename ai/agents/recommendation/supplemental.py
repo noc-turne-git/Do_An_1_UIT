@@ -1,14 +1,18 @@
 """Read-only supplemental queries resolved with Agent B's candidate pipeline."""
+from collections import Counter
+
 import httpx
 
-from ai.agents.recommendation.agent import classifier_constraints, place_filter
+from ai.agents.recommendation.agent import classifier_constraints, exempt_experiences, place_filter
 from ai.agents.recommendation.availability import opening_intervals
 from ai.agents.recommendation.contracts import Match, Taxonomy
 from ai.agents.recommendation.features import verify_features
 from ai.agents.recommendation.google_places import GoogleHTTP, GooglePlacesProvider, in_destination
 from ai.agents.recommendation.limiter import TripAllowance
 from ai.agents.recommendation.scoring import pool_cap
+from ai.agents.recommendation.selection import split_repeats, variety_cap
 from ai.agents.destination.catalog import AREA_CITIES, area_key
+from ai.agents.budget.price_rules import price_rules
 from ai.schemas.interaction_contracts import (
     OutcomeStatus, SearchPurpose, SearchUsage, SupplementalSearchResult, TargetOutcome,
 )
@@ -45,6 +49,8 @@ def supplemental_capabilities(agent):
     capabilities.add((SearchPurpose.RESOLVE_MUST_VISIT, "must_visit"))
     if agent.catalog is not None:
         capabilities.add((SearchPurpose.RECHECK_SAME_PLACE, "must_visit"))
+    if hasattr(agent.catalog, "fetch_gap_candidates"):
+        capabilities.update((SearchPurpose.SUPPLY_GAP, role) for role in ("activities", "breakfast", "lunch", "dinner"))
     if hasattr(agent.catalog, "fetch_hotel_offers"):
         capabilities.update({(SearchPurpose.COVERAGE, "night"), (SearchPurpose.PRICED_ALTERNATIVE, "night")})
     return capabilities
@@ -95,6 +101,13 @@ def _fits_target(row, days, role, *, catalog):
     return False
 
 
+def _schedulable(row):
+    """Agent C cannot schedule a venue whose sailing time is unknown, so do not spend a slot on it."""
+    return not price_rules().needs_boat(
+        row.place_id, scope=row.service_scope, types=row.types,
+        visit_minutes=row.visit_duration.typical_minutes if row.visit_duration else 0)
+
+
 async def search_supplemental(agent, request):
     if agent.catalog is not None or not supplemental_capabilities(agent):
         return await _search(agent, request)
@@ -113,8 +126,11 @@ async def _search(agent, request, *, provider=None, allowance=None):
     queries = 0
     capabilities = supplemental_capabilities(agent)
     unverified_constraints = classifier_constraints(request.request)
+    interests = list(dict.fromkeys(tag for item in request.request.preferences.taxonomy_interests
+                                   for tag in (*item.taxonomy_ids, *item.service_tags)))
     for target in request.targets:
         solver_target = target.solver_shortage
+        gap = target.purpose == SearchPurpose.SUPPLY_GAP
         if (target.purpose, target.role) not in capabilities or unverified_constraints:
             outcomes.append(TargetOutcome(target_id=target.target_id, status="UNSUPPORTED",
                                           reason_code="UNSUPPORTED_ROLE"))
@@ -172,6 +188,16 @@ async def _search(agent, request, *, provider=None, allowance=None):
             rows = await agent.catalog.fetch_references(city, timezone, [reference], **hotel_scope)
             matches = match_place_references([reference], rows)[reference]
             rows = [row for row in rows if row.place_id in matches]
+        elif gap:
+            queries += 1
+            # Share the batch allowance, then read extra rows to choose varied venues from.
+            remaining = max(1, remaining // (len(request.targets) - len(outcomes)))
+            rows = await agent.catalog.fetch_gap_candidates(
+                city, timezone, meal=None if target.role == "activities" else target.role,
+                interests=interests, limit=3 * min(remaining, target.requested_count), excluded=excluded,
+                banned_types=banned, min_rating=max(3., agent.settings.place_min_rating),
+                price_range=target.price_range_vnd, comparison_unit=target.comparison_unit)
+            rows = [row for row in rows if _schedulable(row)]
         else:
             queries += 1
             taxonomy = _ROLE_TAXONOMY[target.role]
@@ -196,15 +222,21 @@ async def _search(agent, request, *, provider=None, allowance=None):
         hotels = agent._hotel_exports(hotel_matches, request.request) if hotel_matches else []
         hotels = hotels[:min(remaining, target.requested_count)]
         rows = [row for row in rows if row.place_id not in hotel_rows and (
-            not (solver_target or target.purpose == SearchPurpose.COVERAGE
+            not (solver_target or gap or target.purpose == SearchPurpose.COVERAGE
                  and any(meal.type == target.role for day in days for meal in day.meal_windows))
             or _fits_target(row, days, target.role, catalog=agent.catalog is not None))]
         row_limit = remaining - len(hotels)
         if solver_target:
             row_limit = min(row_limit, target.requested_count)
+        if gap:
+            row_limit = min(row_limit, target.requested_count)
+            varied, held = split_repeats(rows, row_limit, variety_cap(len(days)), Counter(),
+                                         exempt_experiences(request.request))
+            rows = [*varied, *held]
         rows = rows[:row_limit]
-        cap = pool_cap((row.user_rating_count for row in rows), cap_floor=agent.settings.place_score_v_cap_floor,
-                       percentile=agent.settings.place_score_percentile)
+        cap = request.popularity_cap or pool_cap(
+            (row.user_rating_count for row in rows), cap_floor=agent.settings.place_score_v_cap_floor,
+            percentile=agent.settings.place_score_percentile)
         ids, price_evidence = [], {}
         for place in hotels:
             candidates.setdefault(place.place_id, place)
@@ -212,7 +244,7 @@ async def _search(agent, request, *, provider=None, allowance=None):
             price_evidence[place.place_id] = (
                 "CATALOG_RECORD_PRESENT" if hotel_rows[place.place_id].price_record_present else "NOT_OBSERVED")
         for index, row in enumerate(rows):
-            taxonomy = (_ROLE_TAXONOMY.get(row.primary_type) if reference else _ROLE_TAXONOMY[target.role])
+            taxonomy = (_ROLE_TAXONOMY.get(row.primary_type) if reference or gap else _ROLE_TAXONOMY[target.role])
             if taxonomy is None and provider:
                 taxonomy = Taxonomy.restaurant if "food" in row.types else Taxonomy.culture_history
             if taxonomy is None:
@@ -222,7 +254,7 @@ async def _search(agent, request, *, provider=None, allowance=None):
             if not named_meal_available(request.request.meal_requirements, days, row,
                                         target.must_visit_reference, duration):
                 continue
-            place = agent._export(Match(row, taxonomy, index, must), None, cap, days)
+            place = agent._export(Match(row, taxonomy, index, must), None, cap, days, requested_tags=interests)
             candidates.setdefault(place.place_id, place)
             ids.append(place.place_id)
             price_evidence[place.place_id] = "CATALOG_RECORD_PRESENT" if row.price_record_present else "NOT_OBSERVED"

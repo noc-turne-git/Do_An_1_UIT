@@ -631,6 +631,13 @@
           },
           "title": "Price Limit Results",
           "type": "object"
+        },
+        "supply_gaps": {
+          "items": {
+            "$ref": "#/$defs/SupplyGap"
+          },
+          "title": "Supply Gaps",
+          "type": "array"
         }
       },
       "required": [
@@ -2084,6 +2091,48 @@
       "title": "EvaluatedPlace",
       "type": "object"
     },
+    "ExperienceType": {
+      "enum": [
+        "beach",
+        "bay_lagoon",
+        "island",
+        "boat_tour",
+        "waterfall",
+        "stream",
+        "lake",
+        "cave",
+        "mountain",
+        "viewpoint",
+        "sand_dune",
+        "nature_reserve",
+        "farm_garden",
+        "urban_park",
+        "bridge",
+        "square_landmark",
+        "walking_street",
+        "village",
+        "craft_village",
+        "pagoda_temple",
+        "church",
+        "assembly_hall",
+        "palace_tomb",
+        "old_house",
+        "historic_site",
+        "museum",
+        "market",
+        "shopping_center",
+        "specialty_shop",
+        "theme_park",
+        "water_park",
+        "hot_spring",
+        "wildlife",
+        "cable_car",
+        "theatre_show",
+        "sport_play"
+      ],
+      "title": "ExperienceType",
+      "type": "string"
+    },
     "FeatureCheck": {
       "additionalProperties": false,
       "properties": {
@@ -2942,6 +2991,17 @@
           ],
           "title": "Schema Version",
           "type": "string"
+        },
+        "experience_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExperienceType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "dish_types": {
           "anyOf": [
@@ -4112,6 +4172,15 @@
           "title": "Children Ages",
           "type": "array"
         },
+        "children_heights_cm": {
+          "default": [],
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Children Heights Cm",
+          "type": "array"
+        },
         "party_size": {
           "anyOf": [
             {
@@ -4259,6 +4328,19 @@
           ],
           "default": null,
           "title": "Hotel Reference Occupancy"
+        },
+        "hotel_max_occupancy": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hotel Max Occupancy"
         }
       },
       "required": [
@@ -5104,6 +5186,7 @@
         "BUDGET_EVALUATION",
         "REQUIRED_COST_UNCERTAIN",
         "OPTIONAL_REFERENCE",
+        "SUPPLY_GAP",
         "REQUIRED_AVAILABILITY",
         "QUOTA_EXHAUSTED",
         "NO_PROGRESS",
@@ -5118,14 +5201,14 @@
       "additionalProperties": false,
       "properties": {
         "place_weight": {
-          "default": 0.6,
+          "default": 1.0,
           "maximum": 1,
           "minimum": 0,
           "title": "Place Weight",
           "type": "number"
         },
         "budget_weight": {
-          "default": 0.4,
+          "default": 0.0,
           "maximum": 1,
           "minimum": 0,
           "title": "Budget Weight",
@@ -5194,6 +5277,7 @@
     },
     "SharedPurchaseExclusion": {
       "additionalProperties": false,
+      "description": "A priced service the engine cannot schedule: an unresolved ticket or an unknown sailing time.",
       "properties": {
         "place_id": {
           "title": "Place Id",
@@ -5204,8 +5288,11 @@
           "type": "boolean"
         },
         "reason_code": {
-          "const": "shared_purchase_unsupported",
           "default": "shared_purchase_unsupported",
+          "enum": [
+            "shared_purchase_unsupported",
+            "boat_transit_unsupported"
+          ],
           "title": "Reason Code",
           "type": "string"
         },
@@ -5373,6 +5460,95 @@
         "reason"
       ],
       "title": "Suitability",
+      "type": "object"
+    },
+    "SupplyGap": {
+      "additionalProperties": false,
+      "description": "What the active pool lacks. Agent B can turn each row into one targeted search.",
+      "properties": {
+        "reason": {
+          "enum": [
+            "MISSING_CANDIDATES",
+            "MISSING_PRICES",
+            "BELOW_SPENDING_TARGET"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "group": {
+          "$ref": "#/$defs/Group"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "price_unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "needed": {
+          "exclusiveMinimum": 0,
+          "title": "Needed",
+          "type": "integer"
+        },
+        "available": {
+          "minimum": 0,
+          "title": "Available",
+          "type": "integer"
+        },
+        "missing": {
+          "exclusiveMinimum": 0,
+          "title": "Missing",
+          "type": "integer"
+        },
+        "price_per_person_vnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CostRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "shortfall_group_vnd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shortfall Group Vnd"
+        },
+        "exclude_place_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclude Place Ids",
+          "type": "array"
+        },
+        "unusable_place_ids": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Unusable Place Ids",
+          "type": "object"
+        }
+      },
+      "required": [
+        "reason",
+        "group",
+        "role",
+        "price_unit",
+        "needed",
+        "available",
+        "missing"
+      ],
+      "title": "SupplyGap",
       "type": "object"
     },
     "Taxonomy": {
@@ -5682,6 +5858,15 @@
             "type": "integer"
           },
           "title": "Children Ages",
+          "type": "array"
+        },
+        "children_heights_cm": {
+          "items": {
+            "maximum": 220,
+            "minimum": 30,
+            "type": "integer"
+          },
+          "title": "Children Heights Cm",
           "type": "array"
         }
       },
@@ -6107,6 +6292,12 @@
           },
           "title": "Omitted Meals",
           "type": "array"
+        },
+        "allow_restaurant_repeats": {
+          "default": false,
+          "description": "True only if the user accepts eating at one restaurant on several days.",
+          "title": "Allow Restaurant Repeats",
+          "type": "boolean"
         },
         "revisits": {
           "items": {

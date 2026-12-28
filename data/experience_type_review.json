@@ -1,0 +1,582 @@
+{
+  "note": "Reviewed from catalog names and descriptions. Not verified against external sources.",
+  "reviewed_on": "2026-12-28",
+  "entries": [
+    {
+      "place_id": "candidate-ho_chi_minh-61e2a2ebea52",
+      "area_id": "ho_chi_minh",
+      "name": "Khu du lịch sinh thái Vàm Sát",
+      "experience_type": "nature_reserve"
+    },
+    {
+      "place_id": "candidate-hoi_an-ee2941c9c1a5",
+      "area_id": "hoi_an",
+      "name": "Công viên đất nung Thanh Hà",
+      "experience_type": "museum"
+    },
+    {
+      "place_id": "candidate-hue-4b34a45a5938",
+      "area_id": "hue",
+      "name": "Kỳ Đài Huế",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "candidate-hue-db929d12b0e9",
+      "area_id": "hue",
+      "name": "Quốc Tử Giám Huế",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "candidate-ninh_binh-b7b6d4b2a46b",
+      "area_id": "ninh_binh",
+      "name": "Công viên khủng long Ninh Bình",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "candidate-phan_thiet-63fc82c77972",
+      "area_id": "phan_thiet",
+      "name": "Circus Land NovaWorld Phan Thiết",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "candidate-sa_pa-70c9bbabc8d2",
+      "area_id": "sa_pa",
+      "name": "Swing Sapa",
+      "experience_type": "viewpoint"
+    },
+    {
+      "place_id": "candidate-sa_pa-e4ba9ce1fd06",
+      "area_id": "sa_pa",
+      "name": "Bãi đá cổ Sa Pa",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "curated-can_tho-15bc24620e66",
+      "area_id": "can_tho",
+      "name": "Khu du lịch Mỹ Khánh",
+      "experience_type": "farm_garden"
+    },
+    {
+      "place_id": "curated-can_tho-6788307edc94",
+      "area_id": "can_tho",
+      "name": "Bến Ninh Kiều",
+      "experience_type": "square_landmark"
+    },
+    {
+      "place_id": "curated-da_lat-06aebee31150",
+      "area_id": "da_lat",
+      "name": "Làng Cù Lần",
+      "experience_type": "village"
+    },
+    {
+      "place_id": "curated-da_lat-5c52683cb102",
+      "area_id": "da_lat",
+      "name": "Đồi Mộng Mơ",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-da_lat-61b284dc9719",
+      "area_id": "da_lat",
+      "name": "Ga Đà Lạt",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "curated-da_lat-9a71516f63d2",
+      "area_id": "da_lat",
+      "name": "Đồi Robin",
+      "experience_type": "cable_car"
+    },
+    {
+      "place_id": "curated-da_lat-e64eff4b6e6c",
+      "area_id": "da_lat",
+      "name": "Thung lũng Tình Yêu",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-da_nang-273e986ff524",
+      "area_id": "da_nang",
+      "name": "Công viên Châu Á - Asia Park",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-da_nang-91f3e96cdb61",
+      "area_id": "da_nang",
+      "name": "Bán đảo Sơn Trà",
+      "experience_type": "nature_reserve"
+    },
+    {
+      "place_id": "curated-da_nang-a29ad7176213",
+      "area_id": "da_nang",
+      "name": "Bà Nà Hills",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-ha_long-0e13f8297697",
+      "area_id": "ha_long",
+      "name": "Dragon Park Hạ Long",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-ha_long-4ee4a4bd2cfa",
+      "area_id": "ha_long",
+      "name": "Sun World Hạ Long",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-ha_long-623ea80d60b7",
+      "area_id": "ha_long",
+      "name": "Hòn Trống Mái",
+      "experience_type": "bay_lagoon"
+    },
+    {
+      "place_id": "curated-ha_noi-04b5d5d7e1ba",
+      "area_id": "ha_noi",
+      "name": "Lăng Chủ tịch Hồ Chí Minh",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "curated-ha_noi-288ec3d59d36",
+      "area_id": "ha_noi",
+      "name": "Con đường Gốm sứ",
+      "experience_type": "square_landmark"
+    },
+    {
+      "place_id": "curated-ha_noi-aa98cd059a48",
+      "area_id": "ha_noi",
+      "name": "Vườn Bách Thảo Hà Nội",
+      "experience_type": "urban_park"
+    },
+    {
+      "place_id": "curated-ho_chi_minh-8303b49add73",
+      "area_id": "ho_chi_minh",
+      "name": "Bưu điện Trung tâm Sài Gòn",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "curated-ho_chi_minh-a352e4bdcbd5",
+      "area_id": "ho_chi_minh",
+      "name": "Khu du lịch Văn hóa Suối Tiên",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-ho_chi_minh-a9bb983847fe",
+      "area_id": "ho_chi_minh",
+      "name": "Thảo Cầm Viên Sài Gòn",
+      "experience_type": "wildlife"
+    },
+    {
+      "place_id": "curated-ho_chi_minh-b779d4c19eb8",
+      "area_id": "ho_chi_minh",
+      "name": "Công viên Văn hóa Đầm Sen",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-hoi_an-ede2ed1afdc0",
+      "area_id": "hoi_an",
+      "name": "Công viên Ký ức Hội An",
+      "experience_type": "theatre_show"
+    },
+    {
+      "place_id": "curated-hue-32d981281de4",
+      "area_id": "hue",
+      "name": "Đàn Nam Giao",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "curated-hue-33d7b6d69c43",
+      "area_id": "hue",
+      "name": "Hổ Quyền",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "curated-hue-42339676b979",
+      "area_id": "hue",
+      "name": "Trấn Bình đài",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "curated-nha_trang-1193e120c460",
+      "area_id": "nha_trang",
+      "name": "Thủy cung Trí Nguyên",
+      "experience_type": "wildlife"
+    },
+    {
+      "place_id": "curated-nha_trang-28f87ed15d72",
+      "area_id": "nha_trang",
+      "name": "Tháp Trầm Hương",
+      "experience_type": "square_landmark"
+    },
+    {
+      "place_id": "curated-nha_trang-544ab1ecddd6",
+      "area_id": "nha_trang",
+      "name": "Hòn Chồng",
+      "experience_type": "viewpoint"
+    },
+    {
+      "place_id": "curated-nha_trang-be36e430c0b9",
+      "area_id": "nha_trang",
+      "name": "Vinpearl Nha Trang",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-nha_trang-cbf7aa736ad4",
+      "area_id": "nha_trang",
+      "name": "Khu du lịch Yang Bay",
+      "experience_type": "waterfall"
+    },
+    {
+      "place_id": "curated-ninh_binh-24de0b127777",
+      "area_id": "ninh_binh",
+      "name": "Hang Múa",
+      "experience_type": "viewpoint"
+    },
+    {
+      "place_id": "curated-ninh_binh-25004423f0eb",
+      "area_id": "ninh_binh",
+      "name": "Kênh Gà - Vân Trình",
+      "experience_type": "boat_tour"
+    },
+    {
+      "place_id": "curated-ninh_binh-3a4fa9be76df",
+      "area_id": "ninh_binh",
+      "name": "Tam Cốc - Bích Động",
+      "experience_type": "boat_tour"
+    },
+    {
+      "place_id": "curated-ninh_binh-bbe81f00892d",
+      "area_id": "ninh_binh",
+      "name": "Khu du lịch Thung Nham",
+      "experience_type": "nature_reserve"
+    },
+    {
+      "place_id": "curated-ninh_binh-bd8ee927f8d9",
+      "area_id": "ninh_binh",
+      "name": "Thung Nắng",
+      "experience_type": "boat_tour"
+    },
+    {
+      "place_id": "curated-ninh_binh-d14e7dc0e164",
+      "area_id": "ninh_binh",
+      "name": "Quần thể danh thắng Tràng An",
+      "experience_type": "boat_tour"
+    },
+    {
+      "place_id": "curated-ninh_binh-e5002fdca44d",
+      "area_id": "ninh_binh",
+      "name": "Cố Viên Lầu",
+      "experience_type": "old_house"
+    },
+    {
+      "place_id": "curated-phan_thiet-60c8e9dfb913",
+      "area_id": "phan_thiet",
+      "name": "Trường Dục Thanh",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "curated-phu_quoc-19d8bed2b452",
+      "area_id": "phu_quoc",
+      "name": "VinWonders Phú Quốc",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-phu_quoc-37ca29ff436c",
+      "area_id": "phu_quoc",
+      "name": "Vinpearl Safari Phú Quốc",
+      "experience_type": "wildlife"
+    },
+    {
+      "place_id": "curated-phu_quoc-78fed4343f49",
+      "area_id": "phu_quoc",
+      "name": "Grand World Phú Quốc",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "curated-phu_quoc-addfc00a11fa",
+      "area_id": "phu_quoc",
+      "name": "Cơ sở nước mắm Khải Hoàn",
+      "experience_type": "specialty_shop"
+    },
+    {
+      "place_id": "curated-phu_quoc-b82e6d60425a",
+      "area_id": "phu_quoc",
+      "name": "Cơ sở Ngọc trai Phú Quốc",
+      "experience_type": "specialty_shop"
+    },
+    {
+      "place_id": "curated-sa_pa-55d75cce12d0",
+      "area_id": "sa_pa",
+      "name": "Thung lũng Mường Hoa",
+      "experience_type": "viewpoint"
+    },
+    {
+      "place_id": "curated-vung_tau-467813792e3e",
+      "area_id": "vung_tau",
+      "name": "Hồ Mây Park",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "est-can_tho-ca9393b7d889",
+      "area_id": "can_tho",
+      "name": "Làng du lịch sinh thái Ông Đề",
+      "experience_type": "farm_garden"
+    },
+    {
+      "place_id": "est-da_lat-27e8c44d9658",
+      "area_id": "da_lat",
+      "name": "ZooDoo Đà Lạt",
+      "experience_type": "wildlife"
+    },
+    {
+      "place_id": "est-da_lat-edea80ec730f",
+      "area_id": "da_lat",
+      "name": "Trường Cao đẳng Sư phạm Đà Lạt",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "est-da_nang-83fcab51193e",
+      "area_id": "da_nang",
+      "name": "Rạn Nam Ô",
+      "experience_type": "beach"
+    },
+    {
+      "place_id": "est-ho_chi_minh-17b732d49493",
+      "area_id": "ho_chi_minh",
+      "name": "Lăng Ông Bà Chiểu",
+      "experience_type": "pagoda_temple"
+    },
+    {
+      "place_id": "est-ho_chi_minh-cbefe21e830f",
+      "area_id": "ho_chi_minh",
+      "name": "Hồ Con Rùa",
+      "experience_type": "square_landmark"
+    },
+    {
+      "place_id": "est-phan_thiet-4c92a2043816",
+      "area_id": "phan_thiet",
+      "name": "Tháp nước Phan Thiết",
+      "experience_type": "square_landmark"
+    },
+    {
+      "place_id": "est-sa_pa-15f4d3278ca2",
+      "area_id": "sa_pa",
+      "name": "Moana Sapa",
+      "experience_type": "viewpoint"
+    },
+    {
+      "place_id": "est-vung_tau-6838503d054d",
+      "area_id": "vung_tau",
+      "name": "Nhà Lớn Long Sơn",
+      "experience_type": "pagoda_temple"
+    },
+    {
+      "place_id": "gen-can_tho-c1d2e3f4a501",
+      "area_id": "can_tho",
+      "name": "Khu du lịch sinh thái Vàm Xáng",
+      "experience_type": "farm_garden"
+    },
+    {
+      "place_id": "gen-phu_quoc-b1c2d3e4f506",
+      "area_id": "phu_quoc",
+      "name": "Cơ sở rượu vang sim Phú Quốc",
+      "experience_type": "specialty_shop"
+    },
+    {
+      "place_id": "osm-da_lat-node-1152319817",
+      "area_id": "da_lat",
+      "name": "Hồ Bơi Phù Đổng",
+      "experience_type": "sport_play"
+    },
+    {
+      "place_id": "osm-da_lat-node-12992069112",
+      "area_id": "da_lat",
+      "name": "Tiệm Gốm Việt",
+      "experience_type": "specialty_shop"
+    },
+    {
+      "place_id": "osm-da_lat-node-13810170401",
+      "area_id": "da_lat",
+      "name": "Dalat Sport Pickleball Bong Ban",
+      "experience_type": "sport_play"
+    },
+    {
+      "place_id": "osm-da_lat-node-13810749802",
+      "area_id": "da_lat",
+      "name": "Labata handmade shop",
+      "experience_type": "specialty_shop"
+    },
+    {
+      "place_id": "osm-da_lat-node-13826605501",
+      "area_id": "da_lat",
+      "name": "Oh Mykids Indoor Playground",
+      "experience_type": "sport_play"
+    },
+    {
+      "place_id": "osm-da_lat-node-3377406129",
+      "area_id": "da_lat",
+      "name": "Ga Trại Mát",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "osm-da_lat-node-5330468303",
+      "area_id": "da_lat",
+      "name": "Paddle Boat Rental",
+      "experience_type": "sport_play"
+    },
+    {
+      "place_id": "osm-da_lat-node-6066240085",
+      "area_id": "da_lat",
+      "name": "lyly’s house",
+      "experience_type": "specialty_shop"
+    },
+    {
+      "place_id": "osm-da_lat-node-6887828286",
+      "area_id": "da_lat",
+      "name": "Goc Nha Gom",
+      "experience_type": "specialty_shop"
+    },
+    {
+      "place_id": "osm-da_lat-way-99661171",
+      "area_id": "da_lat",
+      "name": "Sân Golf Đà Lạt",
+      "experience_type": "sport_play"
+    },
+    {
+      "place_id": "osm-da_lat-way-99661190",
+      "area_id": "da_lat",
+      "name": "Nguyen Du Park",
+      "experience_type": "urban_park"
+    },
+    {
+      "place_id": "seed-ha_noi-thap-rua",
+      "area_id": "ha_noi",
+      "name": "Tháp Rùa",
+      "experience_type": "historic_site"
+    },
+    {
+      "place_id": "candidate-da_nang-0ff00a392cfb",
+      "area_id": "da_nang",
+      "name": "Cây đa ngàn năm Sơn Trà",
+      "experience_type": "nature_reserve"
+    },
+    {
+      "place_id": "candidate-ha_long-32e258f6a11b",
+      "area_id": "ha_long",
+      "name": "Cung Quy hoạch Hội chợ và Triển lãm Quảng Ninh",
+      "experience_type": "museum"
+    },
+    {
+      "place_id": "candidate-vung_tau-b92020e15aa8",
+      "area_id": "vung_tau",
+      "name": "Đường Hạ Long ven biển",
+      "experience_type": "viewpoint"
+    },
+    {
+      "place_id": "curated-da_lat-24bbacf82c4d",
+      "area_id": "da_lat",
+      "name": "Đường hầm điêu khắc Đà Lạt",
+      "experience_type": "museum"
+    },
+    {
+      "place_id": "curated-da_lat-d614121bfbb6",
+      "area_id": "da_lat",
+      "name": "Biệt thự Hằng Nga",
+      "experience_type": "square_landmark"
+    },
+    {
+      "place_id": "curated-ha_noi-13621835ccd4",
+      "area_id": "ha_noi",
+      "name": "X Space Immersive",
+      "experience_type": "museum"
+    },
+    {
+      "place_id": "curated-ninh_binh-a7892d5e75f3",
+      "area_id": "ninh_binh",
+      "name": "Tuyệt Tình Cốc",
+      "experience_type": "lake"
+    },
+    {
+      "place_id": "curated-phan_thiet-1662d7d6ea14",
+      "area_id": "phan_thiet",
+      "name": "Cảng cá Phú Hài",
+      "experience_type": "market"
+    },
+    {
+      "place_id": "curated-phan_thiet-1872ebf6b270",
+      "area_id": "phan_thiet",
+      "name": "Lâu đài rượu vang RDP",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "est-da_lat-350874c9e63c",
+      "area_id": "da_lat",
+      "name": "Hoa Sơn Điền Trang",
+      "experience_type": "farm_garden"
+    },
+    {
+      "place_id": "est-da_lat-d85ef0f5b3e3",
+      "area_id": "da_lat",
+      "name": "Thung lũng Vàng",
+      "experience_type": "farm_garden"
+    },
+    {
+      "place_id": "gen-can_tho-c1d2e3f4a521",
+      "area_id": "can_tho",
+      "name": "Bờ kè sông Hậu",
+      "experience_type": "viewpoint"
+    },
+    {
+      "place_id": "gen-phu_quoc-b1c2d3e4f507",
+      "area_id": "phu_quoc",
+      "name": "Cảng Dương Đông",
+      "experience_type": "market"
+    },
+    {
+      "place_id": "osm-da_lat-node-13118850665",
+      "area_id": "da_lat",
+      "name": "Dốc Nhà Làng",
+      "experience_type": "walking_street"
+    },
+    {
+      "place_id": "osm-da_lat-node-13953793101",
+      "area_id": "da_lat",
+      "name": "Memories +84 Gallery",
+      "experience_type": "museum"
+    },
+    {
+      "place_id": "osm-da_lat-node-4299365893",
+      "area_id": "da_lat",
+      "name": "Coffee weasels plantation",
+      "experience_type": "farm_garden"
+    },
+    {
+      "place_id": "osm-da_lat-node-4919732121",
+      "area_id": "da_lat",
+      "name": "Bùng binh Chợ Mới",
+      "experience_type": "square_landmark"
+    },
+    {
+      "place_id": "curated-ho_chi_minh-7f90ecbb880f",
+      "area_id": "ho_chi_minh",
+      "name": "Cà phê Chung cư 42 Nguyễn Huệ",
+      "experience_type": "square_landmark"
+    },
+    {
+      "place_id": "curated-vung_tau-e2e704fc2045",
+      "area_id": "vung_tau",
+      "name": "Hồ Tràm Strip",
+      "experience_type": "theme_park"
+    },
+    {
+      "place_id": "osm-da_lat-node-11505397854",
+      "area_id": "da_lat",
+      "name": "Yersin",
+      "experience_type": "urban_park"
+    },
+    {
+      "place_id": "osm-da_lat-node-6165224585",
+      "area_id": "da_lat",
+      "name": "Khu du lịch Lá Phong",
+      "experience_type": "theme_park"
+    }
+  ]
+}

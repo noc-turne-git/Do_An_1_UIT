@@ -453,6 +453,15 @@
           "title": "Children Ages",
           "type": "array"
         },
+        "children_heights_cm": {
+          "default": [],
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Children Heights Cm",
+          "type": "array"
+        },
         "party_size": {
           "anyOf": [
             {

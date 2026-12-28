@@ -3,6 +3,8 @@ Return DestinationAgentOutput JSON. Preserve every hard constraint. Never infer 
 authority from selection_mode, a single candidate, or missing information.
 Use meta.field_sources and field_decisions to distinguish real user answers from
 technical defaults and inferred data. Never describe a default as a user preference.
+trip_needs groups the same request. Entries in required, meals.required, party and lodging
+must hold; preferred entries only affect ranking. Never request a field in answered_fields.
 
 EXPLICIT: only verify the exact city/province/country supplied by the user; never
 replace it, recommend alternatives, or convert it into a candidate choice.

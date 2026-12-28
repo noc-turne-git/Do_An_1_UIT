@@ -1,0 +1,325 @@
+{
+ "schema_version": 1,
+ "description": "Điều kiện áp dụng giá cho Agent C. evidence_version là phiên bản bằng chứng mà các mục block, audiences, child_fares, day_fares đã được duyệt; khi bản ghi catalog đổi phiên bản, các mục đó tự hết hiệu lực. access, valid_days, standard_estimate và required_window luôn áp dụng.",
+ "evidence_version": "f10a599ba56bde0e469c7fc8f4c0295165ddbc7ff86cb5b1fe3fa59af27069bc",
+ "boat_scopes": [
+  "island_ferry_round_trip",
+  "island_round_trip_and_admission",
+  "shared_island_tour",
+  "shared_bay_itinerary",
+  "shared_boat_experience"
+ ],
+ "cruise_min_visit_minutes": 240,
+ "holidays": [
+  "2026-01-01",
+  "2026-02-16",
+  "2026-02-17",
+  "2026-02-18",
+  "2026-02-19",
+  "2026-02-20",
+  "2026-04-26",
+  "2026-04-30",
+  "2026-05-01",
+  "2026-09-02",
+  "2027-01-01",
+  "2027-02-05",
+  "2027-02-06",
+  "2027-02-07",
+  "2027-02-08",
+  "2027-02-09",
+  "2027-04-16",
+  "2027-04-30",
+  "2027-05-01",
+  "2027-09-02",
+  "2028-01-01",
+  "2028-01-25",
+  "2028-01-26",
+  "2028-01-27",
+  "2028-01-28",
+  "2028-01-29",
+  "2028-04-04",
+  "2028-04-30",
+  "2028-05-01",
+  "2028-09-02"
+ ],
+ "products": {
+  "ba_na_base_admission": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "bao_tang_lich_su_quoc_gia_if_same_ticket": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "cat_cat_if_same_ticket": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "da_lat_robin_round_trip": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "da_lat_tinh_yeu_if_same_ticket": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "fansipan_round_trip_cable_car": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "hoa_lu_ancient_capital": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "hue_citadel_admission": {
+   "valid_days": 1,
+   "access": "road",
+   "child_fares": [
+    {
+     "min_age": 7,
+     "max_age": 12,
+     "fare_vnd": 40000
+    }
+   ]
+  },
+  "muong_hoa_route_if_same_ticket": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "ngoc_son_if_same_ticket": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "sa_pa_suoi_vang_thac_tinh_yeu": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "ta_cu_gate": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "ta_phin_route_if_same_ticket": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "thung_nham_admission": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "trang_an_boat_admission": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "hon_thom_cable_car_aquatopia": {
+   "valid_days": 1,
+   "access": "road"
+  },
+  "ha_long_route_1": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "ha_long_route_2": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "ha_long_route_3": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "bai_tu_long_cap_la": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "bai_tu_long_vung_vieng": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "lan_ha_ba_trai_dao": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "cu_lao_cham_access": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "hon_tre_transport_if_same_ticket": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "nha_trang_shared_islands_if_same_ticket": {
+   "valid_days": 1,
+   "access": "boat"
+  },
+  "phu_quoc_south_island_tour": {
+   "valid_days": 1,
+   "access": "boat"
+  }
+ },
+ "places": {
+  "candidate-da_lat-1ef5a50cbf8f": {
+   "block": "unresolved_evidence"
+  },
+  "candidate-hoi_an-ee2941c9c1a5": {
+   "audiences": [
+    {
+     "label": "Vé vào cổng người lớn, tách thuyết minh và hoạt động bổ sung",
+     "audience": {
+      "group": "adult"
+     }
+    }
+   ],
+   "note": "Vé trẻ em không nêu độ tuổi nên chỉ áp dụng vé người lớn."
+  },
+  "candidate-ninh_binh-d689faead27d": {
+   "block": "unresolved_evidence"
+  },
+  "candidate-sa_pa-63383b3c3f14": {
+   "block": "restricted_access",
+   "note": "Ngũ Chỉ Sơn: cung leo núi nhiều ngày."
+  },
+  "candidate-sa_pa-bbc8f0c85178": {
+   "block": "unresolved_evidence"
+  },
+  "curated-can_tho-65ae84e95204": {
+   "access": "road",
+   "standard_estimate": true,
+   "required_window": [
+    300,
+    420
+   ],
+   "note": "Chợ nổi Cái Răng: chuyến ghe là hoạt động tham quan, họp chợ lúc sáng sớm."
+  },
+  "curated-can_tho-9843cce64141": {
+   "access": "boat",
+   "note": "Cồn Sơn: phải đi đò qua cồn."
+  },
+  "curated-can_tho-b1242418c4f5": {
+   "access": "road",
+   "standard_estimate": true,
+   "note": "Chợ nổi Ngã Bảy: chuyến ghe trên sông là hoạt động tham quan, đón khách tại bến đường bộ."
+  },
+  "curated-can_tho-eba807c9f12c": {
+   "access": "road",
+   "standard_estimate": true,
+   "note": "Chợ nổi Phong Điền: chuyến ghe trên sông là hoạt động tham quan, đón khách tại bến đường bộ."
+  },
+  "curated-da_lat-52cde734b779": {
+   "block": "unresolved_evidence"
+  },
+  "curated-da_nang-71f66d24d591": {
+   "block": "unresolved_evidence"
+  },
+  "curated-ha_long-3d6be98fc1d5": {
+   "block": "restricted_access",
+   "note": "Núi Bài Thơ: đường lên bị hạn chế."
+  },
+  "curated-ha_long-616120fea2a1": {
+   "audiences": [
+    {
+     "label": "Vé người lớn",
+     "audience": {
+      "group": "adult"
+     }
+    },
+    {
+     "label": "Vé trẻ 7–16 tuổi hoặc học sinh phổ thông theo biểu phí",
+     "audience": {
+      "group": "child",
+      "min_age": 7,
+      "max_age": 16
+     }
+    }
+   ],
+   "note": "Biểu giá nêu nhóm khách bằng văn bản."
+  },
+  "curated-ha_noi-13621835ccd4": {
+   "block": "unresolved_evidence"
+  },
+  "curated-ha_noi-5ed3ad258a13": {
+   "block": "unresolved_evidence"
+  },
+  "curated-hoi_an-296c30a2264c": {
+   "block": "unresolved_evidence"
+  },
+  "curated-nha_trang-028b710076ae": {
+   "block": "restricted_access",
+   "access": "boat",
+   "note": "Bình Ba: khu vực hạn chế, đi bằng tàu."
+  },
+  "curated-nha_trang-1aeda15f3cf6": {
+   "block": "unresolved_evidence"
+  },
+  "curated-nha_trang-60d2935d173f": {
+   "block": "unresolved_evidence"
+  },
+  "curated-nha_trang-621d985e7ab0": {
+   "block": "unresolved_evidence"
+  },
+  "curated-nha_trang-dd0462a20293": {
+   "block": "restricted_access",
+   "access": "boat",
+   "note": "Hòn Nội: mở theo mùa, đi bằng tàu."
+  },
+  "curated-ninh_binh-25004423f0eb": {
+   "day_fares": [
+    {
+     "day_type": "weekday",
+     "adult_min_vnd": 350000,
+     "adult_max_vnd": 350000
+    },
+    {
+     "day_type": "weekend",
+     "adult_min_vnd": 400000,
+     "adult_max_vnd": 400000
+    },
+    {
+     "day_type": "holiday",
+     "adult_min_vnd": 500000,
+     "adult_max_vnd": 500000
+    }
+   ],
+   "note": "Kênh Gà: tách biểu giá theo loại ngày từ điều kiện đã lưu."
+  },
+  "curated-ninh_binh-45d310a0e2d7": {
+   "block": "unresolved_evidence"
+  },
+  "curated-ninh_binh-ba1943c0eefc": {
+   "access": "boat",
+   "note": "Hang Địa Linh nằm trên tuyến thuyền Tràng An, không có lối đường bộ riêng."
+  },
+  "curated-phu_quoc-19d8bed2b452": {
+   "standard_estimate": true,
+   "note": "VinWonders: vé ngày người lớn."
+  },
+  "curated-phu_quoc-37ca29ff436c": {
+   "standard_estimate": true,
+   "note": "Safari: vé ngày người lớn."
+  },
+  "est-nha_trang-e30f893e0180": {
+   "block": "restricted_access",
+   "note": "Mũi Đôi: cung đi bộ dài, cần người dẫn."
+  },
+  "gen-can_tho-c1d2e3f4a508": {
+   "access": "road",
+   "standard_estimate": true,
+   "note": "Du thuyền Ninh Kiều: chuyến ghe trên sông là hoạt động tham quan, đón khách tại bến đường bộ."
+  },
+  "gen-can_tho-c1d2e3f4a519": {
+   "block": "unresolved_evidence"
+  },
+  "gen-ha_noi-d1e2f3a4b505": {
+   "block": "unresolved_evidence"
+  },
+  "gen-phu_quoc-b1c2d3e4f508": {
+   "access": "boat",
+   "note": "Hòn Thơm: chưa tính được thời gian vượt biển."
+  },
+  "gen-phu_quoc-b1c2d3e4f515": {
+   "access": "boat",
+   "note": "Aquatopia nằm trên đảo Hòn Thơm, chưa tính được thời gian vượt biển."
+  },
+  "gen-phu_quoc-b1c2d3e4f516": {
+   "block": "unresolved_evidence"
+  }
+ }
+}

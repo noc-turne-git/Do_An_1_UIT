@@ -6,7 +6,7 @@ from ortools.sat.python import cp_model
 
 from shared.contracts import PlanningInput, clock_minutes
 from shared.planning_endpoints import VIRTUAL_IDS, day_endpoints
-from ai.planning.constraints import (budget_floor_twice, budget_limit, cost_group, cost_in_scope, legacy_transport_rate,
+from ai.planning.constraints import (add_pass_purchases, budget_floor_twice, pass_by_place, budget_limit, cost_group, cost_in_scope, legacy_transport_rate, room_midpoints_twice,
                                      is_restaurant, meal_score, opening_windows, transport_mode_allowed)
 from ai.planning.objectives import add_objective
 from ai.planning.preflight import infeasibility_details
@@ -14,7 +14,7 @@ from shared.taxonomy import Taxonomy, matches_interest, planning_interest, plann
 from ai.planning.itinerary_edits import (
     fills_replacement, is_replaced, matches_visit, replacement_groups, requested_duration, start_bounds,
 )
-from ai.planning.meal_requirements import meal_matches, same_day_meal_limit
+from ai.planning.meal_requirements import meal_matches, same_day_meal_limit, trip_meal_limit
 from ai.planning.price_limits import price_target_matches, snapshot_limit_status
 from ai.planning.utils.travel_matrix import edge_cost
 from ai.planning.scheduling_policy import REST_ORIGINS, check_in_rest_target, day_bounds, road_policy
@@ -50,6 +50,7 @@ class BuiltModel:
     arcs: list = field(default_factory=list)
     edge_data: list = field(default_factory=list)
     hotel_vars: dict = field(default_factory=dict)
+    dominated_hotels: set = field(default_factory=set)
     windows: list = field(default_factory=list)
     end_times: list = field(default_factory=list)
     day_counts: list = field(default_factory=list)
@@ -82,6 +83,8 @@ class BuiltModel:
     cost_upper_bound: int = 0
     assumptions: dict | None = None  # Requirement key to its literal in a conflict diagnosis.
     visit_matches: list = field(default_factory=list)
+    # Per shared ticket: place IDs, purchase variable of each day, twice its midpoint.
+    pass_purchases: list = field(default_factory=list)
 
     def require(self, constraint, key):
         """Attribute a hard constraint to the request that caused it."""
@@ -101,13 +104,16 @@ class BuiltModel:
             budget_limit=budget_limit(self.input.budget), solver_config=self.input.solver_config.model_dump())
 
 
-def exclude_dominated_hotels(built, unavailable, indices):
-    """Avoid spending extra on lodging with identical modeled service and routes."""
-    p = built.input
+def dominated_hotels(p):
+    """Hotels that cost more than another with identical modeled service and routes."""
+    dominated = set()
+    indices = {key: i for i, key in enumerate(p.travel_time_matrix.locations)}
+    times = p.travel_time_matrix.values
+    unavailable = set(p.avoid_place_ids) | {key for key, i in indices.items() if times[i][i] is None}
     if (len(p.hotel_candidates) < 2 or budget_floor_twice(p) is None
             or not cost_in_scope(p.budget, "accommodation")
             or p.required_place_groups or any(rule.is_hard for rule in [*p.price_limits, *p.meal_requirements])):
-        return
+        return dominated
     named = {key for day in p.time_constraints.days for key in (day.start_location_id, day.end_location_id)}
     named.update(p.must_visit_place_ids)
     if p.baseline is not None:
@@ -129,10 +135,11 @@ def exclude_dominated_hotels(built, unavailable, indices):
             low = rate.group_per_night.min if rate else hotel.nightly_cost
             other_low = other.room_rate.group_per_night.min if other.room_rate else other.nightly_cost
             if other.nightly_cost < hotel.nightly_cost and other_low <= low:
-                built.model.add(built.hotel_vars[key] == 0)
+                dominated.add(key)
                 break
         else:
             cheaper_by_service[signature].append(hotel)
+    return dominated
 
 
 def visit_match_literals(b, requirement, place_tags):
@@ -279,10 +286,7 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None, diag
     unavailable = set(p.avoid_place_ids) | {pid for pid, i in ids.items() if times[i][i] is None}
     provenance = p.travel_distance_matrix.provenance
     distance_limit = provenance.daily_distance_limit_m if provenance is not None else None
-    room_midpoints = {}
-    if p.budget.amount and p.optimization.budget_profile == "utilization" and p.optimization.target_budget_percent is None:
-        room_midpoints = {h.place_id: p.hotel_nights * (h.room_rate.group_per_night.min + h.room_rate.group_per_night.max)
-                          for h in p.hotel_candidates if h.room_rate is not None}
+    room_midpoints = room_midpoints_twice(p)
     if any(d.activity_window.start.value == d.activity_window.end.value for d in p.time_constraints.days):
         raise ValueError("Nonempty day windows are required")
     zones = {place.opening_hours.timezone for place in p.candidate_places}
@@ -299,13 +303,17 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None, diag
     if b.hotel_vars:
         m.add_exactly_one(b.hotel_vars.values())
         if hotels is None:
-            exclude_dominated_hotels(b, unavailable, ids)
+            b.dominated_hotels = dominated_hotels(p)
+            for key in b.dominated_hotels:
+                m.add(b.hotel_vars[key] == 0)
     restaurants = {place.place_id for place in p.candidate_places if is_restaurant(place)}
     place_tags = {place.place_id: planning_place_tags(place) for place in p.candidate_places}
     required_ids = set(p.must_visit_place_ids)
+    tickets = pass_by_place(p)
     selections = {place.place_id: [] for place in p.candidate_places
                   if place.place_id in required_ids or place.place_id in p.revisit_counts or place.place_id not in restaurants}
     score_terms, travel_terms, distance_terms, low_terms, high_terms, mid_terms = [], [], [], [], [], []
+    trip_dining = {}
 
     for di, day in enumerate(p.time_constraints.days):
         left, right = clock_minutes(day.activity_window.start.value), clock_minutes(day.activity_window.end.value)
@@ -402,6 +410,9 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None, diag
                 m.add(node.present <= b.hotel_vars[node.place_id])
             score_terms.append(node.score*node.present)
             if cost_in_scope(p.budget, cost_group(node.kind, node.budget_category)):
+                node.expected_twice, node.cost_high = node.low+node.high, node.high
+                if node.place_id in tickets:
+                    continue  # Charged through the ticket purchase below.
                 low_terms.append(node.low*node.present)
                 high_terms.append(node.high*node.present)
                 expected_twice = room_midpoints.get(node.place_id, node.low+node.high) if node.kind == "check_in" else node.low+node.high
@@ -413,6 +424,7 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None, diag
             if node.kind == "meal":
                 dining_uses.setdefault(node.place_id, []).append(node.present)
         for place_id, uses in dining_uses.items():
+            trip_dining.setdefault(place_id, []).append(sum(uses))
             if len(uses) > 1:
                 m.add(sum(uses) <= same_day_meal_limit(p.meal_requirements, day.day, place_id, len(p.time_constraints.days)))
         for meal in day.meal_windows:
@@ -677,6 +689,10 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None, diag
             m.add(sum(choices) >= cap.minimum_count)
             b.coverage_requirements.append(("price_provider_missing", f"price limit {cap.id}",
                                             cap.minimum_count, providers))
+    for place_id, uses in trip_dining.items():
+        limit = trip_meal_limit(p, place_id)
+        if limit is not None and len(uses) > 1:  # One day is limited above.
+            m.add(sum(uses) <= limit)
     for pid, visits in selections.items():
         required = pid in required_ids or not p.optimization.allow_optional_places_to_be_skipped
         if pid in p.revisit_counts:
@@ -690,6 +706,20 @@ def build_model(planning_input, *, log_edges=False, pool=None, hotels=None, diag
                 b.require(choice, f"must_visit:{pid}")
             b.constraint_details.append(f"{'Mandatory' if required else 'Optional'} visits {pid}: sum(visit across days) {'=' if required else '<='} 1")
     add_edit_constraints(b, place_tags)
+    for ticket in p.shared_passes:
+        members = set(ticket.place_ids)
+        covered = [[n for n in nodes if n.place_id in members] for nodes in b.nodes]
+        charged = next((n for nodes in covered for n in nodes if n.cost_high), None)
+        if charged is None:
+            continue
+        buys = add_pass_purchases(m, ticket, [[n.present for n in nodes] for nodes in covered])
+        b.pass_purchases.append((members, buys, charged.expected_twice))
+        low_terms.append(charged.low*sum(buys))
+        high_terms.append(charged.high*sum(buys))
+        mid_terms.append(charged.expected_twice*sum(buys))
+        b.cost_upper_bound += charged.high*len(buys)
+        b.constraint_details.append(
+            f"Shared ticket {ticket.product_key}: charged once per {ticket.valid_days} day(s) for {len(members)} places")
     b.score, b.travel, b.distance = sum(score_terms), sum(travel_terms), sum(distance_terms)
     b.cost_min, b.cost_max, b.cost_midpoint_twice = sum(low_terms), sum(high_terms), sum(mid_terms)
     limit = budget_limit(p.budget)

@@ -6,6 +6,24 @@ from pydantic import Field, TypeAdapter, field_validator, model_validator
 from .contracts import Model, NonEmpty, PositiveCount, PriceAmount, PriceStatus, PublishedRate, Unit
 
 
+class TariffAudience(Model):
+    """Who pays a tariff. Ages are inclusive; heights are lower inclusive, upper exclusive."""
+    group: Literal["adult", "child", "everyone"]
+    min_age: Annotated[int, Field(strict=True, ge=0, le=120)] | None = None
+    max_age: Annotated[int, Field(strict=True, ge=0, le=120)] | None = None
+    min_height_cm: Annotated[int, Field(strict=True, ge=0, le=250)] | None = None
+    max_height_cm: Annotated[int, Field(strict=True, ge=0, le=250)] | None = None
+
+    @model_validator(mode="after")
+    def valid_bounds(self):
+        ages, heights = (self.min_age, self.max_age), (self.min_height_cm, self.max_height_cm)
+        if any(low is not None and high is not None and low > high for low, high in (ages, heights)):
+            raise ValueError("Invalid tariff audience bounds")
+        if self.group == "child" and all(value is None for value in (*ages, *heights)):
+            raise ValueError("A child tariff needs an age or height limit")
+        return self
+
+
 class ConditionalTariff(Model):
     min_vnd: PriceAmount
     max_vnd: PriceAmount
@@ -18,6 +36,7 @@ class ConditionalTariff(Model):
     service_scope: NonEmpty | None = None
     shared_cost_key: NonEmpty | None = None
     confidence_label: Literal["HIGH", "MEDIUM", "LOW"] | None = None
+    audience: TariffAudience | None = None
 
     _valid_sources = field_validator("source_urls")(PublishedRate.valid_sources.__func__)
 

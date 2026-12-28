@@ -19,6 +19,7 @@ from shared.budget_scope import budget_category, canonical_budget_scope
 from shared.clarification_config import DEFAULT_MAX_DESTINATION_ROUNDS
 from shared.planning_endpoints import VIRTUAL_END, VIRTUAL_IDS, VIRTUAL_START, day_endpoints
 from shared.transport import selected_transport
+from shared.experience_types import ExperienceType
 from shared.taxonomy import PLANNING_TAXONOMIES, ServiceTag, Taxonomy
 
 Money = Annotated[StrictInt, Field(ge=0, le=9223372036854775807)]
@@ -219,9 +220,14 @@ class Travelers(Model):
     adults: Annotated[StrictInt, Field(ge=0)] | None
     children: Annotated[StrictInt, Field(ge=0)] | None
     children_ages: list[Annotated[StrictInt, Field(ge=0, le=17)]]
+    # Same order as children_ages. Some venues sell child tickets by height.
+    children_heights_cm: list[Annotated[StrictInt, Field(ge=30, le=220)]] = Field(
+        default_factory=list, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def ages_fit_party(self):
+        if self.children is not None and len(self.children_heights_cm) > self.children:
+            raise ValueError("Child heights exceed the confirmed number of children")
         if self.children is not None and len(self.children_ages) > self.children:
             raise ValueError("Child ages exceed the confirmed number of children")
         return self
@@ -555,6 +561,9 @@ class TripRequest(Contract):
     price_limits: list[PriceLimit] = Field(default_factory=list, exclude_if=lambda value: not value)
     meal_requirements: list[MealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
     omitted_meals: list[OmittedMeal] = Field(default_factory=list, exclude_if=lambda value: not value)
+    allow_restaurant_repeats: StrictBool = Field(
+        default=False, exclude_if=lambda value: not value,
+        description="True only if the user accepts eating at one restaurant on several days.")
     revisits: list[PlaceRevisit] = Field(default_factory=list, exclude_if=lambda value: not value)
     visit_requirements: list[VisitRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
     meta: RequestMeta
@@ -1096,6 +1105,7 @@ class HotelStayEvidence(Model):
 
 
 class PlaceCandidate(Contract):
+    experience_type: ExperienceType | None = Field(default=None, exclude_if=lambda value: value is None)
     dish_types: list[NonEmpty] | None = Field(default=None, exclude_if=lambda value: value is None)
     supported_meals: list[MealRole] | None = Field(default=None, exclude_if=lambda value: value is None)
     place_id: str
@@ -1265,7 +1275,16 @@ class PriceSnapshot(Model):
         )
 
 
+class SharedPass(Model):
+    """One ticket for several venues, charged once per ``valid_days`` consecutive days."""
+    product_key: NonEmpty
+    place_ids: list[NonEmpty] = Field(min_length=1)
+    cost: CostRange
+    valid_days: PositiveInt = 1
+
+
 class PlanningPlace(Model):
+    experience_type: ExperienceType | None = Field(default=None, exclude_if=lambda value: value is None)
     dish_types: list[NonEmpty] | None = Field(default=None, exclude_if=lambda value: value is None)
     place_id: str
     types: list[str]
@@ -1299,6 +1318,9 @@ class PlanningPlace(Model):
             raise ValueError("UNKNOWN prices cannot enter PlanningInput")
         validate_price(self.price_status, self.estimated_total_cost, self.price_confidence_score)
         return self
+
+
+RoutingConfidence = Literal["HIGH", "MEDIUM", "LOW"]
 
 
 class EstimatedRoutingProvenance(Model):
@@ -1378,6 +1400,7 @@ class Optimization(Model):
     target_budget_percent: Annotated[StrictInt, Field(ge=1, le=100)] | None = Field(
         default=None, exclude_if=lambda value: value is None,
     )
+    allow_restaurant_repeats: StrictBool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class SolverConfig(Model):
@@ -1518,7 +1541,25 @@ class ItineraryBaseline(Model):
         return self
 
 
+ExclusionReason = Literal[
+    "not_selected", "avoided", "unsupported_group", "map_only", "shared_purchase_unsupported",
+    "boat_transit_unsupported", "price_missing", "normalized_price_missing", "zero_cost_without_free_status",
+    "role_score_missing", "lodging_ineligible", "road_route_unavailable",
+]
+
+
+class RoutingQuality(Model):
+    """How far the travel times rest on a road network instead of straight-line estimates."""
+    confidence: RoutingConfidence
+    network_pairs: Minutes
+    estimated_pairs: Minutes
+    unavailable_pairs: Minutes
+
+
 class PlanningInput(Contract):
+    # Why an evaluated candidate cannot be scheduled. Absent in older inputs.
+    candidate_exclusions: dict[str, ExclusionReason] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    routing_quality: RoutingQuality | None = Field(default=None, exclude_if=lambda value: value is None)
     budget_guidance: BudgetGuidance | None = Field(default=None, exclude_if=lambda value: value is None)
     road_access_points: dict[str, RoadAccess] = Field(default_factory=dict, exclude_if=lambda value: not value)
     map_only_places: list[MapOnlyPlace] = Field(default_factory=list, exclude_if=lambda value: not value)
@@ -1542,6 +1583,7 @@ class PlanningInput(Contract):
     interest_types: dict[str, list[str]] = Field(default_factory=dict)
     target_activities_per_day: Minutes | None = None
     price_snapshots: dict[str, PriceSnapshot] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    shared_passes: list[SharedPass] = Field(default_factory=list, exclude_if=lambda value: not value)
     price_limits: list[PlacePriceLimit] = Field(default_factory=list, exclude_if=lambda value: not value)
     meal_requirements: list[PlaceMealRequirement] = Field(default_factory=list, exclude_if=lambda value: not value)
     revisit_counts: dict[str, Annotated[StrictInt, Field(ge=2, le=14)]] = Field(
@@ -1594,6 +1636,14 @@ class PlanningInput(Contract):
         if not self.revisit_counts.keys() <= set(ids):
             raise ValueError("Revisit requirements must bind to candidate IDs")
         durations = {place.place_id: place.visit_duration_typical for place in self.candidate_places}
+        fares = {place.place_id: (place.estimated_total_cost.min, place.estimated_total_cost.max)
+                 for place in self.candidate_places if place.activity_role != "meal"}
+        covered = [key for ticket in self.shared_passes for key in ticket.place_ids]
+        if (len(covered) != len(set(covered))
+                or len({ticket.product_key for ticket in self.shared_passes}) != len(self.shared_passes)
+                or any(fares.get(key) != (ticket.cost.min, ticket.cost.max)
+                       for ticket in self.shared_passes for key in ticket.place_ids)):
+            raise ValueError("A shared pass needs unique visit candidates priced at the pass cost")
         for item in self.visit_requirements:
             if item.place_reference and item.is_hard and item.place_id not in durations:
                 raise ValueError("Mandatory visit requirements must bind to candidate IDs")
@@ -1654,6 +1704,8 @@ class Activity(Model):
     price_status: PriceStatus
     kind: Literal["visit", "meal", "hotel_breakfast", "check_in", "check_out"] | None = None
     meal_type: str | None = None
+    # Ticket shared with other visits. Later visits it covers cost nothing.
+    shared_pass_key: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def time_order(self):
@@ -1737,6 +1789,10 @@ class RoutingLeg(Model):
     duration_minutes: Minutes
     distance_m: Minutes
     method: Literal["OSRM", "HAVERSINE", "COLOCATED"]
+
+    @property
+    def confidence(self) -> RoutingConfidence:
+        return "LOW" if self.method == "HAVERSINE" else "HIGH"
 
 
 class RoutingEstimate(Model):

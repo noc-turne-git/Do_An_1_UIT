@@ -9,7 +9,7 @@ from pydantic import Field, JsonValue, field_validator, model_validator
 
 from ai.agents.budget.contracts import Group, PriceSelection, RequiredCostAssessment, Unit
 from shared.contracts import (
-    ArtifactReferences, DestinationResult, Minutes, Model, Money, NonEmpty,
+    ArtifactReferences, CostRange, DestinationResult, Minutes, Model, Money, NonEmpty,
     PlaceCandidate, PositiveInt, RecommendationReport, Region, TimeConstraints,
     TripRequest,
 )
@@ -118,6 +118,7 @@ class SearchPurpose(StrEnum):
     WITHIN_REFERENCE = "WITHIN_REFERENCE"
     RESOLVE_MUST_VISIT = "RESOLVE_MUST_VISIT"
     RECHECK_SAME_PLACE = "RECHECK_SAME_PLACE"
+    SUPPLY_GAP = "SUPPLY_GAP"
 
 
 class SearchTarget(Model):
@@ -130,6 +131,8 @@ class SearchTarget(Model):
     requested_count: PositiveInt
     reference_vnd: Money | None = None
     comparison_unit: Unit | None = None
+    # Only for SUPPLY_GAP: the comparable price a new candidate needs to help reach the spending target.
+    price_range_vnd: CostRange | None = Field(default=None, exclude_if=lambda value: value is None)
     area: SearchArea
     excluded_place_ids: list[NonEmpty] = Field(default_factory=list)
     must_visit_reference: NonEmpty | None = None
@@ -149,7 +152,10 @@ class SearchTarget(Model):
             start, end = self.window_minutes
             if self.date is None or not 0 <= start < end <= 1440:
                 raise ValueError("search window requires a local date and valid minute bounds")
-        if (self.reference_vnd is None) != (self.comparison_unit is None):
+        if self.price_range_vnd is not None and (
+                self.purpose != SearchPurpose.SUPPLY_GAP or self.reference_vnd is not None):
+            raise ValueError("a price range belongs to a supply gap without a reference amount")
+        if (self.reference_vnd is None and self.price_range_vnd is None) != (self.comparison_unit is None):
             raise ValueError("reference amount and comparison unit must be supplied together")
         if self.purpose == SearchPurpose.RECHECK_SAME_PLACE and self.same_place_id is None:
             raise ValueError("recheck requires a canonical place ID")
@@ -178,6 +184,8 @@ class SupplementalSearchRequest(Model):
     quota: SearchAllowance
     trip_id: UUID | None = None
     provider_trip_limit: PositiveInt | None = None
+    # Popularity scale of the active pool, so that new candidates score on the same basis.
+    popularity_cap: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def compatible_targets(self):
@@ -307,6 +315,7 @@ class RouteReason(StrEnum):
     BUDGET_EVALUATION = "BUDGET_EVALUATION"
     REQUIRED_COST_UNCERTAIN = "REQUIRED_COST_UNCERTAIN"
     OPTIONAL_REFERENCE = "OPTIONAL_REFERENCE"
+    SUPPLY_GAP = "SUPPLY_GAP"
     REQUIRED_AVAILABILITY = "REQUIRED_AVAILABILITY"
     QUOTA_EXHAUSTED = "QUOTA_EXHAUSTED"
     NO_PROGRESS = "NO_PROGRESS"

@@ -59,6 +59,14 @@ def budget_limit(budget):
                .to_integral_value(rounding=ROUND_FLOOR))
 
 
+def room_midpoints_twice(p):
+    """Twice the expected stay cost of rooms with a price range, where spending has a target."""
+    if not p.budget.amount or p.optimization.budget_profile != "utilization" or p.optimization.target_budget_percent is not None:
+        return {}
+    return {h.place_id: p.hotel_nights * (h.room_rate.group_per_night.min + h.room_rate.group_per_night.max)
+            for h in p.hotel_candidates if h.room_rate is not None}
+
+
 def budget_target_twice(planning_input):
     amount = planning_input.budget.amount
     percent = planning_input.optimization.target_budget_percent
@@ -97,6 +105,40 @@ def budget_cost_categories(p):
     return categories
 
 
+def pass_by_place(p):
+    return {key: ticket for ticket in p.shared_passes for key in ticket.place_ids}
+
+
+def covered_by_pass(ticket, day, bought):
+    """Whether an earlier purchase covers this visit. Otherwise record the purchase in ``bought``.
+
+    Call it in visit order. ``day`` counts from the start of the trip.
+    """
+    if ticket is None:
+        return False
+    if ticket.product_key in bought and day < bought[ticket.product_key] + ticket.valid_days:
+        return True
+    bought[ticket.product_key] = day
+    return False
+
+
+def add_pass_purchases(model, ticket, used_days):
+    """CP form of ``covered_by_pass``: one purchase variable per day, fixed by the used days.
+
+    ``used_days`` holds the presence variables of covered visits for each day.
+    """
+    span, buys = ticket.valid_days, []
+    for day, visits in enumerate(used_days):
+        used, buy = model.new_bool_var(""), model.new_bool_var("")
+        model.add_max_equality(used, visits or [0])
+        model.add(buy <= used)
+        buys.append(buy)
+        window = sum(buys[max(0, day-span+1):])
+        model.add(window <= 1)
+        model.add(window >= used)
+    return buys
+
+
 def money_status(low, high, *, estimated_free=False):
     if low == high == 0:
         return "ESTIMATED_FREE" if estimated_free else "VERIFIED_FREE"
@@ -120,6 +162,7 @@ def unlimited_cost_reference(p):
     meal_slots = sum(len(d.meal_windows) for d in p.time_constraints.days)
     visits = [place for place in p.candidate_places if not is_restaurant(place)]
     restaurants = [place for place in p.candidate_places if is_restaurant(place)]
+    # Every venue at its own full price stays an upper bound when tickets are shared.
     total = sum(place.estimated_total_cost.max for place in visits
                 if cost_in_scope(p.budget, cost_group("visit", place.budget_category)))
     if cost_in_scope(p.budget, "food"):

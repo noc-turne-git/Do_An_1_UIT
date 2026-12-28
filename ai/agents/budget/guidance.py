@@ -7,7 +7,7 @@ from shared.contracts import BudgetGuidance, BudgetRoleGuidance, CostRange
 from .contracts import Group
 from .coverage import availability, usable_price
 from .demand import GROUP_BY_CATEGORY
-from .prices import requires_shared_purchase
+from .prices import needs_boat_transit, requires_shared_purchase
 
 
 def role_supply(data, profiles, prices, meal_roles, excluded):
@@ -16,7 +16,7 @@ def role_supply(data, profiles, prices, meal_roles, excluded):
         key = place.place_id
         group, role, unit = profiles[key]
         price = prices[key]
-        if (key in excluded or group == Group.TRANSPORT or requires_shared_purchase(price)
+        if (key in excluded or group == Group.TRANSPORT or requires_shared_purchase(price) or needs_boat_transit(price)
                 or not any(availability(place, day.date, None, 0) != "UNAVAILABLE"
                            for day in data.time_constraints.days)):
             continue
@@ -28,12 +28,17 @@ def role_supply(data, profiles, prices, meal_roles, excluded):
     return supply
 
 
+def typical_price(values):
+    """Median paid price. Free venues only set it when nothing in the pool is paid."""
+    return int(median([value for value in values if value > 0] or values))
+
+
 def demand_costs(supply, grouped_roles, counts):
     estimates = {}
     for group, roles in grouped_roles.items():
         observed = [[value for value in supply[group, role] if value is not None] for role in roles]
         if observed and all(observed):
-            estimates[group] = sum(int(median(values)) * counts[role]
+            estimates[group] = sum(typical_price(values) * counts[role]
                                    for role, values in zip(roles, observed, strict=True))
     return estimates
 

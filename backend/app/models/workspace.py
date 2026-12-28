@@ -123,11 +123,11 @@ class CatalogPrice(Input):
     min: Amount
     max: Amount
     currency: Currency
-    price_status: Literal['ESTIMATED', 'VERIFIED_FREE']
+    price_status: Literal['ESTIMATED', 'VERIFIED_FREE', 'ESTIMATED_FREE']
 
     @model_validator(mode='after')
     def valid_range(self) -> Self:
-        if self.min > self.max or (self.max == 0) != (self.price_status == 'VERIFIED_FREE'):
+        if self.min > self.max or (self.max == 0) != (self.price_status in {'VERIFIED_FREE', 'ESTIMATED_FREE'}):
             raise ValueError('Invalid catalog price range')
         return self
 

@@ -77,31 +77,29 @@ def proposal_answer(question, reply, confirmed):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("reply,expected", [("Có", True), ("Không", False)])
-async def test_transport_budget_confirmation_preserves_request_until_user_decides(graph_data, reply, expected):
+@pytest.mark.parametrize("includes", [["food", "local_transport"], ["all"]])
+async def test_transport_in_budget_plans_without_asking_and_keeps_the_request(graph_data, includes):
     graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
     original = TripRequest.model_validate(fixture("trip_request"))
-    original.budget.includes = ["food", "local_transport"]
-    first = (await graph.run_turn(original, current_date=TODAY)).run
-    assert first.state.status == "clarifying"
-    assert set(first.outputs) == {"request_parser"}
-    assert first.outputs["request_parser"].budget.includes == original.budget.includes
-    question, = first.pending_questions
-    assert question.constraint_proposal.reason == "transport_budget_out_of_scope"
-    resumed = GraphRun.model_validate_json(first.model_dump_json())
-    result = (await graph.run_turn(original, previous=resumed, answer=proposal_answer(question, reply, expected), current_date=TODAY,
-        episode_id=question.episode_id, question_id=question.question_id)).run
-    budget = result.outputs["request_parser"].budget
-    assert budget.amount == original.budget.amount
-    assert result.answers_history[-1].constraint_confirmed is expected
-    if expected:
-        assert budget.includes == ["food"]
-        assert budget.excludes == [*original.budget.excludes, "local_transport"]
-        assert "budget_module" in result.outputs
-    else:
-        assert budget == original.budget
-        assert result.state.status == "awaiting_relaxation"
-        assert set(result.outputs) == {"request_parser"}
+    original.budget.includes = includes
+    run = (await graph.run_turn(original, current_date=TODAY)).run
+    assert not run.errors
+    assert not any(question.constraint_proposal for question in run.pending_questions)
+    assert run.outputs["request_parser"].budget == original.budget
+    assert "transport_budget_out_of_scope" not in run.outputs["planning_input_builder"].blockers
+
+
+@pytest.mark.anyio
+async def test_transport_only_budget_stops_with_an_explanation(graph_data):
+    graph = build(graph_data, interactions_enabled=True, require_destination_timezone=True)
+    original = TripRequest.model_validate(fixture("trip_request"))
+    original.budget.includes = ["local_transport"]
+    run = (await graph.run_turn(original, current_date=TODAY)).run
+    assert run.state.status == "awaiting_relaxation"
+    assert not run.pending_questions
+    assert "chưa tính chi phí di chuyển" in run.explanation
+    assert run.outputs["request_parser"].budget == original.budget
+    assert set(run.outputs) == {"request_parser"}
 
 
 def typed_answer(question, action, option_id=None):
@@ -717,6 +715,39 @@ async def test_supplement_updates_effective_pool_and_re_evaluates_c_once(graph_d
 
 
 @pytest.mark.anyio
+async def test_a_persistent_supply_gap_gets_one_search_and_still_reaches_handoff(graph_data):
+    components, budget = graph_data
+    evaluate = budget.evaluate.side_effect
+
+    async def with_gap(data):
+        output = await evaluate(data)
+        return output.model_validate(output.model_dump() | {"supply_gaps": [{
+            "reason": "MISSING_CANDIDATES", "group": "SIGHTSEEING", "role": "visit",
+            "price_unit": "VND_PER_PERSON_VISIT", "needed": 9, "available": 1, "missing": 8}]})
+
+    async def search(batch):
+        target, = batch.targets
+        assert (target.purpose, target.role, target.requested_count) == (SearchPurpose.SUPPLY_GAP, "activities", 8)
+        assert batch.popularity_cap >= 500
+        return SupplementalSearchResult(
+            operation_id=batch.operation_id, input_revision=batch.input_revision, pool_artifact_id=batch.pool_artifact_id,
+            candidates=[candidate("third")], usage={"catalog_queries": 1}, outcomes=[{
+                "target_id": target.target_id, "status": "PARTIAL", "place_ids": ["third"]}])
+
+    budget.evaluate.side_effect = with_gap
+    components.place_agent.supplemental_capabilities = lambda: {(SearchPurpose.SUPPLY_GAP, "activities")}
+    components.place_agent.search_supplemental = AsyncMock(side_effect=search)
+    result = await start(build(graph_data, interactions_enabled=True, require_destination_timezone=True))
+    assert not result.errors
+    components.place_agent.search_supplemental.assert_awaited_once()
+    assert budget.evaluate.await_count == 2
+    handoff = result.outputs["planning_input_builder"]
+    assert "supply_gap:MISSING_CANDIDATES:visit:8" in handoff.warnings
+    assert not any("QUOTA" in blocker for blocker in handoff.blockers)
+    assert handoff.lineage.stop_reason != "QUOTA_EXHAUSTED"
+
+
+@pytest.mark.anyio
 async def test_empty_rescue_precedes_c_and_keeps_one_active_candidate_pool(graph_data):
     components, budget = graph_data
     components.place_agent.find.return_value = []
@@ -892,7 +923,8 @@ async def test_shared_ticket_recovery_uses_explicit_confirmation(graph_data, rep
         result = await evaluate(data)
         item = next(item for item in result.places if item.place_id == "required")
         item.must_visit = "required" in data.request.destination.must_visit
-        item.shared_cost_key = "paired-entry"
+        item.shared_product_key = "paired-entry"
+        item.warnings = [*item.warnings, "published_shared_purchase_required"]
         item.source_urls = ["https://example.com/pass"]
         return result
 

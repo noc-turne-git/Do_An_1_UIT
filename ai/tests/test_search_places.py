@@ -11,7 +11,9 @@ from ai.agents.llm import MockLLMAdapter
 from ai.agents.llm.openai import strict_schema
 from ai.config import AISettings
 from ai.orchestration.context import TurnContext
+from ai.orchestration.search_response import render_search
 from ai.schemas.place_contracts import (
+    InterestOption,
     PlaceDetailsData, PlaceDetailsResult, PlacePrice, PlaceReference, PlaceResolution,
 )
 from ai.schemas.search_tools import SearchHit, SearchPlacesArgs
@@ -202,13 +204,68 @@ def test_favorites_and_preferences_only_nudge_the_order():
 
 def test_preferences_choose_categories_or_state_that_none_applies():
     reader = Reader(hit('a'))
-    saved = [('food', 'cafe'), ('lodging', 'Resorts')]
+    saved = [InterestOption(id='coffee', label='Quán cà phê', categories=['cafe'])]
     search(tool(reader, preferences=lambda: saved), area='Đà Lạt', use_preferences=True)
     assert reader.filters[-1]['categories'] == ['cafe']
     search(tool(reader, preferences=lambda: saved), area='Đà Lạt', use_preferences=True, categories=['museum'])
     assert reader.filters[-1]['categories'] == ['museum']
     guest = search(tool(reader), area='Đà Lạt', use_preferences=True)
     assert guest.needs == 'criteria' and guest.warnings == ['PREFERENCES_UNAVAILABLE']
+
+
+SAVED = [InterestOption(id='outdoors', label='Hoạt động ngoài trời'),
+         InterestOption(id='shopping', label='Mua sắm', categories=['shopping_market']),
+         InterestOption(id='food', label='Ăn uống', categories=['cafe', 'local_food'])]
+
+
+def interest_question(reader, **args):
+    return search(tool(reader, preferences=lambda: SAVED), area='Đà Lạt', use_preferences=True, **args)
+
+
+def test_general_preference_search_asks_which_interest_first():
+    reader = Reader(hit('a'))
+    asked = interest_question(reader, limit=3)
+    assert asked.needs == 'interests' and asked.context.pending == 'interests' and not reader.filters
+    text = render_search(asked)
+    assert 'ở Đà Lạt' in text and '1. Tất cả\n2. Hoạt động ngoài trời\n3. Mua sắm\n4. Ăn uống' in text
+
+
+@pytest.mark.parametrize('args', [{'categories': ['museum']}, {'name_query': 'Hòa Bình'}, {'interest_ids': ['all']}])
+def test_specific_request_is_not_asked_about_interests(args):
+    assert interest_question(Reader(hit('a')), **args).status == 'COMPLETED'
+
+
+def test_picked_interests_keep_the_first_request_and_are_not_asked_again():
+    reader = Reader(*(hit(f'p{index}') for index in range(5)))
+    asked = interest_question(reader, limit=2, min_rating=3.5)
+
+    def follow(previous, **args):
+        return search(tool(reader, context(search_context=previous.context), preferences=lambda: SAVED), **args)
+
+    first = follow(asked, continue_previous='refine', interest_ids=['shopping'])
+    assert len(first.items) == 2 and first.context.pending is None
+    assert reader.filters[-1]['categories'] == ['shopping_market'] and reader.filters[-1]['min_rating'] == 3.5
+    more = follow(first, continue_previous='more')
+    assert more.status == 'COMPLETED' and not set(ids(first)) & set(ids(more))
+    # The model supplies categories for an interest without a catalog mapping.
+    outdoors = follow(more, continue_previous='refine', interest_ids=['outdoors'], categories=['nature_scenery'])
+    assert reader.filters[-1]['categories'] == ['nature_scenery'] and outdoors.warnings == []
+    assert follow(asked, continue_previous='refine', interest_ids=['outdoors']).needs == 'criteria'
+    everything = follow(asked, continue_previous='refine', interest_ids=['all'])
+    assert everything.status == 'COMPLETED'
+    assert reader.filters[-1]['categories'] == ['cafe', 'local_food', 'shopping_market']
+
+
+def test_interest_ids_must_belong_to_the_question():
+    asked = interest_question(Reader(hit('a')))
+    wrong = search(tool(Reader(hit('a')), context(search_context=asked.context), preferences=lambda: SAVED),
+                   continue_previous='refine', interest_ids=['beach'])
+    assert wrong.error_code == 'INVALID_INTEREST_SELECTION' and wrong.retryable
+    assert wrong.validation_error.valid_reference_ids == ['all', 'outdoors', 'shopping', 'food']
+    for bad in ({'interest_ids': ['all', 'food']}, {'interest_ids': ['food', 'food']},
+                {'interest_ids': ['food'], 'use_preferences': False}):
+        with pytest.raises(ValidationError):
+            SearchPlacesArgs(**bad)
 
 
 # Chat boundary
@@ -247,6 +304,19 @@ def test_follow_up_keeps_conditions_and_never_repeats_places():
     assert reader.filters[-1]['min_rating'] == 3.5 and 'tất cả nơi còn lại' in second.reply
     third = ask(reader, call(continue_previous='more'), last=second)
     assert third.tool_status == 'NO_RESULTS' and third.place_lookup.search.results == second.place_lookup.search.results
+
+
+def test_interest_answer_reaches_the_model_with_the_question_numbers():
+    reader = Reader(hit('a'))
+    first = ask(reader, call(area='Đà Lạt', use_preferences=True), search_preferences=lambda: SAVED)
+    assert first.tool_status == 'NEEDS_INPUT' and 'theo mục nào?' in first.reply
+    llm = MockLLMAdapter([call(continue_previous='refine', interest_ids=['beach']),
+                          call('again', continue_previous='refine', interest_ids=['shopping'])])
+    second = ask(reader, llm=llm, last=first, search_preferences=lambda: SAVED)
+    projected = llm.requests[0].messages[-1]['content']['search_context']
+    assert projected['open_question'] == 'interests'
+    assert projected['interest_options'][2] == {'number': 3, 'id': 'shopping', 'label': 'Mua sắm'}
+    assert second.tool_status == 'COMPLETED' and len(llm.requests) == 2
 
 
 def test_search_keeps_an_open_planning_question_and_the_trip():

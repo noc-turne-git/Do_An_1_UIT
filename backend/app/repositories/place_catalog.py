@@ -14,17 +14,20 @@ from app.db.models import PlaceRecord
 from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
 from shared.planning_endpoints import VIRTUAL_IDS
+from shared.experience_types import ExperienceType
 from shared.meal_services import MEAL_SERVICES
-from shared.taxonomy import CANONICAL_IDS, SERVICE_TYPES, ServiceTag
+from shared.taxonomy import CANONICAL_IDS, DINING, SERVICE_TYPES, ServiceTag
 
 from .hotel_catalog import HOTEL_CANDIDATES, hotel_stay_evidence, planning_hotel
 
 
+EXPERIENCE_TYPES = frozenset(kind.value for kind in ExperienceType)
 PLACE_COLUMNS = """
     place_id, google_place_id, name, types, primary_taxonomy, taxonomy_tags,
     business_status, rating, user_rating_count, latitude, longitude, address,
     routing_latitude, routing_longitude, routing_label,
     opening_hours, visit_duration, opening_hours_verified, last_verified_at, supported_meals, dish_types,
+    experience_type,
     price #>> '{agent_c_budget,default_rate,service_scope}' AS service_scope
 """
 VALID_LOCATION = "latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180"
@@ -36,18 +39,26 @@ HOTEL_AREA_FILTER = f"""area_id = :area_id AND {VALID_LOCATION}
 # The curated feed also publishes cafes as restaurant|food with this explicit
 # venue label at the start of the description. Names and similarity are not evidence.
 CAFE_LABEL = "quán cà phê "
+ELIGIBLE_FILTER = """business_status IS DISTINCT FROM 'CLOSED_PERMANENTLY'
+      AND (rating IS NULL OR rating >= :min_rating)
+      AND NOT (place_id = ANY(CAST(:excluded AS text[])))
+      AND NOT (COALESCE(types, ARRAY[]::text[]) && CAST(:banned_types AS text[]))
+      AND NOT (taxonomy_tags && CAST(:banned_types AS text[]))"""
 CANDIDATE_FILTER = f"""
     SELECT {PLACE_COLUMNS}, description, accessibility_notes, reservation_required
     FROM public.places WHERE {AREA_FILTER}
       AND (taxonomy_tags @> ARRAY[CAST(:taxonomy AS text)]
            OR types && CAST(:service_types AS text[])
            OR (:taxonomy = 'cafe' AND lower(ltrim(description)) LIKE '{CAFE_LABEL}%'))
-      AND business_status IS DISTINCT FROM 'CLOSED_PERMANENTLY'
-      AND (rating IS NULL OR rating >= :min_rating)
-      AND NOT (place_id = ANY(CAST(:excluded AS text[])))
-      AND NOT (COALESCE(types, ARRAY[]::text[]) && CAST(:banned_types AS text[]))
-      AND NOT (taxonomy_tags && CAST(:banned_types AS text[]))
+      AND {ELIGIBLE_FILTER}
 """
+ACTIVITY_SUPPLY = text(f"""
+    SELECT primary_taxonomy, experience_type, count(*) AS places
+    FROM public.places WHERE {AREA_FILTER} AND {ELIGIBLE_FILTER}
+      AND business_status IS DISTINCT FROM 'CLOSED_TEMPORARILY'
+      AND primary_taxonomy = ANY(CAST(:taxonomies AS text[]))
+    GROUP BY primary_taxonomy, experience_type
+""")
 CANDIDATE_TIES = """
     (primary_taxonomy = :taxonomy) DESC NULLS LAST,
     rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id ASC
@@ -203,6 +214,32 @@ SUPPLEMENTAL_CANDIDATES = text(f"""
       CASE WHEN :prefer_price THEN {_PRICE_HINT} ELSE false END DESC,
       {CANDIDATE_TIES}
 """)
+_RATE_MIN = f"({_PUBLISHED_RATE} ->> 'min_vnd')::numeric"
+_RATE_MAX = f"({_PUBLISHED_RATE} ->> 'max_vnd')::numeric"
+# Venues for a shortage named by Agent C. A price range sets a floor, so free and
+# cheap venues cannot fill a spending gap. Above the range they only rank lower.
+GAP_CANDIDATES = text(f"""
+    SELECT {PLACE_COLUMNS}, description, accessibility_notes, reservation_required,
+           {_PRICE_HINT} AS price_record_present
+    FROM public.places WHERE {AREA_FILTER}
+      AND ((CAST(:meal AS text) IS NULL AND primary_taxonomy <> ALL(CAST(:dining AS text[])))
+           OR CAST(:meal AS text) = ANY(supported_meals))
+      AND business_status IS DISTINCT FROM 'CLOSED_PERMANENTLY'
+      AND (rating IS NULL OR rating >= :min_rating)
+      AND NOT (place_id = ANY(CAST(:excluded AS text[])))
+      AND NOT (COALESCE(google_place_id, '') = ANY(CAST(:excluded AS text[])))
+      AND NOT (COALESCE(types, ARRAY[]::text[]) && CAST(:banned_types AS text[]))
+      AND NOT (taxonomy_tags && CAST(:banned_types AS text[]))
+      AND (CAST(:lower AS numeric) IS NULL OR (
+           {_PUBLISHED_RATE} ->> 'unit' = :comparison_unit AND {_RATE_MAX} >= CAST(:lower AS numeric)))
+    ORDER BY {_PRICE_HINT} DESC,
+      COALESCE({_RATE_MIN} <= CAST(:upper AS numeric), true) DESC,
+      (taxonomy_tags && CAST(:interests AS text[])) DESC,
+      rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id
+    LIMIT :candidate_limit
+""")
+
+
 def _compatible_models(model):
     # Same 1024-dimensional encoder reached through the old 9Router route or
     # through OpenRouter directly. Do not strip arbitrary provider prefixes.
@@ -374,6 +411,16 @@ class PlaceCatalog:
             names=[place_key(ref) for ref in references], combining_marks=COMBINING_MARKS)
         return self._places(rows, timezone)
 
+    async def activity_supply(self, city, *, excluded, banned_types, min_rating):
+        """Count usable sightseeing places as {taxonomy: {experience type or None: places}}."""
+        rows = await self._query(
+            ACTIVITY_SUPPLY, area_id=self._area_id(city), excluded=sorted(excluded), banned_types=sorted(banned_types),
+            min_rating=min_rating, taxonomies=sorted(CANONICAL_IDS - {"hotel"} - {tag.value for tag in DINING}))
+        supply = {}
+        for row in rows:
+            supply.setdefault(row["primary_taxonomy"], {})[row["experience_type"]] = row["places"]
+        return supply
+
     async def fetch_candidates_by_taxonomy(self, city, timezone, taxonomy, *, limit,
                                            excluded, banned_types, min_rating, embedding=None,
                                            embedding_model=None, vector_schema=None):
@@ -402,6 +449,17 @@ class PlaceCatalog:
             excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating,
             prefer_price=prefer_price, reference_vnd=reference_vnd, comparison_unit=comparison_unit,
         )
+        return self._places(rows, timezone)
+
+    async def fetch_gap_candidates(self, city, timezone, *, meal, interests, limit, excluded, banned_types,
+                                   min_rating, price_range=None, comparison_unit=None):
+        """Read visit venues, or eateries that serve ``meal``, for one shortage."""
+        rows = await self._query(
+            GAP_CANDIDATES, area_id=self._area_id(city), meal=meal, dining=sorted(tag.value for tag in DINING),
+            interests=[getattr(tag, "value", tag) for tag in interests], candidate_limit=limit,
+            excluded=sorted(excluded), banned_types=sorted(banned_types), min_rating=min_rating,
+            lower=price_range.min if price_range else None, upper=price_range.max if price_range else None,
+            comparison_unit=comparison_unit)
         return self._places(rows, timezone)
 
     async def _query(self, statement, **params):
@@ -454,6 +512,7 @@ class PlaceCatalog:
                 opening_hours=hours or OpeningHours(timezone=timezone, weekly_schedule=[], special_hours=[]),
                 supported_meals=tuple(row["supported_meals"]) if row.get("supported_meals") is not None else None,
                 dish_types=tuple(row["dish_types"]) if row.get("dish_types") is not None else None,
+                experience_type=(row["experience_type"] if row.get("experience_type") in EXPERIENCE_TYPES else None),
                 service_scope=row.get("service_scope"),
                 opening_hours_verified=bool(hours and (hours.weekly_schedule or hours.special_hours)
                                             and row.get("opening_hours_verified")),

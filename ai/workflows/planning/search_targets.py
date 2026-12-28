@@ -3,10 +3,13 @@ from collections import defaultdict
 import re
 
 from ai.workflows.planning.dependency_invalidation import fingerprint
+from ai.agents.budget.contracts import Group
+from ai.agents.budget.supply import VISIT
 from ai.schemas.interaction_contracts import RouteReason, SearchPurpose, SearchTarget
 from ai.workflows.planning.interaction_policy import SearchOpportunity
 from ai.planning.place_references import place_key
 from ai.planning.configuration import budget_profile
+from ai.planning.quality import VISIT_RULES
 from ai.planning.scheduling_policy import day_bounds
 from shared.contracts import clock_minutes
 from shared.taxonomy import Taxonomy, planning_interest
@@ -49,14 +52,16 @@ def empty_pool_target(revision, area, capabilities, *, required_count=1):
     return _opportunity(revision, target, RouteReason.COVERAGE, capabilities)
 
 
-def solver_search_targets(itinerary, times, places, area, revision, capabilities, *, aliases=(), missing_meals=()):
+def solver_search_targets(itinerary, times, places, area, revision, capabilities, *, aliases=(), findings=()):
     """Keep only shortages that the supplemental provider can query by role."""
     days = {day.day: day for day in times.days}
     excluded = sorted({identifier for p in places for identifier in (p.place_id, p.google_place_id)
                        if identifier} | set(aliases))
     targets = {}
     missing_details = [f"meal_provider_missing: day {item.day} has no usable {item.actual} provider"
-                       for item in missing_meals if item.rule == "meal_coverage"]
+                       for item in findings if item.rule == "meal_coverage"]
+    missing_details += [f"candidate_shortage: day {item.day} cannot supply {item.actual + 1} activities"
+                        for item in findings if item.rule in VISIT_RULES and item.expected == "no_eligible_candidate"]
     for detail in [*itinerary.diagnostics.unsatisfied_constraints, *missing_details]:
         day = None
         window = None
@@ -109,6 +114,36 @@ def solver_search_targets(itinerary, times, places, area, revision, capabilities
             opportunity = _opportunity(revision, target, RouteReason.COVERAGE, capabilities)
             targets[opportunity.work_key] = opportunity
     return list(targets.values())
+
+
+def supply_gap_targets(evaluation, budget_input, area, revision, capabilities, *, aliases=None, limit=3):
+    """Turn Agent C's shortages into searches. A second round is stopped by the search quota.
+
+    Lodging is left out because the first pass already reads every hotel of the area.
+    Only the ``limit`` largest shortages are returned, so that they all fit in that single batch.
+    """
+    known = {place.place_id for place in budget_input.places} | set(aliases or {})
+    known.update(place.google_place_id for place in budget_input.places if place.google_place_id)
+    excluded = sorted(known | set(budget_input.request.destination.avoid_places))
+    opportunities, sizes = {}, {}
+    # The price range is the stricter need, so it replaces a plain shortage of the same role.
+    for gap in sorted(evaluation.supply_gaps, key=lambda item: item.price_per_person_vnd is not None):
+        role = "activities" if gap.role == VISIT else gap.role
+        if gap.group == Group.ACCOMMODATION or (SearchPurpose.SUPPLY_GAP, role) not in capabilities:
+            continue
+        previous = opportunities.get(role)
+        target = SearchTarget(
+            target_id="supply_gap", purpose=SearchPurpose.SUPPLY_GAP, group=gap.group, role=role,
+            requested_count=max(gap.missing, previous.target.requested_count if previous else 0),
+            price_range_vnd=gap.price_per_person_vnd,
+            comparison_unit=gap.price_unit if gap.price_per_person_vnd else None, area=area,
+            excluded_place_ids=excluded, required=False,
+            diagnostic_keys=sorted({gap.reason, *(previous.target.diagnostic_keys if previous else ())}),
+        )
+        opportunities[role] = _opportunity(revision, target, RouteReason.SUPPLY_GAP, capabilities)
+        sizes[role] = gap.shortfall_group_vnd or 0, target.requested_count
+    largest = sorted(opportunities, key=lambda role: (-sizes[role][0], -sizes[role][1], role))
+    return [opportunities[role] for role in largest[:limit]]
 
 
 def build_search_targets(evaluation, budget_input, area, revision, capabilities, *, aliases=None):

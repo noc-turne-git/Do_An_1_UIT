@@ -79,7 +79,10 @@ def _schedule(evidence, day):
         departure_time=day.departure_time, return_time=day.return_time,
         stops=[ScheduledStop(start=a.start_time, end=a.departure_time, kind=_kind(a), name=evidence.name(a.place_id),
                              meal_type=a.meal_type, travel_minutes_before=a.travel_minutes_from_previous,
-                             cost=a.estimated_total_cost, price_status=a.price_status) for a in day.activities])
+                             cost=a.estimated_total_cost, price_status=a.price_status,
+                             included_in_shared_ticket=bool(a.shared_pass_key and a.estimated_total_cost
+                                                            and not a.estimated_total_cost.max))
+               for a in day.activities])
 
 
 def _costs(evidence, notes):
@@ -302,7 +305,7 @@ def _planning_notes(evidence, notes):
         elif warning.rule == 'pace':
             notes.find('NO_MATCHING_VISIT', 'planning', warning.message, day=warning.day)
         elif warning.rule == 'diversity' and 'diversity' not in codes:
-            notes.find('REPEATED_EXPERIENCE', 'planning', 'Có loại trải nghiệm lặp lại ở nhiều ngày hơn mức ưu tiên.')
+            notes.find('REPEATED_EXPERIENCE', 'planning', 'Có loại trải nghiệm lặp lại nhiều hơn mức ưu tiên.')
         elif warning.rule == 'meal' and 'meal' not in codes:
             notes.find('REPEATED_MEAL', 'planning', 'Có quán ăn hoặc nhóm món lặp lại nhiều hơn mức ưu tiên.')
         codes.add(warning.rule)

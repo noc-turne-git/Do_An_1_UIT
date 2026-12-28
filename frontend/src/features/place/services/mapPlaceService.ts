@@ -1,4 +1,4 @@
-import { requireSupabase } from '../../../lib/supabase'
+import { apiRequest, type ApiError } from '../../../services/api/client'
 
 export interface CatalogMapRow {
   place_id: string
@@ -23,63 +23,48 @@ export interface CatalogMapRow {
   source: string | null
 }
 
-// public.places already has shared_read for anon/authenticated (canonical_baseline.sql).
-// Read only. Never request embedding, credentials, a service-role key or DB writes.
-export const MAP_PLACE_COLUMNS = 'place_id,name,area_id,category,primary_taxonomy,taxonomy_tags,types,latitude,longitude,address,rating,user_rating_count,photos,opening_hours,opening_hours_verified,price,source'
+// The map, search and place details read the Backend catalog, which is also the catalog used by the AI.
 const PAGE_SIZE = 250
 
-export async function fetchPlaceDetail(placeId: string, signal: AbortSignal) {
-  const { data, error } = await requireSupabase().from('places')
-    .select(`${MAP_PLACE_COLUMNS},description`).eq('place_id', placeId)
-    .abortSignal(signal).maybeSingle<CatalogMapRow & { description: string | null }>()
-  if (error) throw new Error('Could not load place details. Please try again.')
-  return data
+async function catalogRequest<T>(path: string, signal: AbortSignal): Promise<T> {
+  try {
+    return await apiRequest<T>(`/api/v1/places${path}`, { signal })
+  } catch (cause) {
+    throw Object.assign(new Error('Không đọc được địa điểm từ database. Kiểm tra backend và kết nối database.', { cause }),
+      { status: (cause as ApiError)?.status })
+  }
 }
 
-type AreaRow = Pick<CatalogMapRow, 'place_id' | 'area_id'>
-type SearchRow = AreaRow & Pick<CatalogMapRow, 'name' | 'address' | 'latitude' | 'longitude'
+export async function fetchPlaceDetail(placeId: string, signal: AbortSignal) {
+  try {
+    return await catalogRequest<CatalogMapRow & { description: string | null }>(`/${encodeURIComponent(placeId)}`, signal)
+  } catch (error) {
+    if ((error as ApiError).status === 404) return null
+    throw error
+  }
+}
+
+type SearchRow = Pick<CatalogMapRow, 'place_id' | 'area_id' | 'name' | 'address' | 'latitude' | 'longitude'
   | 'primary_taxonomy' | 'category' | 'taxonomy_tags' | 'types'>
 
-async function fetchDirectory<T extends AreaRow>(columns: string, signal: AbortSignal): Promise<T[]> {
-  const client = requireSupabase()
-  const rows: T[] = []
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await client.from('places').select(columns)
-      .or('business_status.is.null,business_status.neq.CLOSED_PERMANENTLY')
-      .or('source.is.null,source.neq.mock')
-      .order('place_id').range(offset, offset + PAGE_SIZE - 1).abortSignal(signal)
-      .returns<T[]>()
-    if (error) throw new Error('Không đọc được khu vực từ database. Kiểm tra kết nối và cấu hình Supabase.')
-    rows.push(...(data ?? []))
-    if (!data || data.length < PAGE_SIZE) return rows
-  }
+export function fetchPlaceIndex(signal: AbortSignal) {
+  return catalogRequest<SearchRow[]>('/index', signal)
 }
 
 export async function fetchMapAreas(signal: AbortSignal): Promise<string[]> {
-  const rows = await fetchDirectory<AreaRow>('place_id,area_id', signal)
+  const rows = await fetchPlaceIndex(signal)
   return [...new Set(rows.flatMap((row) => row.area_id?.trim() ? [row.area_id] : []))].sort()
 }
 
-export function fetchPlaceIndex(signal: AbortSignal) {
-  return fetchDirectory<SearchRow>('place_id,area_id,name,address,latitude,longitude,primary_taxonomy,category,taxonomy_tags,types', signal)
-}
-
 export async function fetchMapPlaces(areaIds: readonly string[], signal: AbortSignal): Promise<CatalogMapRow[]> {
-  if (!areaIds.length) return []
-  const client = requireSupabase()
-  const rows: CatalogMapRow[] = []
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await client.from('places').select(MAP_PLACE_COLUMNS)
-      .in('area_id', [...areaIds])
-      .or('business_status.is.null,business_status.neq.CLOSED_PERMANENTLY')
-      .or('source.is.null,source.neq.mock')
-      .order('place_id').range(offset, offset + PAGE_SIZE - 1).abortSignal(signal).returns<CatalogMapRow[]>()
-    if (error) {
-      if (error.code === '42703' || error.code === 'PGRST204') throw new Error('Schema database hiện tại chưa khớp catalog địa điểm (thiếu cột cần thiết). Kiểm tra project Supabase đang kết nối; bản đồ không tự chạy migration.')
-      if (error.code === '42501') throw new Error('Database chưa cho phép tài khoản hiện tại đọc catalog địa điểm.')
-      throw new Error('Không đọc được địa điểm từ database. Kiểm tra kết nối và cấu hình Supabase.')
+  const areas = await Promise.all([...new Set(areaIds)].map(async (areaId) => {
+    const rows: CatalogMapRow[] = []
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const params = new URLSearchParams({ area_id: areaId, limit: String(PAGE_SIZE), offset: String(offset) })
+      const page = await catalogRequest<CatalogMapRow[]>(`?${params}`, signal)
+      rows.push(...page)
+      if (page.length < PAGE_SIZE) return rows
     }
-    rows.push(...(data ?? []))
-    if (!data || data.length < PAGE_SIZE) return rows
-  }
+  }))
+  return areas.flat().sort((a, b) => a.place_id < b.place_id ? -1 : 1)
 }

@@ -14,6 +14,7 @@ export function catalogPrice(value: unknown): string | null {
   const low = price.min, high = price.max
   if (typeof low !== 'number' || typeof high !== 'number' || !Number.isSafeInteger(low) || !Number.isSafeInteger(high) || low < 0 || high < low) return null
   if (price.price_status === 'VERIFIED_FREE' && low === 0 && high === 0) return 'Miễn phí (theo dữ liệu đã lưu)'
+  if (price.price_status === 'ESTIMATED_FREE' && low === 0 && high === 0) return 'Miễn phí (ước tính)'
   const currency = typeof price.currency === 'string' ? price.currency : ''
   return `${low.toLocaleString('vi-VN')}–${high.toLocaleString('vi-VN')} ${currency}${price.price_status === 'ESTIMATED' ? ' (ước tính)' : ''}`.trim()
 }

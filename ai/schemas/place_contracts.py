@@ -100,6 +100,21 @@ class CostPlaceFact(Model):
     meals: int | None = Field(default=None, ge=1)
 
 
+class WebPriceSource(Model):
+    title: str | None = None
+    url: NonEmpty
+    excerpt: NonEmpty
+
+
+class WebPriceEvidence(Model):
+    """Web excerpts about a place missing from the catalog. Unverified and never part of a catalog total."""
+    place_name: PlaceKey
+    area: PlaceKey | None = None
+    query: NonEmpty
+    retrieved_at: datetime
+    sources: list[WebPriceSource] = Field(min_length=1)
+
+
 class CostContext(Model):
     """Facts of the latest cost estimate. They never update TripRequest."""
     places: list[CostPlaceFact] = Field(default_factory=list, max_length=BATCH_LIMIT)
@@ -114,6 +129,8 @@ class CostContext(Model):
     children_ages: list[int] = Field(default_factory=list)
     room_count: int | None = Field(default=None, ge=1)
     visit_date: date | None = None
+    # Kept so a follow-up about the same place does not search the web again.
+    web_prices: list[WebPriceEvidence] = Field(default_factory=list, max_length=BATCH_LIMIT)
     # A later trip edit is newer than these facts, so counts expire with it.
     trip_facts: str
     pending: Literal["input", "choice", "web_search"] | None = None
@@ -121,6 +138,17 @@ class CostContext(Model):
 
 SearchCategory = StrEnum("SearchCategory", {tag.value: tag.value for tag in (*Taxonomy, *ServiceTag)})
 SearchPrice = Annotated[StrictInt, Field(ge=0)]
+
+
+ALL_INTERESTS = "all"
+INTEREST_LIMIT = 15
+
+
+class InterestOption(Model):
+    """A saved preference the user can pick. Categories are empty when no catalog mapping exists."""
+    id: PlaceKey
+    label: NonEmpty
+    categories: list[SearchCategory] = Field(default_factory=list)
 
 
 class SearchCriteria(Model):
@@ -143,6 +171,9 @@ class SearchCriteria(Model):
     open_on: date | None = None
     open_time: Clock | None = None
     use_preferences: StrictBool | None = None
+    interest_ids: list[PlaceKey] | None = Field(
+        default=None, min_length=1, max_length=INTEREST_LIMIT,
+        description='Saved interests the user picked: ids from search_context.interest_options, or only "all".')
     sort_by: Literal["price", "rating", "distance"] | None = None
     limit: Annotated[StrictInt, Field(ge=1, le=SEARCH_LIMIT)] | None = None
 
@@ -150,6 +181,18 @@ class SearchCriteria(Model):
     def price_bounds(self):
         if self.min_price_vnd is not None and self.max_price_vnd is not None and self.min_price_vnd > self.max_price_vnd:
             raise ValueError("min_price_vnd must not exceed max_price_vnd")
+        return self
+
+    @model_validator(mode="after")
+    def interest_selection(self):
+        if self.interest_ids is None:
+            return self
+        if self.use_preferences is False:
+            raise ValueError("interest_ids contradicts use_preferences=false")
+        if len(set(self.interest_ids)) != len(self.interest_ids):
+            raise ValueError("interest_ids must be unique")
+        if ALL_INTERESTS in self.interest_ids and len(self.interest_ids) > 1:
+            raise ValueError("all cannot be combined with other interest_ids")
         return self
 
 
@@ -166,6 +209,8 @@ class SearchContext(Model):
     shown_ids: list[PlaceKey] = Field(default_factory=list)
     results: list[PlaceReference] = Field(default_factory=list, max_length=SEARCH_LIMIT)
     has_more: StrictBool = False
+    interest_options: list[InterestOption] = Field(default_factory=list, max_length=INTEREST_LIMIT)
+    pending: Literal["interests"] | None = None
 
 
 class PlaceTurnState(Model):

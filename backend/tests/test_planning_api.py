@@ -108,7 +108,8 @@ def test_chat_handoff_solve_and_read_accepted_itinerary(isolated):
     assert solved.state.request_id == turn.run.state.request_id
     read = chat(planner, 'Xem lịch', planning_call(action='read_result'), finish(),
                 previous=GraphRun.model_validate_json(solved.model_dump_json()), composer=composer)
-    assert read.tool_status == 'COMPLETED' and read.reply == 'Đã xếp lịch.'
+    assert read.tool_status == 'COMPLETED'
+    assert read.reply == 'Đã xếp lịch.\n\nLưu ý: Chi phí trong lịch trình chưa bao gồm tiền di chuyển.'
     assert len(composer.requests) == 1
 
 

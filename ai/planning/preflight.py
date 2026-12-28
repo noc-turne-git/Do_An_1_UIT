@@ -3,8 +3,12 @@ from collections import defaultdict
 
 from ortools.graph.python.max_flow import SimpleMaxFlow
 
-from ai.planning.constraints import budget_limit, cost_group, cost_in_scope, is_restaurant
+from ai.planning.constraints import (
+    budget_limit, cost_group, cost_in_scope, is_restaurant, meal_score, opening_windows, pass_by_place,
+)
+from ai.planning.meal_requirements import trip_meal_limit
 from ai.planning.scheduling_policy import day_bounds
+from shared.contracts import clock_minutes
 
 
 def reachable(edges, root):
@@ -43,13 +47,47 @@ def visit_capacity_conflict(visit_days, capacity):
             f"after required meals for {len(places)} required visits: {', '.join(places)}")
 
 
+def meals_needing_repeats(p):
+    """Mandatory meals left without a restaurant of their own, although one serves that slot."""
+    options = {}
+    for day in p.time_constraints.days:
+        start, end = day_bounds(day)
+        for meal in day.meal_windows:
+            if not meal.required:
+                continue
+            left, right = max(start, clock_minutes(meal.start)), min(end, clock_minutes(meal.end))
+            options[day.day, meal.type] = [
+                place.place_id for place in p.candidate_places
+                if is_restaurant(place) and place.place_id not in p.avoid_place_ids and meal_score(place, meal.type) is not None
+                and any(min(right, close) - max(left, open_) >= max(place.visit_duration_typical, meal.duration_minutes)
+                        for open_, close in opening_windows(place.opening_hours, day.date, always_open=place.always_open))]
+    served = {}
+
+    def assign(slot, tried):
+        for key in options[slot]:
+            if key in tried:
+                continue
+            tried.add(key)
+            limit, users = trip_meal_limit(p, key), served.setdefault(key, [])
+            if limit is None or len(users) < limit:
+                users.append(slot)
+                return True
+            for other in list(users):
+                if assign(other, tried):
+                    users[users.index(other)] = slot
+                    return True
+        return False
+
+    return [slot for slot in options if options[slot] and not assign(slot, set())]
+
+
 def infeasibility_details(built):
     p = built.input
     issues = []
     available = defaultdict(list)
     routable = defaultdict(list)
     hotels = set(built.hotel_vars)
-    required_costs = []
+    required_costs, tickets = {}, pass_by_place(p)
     capacity = {}
     visit_days = defaultdict(set)
     service_minutes = {}
@@ -115,9 +153,10 @@ def infeasibility_details(built):
         elif pid not in routable:
             issues.append(f"routing_unavailable: no path through required place {pid}")
         else:
-            required_costs.append(min(
-                n.high if cost_in_scope(p.budget, cost_group(n.kind, n.budget_category)) else 0
-                for n in routable[pid]))
+            cost = min(n.high if cost_in_scope(p.budget, cost_group(n.kind, n.budget_category)) else 0
+                       for n in routable[pid])
+            # Required places on one ticket may all fit a single purchase.
+            required_costs[tickets[pid].product_key if pid in tickets else pid] = cost
     if conflict := visit_capacity_conflict({pid: visit_days[pid] for pid in required_ids if visit_days[pid]}, capacity):
         issues.append(conflict)
     forced_visits = defaultdict(list)
@@ -131,7 +170,7 @@ def infeasibility_details(built):
             issues.append(f"visit_time_conflict: day {day} has {day_minutes[day]} minutes after hard rest, "
                           f"but required visits need at least {service}: {', '.join(places)}")
     limit = budget_limit(p.budget)
-    if limit is not None and sum(required_costs) > limit:
-        issues.append(f"budget_conflict: required places cost at least {sum(required_costs)} "
+    if limit is not None and sum(required_costs.values()) > limit:
+        issues.append(f"budget_conflict: required places cost at least {sum(required_costs.values())} "
                       f"on the budget's max-price basis, above {limit}")
     return issues

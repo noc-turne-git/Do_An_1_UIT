@@ -18,8 +18,18 @@ def has_room_night_evidence(item):
             and item.published_price.default_rate.unit == Unit.ROOM_NIGHT)
 
 
-def room_occupancies(party_size, capacity, requirement):
-    """Allocate occupied rooms within the catalog's reference capacity."""
+def charged_rooms(published, rooms):
+    """Reference rooms to charge. A larger room without its own rate costs as many as its guests fill."""
+    capacity = published.hotel_reference_occupancy
+    if not capacity or not rooms or max(rooms) > max(capacity, published.hotel_max_occupancy or 0):
+        return 0
+    return sum(-(-guests // capacity) for guests in rooms)
+
+
+def room_occupancies(party_size, capacity, requirement, largest=None):
+    """Allocate rooms at the reference capacity. A requested split may use the hotel's largest room."""
+    if capacity and requirement and largest:
+        capacity = max(capacity, largest)
     if not party_size or not capacity or (requirement and not requirement.fits_party(party_size)):
         return ()
     if requirement and requirement.occupancies:
@@ -47,12 +57,22 @@ class HotelRoomRate(BaseModel):
     breakfast_included: StrictBool | None = None
 
 
+class HotelRoom(BaseModel):
+    name: str = Field(min_length=1)
+    max_occupancy_estimate: PositiveCount | None = None
+
+
+class RoomProfile(BaseModel):
+    rooms: list[HotelRoom] = Field(default_factory=list)
+
+
 class HotelPrice(BaseModel):
     min: StrictInt
     max: StrictInt
     currency: Literal["VND"]
     price_status: Literal["ESTIMATED"]
     hotel_budget: HotelRoomRate
+    room_profile: RoomProfile | None = None
 
 
 def read_hotel_rate(raw):
@@ -63,6 +83,14 @@ def read_hotel_rate(raw):
             return None
         conditions = [rate.note, f"Reference room: {rate.reference_room_type}, {rate.reference_occupancy} guests.",
                       "Planning estimate only. Availability, stay-date rates and supplements are unconfirmed."]
+        rooms = [room for room in (price.room_profile.rooms if price.room_profile else ())
+                 if room.max_occupancy_estimate]
+        largest = max((room.max_occupancy_estimate for room in rooms), default=None)
+        if largest and largest > rate.reference_occupancy:
+            names = sorted({room.name for room in rooms if room.max_occupancy_estimate == largest})
+            conditions.append(f"Largest listed room: {names[0]}, {largest} guests. No separate rate is published.")
+        else:
+            largest = None
         if rate.tax_included is None:
             conditions.append("Tax inclusion is unconfirmed.")
         # Use the observation digest so price facts expire when source evidence changes.
@@ -70,7 +98,7 @@ def read_hotel_rate(raw):
             schema_version=1, dataset_sha256=sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest(),
             normalization_version=HOTEL_RATE_VERSION, snapshot_as_of="catalog_observation",
             audit_cohort="hotel_import",
-            hotel_reference_occupancy=rate.reference_occupancy,
+            hotel_reference_occupancy=rate.reference_occupancy, hotel_max_occupancy=largest,
             default_rate=PublishedRate(
                 min_vnd=price.min, max_vnd=price.max, currency=price.currency, unit=rate.unit,
                 service_scope="lodging_night", price_status=price.price_status, confidence=rate.confidence,

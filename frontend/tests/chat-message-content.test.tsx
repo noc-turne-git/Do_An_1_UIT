@@ -212,11 +212,11 @@ it('formats successful place lookups after and between unsuccessful lookups', ()
 it('shows each place of a cost estimate in a place details card', () => {
   const source = 'https://www.flydalat.com/post/tong-hop-dia-diem-du-lich-da-lat'
   const { container } = render(<ChatItinerary content={[
-    '## Ước tính chi phí', '**Tổng chi phí: khoảng 390.000đ**', 'Tính cho 3 người lớn — bạn vừa cung cấp.',
+    '## Ước tính chi phí',
     '### Dinh I', 'Thành tiền — 270.000đ', 'Cách tính — 90.000đ/người/lượt × 3 người', 'Loại giá — ước tính.',
     'Mốc dữ liệu giá — 2026-12-11T23:31:00+07:00.', `Nguồn giá — ${source}`,
     '### Thác Pongour', 'Mình chưa có giá dùng được của địa điểm này.',
-    '---', 'Bạn có muốn mình tìm giá tham khảo trên web không?',
+    '---', 'Vậy tổng chi phí là khoảng 390.000đ cho 3 người lớn — bạn vừa cung cấp.', 'Bạn có muốn mình tìm giá tham khảo trên web không?',
   ].join('\n\n')} />)
 
   const cards = [...container.querySelectorAll('.chat-place-details')]
@@ -231,6 +231,7 @@ it('shows each place of a cost estimate in a place details card', () => {
   ])
   expect(cards[0].querySelector('a')?.getAttribute('href')).toBe(source)
   expect(cards[1].querySelector('.chat-place-note')?.textContent).toBe('Mình chưa có giá dùng được của địa điểm này.')
-  expect(screen.getByText('Tổng chi phí: khoảng 390.000đ').closest('.chat-place-details')).toBeNull()
+  expect(screen.queryByText('Ước tính chi phí')).toBeNull()
+  expect(screen.getByText('Vậy tổng chi phí là khoảng 390.000đ cho 3 người lớn — bạn vừa cung cấp.').closest('.chat-place-details')).toBeNull()
   expect(screen.getByText(/tìm giá tham khảo trên web/).closest('.chat-place-details')).toBeNull()
 })

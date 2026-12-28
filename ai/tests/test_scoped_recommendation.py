@@ -111,7 +111,7 @@ def test_no_model_or_key_needed_and_global_cap_includes_hotels():
     assert "cafe" in catalog.groups and "nature_scenery" in catalog.groups
     assert len(result.places) == 2
     assert any(p.category == "hotel" for p in result.places)
-    assert next(p for p in result.places if p.category != "hotel").recommendation.score.relevance == .91
+    assert next(p for p in result.places if p.category != "hotel").recommendation.score.relevance == pytest.approx((.8 + .91) / 2)
     assert "place_classification_fallback" not in result.report.warnings
 
 

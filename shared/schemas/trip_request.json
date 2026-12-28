@@ -1180,6 +1180,15 @@
           },
           "title": "Children Ages",
           "type": "array"
+        },
+        "children_heights_cm": {
+          "items": {
+            "maximum": 220,
+            "minimum": 30,
+            "type": "integer"
+          },
+          "title": "Children Heights Cm",
+          "type": "array"
         }
       },
       "required": [
@@ -1586,6 +1595,12 @@
       },
       "title": "Omitted Meals",
       "type": "array"
+    },
+    "allow_restaurant_repeats": {
+      "default": false,
+      "description": "True only if the user accepts eating at one restaurant on several days.",
+      "title": "Allow Restaurant Repeats",
+      "type": "boolean"
     },
     "revisits": {
       "items": {

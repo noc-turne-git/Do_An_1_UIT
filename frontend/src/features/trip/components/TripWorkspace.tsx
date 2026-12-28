@@ -8,7 +8,7 @@ import { loadWorkspace, workspaceRequest, type Workspace, type WorkspaceChanges 
 import { TripActions, type TripAction } from './TripActions'
 import { TripNoteComposer } from './TripNoteComposer'
 import { lazy, Suspense, useState } from 'react'
-import { ChevronDown, Download, MoreHorizontal, Plus, Share2, Users } from 'lucide-react'
+import { CalendarPlus, ChevronDown, Download, MoreHorizontal, Plus, Share2, Users } from 'lucide-react'
 import type { Trip } from '../types'
 import { Button } from '../../../components/Button'
 import { SavedIdeasBoard } from '../../idea/components/SavedIdeasBoard'
@@ -29,10 +29,19 @@ type ItineraryWorkspace = {
   onPlanWithIdea?: (prompt: string) => void
 }
 
-export function TripWorkspace({ trip, savedTrip, draftTrip }: {
+export type DraftSave = {
+  onSave: () => void
+  label: string
+  pending: boolean
+  disabled: boolean
+  error?: string | null
+}
+
+export function TripWorkspace({ trip, savedTrip, draftTrip, draftSave }: {
   trip: Trip
   savedTrip?: ItineraryWorkspace
   draftTrip?: ItineraryWorkspace
+  draftSave?: DraftSave
 }) {
   const [params] = useSearchParams()
   const [tab, setTab] = useState<Tab>(() => tabs.find((name) => name === params.get('tab')) ?? 'Itinerary')
@@ -80,6 +89,10 @@ export function TripWorkspace({ trip, savedTrip, draftTrip }: {
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {shareStatus && <span role="status" className="text-xs text-slate-500">{shareStatus}</span>}
+          {draftSave && <>
+            {draftSave.error && <span role="alert" className="text-xs text-red-600">{draftSave.error}</span>}
+            <Button onClick={draftSave.onSave} disabled={draftSave.disabled || draftSave.pending} className="!h-8 !rounded-full !px-3.5 !text-xs"><CalendarPlus size={14} aria-hidden="true" /> {draftSave.pending ? 'Saving…' : draftSave.label}</Button>
+          </>}
           {savedTrip ? <>
             <Button onClick={() => void share()} className="!h-8 !rounded-full !px-3.5 !text-xs"><Share2 size={14} /> Share</Button>
             <Button onClick={exportItinerary} disabled={!itinerary} className="!h-8 !rounded-full !px-3.5 !text-xs"><Download size={14} /> Export</Button>

@@ -47,6 +47,12 @@ def requests_transport_cost(budget):
     return category_selected(budget, "local_transport", default=False)
 
 
+def requests_only_transport_cost(budget):
+    """Transport is never priced, so this budget leaves nothing for planning to spend on."""
+    return requests_transport_cost(budget) and not any(
+        category_selected(budget, category) for category in PLANNING_COST_CATEGORIES)
+
+
 def canonical_budget_scope(value: str | None) -> BudgetScope | None:
     if value is None:
         return None

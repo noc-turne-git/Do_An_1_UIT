@@ -1,0 +1,5527 @@
+{
+ "reviewed_on": "2026-12-28",
+ "reviewer": "phase2_catalog_quality",
+ "note": "Giá và metadata chỉ ghi khi có nguồn hoặc được đánh dấu ước tính. Không có nguồn thì giữ UNKNOWN.",
+ "fares": [
+  {
+   "place_id": "curated-ha_noi-0d53d37cdcb6",
+   "name": "Văn Miếu – Quốc Tử Giám",
+   "adult": {
+    "min_vnd": 70000,
+    "max_vnd": 70000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://vnbusiness.vn/ha-noi-tang-muc-thu-phi-tham-quan-tai-mot-so-di-tich-lich-su-thang-canh.html",
+    "https://luatminhkhue.vn/muc-thu-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-tren-tp-ha-noi.aspx"
+   ],
+   "note": "Nghị quyết 16/2023/NQ-HĐND Hà Nội, trẻ em dưới 16 tuổi thuộc diện miễn"
+  },
+  {
+   "place_id": "curated-ha_noi-6761ddfdfab2",
+   "name": "Hoàng thành Thăng Long",
+   "adult": {
+    "min_vnd": 100000,
+    "max_vnd": 100000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://vnbusiness.vn/ha-noi-tang-muc-thu-phi-tham-quan-tai-mot-so-di-tich-lich-su-thang-canh.html",
+    "https://luatminhkhue.vn/muc-thu-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-tren-tp-ha-noi.aspx"
+   ],
+   "note": "Nghị quyết 16/2023/NQ-HĐND Hà Nội, trẻ em dưới 16 tuổi thuộc diện miễn"
+  },
+  {
+   "place_id": "curated-ha_noi-ee45208a4f9f",
+   "name": "Nhà tù Hỏa Lò",
+   "adult": {
+    "min_vnd": 50000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://vnbusiness.vn/ha-noi-tang-muc-thu-phi-tham-quan-tai-mot-so-di-tich-lich-su-thang-canh.html",
+    "https://luatminhkhue.vn/muc-thu-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-tren-tp-ha-noi.aspx"
+   ],
+   "note": "Nghị quyết 16/2023/NQ-HĐND Hà Nội, trẻ em dưới 16 tuổi thuộc diện miễn"
+  },
+  {
+   "place_id": "curated-ha_noi-ed00faf0d456",
+   "name": "Đền Quán Thánh",
+   "adult": {
+    "min_vnd": 10000,
+    "max_vnd": 10000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://vnbusiness.vn/ha-noi-tang-muc-thu-phi-tham-quan-tai-mot-so-di-tich-lich-su-thang-canh.html",
+    "https://luatminhkhue.vn/muc-thu-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-tren-tp-ha-noi.aspx"
+   ],
+   "note": "Nghị quyết 16/2023/NQ-HĐND Hà Nội, trẻ em dưới 16 tuổi thuộc diện miễn"
+  },
+  {
+   "place_id": "curated-ha_noi-7a39938e0d29",
+   "name": "Chùa Thầy",
+   "adult": {
+    "min_vnd": 10000,
+    "max_vnd": 10000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://vnbusiness.vn/ha-noi-tang-muc-thu-phi-tham-quan-tai-mot-so-di-tich-lich-su-thang-canh.html",
+    "https://luatminhkhue.vn/muc-thu-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-tren-tp-ha-noi.aspx"
+   ],
+   "note": "Nghị quyết 16/2023/NQ-HĐND Hà Nội, trẻ em dưới 16 tuổi thuộc diện miễn"
+  },
+  {
+   "place_id": "curated-ha_noi-26a952199079",
+   "name": "Chùa Tây Phương",
+   "adult": {
+    "min_vnd": 10000,
+    "max_vnd": 10000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://vnbusiness.vn/ha-noi-tang-muc-thu-phi-tham-quan-tai-mot-so-di-tich-lich-su-thang-canh.html",
+    "https://luatminhkhue.vn/muc-thu-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-tren-tp-ha-noi.aspx"
+   ],
+   "note": "Nghị quyết 16/2023/NQ-HĐND Hà Nội, trẻ em dưới 16 tuổi thuộc diện miễn"
+  },
+  {
+   "place_id": "curated-ha_noi-ea8c442310d7",
+   "name": "Làng cổ Đường Lâm",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://vnbusiness.vn/ha-noi-tang-muc-thu-phi-tham-quan-tai-mot-so-di-tich-lich-su-thang-canh.html",
+    "https://luatminhkhue.vn/muc-thu-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-tren-tp-ha-noi.aspx"
+   ],
+   "note": "Nghị quyết 16/2023/NQ-HĐND Hà Nội, trẻ em dưới 16 tuổi thuộc diện miễn"
+  },
+  {
+   "place_id": "gen-ha_noi-d1e2f3a4b515",
+   "name": "Khu di tích Cổ Loa",
+   "adult": {
+    "min_vnd": 30000,
+    "max_vnd": 30000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://vnbusiness.vn/ha-noi-tang-muc-thu-phi-tham-quan-tai-mot-so-di-tich-lich-su-thang-canh.html",
+    "https://luatminhkhue.vn/muc-thu-phi-tham-quan-danh-lam-thang-canh-di-tich-lich-su-tren-tp-ha-noi.aspx"
+   ],
+   "note": "Nghị quyết 16/2023/NQ-HĐND Hà Nội, trẻ em dưới 16 tuổi thuộc diện miễn"
+  },
+  {
+   "place_id": "curated-ha_noi-4f2bdf4272b1",
+   "name": "Bảo tàng Hồ Chí Minh",
+   "adult": {
+    "min_vnd": 0,
+    "max_vnd": 40000,
+    "price_status": "ESTIMATED"
+   },
+   "children": [],
+   "source_urls": [
+    "https://baotanghochiminh.vn/thong-tin-ve-tham-quan.htm"
+   ],
+   "everyone": true,
+   "note": "Khách Việt Nam miễn phí, khách quốc tế 40.000. Chuyến đi chưa có quốc tịch nên dự toán theo khoảng."
+  },
+  {
+   "place_id": "curated-hue-77b923030046",
+   "name": "Lăng Minh Mạng",
+   "adult": {
+    "min_vnd": 150000,
+    "max_vnd": 150000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 13
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 30000,
+     "max_vnd": 30000,
+     "min_age": 7,
+     "max_age": 12
+    }
+   ],
+   "source_urls": [
+    "https://www.thegioididong.com/hoi-dap/cam-nang-tham-quan-dai-noi-hue-gia-ve-va-so-do-1591885"
+   ]
+  },
+  {
+   "place_id": "curated-hue-4fdc1e33b301",
+   "name": "Lăng Khải Định",
+   "adult": {
+    "min_vnd": 150000,
+    "max_vnd": 150000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 13
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 30000,
+     "max_vnd": 30000,
+     "min_age": 7,
+     "max_age": 12
+    }
+   ],
+   "source_urls": [
+    "https://www.thegioididong.com/hoi-dap/cam-nang-tham-quan-dai-noi-hue-gia-ve-va-so-do-1591885"
+   ]
+  },
+  {
+   "place_id": "curated-hue-e19a9502bab8",
+   "name": "Lăng Tự Đức",
+   "adult": {
+    "min_vnd": 150000,
+    "max_vnd": 150000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 13
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 30000,
+     "max_vnd": 30000,
+     "min_age": 7,
+     "max_age": 12
+    }
+   ],
+   "source_urls": [
+    "https://www.thegioididong.com/hoi-dap/cam-nang-tham-quan-dai-noi-hue-gia-ve-va-so-do-1591885"
+   ]
+  },
+  {
+   "place_id": "curated-hue-34d1f7428d1c",
+   "name": "Lăng Gia Long",
+   "adult": {
+    "min_vnd": 150000,
+    "max_vnd": 150000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 13
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 12
+    }
+   ],
+   "source_urls": [
+    "https://www.thegioididong.com/hoi-dap/cam-nang-tham-quan-dai-noi-hue-gia-ve-va-so-do-1591885"
+   ]
+  },
+  {
+   "place_id": "curated-hue-62506f3a1eb9",
+   "name": "Lăng Đồng Khánh",
+   "adult": {
+    "min_vnd": 100000,
+    "max_vnd": 100000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 13
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 12
+    }
+   ],
+   "source_urls": [
+    "https://www.thegioididong.com/hoi-dap/cam-nang-tham-quan-dai-noi-hue-gia-ve-va-so-do-1591885"
+   ]
+  },
+  {
+   "place_id": "curated-hue-32d981281de4",
+   "name": "Đàn Nam Giao",
+   "adult": {
+    "min_vnd": 50000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 13
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 12
+    }
+   ],
+   "source_urls": [
+    "https://www.thegioididong.com/hoi-dap/cam-nang-tham-quan-dai-noi-hue-gia-ve-va-so-do-1591885"
+   ]
+  },
+  {
+   "place_id": "curated-hue-9a0ce5791a2a",
+   "name": "Bảo tàng Cổ vật Cung đình Huế",
+   "adult": {
+    "min_vnd": 50000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 13
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 12
+    }
+   ],
+   "source_urls": [
+    "https://www.thegioididong.com/hoi-dap/cam-nang-tham-quan-dai-noi-hue-gia-ve-va-so-do-1591885"
+   ]
+  },
+  {
+   "place_id": "est-hue-315a24412271",
+   "name": "Cung An Định",
+   "adult": {
+    "min_vnd": 50000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 13
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 12
+    }
+   ],
+   "source_urls": [
+    "https://www.thegioididong.com/hoi-dap/cam-nang-tham-quan-dai-noi-hue-gia-ve-va-so-do-1591885"
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-04a7d74f7dca",
+   "name": "Bảo tàng Mỹ thuật Thành phố Hồ Chí Minh",
+   "adult": {
+    "min_vnd": 60000,
+    "max_vnd": 60000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf"
+   ],
+   "note": "Nghị quyết 29/2026/NQ-HĐND TP.HCM, Điều 3: miễn phí cho trẻ em"
+  },
+  {
+   "place_id": "curated-ho_chi_minh-968ac1d21b47",
+   "name": "Bảo tàng Lịch sử Việt Nam tại TP.HCM",
+   "adult": {
+    "min_vnd": 60000,
+    "max_vnd": 60000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf"
+   ],
+   "note": "Nghị quyết 29/2026/NQ-HĐND TP.HCM, Điều 3: miễn phí cho trẻ em"
+  },
+  {
+   "place_id": "curated-ho_chi_minh-b8aeec31d7b7",
+   "name": "Bảo tàng Thành phố Hồ Chí Minh",
+   "adult": {
+    "min_vnd": 60000,
+    "max_vnd": 60000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf"
+   ],
+   "note": "Nghị quyết 29/2026/NQ-HĐND TP.HCM, Điều 3: miễn phí cho trẻ em"
+  },
+  {
+   "place_id": "curated-ho_chi_minh-f6146ce03998",
+   "name": "Bảo tàng Chứng tích Chiến tranh",
+   "adult": {
+    "min_vnd": 60000,
+    "max_vnd": 60000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf"
+   ],
+   "note": "Nghị quyết 29/2026/NQ-HĐND TP.HCM, Điều 3: miễn phí cho trẻ em"
+  },
+  {
+   "place_id": "curated-vung_tau-aa3e37670a4d",
+   "name": "Bạch Dinh",
+   "adult": {
+    "min_vnd": 30000,
+    "max_vnd": 30000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://tphcm.cdnchinhphu.vn/document/2026/10/8/292026nq-hdnd-17914300272591444856588.pdf"
+   ],
+   "note": "Nghị quyết 29/2026/NQ-HĐND TP.HCM, Điều 3: miễn phí cho trẻ em"
+  },
+  {
+   "place_id": "curated-ho_chi_minh-c6b015510476",
+   "name": "Dinh Độc Lập",
+   "adult": {
+    "min_vnd": 40000,
+    "max_vnd": 40000,
+    "price_status": "VERIFIED_PRICE",
+    "min_age": 18
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 10000,
+     "max_vnd": 10000,
+     "min_age": 6,
+     "max_age": 17
+    },
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 5
+    }
+   ],
+   "source_urls": [
+    "https://dinhdoclap.gov.vn/en/?p=352",
+    "https://www.vietnamtourism.com/vi/dinh-oc-lap-o-tp-hcm-ve-gio-mo-cua-va-nhung-gi-can-xem"
+   ],
+   "note": "Vé chỉ tham quan Dinh"
+  },
+  {
+   "place_id": "curated-ho_chi_minh-a9bb983847fe",
+   "name": "Thảo Cầm Viên Sài Gòn",
+   "adult": {
+    "min_vnd": 60000,
+    "max_vnd": 60000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 130
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 40000,
+     "max_vnd": 40000,
+     "min_height_cm": 100,
+     "max_height_cm": 130
+    },
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_height_cm": 100
+    }
+   ],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/thao-cam-vien-sai-gon-12439"
+   ]
+  },
+  {
+   "place_id": "candidate-hoi_an-df1650888960",
+   "name": "Đình Cẩm Phô",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "candidate-hoi_an-f5e43549f201",
+   "name": "Nhà cổ Diệp Đồng Nguyên",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-039e925f2b5f",
+   "name": "Nhà cổ Phùng Hưng",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-354d384b7979",
+   "name": "Hội quán Hải Nam",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-35eeaa3f24cd",
+   "name": "Hội quán Triều Châu",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-3f7a8bf718ed",
+   "name": "Nhà cổ Tấn Ký",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-9dd8e3d6873e",
+   "name": "Nhà cổ Quân Thắng",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-b06ffa5328f4",
+   "name": "Nhà cổ Đức An",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-c3817d527e92",
+   "name": "Chùa Ông Hội An",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-e5a22dced9ae",
+   "name": "Hội quán Quảng Đông",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-ee856249299d",
+   "name": "Hội quán Phúc Kiến",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-f5f338ae5712",
+   "name": "Chùa Cầu",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "est-hoi_an-59aba3072504",
+   "name": "Nhà thờ tộc Trần",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "gen-hoi_an-a1b2c3d4e504",
+   "name": "Nhà thờ tộc Nguyễn Tường",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "ESTIMATED",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-9df606bf53b5",
+   "name": "Bảo tàng Văn hóa Sa Huỳnh",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-a302496c853e",
+   "name": "Bảo tàng Gốm sứ Mậu dịch",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "est-hoi_an-18d708d75cb4",
+   "name": "Bảo tàng Hội An",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "gen-hoi_an-a1b2c3d4e502",
+   "name": "Bảo tàng Nghề truyền thống Hội An",
+   "adult": {
+    "min_vnd": 20000,
+    "max_vnd": 20000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 16
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "shared_cost_key": null,
+   "note": "Nghị quyết 98/2026/NQ-HĐND Đà Nẵng: 20.000 đồng/người/công trình từ 10/8/2026, thay vé gộp cũ. Từng nhà cổ, nhà thờ tộc cần xác nhận có thu vé."
+  },
+  {
+   "place_id": "curated-hoi_an-a2d74bdd9f23",
+   "name": "Phố cổ Hội An",
+   "adult": {
+    "min_vnd": 0,
+    "max_vnd": 0,
+    "price_status": "ESTIMATED_FREE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://static3.luatvietnam.vn/uploaded/vietlawfile/2026/08/17/98_2026_nq_hdnd_110917.pdf",
+    "https://hoianit.com/ve-tham-quan-hoi-an/"
+   ],
+   "everyone": true,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "public_street_or_view",
+   "clear_calculation": true,
+   "note": "Dạo phố không thu vé, chỉ thu 20.000 đồng khi vào từng công trình"
+  },
+  {
+   "place_id": "curated-hoi_an-ede2ed1afdc0",
+   "name": "Công viên Ký ức Hội An",
+   "adult": {
+    "min_vnd": 50000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://hoianmemoriesland.com/vi/hoi-nhanh-dap-gon-cung-hoi-an-memories-land-d301",
+    "https://hoianmemoriesland.com/vi/thong-bao-cap-nhat-bang-gia-moi-tai-dao-ky-uc-hoi-an-d154"
+   ],
+   "note": "Vé cổng 50.000. Trẻ em 25.000 nhưng nguồn không ghi ngưỡng tuổi."
+  },
+  {
+   "place_id": "curated-ninh_binh-3a4fa9be76df",
+   "name": "Tam Cốc - Bích Động",
+   "adult": {
+    "min_vnd": 250000,
+    "max_vnd": 250000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 130
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 120000,
+     "max_vnd": 120000,
+     "min_height_cm": 100,
+     "max_height_cm": 130
+    }
+   ],
+   "source_urls": [
+    "https://dulichninhbinh.com.vn/item/3525"
+   ],
+   "shared_cost_key": null
+  },
+  {
+   "place_id": "curated-ninh_binh-bbe81f00892d",
+   "name": "Khu du lịch Thung Nham",
+   "adult": {
+    "min_vnd": 250000,
+    "max_vnd": 250000,
+    "price_status": "VERIFIED_PRICE",
+    "min_height_cm": 130
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 150000,
+     "max_vnd": 150000,
+     "min_height_cm": 100,
+     "max_height_cm": 130
+    },
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_height_cm": 100
+    }
+   ],
+   "source_urls": [
+    "https://dulichninhbinh.com.vn/item/3525"
+   ],
+   "shared_cost_key": null
+  },
+  {
+   "place_id": "curated-ninh_binh-24de0b127777",
+   "name": "Hang Múa",
+   "adult": {
+    "min_vnd": 150000,
+    "max_vnd": 150000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 100
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_height_cm": 100
+    }
+   ],
+   "source_urls": [
+    "https://dulichninhbinh.com.vn/item/3525"
+   ],
+   "note": "Bảng giá 2026 của cổng du lịch Ninh Bình, thay mức 100.000 cũ"
+  },
+  {
+   "place_id": "curated-ninh_binh-ff1e70ff4fc8",
+   "name": "Động Am Tiên",
+   "adult": {
+    "min_vnd": 100000,
+    "max_vnd": 100000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 140
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 30000,
+     "max_vnd": 30000,
+     "min_height_cm": 90,
+     "max_height_cm": 140
+    }
+   ],
+   "source_urls": [
+    "https://dulichninhbinh.com.vn/item/3525"
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-333389b818e1",
+   "name": "Đầm Vân Long",
+   "adult": {
+    "min_vnd": 100000,
+    "max_vnd": 100000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://dulichninhbinh.com.vn/item/3525"
+   ],
+   "note": "Trẻ em 50.000, nguồn không ghi ngưỡng tuổi hoặc chiều cao"
+  },
+  {
+   "place_id": "curated-ninh_binh-569a54c28e07",
+   "name": "Vườn quốc gia Cúc Phương",
+   "adult": {
+    "min_vnd": 60000,
+    "max_vnd": 60000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 18
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 10000,
+     "max_vnd": 10000,
+     "max_age": 17
+    }
+   ],
+   "source_urls": [
+    "https://dulichninhbinh.com.vn/item/3525"
+   ],
+   "note": "Học sinh, trẻ em 10.000; sinh viên 20.000"
+  },
+  {
+   "place_id": "curated-ninh_binh-25004423f0eb",
+   "name": "Kênh Gà - Vân Trình",
+   "adult": {
+    "min_vnd": 350000,
+    "max_vnd": 400000,
+    "price_status": "VERIFIED_PRICE",
+    "min_age": 5
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 4
+    }
+   ],
+   "source_urls": [
+    "https://dulichninhbinh.com.vn/item/3525"
+   ],
+   "note": "Trong tuần 350.000, cuối tuần 400.000, lễ 500.000"
+  },
+  {
+   "place_id": "curated-ninh_binh-bd8ee927f8d9",
+   "name": "Thung Nắng",
+   "adult": {
+    "min_vnd": 60000,
+    "max_vnd": 100000,
+    "price_status": "ESTIMATED"
+   },
+   "children": [],
+   "source_urls": [
+    "https://dulichninhbinh.com.vn/item/3525"
+   ],
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_activity_per_person",
+   "note": "Vé 20.000 cộng đò 160.000/chuyến chia 4 khách nội địa hoặc 2 khách quốc tế"
+  },
+  {
+   "place_id": "candidate-ninh_binh-b7b6d4b2a46b",
+   "name": "Công viên khủng long Ninh Bình",
+   "adult": {
+    "min_vnd": 50000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 130
+   },
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/cong-vien-khung-long-ninh-binh-diem-den-thu-vi-ban-khong-nen-bo-lo-3182"
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-4ee4a4bd2cfa",
+   "name": "Sun World Hạ Long",
+   "adult": {
+    "min_vnd": 380000,
+    "max_vnd": 380000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://sunworld.vn/vi/ha-long/check-in/bang-gia-sun-world-ha-long"
+   ],
+   "note": "Cáp treo Nữ Hoàng khứ hồi. Trẻ em 280.000, nguồn không ghi ngưỡng chiều cao trong phần đọc được."
+  },
+  {
+   "place_id": "candidate-ha_long-08700d9408f0",
+   "name": "Công viên nước Typhoon Water Park",
+   "adult": {
+    "min_vnd": 350000,
+    "max_vnd": 350000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://sunworld.vn/vi/ha-long/check-in/bang-gia-sun-world-ha-long"
+   ],
+   "note": "Trẻ em 250.000, nguồn không ghi ngưỡng chiều cao trong phần đọc được."
+  },
+  {
+   "place_id": "curated-phu_quoc-19d8bed2b452",
+   "name": "VinWonders Phú Quốc",
+   "adult": {
+    "min_vnd": 1050000,
+    "max_vnd": 1050000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 140
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 800000,
+     "max_vnd": 800000,
+     "min_height_cm": 100,
+     "max_height_cm": 140
+    },
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_height_cm": 100
+    }
+   ],
+   "source_urls": [
+    "https://vinwonders.com/vi/wonderpedia/news/gia-ve-vinwonders-phu-quoc/"
+   ],
+   "note": "Khách trên 60 tuổi 800.000"
+  },
+  {
+   "place_id": "curated-nha_trang-be36e430c0b9",
+   "name": "Vinpearl Nha Trang",
+   "adult": {
+    "min_vnd": 1050000,
+    "max_vnd": 1050000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_height_cm": 100
+    }
+   ],
+   "source_urls": [
+    "https://vinwonders.com/vi/wonderpedia/news/bang-gia-ve-vinwonders-nha-trang-cap-nhat/"
+   ],
+   "note": "Khách trên 60 tuổi 800.000; trẻ em 800.000, ngưỡng trên chưa ghi rõ"
+  },
+  {
+   "place_id": "curated-phu_quoc-009f8da8ce16",
+   "name": "Cầu Hôn Phú Quốc",
+   "adult": {
+    "min_vnd": 200000,
+    "max_vnd": 200000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 140
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 150000,
+     "max_vnd": 150000,
+     "min_height_cm": 100,
+     "max_height_cm": 140
+    }
+   ],
+   "source_urls": [
+    "https://sunworld.vn/vi/hon-thom/cam-nang-du-lich/cach-mua-ve-cau-hon-kiss-bridge-cam-nang-chi-tiet-va-kinh-nghiem-tham-quan-2026-18839"
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-fcde56d5bd11",
+   "name": "Bảo tàng Đồng Đình",
+   "adult": {
+    "min_vnd": 35000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_age": 12
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 11
+    }
+   ],
+   "source_urls": [
+    "https://danangfantasticity.com/cn/news/plan-your-da-nang-journey-2026-updated-admission-prices-for-attractions-and-tourist-sites"
+   ],
+   "note": "Khách Việt Nam 35.000, khách quốc tế 50.000"
+  },
+  {
+   "place_id": "curated-da_nang-1bb18beac26b",
+   "name": "Bảo tàng Điêu khắc Chăm",
+   "adult": {
+    "min_vnd": 60000,
+    "max_vnd": 60000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://cttdt.danangportal.gov.vn/vi/w/muc-thu-phi-tham-quan-cac-cong-trinh-van-hoa-thuoc-bao-tang-da-nang-va-bao-tang-dieu-khac-cham-da-nang"
+   ],
+   "note": "Giá người lớn đã có nguồn; chưa có giá trẻ em dạng cấu trúc"
+  },
+  {
+   "place_id": "candidate-da_nang-3c721aa4d0c8",
+   "name": "Công viên nước Mikazuki 365",
+   "adult": {
+    "min_vnd": 425000,
+    "max_vnd": 450000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://danangaztravel.com/bang-gia-ve-mikazuki-365-da-nang/",
+    "https://www.mikazukiwaterpark.com/vi/chi-ti-t-s-ki-n-ng-k/san-sang-khuay-dao-hanh-trinh-kham-pha-tai-cong-vien-nuoc-mikazuki-365"
+   ],
+   "note": "Giá người lớn đã có nguồn; chưa có giá trẻ em dạng cấu trúc"
+  },
+  {
+   "place_id": "candidate-phan_thiet-63fc82c77972",
+   "name": "Circus Land NovaWorld Phan Thiết",
+   "adult": {
+    "min_vnd": 105000,
+    "max_vnd": 125000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://vietmaptravel.vn/circus-land-phan-thiet.html",
+    "https://bietthunovaworldphanthiet.com.vn/tin-tuc/circus-land-novaworld-phan-thiet-cam-nang-khu-vui-choi-cam-giac-manh-2026/"
+   ],
+   "note": "Giá người lớn đã có nguồn; chưa có giá trẻ em dạng cấu trúc"
+  },
+  {
+   "place_id": "curated-vung_tau-467813792e3e",
+   "name": "Hồ Mây Park",
+   "adult": {
+    "min_vnd": 475000,
+    "max_vnd": 475000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://hello.hochiminhcity.gov.vn/vi/discover/ho-may-park"
+   ],
+   "note": "Giá người lớn đã có nguồn; chưa có giá trẻ em dạng cấu trúc"
+  },
+  {
+   "place_id": "est-sa_pa-15f4d3278ca2",
+   "name": "Moana Sapa",
+   "adult": {
+    "min_vnd": 90000,
+    "max_vnd": 90000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://fansipanweather.com/vi/guide/moana-sapa/",
+    "https://www.flysapa.com/post/bang-gia-ve-cac-diem-du-lich-sapa"
+   ],
+   "note": "Giá người lớn đã có nguồn; chưa có giá trẻ em dạng cấu trúc"
+  },
+  {
+   "place_id": "curated-nha_trang-911db894907d",
+   "name": "Đảo Khỉ",
+   "adult": {
+    "min_vnd": 180000,
+    "max_vnd": 180000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://basegotravel.com/cam-nang/bang-gia-ve-tham-quan-vui-choi-nha-trang-moi-nhat"
+   ],
+   "note": "Giá người lớn đã có nguồn; chưa có giá trẻ em dạng cấu trúc"
+  },
+  {
+   "place_id": "curated-nha_trang-dea92d135c82",
+   "name": "Hòn Tằm",
+   "adult": {
+    "min_vnd": 450000,
+    "max_vnd": 590000,
+    "price_status": "DOCUMENTED_PRICE"
+   },
+   "children": [],
+   "source_urls": [
+    "https://basegotravel.com/cam-nang/bang-gia-ve-tham-quan-vui-choi-nha-trang-moi-nhat"
+   ],
+   "note": "Giá người lớn đã có nguồn; chưa có giá trẻ em dạng cấu trúc"
+  },
+  {
+   "place_id": "osm-da_lat-way-361692317",
+   "name": "Museum Madam De Dalat",
+   "adult": {
+    "min_vnd": 178000,
+    "max_vnd": 178000,
+    "price_status": "ESTIMATED"
+   },
+   "children": [],
+   "source_urls": [
+    "https://madamededalat.vn/bang-gia-ve"
+   ],
+   "note": "Giá người lớn đã có nguồn; chưa có giá trẻ em dạng cấu trúc"
+  },
+  {
+   "place_id": "curated-da_lat-55cf98023a13",
+   "name": "Thác Datanla",
+   "adult": {
+    "min_vnd": 50000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 120
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 25000,
+     "max_vnd": 25000,
+     "max_height_cm": 120
+    }
+   ],
+   "source_urls": [
+    "https://culturephamtravel.com/?p=6207"
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-4dbfb6a284e6",
+   "name": "Thác Prenn",
+   "adult": {
+    "min_vnd": 50000,
+    "max_vnd": 50000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 120
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 25000,
+     "max_vnd": 25000,
+     "min_height_cm": 80,
+     "max_height_cm": 120
+    }
+   ],
+   "source_urls": [
+    "https://culturephamtravel.com/?p=6207"
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-06aebee31150",
+   "name": "Làng Cù Lần",
+   "adult": {
+    "min_vnd": 150000,
+    "max_vnd": 150000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 100
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_height_cm": 100
+    }
+   ],
+   "source_urls": [
+    "https://culturephamtravel.com/?p=6207"
+   ]
+  },
+  {
+   "place_id": "est-da_lat-d85ef0f5b3e3",
+   "name": "Thung lũng Vàng",
+   "adult": {
+    "min_vnd": 70000,
+    "max_vnd": 70000,
+    "price_status": "DOCUMENTED_PRICE",
+    "min_height_cm": 120
+   },
+   "children": [
+    {
+     "group": "child",
+     "min_vnd": 30000,
+     "max_vnd": 30000,
+     "max_height_cm": 120
+    }
+   ],
+   "source_urls": [
+    "https://culturephamtravel.com/?p=6207"
+   ]
+  }
+ ],
+ "free_estimates": [
+  {
+   "place_id": "osm-da_lat-node-11277717735",
+   "name": "Chùa Phước Đức",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-node-12880524484",
+   "name": "Đình An Hòa",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-node-4259838689",
+   "name": "Tịnh xá Ngọc Đà",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-way-1303678473",
+   "name": "Chùa Tâm Ấn",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-way-1458406745",
+   "name": "Chùa Quan Thế Âm",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-way-1516075211",
+   "name": "Ni Viện Tuệ Quang",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-way-361851889",
+   "name": "Nhà thờ Thánh Tâm",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-way-463866440",
+   "name": "Nhà thờ An Bình",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-way-515193537",
+   "name": "Chùa Lộc Uyển",
+   "service_scope": "worship_site_public_access"
+  },
+  {
+   "place_id": "osm-da_lat-way-1304439975",
+   "name": "Chợ Mỹ Thành",
+   "service_scope": "public_market_walk"
+  },
+  {
+   "place_id": "osm-da_lat-way-1308816301",
+   "name": "Chợ Chi Lăng",
+   "service_scope": "public_market_walk"
+  },
+  {
+   "place_id": "osm-da_lat-way-971577581",
+   "name": "Chợ Phan Chu Trinh",
+   "service_scope": "public_market_walk"
+  },
+  {
+   "place_id": "osm-da_lat-node-9901665702",
+   "name": "WinMart",
+   "service_scope": "public_mall_access"
+  },
+  {
+   "place_id": "osm-da_lat-way-473540518",
+   "name": "Công viên Nguyễn Lương Bằng",
+   "service_scope": "public_park_or_lakeside"
+  },
+  {
+   "place_id": "osm-da_lat-way-99660966",
+   "name": "Công viên Ánh Sáng",
+   "service_scope": "public_park_or_lakeside"
+  },
+  {
+   "place_id": "osm-da_lat-way-99661190",
+   "name": "Nguyen Du Park",
+   "service_scope": "public_park_or_lakeside"
+  },
+  {
+   "place_id": "osm-da_lat-way-1427022861",
+   "name": "Vườn hoa Trần Hưng Đạo",
+   "service_scope": "public_park_or_lakeside"
+  },
+  {
+   "place_id": "osm-da_lat-way-99661160",
+   "name": "Vườn hoa Hữu nghị Việt-Nhật",
+   "service_scope": "public_park_or_lakeside"
+  },
+  {
+   "place_id": "osm-da_lat-node-13118850665",
+   "name": "Dốc Nhà Làng",
+   "service_scope": "public_street_or_view"
+  },
+  {
+   "place_id": "osm-da_lat-node-4919732121",
+   "name": "Bùng binh Chợ Mới",
+   "service_scope": "public_street_or_view"
+  },
+  {
+   "place_id": "osm-da_lat-node-7368312544",
+   "name": "Đài Đức Mẹ",
+   "service_scope": "public_street_or_view"
+  }
+ ],
+ "statuses": [
+  {
+   "place_id": "curated-da_nang-273e986ff524",
+   "name": "Công viên Châu Á - Asia Park",
+   "business_status": "CLOSED_TEMPORARILY",
+   "source_urls": [
+    "https://danangfantasticity.com/to-hop-noi-bat/danang-downtown-tam-dung-hoat-dong"
+   ]
+  }
+ ],
+ "meals": [
+  {
+   "place_id": "candidate-da_nang-d62edee9ce16",
+   "name": "Bún chả cá Bà Lữ",
+   "hours": [
+    "07:00",
+    "23:00"
+   ],
+   "supported_meals": [
+    "breakfast",
+    "lunch",
+    "dinner"
+   ],
+   "source_urls": [
+    "https://toplist.vn/top-list/quan-bun-cha-ca-ngon-nhat-da-nang-24144.htm"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, thay giờ cũ 10:00–22:00 không khớp bữa sáng."
+  },
+  {
+   "place_id": "candidate-da_nang-601116cb309d",
+   "name": "Bánh bèo Bà Bé",
+   "hours": [
+    "07:00",
+    "18:00"
+   ],
+   "supported_meals": [
+    "breakfast",
+    "lunch"
+   ],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/ghe-an-banh-nam-loc-quan-ba-be-noi-tieng-o-da-nang-1920"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, thay giờ cũ 10:00–22:00 không khớp bữa sáng."
+  },
+  {
+   "place_id": "curated-nha_trang-a9cd5836a0a3",
+   "name": "Bánh căn 51 Tô Hiến Thành",
+   "hours": [
+    "16:00",
+    "21:00"
+   ],
+   "supported_meals": [
+    "dinner"
+   ],
+   "source_urls": [
+    "https://vinpearl.com/vi/banh-can-nha-trang-mon-an-gian-di-thu-hut-thuc-khach"
+   ],
+   "note": "Quán chỉ bán buổi chiều tối nên không phục vụ bữa sáng."
+  }
+ ],
+ "new_venues": [
+  {
+   "place_id": "osm-ninh_binh-node-5344416324",
+   "name": "Miến lươn Bà Phấn",
+   "area_id": "ninh_binh",
+   "latitude": 20.2541045,
+   "longitude": 105.9731969,
+   "address": "999 Trần Hưng Đạo, Ninh Bình",
+   "coordinate_basis": "https://www.openstreetmap.org/node/5344416324",
+   "hours": [
+    "07:30",
+    "21:30"
+   ],
+   "supported_meals": [
+    "breakfast",
+    "lunch",
+    "dinner"
+   ],
+   "dish_types": [
+    "eel_glass_noodle"
+   ],
+   "visit_minutes": [
+    20,
+    40,
+    60
+   ],
+   "description": "Quán miến lươn lâu năm ở Ninh Bình, nước dùng và lươn để riêng, bán từ sáng đến tối.",
+   "source": "© OpenStreetMap contributors · ODbL",
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/bo-tui-danh-sach-quan-an-sang-ninh-binh-sieu-hut-khach-3145"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, chưa xác nhận trực tiếp với quán.",
+   "price": {
+    "min_vnd": 30000,
+    "max_vnd": 35000,
+    "source_urls": [
+     "https://mia.vn/cam-nang-du-lich/bo-tui-danh-sach-quan-an-sang-ninh-binh-sieu-hut-khach-3145"
+    ],
+    "kind": "VENUE_REFERENCE",
+    "note": "Giá món chính theo bài viết tham khảo, cần xác nhận lại với quán."
+   }
+  },
+  {
+   "place_id": "osm-ninh_binh-node-4757339544",
+   "name": "Bún chả Toàn",
+   "area_id": "ninh_binh",
+   "latitude": 20.2446681,
+   "longitude": 105.9927502,
+   "address": "734 Nguyễn Công Trứ, Ninh Bình",
+   "coordinate_basis": "https://www.openstreetmap.org/node/4757339544",
+   "hours": [
+    "06:00",
+    "12:00"
+   ],
+   "supported_meals": [
+    "breakfast",
+    "lunch"
+   ],
+   "dish_types": [
+    "bun_cha"
+   ],
+   "visit_minutes": [
+    20,
+    40,
+    60
+   ],
+   "description": "Quán bún chả bán buổi sáng và trưa trên đường Nguyễn Công Trứ, Ninh Bình.",
+   "source": "© OpenStreetMap contributors · ODbL",
+   "source_urls": [
+    "https://toplist.vn/top-list/dia-chi-an-sang-ngon-nhat-tai-ninh-binh-59303.htm"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, chưa xác nhận trực tiếp với quán.",
+   "price": {
+    "min_vnd": 25000,
+    "max_vnd": 50000,
+    "source_urls": [
+     "https://mia.vn/cam-nang-du-lich/bo-tui-danh-sach-quan-an-sang-ninh-binh-sieu-hut-khach-3145"
+    ],
+    "kind": "COMPARABLE_PLACES_ESTIMATE",
+    "note": "Ước tính theo Bún chả Tình Mai cùng món ở Ninh Bình, chưa có giá riêng của quán."
+   }
+  },
+  {
+   "place_id": "osm-ninh_binh-node-7181682985",
+   "name": "Bún mọc Biển Hà",
+   "area_id": "ninh_binh",
+   "latitude": 20.2574919,
+   "longitude": 105.9718649,
+   "address": "5 Lê Hồng Phong, Ninh Bình",
+   "coordinate_basis": "https://www.openstreetmap.org/node/7181682985",
+   "hours": [
+    "04:30",
+    "09:30"
+   ],
+   "supported_meals": [
+    "breakfast"
+   ],
+   "dish_types": null,
+   "visit_minutes": [
+    20,
+    40,
+    60
+   ],
+   "description": "Quán bún mọc bán buổi sáng sớm trên đường Lê Hồng Phong, Ninh Bình.",
+   "source": "© OpenStreetMap contributors · ODbL",
+   "source_urls": [
+    "https://www.openstreetmap.org/node/7181682985"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, chưa xác nhận trực tiếp với quán.",
+   "price": {
+    "min_vnd": 20000,
+    "max_vnd": 40000,
+    "source_urls": [
+     "https://mia.vn/cam-nang-du-lich/bo-tui-danh-sach-quan-an-sang-ninh-binh-sieu-hut-khach-3145"
+    ],
+    "kind": "COMPARABLE_PLACES_ESTIMATE",
+    "note": "Ước tính theo Bún mọc Tố Như cùng món ở Ninh Bình, chưa có giá riêng của quán."
+   }
+  },
+  {
+   "place_id": "review-ninh_binh-bun-cha-tinh-mai",
+   "name": "Bún chả Tình Mai",
+   "area_id": "ninh_binh",
+   "latitude": 20.2566084,
+   "longitude": 105.9751709,
+   "address": "7 Phạm Hồng Thái, Ninh Bình",
+   "coordinate_basis": "STREET_LEVEL: tọa độ theo tên đường, chưa đến đúng số nhà",
+   "hours": [
+    "05:00",
+    "10:00"
+   ],
+   "supported_meals": [
+    "breakfast"
+   ],
+   "dish_types": [
+    "bun_cha"
+   ],
+   "visit_minutes": [
+    20,
+    40,
+    60
+   ],
+   "description": "Quán bún chả nướng than hoa, chả băm nướng thành miếng lớn, bán buổi sáng.",
+   "source": "Bài viết tham khảo · tọa độ OpenStreetMap contributors · ODbL",
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/bo-tui-danh-sach-quan-an-sang-ninh-binh-sieu-hut-khach-3145",
+    "https://toplist.vn/top-list/dia-chi-an-sang-ngon-nhat-tai-ninh-binh-59303.htm"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, chưa xác nhận trực tiếp với quán.",
+   "price": {
+    "min_vnd": 25000,
+    "max_vnd": 50000,
+    "source_urls": [
+     "https://mia.vn/cam-nang-du-lich/bo-tui-danh-sach-quan-an-sang-ninh-binh-sieu-hut-khach-3145",
+     "https://toplist.vn/top-list/dia-chi-an-sang-ngon-nhat-tai-ninh-binh-59303.htm"
+    ],
+    "kind": "VENUE_REFERENCE",
+    "note": "Giá món chính theo bài viết tham khảo, cần xác nhận lại với quán."
+   }
+  },
+  {
+   "place_id": "osm-sa_pa-node-13382719001",
+   "name": "Phở Minh",
+   "area_id": "sa_pa",
+   "latitude": 22.3367258,
+   "longitude": 103.847675,
+   "address": "128 Thạch Sơn, Sa Pa",
+   "coordinate_basis": "https://www.openstreetmap.org/node/13382719001",
+   "hours": [
+    "06:00",
+    "22:00"
+   ],
+   "supported_meals": [
+    "breakfast",
+    "lunch",
+    "dinner"
+   ],
+   "dish_types": [
+    "pho"
+   ],
+   "visit_minutes": [
+    20,
+    40,
+    60
+   ],
+   "description": "Quán phở ở trung tâm Sa Pa, phục vụ từ sáng sớm đến tối.",
+   "source": "© OpenStreetMap contributors · ODbL",
+   "source_urls": [
+    "https://sunparadiseland.com/SunParadiseLandSaPa/tin-tuc/top-dia-diem-an-sang-o-sa-pa-ngon-voi-cac-mon-dac-san-noi-tieng-22584"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, chưa xác nhận trực tiếp với quán.",
+   "price": {
+    "min_vnd": 50000,
+    "max_vnd": 60000,
+    "source_urls": [
+     "https://sunparadiseland.com/SunParadiseLandSaPa/tin-tuc/top-dia-diem-an-sang-o-sa-pa-ngon-voi-cac-mon-dac-san-noi-tieng-22584"
+    ],
+    "kind": "VENUE_REFERENCE",
+    "note": "Giá món chính theo bài viết tham khảo, cần xác nhận lại với quán."
+   }
+  },
+  {
+   "place_id": "osm-sa_pa-node-13359172504",
+   "name": "Phở sạch Bắc Hà",
+   "area_id": "sa_pa",
+   "latitude": 22.3365259,
+   "longitude": 103.845218,
+   "address": "53 Lê Văn Tám, Sa Pa",
+   "coordinate_basis": "https://www.openstreetmap.org/node/13359172504",
+   "hours": [
+    "06:00",
+    "10:00"
+   ],
+   "supported_meals": [
+    "breakfast"
+   ],
+   "dish_types": [
+    "pho"
+   ],
+   "visit_minutes": [
+    20,
+    40,
+    60
+   ],
+   "description": "Quán phở bán buổi sáng ở trung tâm Sa Pa, dùng nguyên liệu từ vùng Bắc Hà.",
+   "source": "© OpenStreetMap contributors · ODbL",
+   "source_urls": [
+    "https://sunparadiseland.com/SunParadiseLandSaPa/tin-tuc/top-dia-diem-an-sang-o-sa-pa-ngon-voi-cac-mon-dac-san-noi-tieng-22584"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, chưa xác nhận trực tiếp với quán.",
+   "price": {
+    "min_vnd": 40000,
+    "max_vnd": 50000,
+    "source_urls": [
+     "https://sunparadiseland.com/SunParadiseLandSaPa/tin-tuc/top-dia-diem-an-sang-o-sa-pa-ngon-voi-cac-mon-dac-san-noi-tieng-22584"
+    ],
+    "kind": "VENUE_REFERENCE",
+    "note": "Giá món chính theo bài viết tham khảo, cần xác nhận lại với quán."
+   }
+  },
+  {
+   "place_id": "review-sa_pa-pho-gia-truyen-tung",
+   "name": "Phở gia truyền Tùng",
+   "area_id": "sa_pa",
+   "latitude": 22.3363158,
+   "longitude": 103.8437666,
+   "address": "71 Xuân Viên, Sa Pa",
+   "coordinate_basis": "STREET_LEVEL: tọa độ theo tên đường, chưa đến đúng số nhà",
+   "hours": [
+    "06:00",
+    "11:00"
+   ],
+   "supported_meals": [
+    "breakfast",
+    "lunch"
+   ],
+   "dish_types": [
+    "pho"
+   ],
+   "visit_minutes": [
+    20,
+    40,
+    60
+   ],
+   "description": "Quán phở gia truyền trên đường Xuân Viên, Sa Pa, nước dùng trong, bán buổi sáng.",
+   "source": "Bài viết tham khảo · tọa độ OpenStreetMap contributors · ODbL",
+   "source_urls": [
+    "https://sunparadiseland.com/SunParadiseLandSaPa/tin-tuc/top-dia-diem-an-sang-o-sa-pa-ngon-voi-cac-mon-dac-san-noi-tieng-22584"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, chưa xác nhận trực tiếp với quán.",
+   "price": {
+    "min_vnd": 50000,
+    "max_vnd": 60000,
+    "source_urls": [
+     "https://sunparadiseland.com/SunParadiseLandSaPa/tin-tuc/top-dia-diem-an-sang-o-sa-pa-ngon-voi-cac-mon-dac-san-noi-tieng-22584"
+    ],
+    "kind": "VENUE_REFERENCE",
+    "note": "Giá món chính theo bài viết tham khảo, cần xác nhận lại với quán."
+   }
+  },
+  {
+   "place_id": "review-sa_pa-con-sui-ong-ha",
+   "name": "Phở cốn sủi Ông Há",
+   "area_id": "sa_pa",
+   "latitude": 22.339431,
+   "longitude": 103.850045,
+   "address": "436 Điện Biên Phủ, Sa Pa",
+   "coordinate_basis": "https://wanderlog.com/place/details/4554835",
+   "hours": [
+    "05:00",
+    "14:00"
+   ],
+   "supported_meals": [
+    "breakfast",
+    "lunch"
+   ],
+   "dish_types": [
+    "pho"
+   ],
+   "visit_minutes": [
+    20,
+    40,
+    60
+   ],
+   "description": "Quán phở cốn sủi (phở khan) kiểu Lào Cai, sợi phở bản to với nước sốt sánh, bán từ sáng sớm.",
+   "source": "Bài viết tham khảo",
+   "source_urls": [
+    "https://sunparadiseland.com/SunParadiseLandSaPa/tin-tuc/top-dia-diem-an-sang-o-sa-pa-ngon-voi-cac-mon-dac-san-noi-tieng-22584",
+    "https://wanderlog.com/place/details/4554835"
+   ],
+   "note": "Giờ phục vụ theo bài viết tham khảo, chưa xác nhận trực tiếp với quán.",
+   "price": {
+    "min_vnd": 35000,
+    "max_vnd": 65000,
+    "source_urls": [
+     "https://sunparadiseland.com/SunParadiseLandSaPa/tin-tuc/top-dia-diem-an-sang-o-sa-pa-ngon-voi-cac-mon-dac-san-noi-tieng-22584",
+     "https://wanderlog.com/place/details/4554835"
+    ],
+    "kind": "VENUE_REFERENCE",
+    "note": "Giá món chính theo bài viết tham khảo, cần xác nhận lại với quán."
+   }
+  }
+ ],
+ "hotels": [
+  {
+   "place_id": "osm-da_lat-node-11921008601",
+   "name": "Pontus Hotel",
+   "price": {
+    "min": 700000,
+    "max": 700000,
+    "currency": "VND",
+    "price_status": "ESTIMATED",
+    "hotel_budget": {
+     "note": "Bài viết tham khảo ghi khoảng 400.000–1.000.000 đồng/đêm. Dự toán lấy điểm giữa; phải kiểm tra giá và phòng trống cho ngày ở thực tế.",
+     "unit": "VND_PER_ROOM_NIGHT",
+     "method": "PUBLISHED_VND_INDICATIVE_QUOTES",
+     "confidence": "LOW",
+     "source_urls": [
+      "https://mia.vn/cam-nang-du-lich/pontus-hotel-ve-dep-lang-man-cua-mot-da-lat-hien-dai-5871"
+     ],
+     "tax_included": null,
+     "price_segment": "REFERENCE_ONLY",
+     "check_in_policy": {
+      "status": "UNKNOWN"
+     },
+     "nightly_cost_vnd": 700000,
+     "planning_defaults": {
+      "score": 50,
+      "status": "ASSUMPTION_NOT_HOTEL_POLICY",
+      "check_in": "14:00",
+      "check_out": "12:00",
+      "breakfast_end": "10:00",
+      "breakfast_start": "06:00",
+      "guests_per_room": 2,
+      "breakfast_included": false,
+      "breakfast_duration_minutes": 30
+     },
+     "breakfast_included": null,
+     "reference_occupancy": 2,
+     "reference_room_type": "PRIVATE_DOUBLE_ASSUMPTION",
+     "business_status_basis": "OSM listing; live operation and inventory not confirmed",
+     "hotel_service_minutes": 15,
+     "hotel_service_minutes_source": "Planning default, not a measured hotel processing time",
+     "raw_currency": "VND",
+     "raw_price_min": 400000,
+     "raw_price_max": 1000000
+    },
+    "review": {
+     "reviewed_on": "2026-12-28",
+     "source_urls": [
+      "https://mia.vn/cam-nang-du-lich/pontus-hotel-ve-dep-lang-man-cua-mot-da-lat-hien-dai-5871"
+     ],
+     "evidence_level": "VENUE_REFERENCE",
+     "direct_venue_quote": false,
+     "applies_to_user_stay_dates": false,
+     "source_is_not_a_booking_confirmation": true
+    }
+   }
+  }
+ ],
+ "reclassified": [
+  {
+   "place_id": "osm-da_lat-node-4265455437",
+   "name": "Book Cafe",
+   "reason": "Quán cà phê bị xếp vào nhóm tham quan",
+   "columns": {
+    "category": "cafe",
+    "types": [
+     "cafe",
+     "coffee_shop",
+     "food"
+    ],
+    "primary_taxonomy": "restaurant",
+    "taxonomy_tags": [
+     "restaurant"
+    ],
+    "experience_type": null,
+    "supported_meals": []
+   }
+  },
+  {
+   "place_id": "osm-da_lat-node-4589456390",
+   "name": "Cafe Đường Lên Trăng",
+   "reason": "Quán cà phê bị xếp vào nhóm tham quan",
+   "columns": {
+    "category": "cafe",
+    "types": [
+     "cafe",
+     "coffee_shop",
+     "food"
+    ],
+    "primary_taxonomy": "restaurant",
+    "taxonomy_tags": [
+     "restaurant"
+    ],
+    "experience_type": null,
+    "supported_meals": []
+   }
+  }
+ ],
+ "locations": [
+  {
+   "place_id": "candidate-can_tho-20a8dd16bb5b",
+   "name": "Bánh xèo 7 Tới",
+   "latitude": 10.0095376,
+   "longitude": 105.7471566,
+   "source": "https://www.openstreetmap.org/way/546763583",
+   "moved_km": 5.05,
+   "previous": [
+    10.03772,
+    105.783278
+   ]
+  },
+  {
+   "place_id": "candidate-can_tho-8fd3c2176a99",
+   "name": "Lẩu mắm Dạ Lý",
+   "latitude": 10.0154733,
+   "longitude": 105.760625,
+   "source": "https://www.openstreetmap.org/node/2289084639",
+   "moved_km": 3.15,
+   "previous": [
+    10.034193,
+    105.782262
+   ]
+  },
+  {
+   "place_id": "candidate-can_tho-ba93d95c8321",
+   "name": "Quán Chị Tôi",
+   "latitude": 10.0440312,
+   "longitude": 105.7904568,
+   "source": "https://www.openstreetmap.org/node/1924725999",
+   "moved_km": 5.5,
+   "previous": [
+    10.006996,
+    105.757213
+   ]
+  },
+  {
+   "place_id": "candidate-can_tho-f40a90038bdd",
+   "name": "Quán hồi đó",
+   "latitude": 10.0345464,
+   "longitude": 105.77629,
+   "source": "https://www.openstreetmap.org/node/5211512509",
+   "moved_km": 1.04,
+   "previous": [
+    10.03362,
+    105.7857
+   ]
+  },
+  {
+   "place_id": "candidate-can_tho-fecc7a5499b1",
+   "name": "Nhà hàng Hoa Sứ",
+   "latitude": 10.0387998,
+   "longitude": 105.7916501,
+   "source": "https://www.openstreetmap.org/node/3508371062",
+   "moved_km": 0.9,
+   "previous": [
+    10.040638,
+    105.783625
+   ]
+  },
+  {
+   "place_id": "candidate-da_lat-0429ad89e8c5",
+   "name": "Bánh tráng nướng Dì Đinh",
+   "latitude": 11.9428534,
+   "longitude": 108.4286453,
+   "source": "https://www.openstreetmap.org/node/7147596485",
+   "moved_km": 1.05,
+   "previous": [
+    11.950688,
+    108.433965
+   ]
+  },
+  {
+   "place_id": "candidate-da_lat-4f2c542f2361",
+   "name": "Quán cơm Linh Đà Lạt",
+   "latitude": 11.9418778,
+   "longitude": 108.4614408,
+   "source": "https://www.openstreetmap.org/node/14093881643",
+   "moved_km": 2.88,
+   "previous": [
+    11.939845,
+    108.435024
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-272c966bcb55",
+   "name": "Công viên APEC",
+   "latitude": 16.0585958,
+   "longitude": 108.2232732,
+   "source": "https://www.openstreetmap.org/way/675604354",
+   "moved_km": 2.45,
+   "previous": [
+    16.037045,
+    108.228116
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-2fc59ae6b4d3",
+   "name": "Mì Quảng Bà Vị",
+   "latitude": 16.0621563,
+   "longitude": 108.2176836,
+   "source": "https://www.openstreetmap.org/node/4541140991",
+   "moved_km": 0.87,
+   "previous": [
+    16.069555,
+    108.220213
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-3c721aa4d0c8",
+   "name": "Công viên nước Mikazuki 365",
+   "latitude": 16.0926283,
+   "longitude": 108.1436638,
+   "source": "https://www.openstreetmap.org/way/1098017450",
+   "moved_km": 19.19,
+   "previous": [
+    15.981876,
+    108.00598
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-481373918435",
+   "name": "Bãi biển Tân Trà",
+   "latitude": 15.9840305,
+   "longitude": 108.2799055,
+   "source": "https://www.openstreetmap.org/way/1205391949",
+   "moved_km": 9.45,
+   "previous": [
+    16.062052,
+    108.244939
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-487e480195f5",
+   "name": "Cầu Nguyễn Văn Trỗi",
+   "latitude": 16.0510759,
+   "longitude": 108.2291164,
+   "source": "https://www.openstreetmap.org/way/160628033",
+   "moved_km": 0.82,
+   "previous": [
+    16.058378,
+    108.227952
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-878a4c42c142",
+   "name": "Chợ đêm Helio",
+   "latitude": 16.0370944,
+   "longitude": 108.2248186,
+   "source": "https://www.openstreetmap.org/node/7301996085",
+   "moved_km": 4.32,
+   "previous": [
+    16.074639,
+    108.235232
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-8ca56f396e5a",
+   "name": "Đỉnh Bàn Cờ",
+   "latitude": 16.1189286,
+   "longitude": 108.2720036,
+   "source": "https://www.openstreetmap.org/node/1538334281",
+   "moved_km": 15.2,
+   "previous": [
+    16.115806,
+    108.12976
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-9d202ce9c035",
+   "name": "Bún mắm Bà Đông",
+   "latitude": 16.0574457,
+   "longitude": 108.2181871,
+   "source": "https://www.openstreetmap.org/node/6147117085",
+   "moved_km": 1.34,
+   "previous": [
+    16.069415,
+    108.217027
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-a22d2f76cdf2",
+   "name": "Cơm gà A Hải",
+   "latitude": 16.0653281,
+   "longitude": 108.2203147,
+   "source": "https://www.openstreetmap.org/node/4436185493",
+   "moved_km": 0.99,
+   "previous": [
+    16.071273,
+    108.213363
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-a854f37e56bd",
+   "name": "Bún mắm Vân",
+   "latitude": 16.0667015,
+   "longitude": 108.2168708,
+   "source": "https://www.openstreetmap.org/node/6152685685",
+   "moved_km": 0.92,
+   "previous": [
+    16.067158,
+    108.225507
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-d3db79fe4e46",
+   "name": "Hải sản Năm Đảnh",
+   "latitude": 16.1044234,
+   "longitude": 108.2535985,
+   "source": "https://www.openstreetmap.org/node/6151186386",
+   "moved_km": 6.47,
+   "previous": [
+    16.059441,
+    108.215209
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-f73a4976b030",
+   "name": "Chợ Bắc Mỹ An",
+   "latitude": 16.0416775,
+   "longitude": 108.2424764,
+   "source": "https://www.openstreetmap.org/way/118614280",
+   "moved_km": 3.34,
+   "previous": [
+    16.068011,
+    108.227411
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-fcde56d5bd11",
+   "name": "Bảo tàng Đồng Đình",
+   "latitude": 16.1012126,
+   "longitude": 108.2755096,
+   "source": "https://www.openstreetmap.org/node/9653941217",
+   "moved_km": 6.98,
+   "previous": [
+    16.071613,
+    108.217925
+   ]
+  },
+  {
+   "place_id": "candidate-da_nang-fe6eb577bb40",
+   "name": "Thành Điện Hải",
+   "latitude": 16.0763542,
+   "longitude": 108.2217691,
+   "source": "https://www.openstreetmap.org/way/118609193",
+   "moved_km": 12.63,
+   "previous": [
+    16.125563,
+    108.115241
+   ]
+  },
+  {
+   "place_id": "candidate-ha_long-037eb385305a",
+   "name": "Hang Tiên Ông",
+   "latitude": 20.8158943,
+   "longitude": 107.1226439,
+   "source": "https://www.openstreetmap.org/node/5147203123",
+   "moved_km": 8.12,
+   "previous": [
+    20.884944,
+    107.147991
+   ]
+  },
+  {
+   "place_id": "candidate-ha_long-245e39f9649e",
+   "name": "Hang Bồ Nâu",
+   "latitude": 20.850515,
+   "longitude": 107.0888625,
+   "source": "https://www.openstreetmap.org/node/3494811567",
+   "moved_km": 7.99,
+   "previous": [
+    20.869617,
+    107.162966
+   ]
+  },
+  {
+   "place_id": "candidate-ha_long-6f259764598c",
+   "name": "Nhà hàng Cua Vàng",
+   "latitude": 20.9594177,
+   "longitude": 107.0187657,
+   "source": "https://www.openstreetmap.org/node/995293185",
+   "moved_km": 5.7,
+   "previous": [
+    20.956676,
+    107.073574
+   ]
+  },
+  {
+   "place_id": "candidate-ha_noi-01463c3d1a5f",
+   "name": "Phở Gia Truyền Bát Đàn",
+   "latitude": 21.0336377,
+   "longitude": 105.8463792,
+   "source": "https://www.openstreetmap.org/node/5116302421",
+   "moved_km": 1.31,
+   "previous": [
+    21.044929,
+    105.842839
+   ]
+  },
+  {
+   "place_id": "candidate-ha_noi-2d3b30589e0d",
+   "name": "Bánh tôm Hồ Tây",
+   "latitude": 21.0473212,
+   "longitude": 105.8376261,
+   "source": "https://www.openstreetmap.org/node/310727632",
+   "moved_km": 2.25,
+   "previous": [
+    21.02929,
+    105.847409
+   ]
+  },
+  {
+   "place_id": "candidate-ha_noi-b80038e0fece",
+   "name": "Bún chả Đắc Kim",
+   "latitude": 21.0310565,
+   "longitude": 105.8472795,
+   "source": "https://www.openstreetmap.org/node/4151407589",
+   "moved_km": 1.24,
+   "previous": [
+    21.030166,
+    105.83536
+   ]
+  },
+  {
+   "place_id": "candidate-ha_noi-cb43e0435dac",
+   "name": "Miến lươn Đông Thịnh",
+   "latitude": 21.0318532,
+   "longitude": 105.8469051,
+   "source": "https://www.openstreetmap.org/node/4381924889",
+   "moved_km": 1.71,
+   "previous": [
+    21.018569,
+    105.855223
+   ]
+  },
+  {
+   "place_id": "candidate-ho_chi_minh-191091d5bdef",
+   "name": "Chợ An Đông",
+   "latitude": 10.7581051,
+   "longitude": 106.6721844,
+   "source": "https://www.openstreetmap.org/way/152990635",
+   "moved_km": 7.68,
+   "previous": [
+    10.801412,
+    106.617434
+   ]
+  },
+  {
+   "place_id": "candidate-ho_chi_minh-1c216b28fcaa",
+   "name": "Bún bò Huế Đông Ba",
+   "latitude": 10.7743939,
+   "longitude": 106.6953077,
+   "source": "https://www.openstreetmap.org/node/6699136385",
+   "moved_km": 1.57,
+   "previous": [
+    10.788381,
+    106.693426
+   ]
+  },
+  {
+   "place_id": "candidate-ho_chi_minh-66d1bf0f8b1f",
+   "name": "Bánh mì Cụ Lý",
+   "latitude": 10.7859153,
+   "longitude": 106.6944055,
+   "source": "https://www.openstreetmap.org/node/7874139285",
+   "moved_km": 2.08,
+   "previous": [
+    10.772375,
+    106.681314
+   ]
+  },
+  {
+   "place_id": "candidate-ho_chi_minh-8d30dc312db5",
+   "name": "Bánh cuốn Hải Nam",
+   "latitude": 10.7687389,
+   "longitude": 106.6834665,
+   "source": "https://www.openstreetmap.org/node/3641662433",
+   "moved_km": 2.25,
+   "previous": [
+    10.788714,
+    106.68683
+   ]
+  },
+  {
+   "place_id": "candidate-hoi_an-86fb957afae4",
+   "name": "Chùa Chúc Thánh",
+   "latitude": 15.8889761,
+   "longitude": 108.3270565,
+   "source": "https://www.openstreetmap.org/relation/2836882",
+   "moved_km": 1.54,
+   "previous": [
+    15.875461,
+    108.33006
+   ]
+  },
+  {
+   "place_id": "candidate-hoi_an-df1650888960",
+   "name": "Đình Cẩm Phô",
+   "latitude": 15.8782936,
+   "longitude": 108.3241832,
+   "source": "https://www.openstreetmap.org/way/565186618",
+   "moved_km": 3.72,
+   "previous": [
+    15.89908,
+    108.351493
+   ]
+  },
+  {
+   "place_id": "candidate-hue-030165846289",
+   "name": "Chùa Từ Hiếu",
+   "latitude": 16.4389102,
+   "longitude": 107.5719893,
+   "source": "https://www.openstreetmap.org/way/519775822",
+   "moved_km": 4.45,
+   "previous": [
+    16.476652,
+    107.585979
+   ]
+  },
+  {
+   "place_id": "candidate-hue-346c9862adee",
+   "name": "Chùa Báo Quốc",
+   "latitude": 16.4542377,
+   "longitude": 107.5796821,
+   "source": "https://www.openstreetmap.org/way/1170979640",
+   "moved_km": 5.68,
+   "previous": [
+    16.408348,
+    107.556184
+   ]
+  },
+  {
+   "place_id": "candidate-hue-4787c3ab5b51",
+   "name": "Ngọ Môn",
+   "latitude": 16.4676824,
+   "longitude": 107.5791834,
+   "source": "https://www.openstreetmap.org/way/172657562",
+   "moved_km": 9.52,
+   "previous": [
+    16.383398,
+    107.563579
+   ]
+  },
+  {
+   "place_id": "candidate-hue-4b34a45a5938",
+   "name": "Kỳ Đài Huế",
+   "latitude": 16.4663524,
+   "longitude": 107.5802757,
+   "source": "https://www.openstreetmap.org/way/218427614",
+   "moved_km": 3.39,
+   "previous": [
+    16.444487,
+    107.558156
+   ]
+  },
+  {
+   "place_id": "candidate-hue-5398c14be2c4",
+   "name": "Bánh bèo Bà Đỏ",
+   "latitude": 16.4823051,
+   "longitude": 107.5892512,
+   "source": "https://www.openstreetmap.org/node/2628520035",
+   "moved_km": 0.84,
+   "previous": [
+    16.47734,
+    107.583332
+   ]
+  },
+  {
+   "place_id": "candidate-hue-58acc2b4c2da",
+   "name": "Cơm hến Hoa Đông",
+   "latitude": 16.47932,
+   "longitude": 107.5935644,
+   "source": "https://www.openstreetmap.org/node/7223176485",
+   "moved_km": 1.36,
+   "previous": [
+    16.472443,
+    107.582969
+   ]
+  },
+  {
+   "place_id": "candidate-hue-731353be9d41",
+   "name": "Điện Thái Hòa",
+   "latitude": 16.4687434,
+   "longitude": 107.5783867,
+   "source": "https://www.openstreetmap.org/way/531031566",
+   "moved_km": 4.91,
+   "previous": [
+    16.426022,
+    107.566716
+   ]
+  },
+  {
+   "place_id": "candidate-hue-ab21b87f5218",
+   "name": "Hiển Lâm Các",
+   "latitude": 16.4667378,
+   "longitude": 107.5770629,
+   "source": "https://www.openstreetmap.org/way/172657564",
+   "moved_km": 4.27,
+   "previous": [
+    16.43069,
+    107.563263
+   ]
+  },
+  {
+   "place_id": "candidate-hue-b659dc8cb60e",
+   "name": "Quán Hạnh",
+   "latitude": 16.4662679,
+   "longitude": 107.5951097,
+   "source": "https://www.openstreetmap.org/node/4693154298",
+   "moved_km": 1.59,
+   "previous": [
+    16.475553,
+    107.583734
+   ]
+  },
+  {
+   "place_id": "candidate-hue-db929d12b0e9",
+   "name": "Quốc Tử Giám Huế",
+   "latitude": 16.4705966,
+   "longitude": 107.5824856,
+   "source": "https://www.openstreetmap.org/way/531031518",
+   "moved_km": 8.02,
+   "previous": [
+    16.398638,
+    107.587984
+   ]
+  },
+  {
+   "place_id": "candidate-hue-ec4035be5fae",
+   "name": "Bún bò Bà Gái",
+   "latitude": 16.4638869,
+   "longitude": 107.5895163,
+   "source": "https://www.openstreetmap.org/node/5473350022",
+   "moved_km": 0.57,
+   "previous": [
+    16.463913,
+    107.594839
+   ]
+  },
+  {
+   "place_id": "candidate-hue-f46524e73423",
+   "name": "Thế Miếu",
+   "latitude": 16.4671614,
+   "longitude": 107.5767398,
+   "source": "https://www.openstreetmap.org/way/172657567",
+   "moved_km": 9.43,
+   "previous": [
+    16.383368,
+    107.563204
+   ]
+  },
+  {
+   "place_id": "candidate-hue-fbd095d720f9",
+   "name": "Bánh canh Nam Phổ Thúy",
+   "latitude": 16.4649762,
+   "longitude": 107.5891501,
+   "source": "https://www.openstreetmap.org/node/10304457911",
+   "moved_km": 1.25,
+   "previous": [
+    16.474851,
+    107.583581
+   ]
+  },
+  {
+   "place_id": "candidate-hue-fe5b7be87f9e",
+   "name": "Bảo tàng Hồ Chí Minh Thừa Thiên Huế",
+   "latitude": 16.4596249,
+   "longitude": 107.5811083,
+   "source": "https://www.openstreetmap.org/way/240266284",
+   "moved_km": 1.19,
+   "previous": [
+    16.470292,
+    107.581531
+   ]
+  },
+  {
+   "place_id": "candidate-nha_trang-40ce044ebe72",
+   "name": "Nem nướng Vũ Thành An",
+   "latitude": 12.2536736,
+   "longitude": 109.1936759,
+   "source": "https://www.openstreetmap.org/node/4953802422",
+   "moved_km": 1.51,
+   "previous": [
+    12.240829,
+    109.198081
+   ]
+  },
+  {
+   "place_id": "candidate-nha_trang-af36f6ab142e",
+   "name": "Hải sản Thanh Sương",
+   "latitude": 12.213336,
+   "longitude": 109.2116947,
+   "source": "https://www.openstreetmap.org/node/13306429102",
+   "moved_km": 4.0,
+   "previous": [
+    12.245786,
+    109.195749
+   ]
+  },
+  {
+   "place_id": "candidate-nha_trang-b93aaf4ac215",
+   "name": "Cơm gà Trâm Anh",
+   "latitude": 12.249588,
+   "longitude": 109.1854322,
+   "source": "https://www.openstreetmap.org/node/6411509785",
+   "moved_km": 1.37,
+   "previous": [
+    12.248958,
+    109.197998
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-0665adae240a",
+   "name": "Father Cooking Restaurant",
+   "latitude": 20.2166471,
+   "longitude": 105.9380738,
+   "source": "https://www.openstreetmap.org/node/4493519895",
+   "moved_km": 6.41,
+   "previous": [
+    20.264223,
+    105.972853
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-0702332c6b20",
+   "name": "Nhà hàng Thăng Long",
+   "latitude": 20.2895968,
+   "longitude": 105.8891242,
+   "source": "https://www.openstreetmap.org/node/3889399634",
+   "moved_km": 7.87,
+   "previous": [
+    20.229587,
+    105.929163
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-2f4d54fda7da",
+   "name": "Chookie’s Beer Garden",
+   "latitude": 20.2160311,
+   "longitude": 105.9320775,
+   "source": "https://www.openstreetmap.org/node/4829977126",
+   "moved_km": 4.57,
+   "previous": [
+    20.251752,
+    105.910467
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-398689537d99",
+   "name": "Chùa Nhất Trụ",
+   "latitude": 20.2878492,
+   "longitude": 105.9074323,
+   "source": "https://www.openstreetmap.org/node/4424766405",
+   "moved_km": 0.51,
+   "previous": [
+    20.283346,
+    105.908391
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-3ea94ecc4f62",
+   "name": "Nhà hàng Chính Thư",
+   "latitude": 20.2475787,
+   "longitude": 105.9343481,
+   "source": "https://www.openstreetmap.org/node/5892247985",
+   "moved_km": 25.36,
+   "previous": [
+    20.297898,
+    105.697179
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-6f9855faba1e",
+   "name": "Ngon Vegan Restaurant",
+   "latitude": 20.2166066,
+   "longitude": 105.9389761,
+   "source": "https://www.openstreetmap.org/node/10294506772",
+   "moved_km": 6.18,
+   "previous": [
+    20.256966,
+    105.8982
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-99dd12512f6e",
+   "name": "Nhà hàng Trung Tuyết",
+   "latitude": 20.2516139,
+   "longitude": 105.97874,
+   "source": "https://www.openstreetmap.org/node/5448594422",
+   "moved_km": 8.5,
+   "previous": [
+    20.263676,
+    105.898314
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-a7eedf916ece",
+   "name": "Nhà hàng Đức Dê",
+   "latitude": 20.2340333,
+   "longitude": 105.9682771,
+   "source": "https://www.openstreetmap.org/node/4430296111",
+   "moved_km": 8.58,
+   "previous": [
+    20.282813,
+    105.904519
+   ]
+  },
+  {
+   "place_id": "candidate-ninh_binh-b7b6d4b2a46b",
+   "name": "Công viên khủng long Ninh Bình",
+   "latitude": 20.2801842,
+   "longitude": 105.9743757,
+   "source": "https://www.openstreetmap.org/way/841357797",
+   "moved_km": 2.1,
+   "previous": [
+    20.261353,
+    105.972708
+   ]
+  },
+  {
+   "place_id": "candidate-phan_thiet-2787842f8f69",
+   "name": "Núi Tà Cú",
+   "latitude": 10.8150648,
+   "longitude": 107.9000974,
+   "source": "https://www.openstreetmap.org/node/11495857319",
+   "moved_km": 45.18,
+   "previous": [
+    10.955751,
+    108.288294
+   ]
+  },
+  {
+   "place_id": "candidate-phan_thiet-5631f97bc4a5",
+   "name": "Chùa Ông Phan Thiết",
+   "latitude": 10.9272883,
+   "longitude": 108.0962815,
+   "source": "https://www.openstreetmap.org/way/1192560669",
+   "moved_km": 12.94,
+   "previous": [
+    10.93062,
+    107.977821
+   ]
+  },
+  {
+   "place_id": "candidate-phan_thiet-682894b84a56",
+   "name": "Công viên Đồi Dương",
+   "latitude": 10.9242003,
+   "longitude": 108.1146454,
+   "source": "https://www.openstreetmap.org/way/261042873",
+   "moved_km": 18.56,
+   "previous": [
+    10.933951,
+    108.284353
+   ]
+  },
+  {
+   "place_id": "candidate-phan_thiet-b907d4191d4d",
+   "name": "Nhà hàng Làng Chài Quán",
+   "latitude": 10.9414169,
+   "longitude": 108.2791414,
+   "source": "https://www.openstreetmap.org/node/5078239522",
+   "moved_km": 0.33,
+   "previous": [
+    10.940753,
+    108.282091
+   ]
+  },
+  {
+   "place_id": "candidate-phan_thiet-e1fc1129b2ec",
+   "name": "Nhà hàng Sandals",
+   "latitude": 10.9433994,
+   "longitude": 108.1964223,
+   "source": "https://www.openstreetmap.org/node/2281493550",
+   "moved_km": 47.24,
+   "previous": [
+    11.192361,
+    108.547152
+   ]
+  },
+  {
+   "place_id": "candidate-phu_quoc-b2b4cd16df78",
+   "name": "Nhà hàng Ra Khơi",
+   "latitude": 10.2137445,
+   "longitude": 103.9645317,
+   "source": "https://www.openstreetmap.org/node/4575048891",
+   "moved_km": 22.61,
+   "previous": [
+    10.01808,
+    104.020616
+   ]
+  },
+  {
+   "place_id": "candidate-sa_pa-3709e3fb0d58",
+   "name": "Nhà hàng Moment Romantic",
+   "latitude": 22.3313235,
+   "longitude": 103.8443914,
+   "source": "https://www.openstreetmap.org/node/4529344893",
+   "moved_km": 0.59,
+   "previous": [
+    22.336477,
+    103.842944
+   ]
+  },
+  {
+   "place_id": "candidate-sa_pa-63383b3c3f14",
+   "name": "Núi Ngũ Chỉ Sơn",
+   "latitude": 22.409727,
+   "longitude": 103.7425801,
+   "source": "https://www.openstreetmap.org/node/11621998449",
+   "moved_km": 7.27,
+   "previous": [
+    22.357365,
+    103.784977
+   ]
+  },
+  {
+   "place_id": "candidate-sa_pa-89b3e5746994",
+   "name": "Nhà hàng Cô Lịch",
+   "latitude": 22.3347454,
+   "longitude": 103.8409821,
+   "source": "https://www.openstreetmap.org/node/14226267401",
+   "moved_km": 0.33,
+   "previous": [
+    22.331903,
+    103.841863
+   ]
+  },
+  {
+   "place_id": "candidate-sa_pa-ff1d31482f18",
+   "name": "Cầu Mây Tả Van",
+   "latitude": 22.2944673,
+   "longitude": 103.9048043,
+   "source": "https://www.openstreetmap.org/way/252717564",
+   "moved_km": 7.86,
+   "previous": [
+    22.335847,
+    103.842825
+   ]
+  },
+  {
+   "place_id": "candidate-vung_tau-00167cad1c92",
+   "name": "Bãi biển Long Hải",
+   "latitude": 10.3850453,
+   "longitude": 107.2350623,
+   "source": "https://www.openstreetmap.org/way/259198642",
+   "moved_km": 18.18,
+   "previous": [
+    10.342929,
+    107.074496
+   ]
+  },
+  {
+   "place_id": "candidate-vung_tau-1da1081f0030",
+   "name": "Ốc Diễm",
+   "latitude": 10.3632301,
+   "longitude": 107.0890586,
+   "source": "https://www.openstreetmap.org/node/10968999605",
+   "moved_km": 2.12,
+   "previous": [
+    10.347333,
+    107.078368
+   ]
+  },
+  {
+   "place_id": "candidate-vung_tau-241ce6e4bb0b",
+   "name": "Công viên Bãi Trước",
+   "latitude": 10.3438666,
+   "longitude": 107.0742356,
+   "source": "https://www.openstreetmap.org/way/220617822",
+   "moved_km": 1.35,
+   "previous": [
+    10.335771,
+    107.065091
+   ]
+  },
+  {
+   "place_id": "candidate-vung_tau-3e6a4b41079a",
+   "name": "Bánh khọt Cô Ba Vũng Tàu",
+   "latitude": 10.3409899,
+   "longitude": 107.0788324,
+   "source": "https://www.openstreetmap.org/node/4252850543",
+   "moved_km": 0.56,
+   "previous": [
+    10.344097,
+    107.082883
+   ]
+  },
+  {
+   "place_id": "candidate-vung_tau-6348a2ccdeec",
+   "name": "Lẩu cá đuối Út Mười",
+   "latitude": 10.3427629,
+   "longitude": 107.0776616,
+   "source": "https://www.openstreetmap.org/node/5606335888",
+   "moved_km": 0.77,
+   "previous": [
+    10.340194,
+    107.084185
+   ]
+  },
+  {
+   "place_id": "candidate-vung_tau-92721cebcf25",
+   "name": "Đền Đức Thánh Trần",
+   "latitude": 10.3316212,
+   "longitude": 107.0750388,
+   "source": "https://www.openstreetmap.org/way/692383431",
+   "moved_km": 4.94,
+   "previous": [
+    10.375753,
+    107.080298
+   ]
+  },
+  {
+   "place_id": "candidate-vung_tau-f274f34bb9d3",
+   "name": "Bãi biển Thủy Tiên",
+   "latitude": 10.3708476,
+   "longitude": 107.1237856,
+   "source": "https://www.openstreetmap.org/node/7113815246",
+   "moved_km": 5.57,
+   "previous": [
+    10.333081,
+    107.090311
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-5083f0bc14c4",
+   "name": "Thiền viện Trúc Lâm Phương Nam",
+   "latitude": 9.9896795,
+   "longitude": 105.7037191,
+   "source": "https://www.openstreetmap.org/node/4709395094",
+   "moved_km": 3.32,
+   "previous": [
+    10.0089,
+    105.6805
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-5d5935fb79f0",
+   "name": "Cầu đi bộ Ninh Kiều",
+   "latitude": 10.0370351,
+   "longitude": 105.7912377,
+   "source": "https://www.openstreetmap.org/node/4465710189",
+   "moved_km": 0.32,
+   "previous": [
+    10.0345,
+    105.7898
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-65ae84e95204",
+   "name": "Chợ nổi Cái Răng",
+   "latitude": 10.0024853,
+   "longitude": 105.7451729,
+   "source": "https://www.openstreetmap.org/way/1455066447",
+   "moved_km": 0.37,
+   "previous": [
+    10.0053,
+    105.7469
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-80973eee6f7c",
+   "name": "Nem nướng Thanh Vân",
+   "latitude": 10.032372,
+   "longitude": 105.783341,
+   "source": "https://www.openstreetmap.org/node/2108427820",
+   "moved_km": 0.55,
+   "previous": [
+    10.0372,
+    105.7845
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-83e01bf44d31",
+   "name": "Cồn Khương",
+   "latitude": 10.0618048,
+   "longitude": 105.7833848,
+   "source": "https://www.openstreetmap.org/node/540825554",
+   "moved_km": 0.97,
+   "previous": [
+    10.056,
+    105.79
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-85a138dbbe44",
+   "name": "Nhà cổ Bình Thủy",
+   "latitude": 10.066996,
+   "longitude": 105.7496309,
+   "source": "https://www.openstreetmap.org/node/1797968016",
+   "moved_km": 1.03,
+   "previous": [
+    10.0715,
+    105.7578
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-87db66a6a8f2",
+   "name": "Đình Bình Thủy",
+   "latitude": 10.0724902,
+   "longitude": 105.7522379,
+   "source": "https://www.openstreetmap.org/way/597853667",
+   "moved_km": 0.53,
+   "previous": [
+    10.0733,
+    105.757
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-947f65be3c9f",
+   "name": "Vincom Plaza Xuân Khánh",
+   "latitude": 10.0243958,
+   "longitude": 105.774672,
+   "source": "https://www.openstreetmap.org/node/5251572487",
+   "moved_km": 0.69,
+   "previous": [
+    10.0286,
+    105.77
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-9843cce64141",
+   "name": "Cồn Sơn",
+   "latitude": 10.084529,
+   "longitude": 105.7504838,
+   "source": "https://www.openstreetmap.org/way/26753093",
+   "moved_km": 2.64,
+   "previous": [
+    10.0608,
+    105.7517
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-b37d92c967d5",
+   "name": "Cầu Cần Thơ",
+   "latitude": 10.0328391,
+   "longitude": 105.8101697,
+   "source": "https://www.openstreetmap.org/way/908825458",
+   "moved_km": 1.8,
+   "previous": [
+    10.0489,
+    105.8125
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-d76fff0e1987",
+   "name": "Cồn Ấu",
+   "latitude": 10.0302257,
+   "longitude": 105.8057441,
+   "source": "https://www.openstreetmap.org/way/522592278",
+   "moved_km": 5.92,
+   "previous": [
+    10.0035,
+    105.759
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-df5becafb8ff",
+   "name": "Cầu Quang Trung",
+   "latitude": 10.024381,
+   "longitude": 105.780847,
+   "source": "https://www.openstreetmap.org/way/566514592",
+   "moved_km": 2.72,
+   "previous": [
+    10.0488,
+    105.779
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-e49c5314d274",
+   "name": "Chợ Cái Khế",
+   "latitude": 10.0439306,
+   "longitude": 105.7844845,
+   "source": "https://www.openstreetmap.org/way/89890559",
+   "moved_km": 0.95,
+   "previous": [
+    10.0521,
+    105.7869
+   ]
+  },
+  {
+   "place_id": "curated-can_tho-eba807c9f12c",
+   "name": "Chợ nổi Phong Điền",
+   "latitude": 9.9937435,
+   "longitude": 105.6677136,
+   "source": "https://www.openstreetmap.org/node/3867250436",
+   "moved_km": 0.73,
+   "previous": [
+    9.9885,
+    105.6717
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-06aebee31150",
+   "name": "Làng Cù Lần",
+   "latitude": 12.0265442,
+   "longitude": 108.3618731,
+   "source": "https://www.openstreetmap.org/way/1509937793",
+   "moved_km": 10.24,
+   "previous": [
+    12.024,
+    108.456
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-0a78759f561b",
+   "name": "Cáp treo Đà Lạt",
+   "latitude": 11.9230389,
+   "longitude": 108.4434298,
+   "source": "https://www.openstreetmap.org/node/357447237",
+   "moved_km": 1.05,
+   "previous": [
+    11.93,
+    108.45
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-164db0d6602b",
+   "name": "Bảo tàng Lâm Đồng",
+   "latitude": 11.9405756,
+   "longitude": 108.4599038,
+   "source": "https://www.openstreetmap.org/node/1152350875",
+   "moved_km": 1.65,
+   "previous": [
+    11.9416,
+    108.4448
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-1acc8212a84d",
+   "name": "Cầu Đất Farm",
+   "latitude": 11.8847044,
+   "longitude": 108.563305,
+   "source": "https://www.openstreetmap.org/node/6253507485",
+   "moved_km": 2.81,
+   "previous": [
+    11.86,
+    108.558
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-24bbacf82c4d",
+   "name": "Đường hầm điêu khắc Đà Lạt",
+   "latitude": 11.8828709,
+   "longitude": 108.4112222,
+   "source": "https://www.openstreetmap.org/node/4368051989",
+   "moved_km": 9.51,
+   "previous": [
+    11.9548,
+    108.4585
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-2a892a2a980e",
+   "name": "Thác Ankroet",
+   "latitude": 11.9907922,
+   "longitude": 108.3674829,
+   "source": "https://www.openstreetmap.org/node/8112449399",
+   "moved_km": 7.59,
+   "previous": [
+    12.0156,
+    108.4325
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-3715d9e40eb5",
+   "name": "Quảng trường Lâm Viên",
+   "latitude": 11.9387807,
+   "longitude": 108.4443505,
+   "source": "https://www.openstreetmap.org/way/1303837487",
+   "moved_km": 0.63,
+   "previous": [
+    11.944,
+    108.442
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-4170af396603",
+   "name": "Đồi Đa Phú",
+   "latitude": 11.9821284,
+   "longitude": 108.4040549,
+   "source": "https://www.openstreetmap.org/node/11810221807",
+   "moved_km": 8.04,
+   "previous": [
+    11.956,
+    108.473
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-4d69a9286d84",
+   "name": "Thác Voi",
+   "latitude": 11.8235094,
+   "longitude": 108.3349037,
+   "source": "https://www.openstreetmap.org/node/2706917665",
+   "moved_km": 13.74,
+   "previous": [
+    11.7,
+    108.33
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-4dbfb6a284e6",
+   "name": "Thác Prenn",
+   "latitude": 11.8765192,
+   "longitude": 108.4701041,
+   "source": "https://www.openstreetmap.org/node/4096525696",
+   "moved_km": 2.87,
+   "previous": [
+    11.899,
+    108.483
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-585d069f2502",
+   "name": "Thác Bảo Đại",
+   "latitude": 11.9103197,
+   "longitude": 108.4266279,
+   "source": "https://www.openstreetmap.org/node/11491560194",
+   "moved_km": 34.84,
+   "previous": [
+    11.606083,
+    108.350258
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-5c52683cb102",
+   "name": "Đồi Mộng Mơ",
+   "latitude": 11.9792995,
+   "longitude": 108.4452972,
+   "source": "https://www.openstreetmap.org/way/473551454",
+   "moved_km": 1.82,
+   "previous": [
+    11.978,
+    108.462
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-6fdc29cd29d1",
+   "name": "Hồ Xuân Hương",
+   "latitude": 11.9450109,
+   "longitude": 108.445363,
+   "source": "https://www.openstreetmap.org/relation/2390139",
+   "moved_km": 0.5,
+   "previous": [
+    11.9418,
+    108.4421
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-7fd9d1aa3a14",
+   "name": "Đồi chè Cầu Đất",
+   "latitude": 11.8777526,
+   "longitude": 108.5603366,
+   "source": "https://www.openstreetmap.org/node/6546337786",
+   "moved_km": 1.29,
+   "previous": [
+    11.867,
+    108.556
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-9eb17a3f673f",
+   "name": "Thác Camly",
+   "latitude": 11.9418516,
+   "longitude": 108.4204763,
+   "source": "https://www.openstreetmap.org/node/4097464935",
+   "moved_km": 2.45,
+   "previous": [
+    11.925,
+    108.435
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-b316b4a4fe73",
+   "name": "Nhà thờ Domaine de Marie",
+   "latitude": 11.9496624,
+   "longitude": 108.430137,
+   "source": "https://www.openstreetmap.org/way/361692265",
+   "moved_km": 3.89,
+   "previous": [
+    11.9283,
+    108.4584
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-bce744eef421",
+   "name": "Hồ Than Thở",
+   "latitude": 11.9570206,
+   "longitude": 108.4783248,
+   "source": "https://www.openstreetmap.org/way/473771570",
+   "moved_km": 2.22,
+   "previous": [
+    11.976,
+    108.472
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-f9f1883c6042",
+   "name": "Thác Pongour",
+   "latitude": 11.6874998,
+   "longitude": 108.2654399,
+   "source": "https://www.openstreetmap.org/node/11964064649",
+   "moved_km": 3.88,
+   "previous": [
+    11.684,
+    108.23
+   ]
+  },
+  {
+   "place_id": "curated-da_lat-ffd0327b2193",
+   "name": "Thiền viện Vạn Hạnh",
+   "latitude": 11.9640103,
+   "longitude": 108.4438625,
+   "source": "https://www.openstreetmap.org/way/473547277",
+   "moved_km": 4.34,
+   "previous": [
+    11.925,
+    108.445
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-58a5e3e3da1f",
+   "name": "Bãi biển Non Nước",
+   "latitude": 16.0056684,
+   "longitude": 108.2687971,
+   "source": "https://www.openstreetmap.org/way/1204900824",
+   "moved_km": 1.03,
+   "previous": [
+    15.9967,
+    108.2711
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-6d8caf44837b",
+   "name": "Bún chả cá 109 Nguyễn Chí Thanh",
+   "latitude": 16.0743887,
+   "longitude": 108.2207958,
+   "source": "https://www.openstreetmap.org/node/5484764821",
+   "moved_km": 1.39,
+   "previous": [
+    16.062,
+    108.219
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-816d90797f6a",
+   "name": "Vincom Plaza Ngô Quyền",
+   "latitude": 16.0713595,
+   "longitude": 108.2302588,
+   "source": "https://www.openstreetmap.org/way/693393717",
+   "moved_km": 0.5,
+   "previous": [
+    16.0737,
+    108.2342
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-8892ac137329",
+   "name": "Cầu Vàng",
+   "latitude": 15.9949242,
+   "longitude": 107.9962304,
+   "source": "https://www.openstreetmap.org/way/683416736",
+   "moved_km": 0.46,
+   "previous": [
+    15.9989,
+    107.995
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-8a22803b4405",
+   "name": "Công viên Biển Đông",
+   "latitude": 16.0681469,
+   "longitude": 108.2459283,
+   "source": "https://www.openstreetmap.org/way/149699484",
+   "moved_km": 0.33,
+   "previous": [
+    16.068,
+    108.249
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-93a262e4f391",
+   "name": "Làng đá mỹ nghệ Non Nước",
+   "latitude": 16.0009523,
+   "longitude": 108.2666434,
+   "source": "https://www.openstreetmap.org/node/10709724107",
+   "moved_km": 0.41,
+   "previous": [
+    16.0036,
+    108.264
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-a29ad7176213",
+   "name": "Bà Nà Hills",
+   "latitude": 15.9958569,
+   "longitude": 107.9890712,
+   "source": "https://www.openstreetmap.org/way/359114064",
+   "moved_km": 0.53,
+   "previous": [
+    15.9955,
+    107.994
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-cb56c6aeed97",
+   "name": "Mì Quảng 1A",
+   "latitude": 16.0723814,
+   "longitude": 108.2191279,
+   "source": "https://www.openstreetmap.org/node/4430077491",
+   "moved_km": 0.35,
+   "previous": [
+    16.0717,
+    108.2159
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-d376675445d7",
+   "name": "Núi Thần Tài",
+   "latitude": 15.9681262,
+   "longitude": 108.0196301,
+   "source": "https://www.openstreetmap.org/node/5286977425",
+   "moved_km": 1.97,
+   "previous": [
+    15.981,
+    108.007
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-d3bdcd0b4607",
+   "name": "Đèo Hải Vân",
+   "latitude": 16.1874495,
+   "longitude": 108.1307217,
+   "source": "https://www.openstreetmap.org/node/1036552571",
+   "moved_km": 1.4,
+   "previous": [
+    16.2,
+    108.13
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-02101a3142f7",
+   "name": "Hang Mê Cung",
+   "latitude": 20.8341057,
+   "longitude": 107.0845764,
+   "source": "https://www.openstreetmap.org/node/994065796",
+   "moved_km": 3.15,
+   "previous": [
+    20.855,
+    107.105
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-2b63f1acc5d1",
+   "name": "Hang Sửng Sốt",
+   "latitude": 20.8439972,
+   "longitude": 107.091255,
+   "source": "https://www.openstreetmap.org/node/3494812595",
+   "moved_km": 1.85,
+   "previous": [
+    20.859,
+    107.099
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-3d6be98fc1d5",
+   "name": "Núi Bài Thơ",
+   "latitude": 20.9483211,
+   "longitude": 107.0782931,
+   "source": "https://www.openstreetmap.org/node/4453536667",
+   "moved_km": 1.04,
+   "previous": [
+    20.956,
+    107.0725
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-5569b08ee9d8",
+   "name": "Làng chài Vung Viêng",
+   "latitude": 20.8399797,
+   "longitude": 107.1659523,
+   "source": "https://www.openstreetmap.org/node/5582995655",
+   "moved_km": 4.01,
+   "previous": [
+    20.85,
+    107.203
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-616120fea2a1",
+   "name": "Bảo tàng Quảng Ninh",
+   "latitude": 20.9486771,
+   "longitude": 107.0975562,
+   "source": "https://www.openstreetmap.org/node/5395107122",
+   "moved_km": 1.43,
+   "previous": [
+    20.9488,
+    107.0838
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-73727852454c",
+   "name": "Đảo Tuần Châu",
+   "latitude": 20.9284873,
+   "longitude": 106.9790911,
+   "source": "https://www.openstreetmap.org/relation/19465350",
+   "moved_km": 5.62,
+   "previous": [
+    20.933,
+    107.033
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-773ff9b39dcc",
+   "name": "Hang Luồn",
+   "latitude": 20.8516538,
+   "longitude": 107.0966345,
+   "source": "https://www.openstreetmap.org/way/350288583",
+   "moved_km": 6.8,
+   "previous": [
+    20.867,
+    107.16
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-a66620af20cb",
+   "name": "Đền Cửa Ông",
+   "latitude": 21.0280981,
+   "longitude": 107.3689917,
+   "source": "https://www.openstreetmap.org/way/368583847",
+   "moved_km": 3.13,
+   "previous": [
+    21.05,
+    107.35
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-a7a1651b166a",
+   "name": "Bãi biển Bãi Cháy",
+   "latitude": 20.9447297,
+   "longitude": 107.0447138,
+   "source": "https://www.openstreetmap.org/relation/19465353",
+   "moved_km": 1.07,
+   "previous": [
+    20.953,
+    107.05
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-f32d6700b18c",
+   "name": "Đảo Ngọc Vừng",
+   "latitude": 20.8241872,
+   "longitude": 107.3587298,
+   "source": "https://www.openstreetmap.org/way/50536783",
+   "moved_km": 16.93,
+   "previous": [
+    20.9,
+    107.5
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-f9852ab7225c",
+   "name": "Đảo Soi Sim",
+   "latitude": 20.8493748,
+   "longitude": 107.0738966,
+   "source": "https://www.openstreetmap.org/way/479910116",
+   "moved_km": 3.75,
+   "previous": [
+    20.85,
+    107.11
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-fa30542ac64d",
+   "name": "Hang Đầu Gỗ",
+   "latitude": 20.9112131,
+   "longitude": 107.0186598,
+   "source": "https://www.openstreetmap.org/node/4730928606",
+   "moved_km": 9.98,
+   "previous": [
+    20.865,
+    107.101
+   ]
+  },
+  {
+   "place_id": "curated-ha_long-fc6de26a028d",
+   "name": "Cầu Bãi Cháy",
+   "latitude": 20.9601454,
+   "longitude": 107.0658098,
+   "source": "https://www.openstreetmap.org/way/1493177380",
+   "moved_km": 0.77,
+   "previous": [
+    20.9559,
+    107.0599
+   ]
+  },
+  {
+   "place_id": "curated-ha_noi-26a952199079",
+   "name": "Chùa Tây Phương",
+   "latitude": 21.0255718,
+   "longitude": 105.5852566,
+   "source": "https://www.openstreetmap.org/node/847878471",
+   "moved_km": 2.42,
+   "previous": [
+    21.0147,
+    105.6055
+   ]
+  },
+  {
+   "place_id": "curated-ha_noi-6761ddfdfab2",
+   "name": "Hoàng thành Thăng Long",
+   "latitude": 21.0362838,
+   "longitude": 105.8404541,
+   "source": "https://www.openstreetmap.org/way/1582902152",
+   "moved_km": 0.5,
+   "previous": [
+    21.0394,
+    105.837
+   ]
+  },
+  {
+   "place_id": "curated-ha_noi-7412565070e7",
+   "name": "Hồ Tây",
+   "latitude": 21.0580519,
+   "longitude": 105.8238327,
+   "source": "https://www.openstreetmap.org/way/9635863",
+   "moved_km": 0.52,
+   "previous": [
+    21.055,
+    105.82
+   ]
+  },
+  {
+   "place_id": "curated-ha_noi-7a39938e0d29",
+   "name": "Chùa Thầy",
+   "latitude": 21.0229359,
+   "longitude": 105.6454279,
+   "source": "https://www.openstreetmap.org/way/550537567",
+   "moved_km": 3.1,
+   "previous": [
+    20.9952,
+    105.642
+   ]
+  },
+  {
+   "place_id": "curated-ha_noi-a1ba9f93a834",
+   "name": "Bánh cuốn Bà Hoành",
+   "latitude": 21.0135428,
+   "longitude": 105.8495643,
+   "source": "https://www.openstreetmap.org/node/5384962122",
+   "moved_km": 0.42,
+   "previous": [
+    21.0172,
+    105.8485
+   ]
+  },
+  {
+   "place_id": "curated-ha_noi-a27e37c08cad",
+   "name": "Chợ Long Biên",
+   "latitude": 21.0414282,
+   "longitude": 105.8510404,
+   "source": "https://www.openstreetmap.org/way/930229621",
+   "moved_km": 0.35,
+   "previous": [
+    21.043,
+    105.854
+   ]
+  },
+  {
+   "place_id": "curated-ha_noi-d754451eeaea",
+   "name": "Công viên Thống Nhất",
+   "latitude": 21.0125082,
+   "longitude": 105.8445252,
+   "source": "https://www.openstreetmap.org/way/37933849",
+   "moved_km": 0.4,
+   "previous": [
+    21.0159,
+    105.8433
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-07d7d26cfac3",
+   "name": "Bảo tàng Áo dài",
+   "latitude": 10.8097524,
+   "longitude": 106.8497582,
+   "source": "https://www.openstreetmap.org/node/4131348092",
+   "moved_km": 2.26,
+   "previous": [
+    10.8187,
+    106.8683
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-115614835f2f",
+   "name": "Bánh xèo 46A Đinh Công Tráng",
+   "latitude": 10.7896047,
+   "longitude": 106.6912995,
+   "source": "https://www.openstreetmap.org/node/3506699501",
+   "moved_km": 0.46,
+   "previous": [
+    10.7893,
+    106.6955
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-1da30fb4d1c4",
+   "name": "Saigon Centre",
+   "latitude": 10.7729521,
+   "longitude": 106.7006604,
+   "source": "https://www.openstreetmap.org/way/802125674",
+   "moved_km": 0.39,
+   "previous": [
+    10.7717,
+    106.704
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-348a656fff9a",
+   "name": "Chùa Bửu Long",
+   "latitude": 10.8786681,
+   "longitude": 106.8349651,
+   "source": "https://www.openstreetmap.org/way/323379917",
+   "moved_km": 3.63,
+   "previous": [
+    10.846,
+    106.834
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-66d915906c28",
+   "name": "Cục Gạch Quán",
+   "latitude": 10.7929997,
+   "longitude": 106.6889296,
+   "source": "https://www.openstreetmap.org/node/4707519389",
+   "moved_km": 0.37,
+   "previous": [
+    10.7912,
+    106.6918
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-71100a1153e0",
+   "name": "Bảo tàng Tôn Đức Thắng",
+   "latitude": 10.7774203,
+   "longitude": 106.7063661,
+   "source": "https://www.openstreetmap.org/way/1116582922",
+   "moved_km": 1.1,
+   "previous": [
+    10.7873,
+    106.7061
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-aca08e88af91",
+   "name": "The Deck Saigon",
+   "latitude": 10.807271,
+   "longitude": 106.74459,
+   "source": "https://www.openstreetmap.org/node/4751056521",
+   "moved_km": 1.25,
+   "previous": [
+    10.803,
+    106.734
+   ]
+  },
+  {
+   "place_id": "curated-ho_chi_minh-d3eae95fef55",
+   "name": "Địa đạo Củ Chi",
+   "latitude": 11.0630436,
+   "longitude": 106.5291244,
+   "source": "https://www.openstreetmap.org/node/1388480068",
+   "moved_km": 0.41,
+   "previous": [
+    11.061,
+    106.526
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-294f0bb5a1e8",
+   "name": "Cầu An Hội",
+   "latitude": 15.8764915,
+   "longitude": 108.3264631,
+   "source": "https://www.openstreetmap.org/way/35952574",
+   "moved_km": 0.39,
+   "previous": [
+    15.879,
+    108.329
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-354d384b7979",
+   "name": "Hội quán Hải Nam",
+   "latitude": 15.8778696,
+   "longitude": 108.3319964,
+   "source": "https://www.openstreetmap.org/node/2092582385",
+   "moved_km": 0.38,
+   "previous": [
+    15.8768,
+    108.3286
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-35eeaa3f24cd",
+   "name": "Hội quán Triều Châu",
+   "latitude": 15.8779064,
+   "longitude": 108.3330332,
+   "source": "https://www.openstreetmap.org/way/448044645",
+   "moved_km": 0.39,
+   "previous": [
+    15.876,
+    108.33
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-68705fb50f9b",
+   "name": "Bánh mì Phượng",
+   "latitude": 15.8784841,
+   "longitude": 108.3320081,
+   "source": "https://www.openstreetmap.org/node/4279536690",
+   "moved_km": 0.64,
+   "previous": [
+    15.8771,
+    108.3262
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-80ef682d0909",
+   "name": "Chùa Phước Lâm Hội An",
+   "latitude": 15.8924429,
+   "longitude": 108.3236656,
+   "source": "https://www.openstreetmap.org/way/474383101",
+   "moved_km": 1.02,
+   "previous": [
+    15.8838,
+    108.3205
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-8bff439c083e",
+   "name": "White Rose Restaurant",
+   "latitude": 15.8829593,
+   "longitude": 108.3250054,
+   "source": "https://www.openstreetmap.org/node/6114429391",
+   "moved_km": 0.56,
+   "previous": [
+    15.878,
+    108.326
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-957422c9b3a4",
+   "name": "Cù lao Chàm",
+   "latitude": 15.9508632,
+   "longitude": 108.5120721,
+   "source": "https://www.openstreetmap.org/relation/10354855",
+   "moved_km": 1.12,
+   "previous": [
+    15.9541,
+    108.522
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-9f6057a7ad32",
+   "name": "Làng mộc Kim Bồng",
+   "latitude": 15.8645169,
+   "longitude": 108.3253021,
+   "source": "https://www.openstreetmap.org/node/10709738006",
+   "moved_km": 0.51,
+   "previous": [
+    15.865,
+    108.33
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-ac305a224e8f",
+   "name": "Chợ đêm Nguyễn Hoàng",
+   "latitude": 15.8757772,
+   "longitude": 108.3259285,
+   "source": "https://www.openstreetmap.org/node/6099308589",
+   "moved_km": 0.49,
+   "previous": [
+    15.8768,
+    108.3304
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-d38db7e96a1b",
+   "name": "Cầu Cẩm Nam",
+   "latitude": 15.8755222,
+   "longitude": 108.3331388,
+   "source": "https://www.openstreetmap.org/way/35952586",
+   "moved_km": 0.33,
+   "previous": [
+    15.8728,
+    108.3318
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-d832a34d1cda",
+   "name": "Bãi biển Cửa Đại",
+   "latitude": 15.8980583,
+   "longitude": 108.3662256,
+   "source": "https://www.openstreetmap.org/node/4171964292",
+   "moved_km": 3.8,
+   "previous": [
+    15.878,
+    108.395
+   ]
+  },
+  {
+   "place_id": "curated-hue-11a34f7230be",
+   "name": "Cầu ngói Thanh Toàn",
+   "latitude": 16.4667921,
+   "longitude": 107.6426953,
+   "source": "https://www.openstreetmap.org/way/683524977",
+   "moved_km": 4.69,
+   "previous": [
+    16.431,
+    107.666
+   ]
+  },
+  {
+   "place_id": "curated-hue-265548f06247",
+   "name": "Bánh khoái Hồng Mai",
+   "latitude": 16.4746944,
+   "longitude": 107.5805368,
+   "source": "https://www.openstreetmap.org/node/4668846490",
+   "moved_km": 0.32,
+   "previous": [
+    16.4745,
+    107.5835
+   ]
+  },
+  {
+   "place_id": "curated-hue-32d981281de4",
+   "name": "Đàn Nam Giao",
+   "latitude": 16.4387437,
+   "longitude": 107.5821913,
+   "source": "https://www.openstreetmap.org/node/13515921104",
+   "moved_km": 1.37,
+   "previous": [
+    16.44,
+    107.595
+   ]
+  },
+  {
+   "place_id": "curated-hue-33d7b6d69c43",
+   "name": "Hổ Quyền",
+   "latitude": 16.4485461,
+   "longitude": 107.5545593,
+   "source": "https://www.openstreetmap.org/relation/19381147",
+   "moved_km": 1.83,
+   "previous": [
+    16.4347,
+    107.5638
+   ]
+  },
+  {
+   "place_id": "curated-hue-34d1f7428d1c",
+   "name": "Lăng Gia Long",
+   "latitude": 16.3631567,
+   "longitude": 107.5964877,
+   "source": "https://www.openstreetmap.org/way/486744936",
+   "moved_km": 1.32,
+   "previous": [
+    16.375,
+    107.596
+   ]
+  },
+  {
+   "place_id": "curated-hue-575ef3813f80",
+   "name": "Nhà thờ Phủ Cam",
+   "latitude": 16.4526416,
+   "longitude": 107.5877433,
+   "source": "https://www.openstreetmap.org/way/118792054",
+   "moved_km": 0.92,
+   "previous": [
+    16.454,
+    107.5963
+   ]
+  },
+  {
+   "place_id": "curated-hue-62506f3a1eb9",
+   "name": "Lăng Đồng Khánh",
+   "latitude": 16.4300647,
+   "longitude": 107.5691683,
+   "source": "https://www.openstreetmap.org/relation/17953191",
+   "moved_km": 1.65,
+   "previous": [
+    16.442,
+    107.56
+   ]
+  },
+  {
+   "place_id": "curated-hue-77b923030046",
+   "name": "Lăng Minh Mạng",
+   "latitude": 16.3877909,
+   "longitude": 107.5678268,
+   "source": "https://www.openstreetmap.org/relation/18005955",
+   "moved_km": 0.65,
+   "previous": [
+    16.386,
+    107.562
+   ]
+  },
+  {
+   "place_id": "curated-hue-84b650179173",
+   "name": "Làng hương Thủy Xuân",
+   "latitude": 16.4339995,
+   "longitude": 107.5626893,
+   "source": "https://www.openstreetmap.org/way/1473275556",
+   "moved_km": 0.82,
+   "previous": [
+    16.4278,
+    107.5668
+   ]
+  },
+  {
+   "place_id": "curated-hue-acb26167c510",
+   "name": "Chùa Huyền Không Sơn Thượng",
+   "latitude": 16.4508253,
+   "longitude": 107.4938092,
+   "source": "https://www.openstreetmap.org/node/5614454822",
+   "moved_km": 5.1,
+   "previous": [
+    16.4125,
+    107.52
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-028b710076ae",
+   "name": "Đảo Bình Ba",
+   "latitude": 11.8399767,
+   "longitude": 109.2365138,
+   "source": "https://www.openstreetmap.org/way/141722627",
+   "moved_km": 5.96,
+   "previous": [
+    11.8,
+    109.2
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-2226658bbb8d",
+   "name": "Hòn Miễu",
+   "latitude": 12.1900161,
+   "longitude": 109.2264276,
+   "source": "https://www.openstreetmap.org/way/816512133",
+   "moved_km": 0.86,
+   "previous": [
+    12.197,
+    109.223
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-28f87ed15d72",
+   "name": "Tháp Trầm Hương",
+   "latitude": 12.2405575,
+   "longitude": 109.1969436,
+   "source": "https://www.openstreetmap.org/way/232454020",
+   "moved_km": 0.5,
+   "previous": [
+    12.245,
+    109.196
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-35e5e2f75bb1",
+   "name": "Chợ Đầm",
+   "latitude": 12.2552628,
+   "longitude": 109.1916514,
+   "source": "https://www.openstreetmap.org/relation/21159862",
+   "moved_km": 0.93,
+   "previous": [
+    12.247,
+    109.193
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-54ce345e7e5e",
+   "name": "Thác Ba Hồ",
+   "latitude": 12.3822485,
+   "longitude": 109.1329056,
+   "source": "https://www.openstreetmap.org/node/4082426389",
+   "moved_km": 7.35,
+   "previous": [
+    12.4235,
+    109.08
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-6849908705c7",
+   "name": "Chợ Vĩnh Hải",
+   "latitude": 12.2787934,
+   "longitude": 109.1940776,
+   "source": "https://www.openstreetmap.org/relation/16755650",
+   "moved_km": 2.08,
+   "previous": [
+    12.276,
+    109.213
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-6d22aac0e3b4",
+   "name": "Bãi Dài Cam Ranh",
+   "latitude": 12.0500128,
+   "longitude": 109.2082756,
+   "source": "https://www.openstreetmap.org/way/231779290",
+   "moved_km": 4.1,
+   "previous": [
+    12.017,
+    109.225
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-71b41f70c9a8",
+   "name": "Chợ Xóm Mới",
+   "latitude": 12.2427558,
+   "longitude": 109.1904431,
+   "source": "https://www.openstreetmap.org/way/266497124",
+   "moved_km": 2.39,
+   "previous": [
+    12.261,
+    109.202
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-8c2ac6236fe3",
+   "name": "I-Resort Nha Trang",
+   "latitude": 12.2717501,
+   "longitude": 109.1747925,
+   "source": "https://www.openstreetmap.org/way/397966700",
+   "moved_km": 1.03,
+   "previous": [
+    12.281,
+    109.174
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-940fd0cb6428",
+   "name": "Bãi Dốc Lết",
+   "latitude": 12.5593789,
+   "longitude": 109.231646,
+   "source": "https://www.openstreetmap.org/way/753496272",
+   "moved_km": 17.79,
+   "previous": [
+    12.4,
+    109.217
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-a9cd5836a0a3",
+   "name": "Bánh căn 51 Tô Hiến Thành",
+   "latitude": 12.2395428,
+   "longitude": 109.1921575,
+   "source": "https://www.openstreetmap.org/node/11402804635",
+   "moved_km": 0.88,
+   "previous": [
+    12.2468,
+    109.1955
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-bd1ff74293f1",
+   "name": "Nhà hàng Lạc Cảnh",
+   "latitude": 12.256969,
+   "longitude": 109.1945349,
+   "source": "https://www.openstreetmap.org/node/3093670170",
+   "moved_km": 1.86,
+   "previous": [
+    12.241,
+    109.1995
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-dea92d135c82",
+   "name": "Hòn Tằm",
+   "latitude": 12.1747907,
+   "longitude": 109.2431512,
+   "source": "https://www.openstreetmap.org/way/147536067",
+   "moved_km": 1.14,
+   "previous": [
+    12.185,
+    109.243
+   ]
+  },
+  {
+   "place_id": "curated-nha_trang-e660744c6296",
+   "name": "Hòn Một",
+   "latitude": 12.1802961,
+   "longitude": 109.2755198,
+   "source": "https://www.openstreetmap.org/node/13875306890",
+   "moved_km": 4.61,
+   "previous": [
+    12.2217,
+    109.2736
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-24de0b127777",
+   "name": "Hang Múa",
+   "latitude": 20.2286698,
+   "longitude": 105.935161,
+   "source": "https://www.openstreetmap.org/node/9942272682",
+   "moved_km": 1.42,
+   "previous": [
+    20.223,
+    105.923
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-3a4fa9be76df",
+   "name": "Tam Cốc - Bích Động",
+   "latitude": 20.2163426,
+   "longitude": 105.937457,
+   "source": "https://www.openstreetmap.org/node/4567308091",
+   "moved_km": 0.49,
+   "previous": [
+    20.215,
+    105.933
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-512e4a67dad3",
+   "name": "Chùa Bái Đính",
+   "latitude": 20.2736649,
+   "longitude": 105.8643917,
+   "source": "https://www.openstreetmap.org/way/449263549",
+   "moved_km": 0.44,
+   "previous": [
+    20.2769,
+    105.862
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-569a54c28e07",
+   "name": "Vườn quốc gia Cúc Phương",
+   "latitude": 20.3161795,
+   "longitude": 105.6051037,
+   "source": "https://www.openstreetmap.org/relation/15882261",
+   "moved_km": 0.31,
+   "previous": [
+    20.3166,
+    105.608
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-5925da2a53c2",
+   "name": "Núi Non Nước",
+   "latitude": 20.2618706,
+   "longitude": 105.9826088,
+   "source": "https://www.openstreetmap.org/node/11959083170",
+   "moved_km": 1.41,
+   "previous": [
+    20.2513,
+    105.9752
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-77b780d67b47",
+   "name": "Đền Vua Lê",
+   "latitude": 20.2861833,
+   "longitude": 105.9057284,
+   "source": "https://www.openstreetmap.org/way/772041801",
+   "moved_km": 0.42,
+   "previous": [
+    20.284,
+    105.909
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-7be198d309f0",
+   "name": "Đền Vua Đinh",
+   "latitude": 20.28811,
+   "longitude": 105.9124347,
+   "source": "https://www.openstreetmap.org/node/6305170385",
+   "moved_km": 0.68,
+   "previous": [
+    20.287,
+    105.906
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-c1c71cd6fdc9",
+   "name": "Hồ Đồng Thái",
+   "latitude": 20.0831631,
+   "longitude": 105.961767,
+   "source": "https://www.openstreetmap.org/way/474582170",
+   "moved_km": 17.96,
+   "previous": [
+    20.23,
+    105.89
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-c57fb6ca7686",
+   "name": "Chùa Bích Động",
+   "latitude": 20.2174623,
+   "longitude": 105.9157081,
+   "source": "https://www.openstreetmap.org/node/1540779110",
+   "moved_km": 2.33,
+   "previous": [
+    20.218,
+    105.938
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-f29b094a160a",
+   "name": "Cố đô Hoa Lư",
+   "latitude": 20.2828485,
+   "longitude": 105.9017497,
+   "source": "https://www.openstreetmap.org/way/1362974362",
+   "moved_km": 0.46,
+   "previous": [
+    20.28,
+    105.905
+   ]
+  },
+  {
+   "place_id": "curated-ninh_binh-ff1e70ff4fc8",
+   "name": "Động Am Tiên",
+   "latitude": 20.2815397,
+   "longitude": 105.9114446,
+   "source": "https://www.openstreetmap.org/node/5973661787",
+   "moved_km": 7.1,
+   "previous": [
+    20.221,
+    105.933
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-0c1d0d6cba9b",
+   "name": "Bãi đá Ông Địa",
+   "latitude": 10.9368487,
+   "longitude": 108.1842521,
+   "source": "https://www.openstreetmap.org/node/12698785329",
+   "moved_km": 11.22,
+   "previous": [
+    10.9355,
+    108.287
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-14afa2fbaf3c",
+   "name": "Bãi biển Hàm Tiến",
+   "latitude": 10.9454039,
+   "longitude": 108.2691616,
+   "source": "https://www.openstreetmap.org/way/75065375",
+   "moved_km": 0.97,
+   "previous": [
+    10.945,
+    108.278
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-2b8e091fc840",
+   "name": "Bàu Trắng",
+   "latitude": 11.067905,
+   "longitude": 108.4169219,
+   "source": "https://www.openstreetmap.org/way/141722609",
+   "moved_km": 1.61,
+   "previous": [
+    11.0575,
+    108.4067
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-479cbad73994",
+   "name": "Hải đăng Kê Gà",
+   "latitude": 10.6952853,
+   "longitude": 107.9915815,
+   "source": "https://www.openstreetmap.org/way/1272874768",
+   "moved_km": 2.01,
+   "previous": [
+    10.7133,
+    107.9906
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-49b72722af25",
+   "name": "Chùa Cổ Thạch",
+   "latitude": 11.1794044,
+   "longitude": 108.7160263,
+   "source": "https://www.openstreetmap.org/node/4920678826",
+   "moved_km": 10.24,
+   "previous": [
+    11.226,
+    108.635
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-4b5ee0cfe468",
+   "name": "Chợ Mũi Né",
+   "latitude": 10.9357696,
+   "longitude": 108.2868088,
+   "source": "https://www.openstreetmap.org/way/543900216",
+   "moved_km": 0.43,
+   "previous": [
+    10.938,
+    108.29
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-60c8e9dfb913",
+   "name": "Trường Dục Thanh",
+   "latitude": 10.9282527,
+   "longitude": 108.0961251,
+   "source": "https://www.openstreetmap.org/way/261710309",
+   "moved_km": 0.44,
+   "previous": [
+    10.9302,
+    108.0996
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-61682e272228",
+   "name": "Dinh Vạn Thủy Tú",
+   "latitude": 10.9231906,
+   "longitude": 108.1000546,
+   "source": "https://www.openstreetmap.org/way/541543831",
+   "moved_km": 0.58,
+   "previous": [
+    10.9275,
+    108.097
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-c17fd5def47f",
+   "name": "Suối Tiên Mũi Né",
+   "latitude": 10.9582685,
+   "longitude": 108.2624722,
+   "source": "https://www.openstreetmap.org/node/4290667290",
+   "moved_km": 2.81,
+   "previous": [
+    10.9534,
+    108.2877
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-c5a8fdf5416a",
+   "name": "Làng chài Mũi Né",
+   "latitude": 10.9409844,
+   "longitude": 108.2793613,
+   "source": "https://www.openstreetmap.org/node/12698776242",
+   "moved_km": 2.27,
+   "previous": [
+    10.933,
+    108.2985
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-ca0614e2630c",
+   "name": "Dinh Thầy Thím",
+   "latitude": 10.7235005,
+   "longitude": 107.8447271,
+   "source": "https://www.openstreetmap.org/way/1188468178",
+   "moved_km": 12.9,
+   "previous": [
+    10.67,
+    107.74
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-e00b27d015f3",
+   "name": "Đồi cát bay Mũi Né",
+   "latitude": 10.9495187,
+   "longitude": 108.2959324,
+   "source": "https://www.openstreetmap.org/way/1453744510",
+   "moved_km": 5.13,
+   "previous": [
+    10.968,
+    108.339
+   ]
+  },
+  {
+   "place_id": "curated-phan_thiet-e3fdb2397565",
+   "name": "Chợ Phan Thiết",
+   "latitude": 10.9260205,
+   "longitude": 108.0968427,
+   "source": "https://www.openstreetmap.org/way/541543889",
+   "moved_km": 0.66,
+   "previous": [
+    10.9292,
+    108.102
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-009f8da8ce16",
+   "name": "Cầu Hôn Phú Quốc",
+   "latitude": 10.0282631,
+   "longitude": 104.0041947,
+   "source": "https://www.openstreetmap.org/way/1467926468",
+   "moved_km": 2.3,
+   "previous": [
+    10.019,
+    104.023
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-071cef395a2f",
+   "name": "Vườn Quốc gia Phú Quốc",
+   "latitude": 10.3284812,
+   "longitude": 103.9556056,
+   "source": "https://www.openstreetmap.org/relation/15835921",
+   "moved_km": 2.47,
+   "previous": [
+    10.35,
+    103.95
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-078c575e4e24",
+   "name": "Hòn Móng Tay",
+   "latitude": 9.9181043,
+   "longitude": 104.0236569,
+   "source": "https://www.openstreetmap.org/way/485113170",
+   "moved_km": 8.39,
+   "previous": [
+    9.991,
+    104.004
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-0dfd46842984",
+   "name": "Rạch Tràm",
+   "latitude": 10.4042537,
+   "longitude": 103.9790977,
+   "source": "https://www.openstreetmap.org/way/930957048",
+   "moved_km": 19.64,
+   "previous": [
+    10.23,
+    103.95
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-19d8bed2b452",
+   "name": "VinWonders Phú Quốc",
+   "latitude": 10.3379964,
+   "longitude": 103.8544931,
+   "source": "https://www.openstreetmap.org/way/660104575",
+   "moved_km": 0.44,
+   "previous": [
+    10.3419,
+    103.8541
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-37ca29ff436c",
+   "name": "Vinpearl Safari Phú Quốc",
+   "latitude": 10.3393964,
+   "longitude": 103.8950113,
+   "source": "https://www.openstreetmap.org/way/753491820",
+   "moved_km": 4.35,
+   "previous": [
+    10.3447,
+    103.8556
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-78fed4343f49",
+   "name": "Grand World Phú Quốc",
+   "latitude": 10.32494,
+   "longitude": 103.8581376,
+   "source": "https://www.openstreetmap.org/way/936712302",
+   "moved_km": 1.49,
+   "previous": [
+    10.338,
+    103.861
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-a13ab73efb5a",
+   "name": "Hòn Gầm Ghì",
+   "latitude": 9.9120052,
+   "longitude": 104.0142652,
+   "source": "https://www.openstreetmap.org/way/485113168",
+   "moved_km": 2.06,
+   "previous": [
+    9.9,
+    104.0
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-a3d99e1980b7",
+   "name": "Bãi Khem",
+   "latitude": 10.0358209,
+   "longitude": 104.0323797,
+   "source": "https://www.openstreetmap.org/way/152288136",
+   "moved_km": 2.11,
+   "previous": [
+    10.054,
+    104.038
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-b3e42d7731e3",
+   "name": "Chợ đêm Phú Quốc",
+   "latitude": 10.2162958,
+   "longitude": 103.9605782,
+   "source": "https://www.openstreetmap.org/way/152800945",
+   "moved_km": 0.65,
+   "previous": [
+    10.2186,
+    103.966
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-b4a5b1f2bfdb",
+   "name": "Chợ Dương Đông",
+   "latitude": 10.2205444,
+   "longitude": 103.9598007,
+   "source": "https://www.openstreetmap.org/way/1328291798",
+   "moved_km": 0.68,
+   "previous": [
+    10.216,
+    103.964
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-d77affef57bf",
+   "name": "Bãi Trường",
+   "latitude": 10.138022,
+   "longitude": 103.9736958,
+   "source": "https://www.openstreetmap.org/way/32003769",
+   "moved_km": 12.72,
+   "previous": [
+    10.25,
+    103.95
+   ]
+  },
+  {
+   "place_id": "curated-phu_quoc-e59a9926bede",
+   "name": "Bãi Dài",
+   "latitude": 10.3344726,
+   "longitude": 103.8489721,
+   "source": "https://www.openstreetmap.org/way/451452488",
+   "moved_km": 3.96,
+   "previous": [
+    10.3,
+    103.84
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-253ca0a2ea15",
+   "name": "Red Dao House",
+   "latitude": 22.3362874,
+   "longitude": 103.8398872,
+   "source": "https://www.openstreetmap.org/node/4338110892",
+   "moved_km": 0.39,
+   "previous": [
+    22.3342,
+    103.8429
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-2f8c8066d3db",
+   "name": "Thác Tiên Sa",
+   "latitude": 22.3269558,
+   "longitude": 103.8343586,
+   "source": "https://www.openstreetmap.org/node/991996378",
+   "moved_km": 0.36,
+   "previous": [
+    22.329,
+    103.8317
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-3ed0356b3c6f",
+   "name": "Thác Tình Yêu",
+   "latitude": 22.3473362,
+   "longitude": 103.7724285,
+   "source": "https://www.openstreetmap.org/node/2440165325",
+   "moved_km": 11.23,
+   "previous": [
+    22.2918,
+    103.8636
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-42f135762416",
+   "name": "Bản Hồ",
+   "latitude": 22.2636877,
+   "longitude": 103.9680547,
+   "source": "https://www.openstreetmap.org/node/2587552089",
+   "moved_km": 8.44,
+   "previous": [
+    22.3,
+    103.896
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-5ea8b9da34ea",
+   "name": "Quảng trường trung tâm Sa Pa",
+   "latitude": 22.3351423,
+   "longitude": 103.8414526,
+   "source": "https://www.openstreetmap.org/way/1574003342",
+   "moved_km": 0.35,
+   "previous": [
+    22.3361,
+    103.8447
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-62be98ea7800",
+   "name": "Chợ Sa Pa",
+   "latitude": 22.338292,
+   "longitude": 103.8519846,
+   "source": "https://www.openstreetmap.org/node/4811351954",
+   "moved_km": 0.93,
+   "previous": [
+    22.3358,
+    103.8434
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-828befd74935",
+   "name": "Good Morning Vietnam Sa Pa",
+   "latitude": 22.3324289,
+   "longitude": 103.8395371,
+   "source": "https://www.openstreetmap.org/node/5459024629",
+   "moved_km": 0.54,
+   "previous": [
+    22.335,
+    103.844
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-8f97da9d3be2",
+   "name": "Núi Hàm Rồng",
+   "latitude": 22.3325807,
+   "longitude": 103.8624287,
+   "source": "https://www.openstreetmap.org/node/11624629968",
+   "moved_km": 2.19,
+   "previous": [
+    22.338,
+    103.842
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-e25a2602b359",
+   "name": "Bảo tàng Sa Pa",
+   "latitude": 22.3355407,
+   "longitude": 103.8400955,
+   "source": "https://www.openstreetmap.org/node/3668724311",
+   "moved_km": 0.44,
+   "previous": [
+    22.3366,
+    103.8442
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-e307824c1866",
+   "name": "Hồ Sa Pa",
+   "latitude": 22.3381671,
+   "longitude": 103.8461327,
+   "source": "https://www.openstreetmap.org/relation/10753202",
+   "moved_km": 0.42,
+   "previous": [
+    22.3347,
+    103.8445
+   ]
+  },
+  {
+   "place_id": "curated-sa_pa-e8905daf0cd2",
+   "name": "Thác Bạc",
+   "latitude": 22.3632406,
+   "longitude": 103.7768287,
+   "source": "https://www.openstreetmap.org/node/13043101392",
+   "moved_km": 1.01,
+   "previous": [
+    22.3556,
+    103.7822
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-0502538db5bc",
+   "name": "Đồi Con Heo",
+   "latitude": 10.3280596,
+   "longitude": 107.0865968,
+   "source": "https://www.openstreetmap.org/node/6314254009",
+   "moved_km": 1.35,
+   "previous": [
+    10.3395,
+    107.0825
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-09a5c9f319d5",
+   "name": "Niết Bàn Tịnh Xá",
+   "latitude": 10.3306313,
+   "longitude": 107.0767986,
+   "source": "https://www.openstreetmap.org/way/259518443",
+   "moved_km": 0.81,
+   "previous": [
+    10.3325,
+    107.084
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-0d1b6e7a6639",
+   "name": "Bãi Dâu",
+   "latitude": 10.3685598,
+   "longitude": 107.0615278,
+   "source": "https://www.openstreetmap.org/way/895756059",
+   "moved_km": 4.21,
+   "previous": [
+    10.37,
+    107.1
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-467813792e3e",
+   "name": "Hồ Mây Park",
+   "latitude": 10.3594711,
+   "longitude": 107.0676503,
+   "source": "https://www.openstreetmap.org/node/7403730668",
+   "moved_km": 2.57,
+   "previous": [
+    10.377,
+    107.083
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-6330a8d10794",
+   "name": "Nhà hàng Gành Hào",
+   "latitude": 10.3601364,
+   "longitude": 107.0603327,
+   "source": "https://www.openstreetmap.org/node/5600351765",
+   "moved_km": 1.94,
+   "previous": [
+    10.3475,
+    107.0725
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-6ea66b1e274d",
+   "name": "Hải đăng Vũng Tàu",
+   "latitude": 10.3341104,
+   "longitude": 107.0776556,
+   "source": "https://www.openstreetmap.org/way/229301316",
+   "moved_km": 0.67,
+   "previous": [
+    10.3338,
+    107.0715
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-8dfbbb7fdb16",
+   "name": "Bánh khọt Gốc Vú Sữa",
+   "latitude": 10.3401079,
+   "longitude": 107.0788611,
+   "source": "https://www.openstreetmap.org/way/259528282",
+   "moved_km": 0.52,
+   "previous": [
+    10.3448,
+    107.0791
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-9a28c7704919",
+   "name": "Thích Ca Phật Đài",
+   "latitude": 10.3746285,
+   "longitude": 107.0705354,
+   "source": "https://www.openstreetmap.org/node/1276258153",
+   "moved_km": 1.21,
+   "previous": [
+    10.3753,
+    107.0816
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-9a3d58b57390",
+   "name": "Bãi Dứa",
+   "latitude": 10.3275338,
+   "longitude": 107.0801591,
+   "source": "https://www.openstreetmap.org/way/222906164",
+   "moved_km": 0.62,
+   "previous": [
+    10.3318,
+    107.0765
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-a29a0de02e1a",
+   "name": "Đình Thắng Tam",
+   "latitude": 10.3404798,
+   "longitude": 107.0832928,
+   "source": "https://www.openstreetmap.org/relation/3481315",
+   "moved_km": 1.0,
+   "previous": [
+    10.347,
+    107.077
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-aa3e37670a4d",
+   "name": "Bạch Dinh",
+   "latitude": 10.3507331,
+   "longitude": 107.0686417,
+   "source": "https://www.openstreetmap.org/way/220753354",
+   "moved_km": 0.93,
+   "previous": [
+    10.3435,
+    107.0729
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-bd182cf5fc1b",
+   "name": "Hòn Bà Vũng Tàu",
+   "latitude": 10.3238724,
+   "longitude": 107.0892665,
+   "source": "https://www.openstreetmap.org/way/121194575",
+   "moved_km": 2.67,
+   "previous": [
+    10.3337,
+    107.067
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-dbd710221ddf",
+   "name": "Chợ Xóm Lưới",
+   "latitude": 10.3414775,
+   "longitude": 107.0760829,
+   "source": "https://www.openstreetmap.org/node/2649575440",
+   "moved_km": 1.16,
+   "previous": [
+    10.35,
+    107.07
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-e2e704fc2045",
+   "name": "Hồ Tràm Strip",
+   "latitude": 10.4856296,
+   "longitude": 107.4545673,
+   "source": "https://www.openstreetmap.org/way/516689823",
+   "moved_km": 3.13,
+   "previous": [
+    10.488,
+    107.426
+   ]
+  },
+  {
+   "place_id": "curated-vung_tau-efa7b61e7faf",
+   "name": "Mũi Nghinh Phong",
+   "latitude": 10.3204661,
+   "longitude": 107.083721,
+   "source": "https://www.openstreetmap.org/node/2435353682",
+   "moved_km": 0.51,
+   "previous": [
+    10.325,
+    107.083
+   ]
+  },
+  {
+   "place_id": "est-can_tho-c7f71a9ee1b8",
+   "name": "Đền thờ Vua Hùng Cần Thơ",
+   "latitude": 10.0676047,
+   "longitude": 105.7317004,
+   "source": "https://www.openstreetmap.org/way/1270429377",
+   "moved_km": 0.46,
+   "previous": [
+    10.065,
+    105.735
+   ]
+  },
+  {
+   "place_id": "est-can_tho-ca9393b7d889",
+   "name": "Làng du lịch sinh thái Ông Đề",
+   "latitude": 9.9905834,
+   "longitude": 105.7092021,
+   "source": "https://www.openstreetmap.org/node/11919860607",
+   "moved_km": 1.63,
+   "previous": [
+    9.995,
+    105.695
+   ]
+  },
+  {
+   "place_id": "est-da_lat-7df721364e64",
+   "name": "Chùa Linh Quang",
+   "latitude": 11.9569302,
+   "longitude": 108.4284141,
+   "source": "https://www.openstreetmap.org/way/232458166",
+   "moved_km": 1.06,
+   "previous": [
+    11.9475,
+    108.43
+   ]
+  },
+  {
+   "place_id": "est-da_lat-d85ef0f5b3e3",
+   "name": "Thung lũng Vàng",
+   "latitude": 12.0067009,
+   "longitude": 108.3827889,
+   "source": "https://www.openstreetmap.org/node/4293297115",
+   "moved_km": 0.78,
+   "previous": [
+    12.0,
+    108.385
+   ]
+  },
+  {
+   "place_id": "est-da_lat-e72f6d26d12b",
+   "name": "Nhà thờ Cam Ly",
+   "latitude": 11.9438798,
+   "longitude": 108.4220243,
+   "source": "https://www.openstreetmap.org/way/515288602",
+   "moved_km": 0.88,
+   "previous": [
+    11.943,
+    108.414
+   ]
+  },
+  {
+   "place_id": "est-da_lat-e7e2ff44d7dc",
+   "name": "Thác Hang Cọp",
+   "latitude": 11.9493875,
+   "longitude": 108.5479725,
+   "source": "https://www.openstreetmap.org/node/3816819309",
+   "moved_km": 4.57,
+   "previous": [
+    11.91,
+    108.56
+   ]
+  },
+  {
+   "place_id": "est-ha_long-1a7556e11860",
+   "name": "Quảng trường 30/10",
+   "latitude": 20.9478146,
+   "longitude": 107.0982467,
+   "source": "https://www.openstreetmap.org/relation/9366801",
+   "moved_km": 1.4,
+   "previous": [
+    20.95,
+    107.085
+   ]
+  },
+  {
+   "place_id": "est-ho_chi_minh-50217c080a1a",
+   "name": "Ốc Đào",
+   "latitude": 10.7652142,
+   "longitude": 106.6846551,
+   "source": "https://www.openstreetmap.org/node/13541335703",
+   "moved_km": 0.33,
+   "previous": [
+    10.7655,
+    106.6877
+   ]
+  },
+  {
+   "place_id": "est-ho_chi_minh-7b8191ddf466",
+   "name": "Chợ hoa Hồ Thị Kỷ",
+   "latitude": 10.7657014,
+   "longitude": 106.6772919,
+   "source": "https://www.openstreetmap.org/way/152992729",
+   "moved_km": 0.31,
+   "previous": [
+    10.7645,
+    106.6747
+   ]
+  },
+  {
+   "place_id": "est-ho_chi_minh-b71fe49c6c3e",
+   "name": "Công viên Gia Định",
+   "latitude": 10.8125387,
+   "longitude": 106.6752341,
+   "source": "https://www.openstreetmap.org/relation/17583696",
+   "moved_km": 0.31,
+   "previous": [
+    10.812,
+    106.678
+   ]
+  },
+  {
+   "place_id": "est-hue-20ef17b4d5be",
+   "name": "Điện Hòn Chén",
+   "latitude": 16.4219646,
+   "longitude": 107.5629208,
+   "source": "https://www.openstreetmap.org/way/1075014568",
+   "moved_km": 1.85,
+   "previous": [
+    16.4065,
+    107.5565
+   ]
+  },
+  {
+   "place_id": "est-hue-c1153a8577ca",
+   "name": "Đồi Vọng Cảnh",
+   "latitude": 16.4283613,
+   "longitude": 107.5639447,
+   "source": "https://www.openstreetmap.org/way/1075018793",
+   "moved_km": 0.71,
+   "previous": [
+    16.422,
+    107.564
+   ]
+  },
+  {
+   "place_id": "est-hue-e5949cc106ed",
+   "name": "Đầm Chuồn",
+   "latitude": 16.5226488,
+   "longitude": 107.6382546,
+   "source": "https://www.openstreetmap.org/node/7372876886",
+   "moved_km": 4.31,
+   "previous": [
+    16.49,
+    107.66
+   ]
+  },
+  {
+   "place_id": "est-nha_trang-2fa186d4d065",
+   "name": "Lotte Mart Nha Trang",
+   "latitude": 12.2520677,
+   "longitude": 109.1772925,
+   "source": "https://www.openstreetmap.org/node/12735698301",
+   "moved_km": 0.31,
+   "previous": [
+    12.2525,
+    109.1745
+   ]
+  },
+  {
+   "place_id": "est-nha_trang-a7e4b2ba1381",
+   "name": "Hòn Đỏ",
+   "latitude": 12.2665607,
+   "longitude": 109.2084421,
+   "source": "https://www.openstreetmap.org/way/265148348",
+   "moved_km": 1.05,
+   "previous": [
+    12.276,
+    109.2075
+   ]
+  },
+  {
+   "place_id": "est-nha_trang-ae67d317565f",
+   "name": "Bãi biển Đại Lãnh",
+   "latitude": 12.8267656,
+   "longitude": 109.3586158,
+   "source": "https://www.openstreetmap.org/node/7495819111",
+   "moved_km": 3.47,
+   "previous": [
+    12.85,
+    109.38
+   ]
+  },
+  {
+   "place_id": "est-ninh_binh-327aac9c6890",
+   "name": "Bảo tàng Ninh Bình",
+   "latitude": 20.258795,
+   "longitude": 105.9807146,
+   "source": "https://www.openstreetmap.org/way/1275484622",
+   "moved_km": 0.82,
+   "previous": [
+    20.26,
+    105.973
+   ]
+  },
+  {
+   "place_id": "est-phan_thiet-c3aee17a5260",
+   "name": "Lotte Mart Phan Thiết",
+   "latitude": 10.9389665,
+   "longitude": 108.1107298,
+   "source": "https://www.openstreetmap.org/way/262169224",
+   "moved_km": 0.33,
+   "previous": [
+    10.937,
+    108.113
+   ]
+  },
+  {
+   "place_id": "est-vung_tau-6838503d054d",
+   "name": "Nhà Lớn Long Sơn",
+   "latitude": 10.454398,
+   "longitude": 107.0962362,
+   "source": "https://www.openstreetmap.org/way/614449966",
+   "moved_km": 0.38,
+   "previous": [
+    10.451,
+    107.096
+   ]
+  },
+  {
+   "place_id": "est-vung_tau-e3a1557d26a0",
+   "name": "Bảo tàng Vũ khí cổ Robert Taylor",
+   "latitude": 10.3511342,
+   "longitude": 107.0748,
+   "source": "https://www.openstreetmap.org/node/5606336362",
+   "moved_km": 0.53,
+   "previous": [
+    10.3475,
+    107.078
+   ]
+  },
+  {
+   "place_id": "gen-can_tho-c1d2e3f4a502",
+   "name": "Chùa Nam Nhã",
+   "latitude": 10.0719975,
+   "longitude": 105.7542024,
+   "source": "https://www.openstreetmap.org/node/1793935355",
+   "moved_km": 4.63,
+   "previous": [
+    10.039,
+    105.78
+   ]
+  },
+  {
+   "place_id": "gen-can_tho-c1d2e3f4a504",
+   "name": "Chùa Phật Học",
+   "latitude": 10.0330499,
+   "longitude": 105.7842464,
+   "source": "https://www.openstreetmap.org/way/543313532",
+   "moved_km": 1.0,
+   "previous": [
+    10.042,
+    105.783
+   ]
+  },
+  {
+   "place_id": "gen-can_tho-c1d2e3f4a510",
+   "name": "Bánh cống Cô Út",
+   "latitude": 10.0211946,
+   "longitude": 105.7638869,
+   "source": "https://www.openstreetmap.org/node/5251645331",
+   "moved_km": 2.66,
+   "previous": [
+    10.031,
+    105.786
+   ]
+  },
+  {
+   "place_id": "gen-can_tho-c1d2e3f4a517",
+   "name": "Chợ Xuân Khánh",
+   "latitude": 10.0266106,
+   "longitude": 105.7768657,
+   "source": "https://www.openstreetmap.org/way/165936606",
+   "moved_km": 0.86,
+   "previous": [
+    10.027,
+    105.769
+   ]
+  },
+  {
+   "place_id": "gen-can_tho-c1d2e3f4a521",
+   "name": "Bờ kè sông Hậu",
+   "latitude": 10.049048,
+   "longitude": 105.7910388,
+   "source": "https://www.openstreetmap.org/node/4730514522",
+   "moved_km": 0.35,
+   "previous": [
+    10.048,
+    105.788
+   ]
+  },
+  {
+   "place_id": "gen-ha_noi-d1e2f3a4b502",
+   "name": "Chùa Kim Liên",
+   "latitude": 21.0585267,
+   "longitude": 105.83297,
+   "source": "https://www.openstreetmap.org/node/4544230189",
+   "moved_km": 1.43,
+   "previous": [
+    21.063,
+    105.82
+   ]
+  },
+  {
+   "place_id": "gen-ha_noi-d1e2f3a4b508",
+   "name": "Chợ hoa Quảng Bá",
+   "latitude": 21.0682495,
+   "longitude": 105.8272643,
+   "source": "https://www.openstreetmap.org/node/2136318858",
+   "moved_km": 0.33,
+   "previous": [
+    21.071,
+    105.826
+   ]
+  },
+  {
+   "place_id": "gen-ha_noi-d1e2f3a4b513",
+   "name": "Quán Ăn Ngon Phan Bội Châu",
+   "latitude": 21.0262605,
+   "longitude": 105.8433041,
+   "source": "https://www.openstreetmap.org/node/721836715",
+   "moved_km": 0.31,
+   "previous": [
+    21.0235,
+    105.843
+   ]
+  },
+  {
+   "place_id": "gen-ha_noi-d1e2f3a4b516",
+   "name": "Công viên Hòa Bình",
+   "latitude": 21.0654087,
+   "longitude": 105.7872988,
+   "source": "https://www.openstreetmap.org/way/208188482",
+   "moved_km": 0.73,
+   "previous": [
+    21.072,
+    105.787
+   ]
+  },
+  {
+   "place_id": "gen-hoi_an-a1b2c3d4e512",
+   "name": "Làng đúc đồng Phước Kiều",
+   "latitude": 15.8700868,
+   "longitude": 108.2613646,
+   "source": "https://www.openstreetmap.org/node/10709724108",
+   "moved_km": 6.86,
+   "previous": [
+    15.895,
+    108.32
+   ]
+  },
+  {
+   "place_id": "gen-phu_quoc-b1c2d3e4f508",
+   "name": "Hòn Thơm",
+   "latitude": 9.9564966,
+   "longitude": 104.018065,
+   "source": "https://www.openstreetmap.org/node/13654194219",
+   "moved_km": 5.96,
+   "previous": [
+    10.01,
+    104.015
+   ]
+  },
+  {
+   "place_id": "gen-phu_quoc-b1c2d3e4f513",
+   "name": "Rory's Beach Bar",
+   "latitude": 10.2514745,
+   "longitude": 104.0805033,
+   "source": "https://www.openstreetmap.org/node/6342537589",
+   "moved_km": 13.85,
+   "previous": [
+    10.248,
+    103.954
+   ]
+  },
+  {
+   "place_id": "gen-phu_quoc-b1c2d3e4f514",
+   "name": "Chuồn Chuồn Restaurant",
+   "latitude": 10.2088622,
+   "longitude": 103.9657591,
+   "source": "https://www.openstreetmap.org/node/4792974669",
+   "moved_km": 5.0,
+   "previous": [
+    10.252,
+    103.953
+   ]
+  },
+  {
+   "place_id": "gen-phu_quoc-b1c2d3e4f515",
+   "name": "Công viên nước Aquatopia",
+   "latitude": 9.9564319,
+   "longitude": 104.0158943,
+   "source": "https://www.openstreetmap.org/way/1092523953",
+   "moved_km": 6.18,
+   "previous": [
+    10.012,
+    104.017
+   ]
+  },
+  {
+   "place_id": "gen-phu_quoc-b1c2d3e4f517",
+   "name": "Chợ An Thới",
+   "latitude": 10.0176177,
+   "longitude": 104.0137681,
+   "source": "https://www.openstreetmap.org/node/7629278439",
+   "moved_km": 2.52,
+   "previous": [
+    10.04,
+    104.01
+   ]
+  },
+  {
+   "place_id": "wv-phu_quoc-c9d1e09a334d",
+   "name": "Bãi Sao",
+   "latitude": 10.0529425,
+   "longitude": 104.0374073,
+   "source": "https://www.openstreetmap.org/way/152287771",
+   "moved_km": 0.45,
+   "previous": [
+    10.056788,
+    104.036246
+   ]
+  }
+ ],
+ "location_policy": "Chỉ sửa khi OSM có địa điểm trùng tên và loại, lệch hơn 0,3 km. Vịnh, đầm, chuỗi quán và tên có nhiều kết quả được giữ nguyên."
+}

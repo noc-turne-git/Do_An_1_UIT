@@ -36,6 +36,7 @@ class ScheduledStop(Model):
     travel_minutes_before: int | None = None
     cost: CostRange | None = None
     price_status: str
+    included_in_shared_ticket: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class DaySchedule(Model):

@@ -75,6 +75,7 @@ class GooglePlace:
     taxonomy_tags: tuple[str, ...] = ()
     supported_meals: tuple[str, ...] | None = None
     dish_types: tuple[str, ...] | None = None
+    experience_type: str | None = None
     service_scope: str | None = None
     opening_hours_verified: bool = False
     last_verified_at: datetime | None = None

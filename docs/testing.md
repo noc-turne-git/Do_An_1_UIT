@@ -20,6 +20,7 @@ Each suite skips when its URL is unset.
 | `INTERACTION_TEST_DATABASE_URL` | Chat interactions and planning checkpoints |
 | `HOTEL_TEST_DATABASE_URL` | Hotel import |
 | `IMPORT_TEST_DATABASE_URL` | Place import and price rollback |
+| `SYNC_TEST_DATABASE_URL` | Copying Supabase places without losing local edits |
 
 Run frontend checks from the repository root:
 
@@ -47,6 +48,21 @@ Chạy phase `before` trên phiên bản trước khi sửa; không ghi đè inp
 Thư mục chứa hash nguồn, input/output từng lần, model, solver log, Validator, metrics,
 `comparison.json`, `comparison.csv` và `report.md`. Các ca đã chạy được giữ nguyên khi tiếp tục.
 Chi tiết ràng buộc và objective ở [chính sách lập lịch](ai/PLANNING_SCHEDULING_POLICY.md).
+
+## Baseline toàn bộ pipeline
+
+`scripts/pipeline_baseline.py` chạy Agent B, Agent C, CP-SAT và Validator thật trên 8 chuyến cố định,
+cùng 4 input ghi từ trace Đà Lạt. Script không gọi LLM; Agent C dùng chiến lược mặc định và
+thời gian di chuyển tính theo Haversine. Kết quả dùng để so sánh trước/sau, không đại diện cho chat thật.
+
+```powershell
+python -B scripts/pipeline_baseline.py capture agent_results/<đợt>          # đọc catalog, đo pool, lưu PlanningInput
+python -B scripts/pipeline_baseline.py solve agent_results/<đợt>            # lập lịch và đo kết quả
+python -B scripts/pipeline_baseline.py solve agent_results/<đợt> --inputs agent_results/baseline_20261228/inputs   # chỉ so Engine
+python -B scripts/pipeline_baseline.py compare agent_results/baseline_20261228 agent_results/<đợt>
+```
+
+Baseline trước cải thiện nằm ở `agent_results/baseline_20261228`. Giữ nguyên `--jobs` khi so thời gian Solver.
 
 ## Mock workflow
 

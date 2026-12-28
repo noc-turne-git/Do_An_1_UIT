@@ -625,7 +625,7 @@ def test_http_planning_actions_are_revision_checked_and_idempotent(workflow_db, 
 
 @pytest.mark.postgres
 @pytest.mark.parametrize("first_turn", [
-    "normal", "timeout", "scope_confirmation", "transport_revision",
+    "normal", "timeout", "transport_in_budget", "transport_revision",
     pytest.param("live", marks=[
         pytest.mark.live,
         pytest.mark.skipif(os.getenv("TR06_LIVE_SMOKE") != "1", reason="Opt in with TR06_LIVE_SMOKE=1"),
@@ -646,7 +646,7 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
     data, agent = hotel_fixture(dataset, snapshot, rooms=[2, 1])
     hotel, = data.places
     trip = data.request
-    if first_turn in {"scope_confirmation", "live"}:
+    if first_turn in {"transport_in_budget", "live"}:
         trip.budget.includes.append("local_transport")
     trip.trip.lodging_nights = 2
     trip.daily_preferences = []
@@ -709,19 +709,6 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
             })
         else:
             response = client.post(route, json={"content": prompt})
-        if first_turn in {"scope_confirmation", "live"}:
-            assert response.status_code == 201, response.text
-            pending = response.json()
-            assert pending["workflow_status"] == "clarifying"
-            assert pending["itinerary"] is None
-            question, = pending["questions"]
-            assert set(question["constraint_proposal"]["current_values"]["budget.includes"]) == {
-                "accommodation", "local_transport"}
-            response = client.post(route, json={
-                "conversation_id": pending["conversation_id"], "workflow_id": pending["workflow_id"],
-                "expected_revision": pending["revision"], "expected_transitions": pending["transitions"],
-                "episode_id": question["episode_id"], "question_id": question["question_id"], "content": "Có",
-            })
         assert response.status_code == 201, response.text
         turn = response.json()
         if first_turn == "live" and turn["planning_outcome"] != "completed":
@@ -757,7 +744,7 @@ def test_chat_real_solver_roundtrips_hotel_evidence_and_name(workflow_db, datase
         assert itinerary["selected_hotel_id"] == hotel.place_id
         assert itinerary["summary"]["total_cost"] == {"min": 1_200_000, "max": 1_200_000}
         assert itinerary["budget_cost_categories"] == ["accommodation"]
-        assert "chưa bao gồm chi phí di chuyển" in turn["assistant"]["content"]
+        assert "chưa bao gồm tiền di chuyển" in turn["assistant"]["content"]
         workflow_id = turn["workflow_id"]
         with workflow_db.sessions.begin() as session:
             session.execute(update(PlaceRecord).where(PlaceRecord.place_id == hotel.place_id)

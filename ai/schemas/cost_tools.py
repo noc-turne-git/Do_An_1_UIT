@@ -5,9 +5,9 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictBool, StrictInt, model_validator
 
 from ai.schemas.place_contracts import (
-    BATCH_LIMIT, CHOICE_LIMIT, CostContext, PlaceKey, PlaceReference, PlaceSelector,
+    BATCH_LIMIT, CHOICE_LIMIT, CostContext, PlaceAnswerFocus, PlaceKey, PlaceReference, PlaceSelector, WebPriceEvidence,
 )
-from shared.contracts import Model
+from shared.contracts import FREE_MEAL_BELOW_AGE, Model
 
 TOOL_NAME = 'estimate_place_cost'
 
@@ -37,6 +37,8 @@ class EstimatePlaceCostArgs(Model):
     children_ages: list[Annotated[StrictInt, Field(ge=0, le=17)]] | None = None
     room_count: Quantity | None = None
     visit_date: date | None = None
+    answer_focus: PlaceAnswerFocus | None = Field(default=None, description='The standalone question, with any budget '
+        'limit, ticket type, language or format the user stated. Used only to word prices found on the web.')
 
     @model_validator(mode='after')
     def consistent_request(self):
@@ -56,7 +58,7 @@ class EstimatePlaceCostArgs(Model):
 
 PriceGroup = Literal['verified', 'estimated', 'free', 'unknown']
 MissingCost = Literal['price', 'child_price', 'child_ages', 'room_allocation', 'shared_ticket',
-                      'service_details', 'invalid_price', 'not_found']
+                      'service_details', 'invalid_price', 'not_found', 'web_price', 'web_unavailable']
 FactSource = Literal['user', 'previous', 'trip', 'default']
 
 
@@ -76,6 +78,7 @@ class CostItem(Model):
     nights: Quantity | None = None
     meals: Quantity | None = None
     audience_tariff: StrictBool = False
+    child_fare_estimated: StrictBool = False  # No child fare is stored, so children use the adult fare.
     total_min: Amount | None = None
     total_max: Amount | None = None
     missing: MissingCost | None = None
@@ -118,6 +121,11 @@ class CostParty(Model):
     def total(self):
         return self.adults + self.children
 
+    @property
+    def meal_payers(self):
+        """Guests charged for food, by the same rule as the trip planner."""
+        return self.total - sum(age < FREE_MEAL_BELOW_AGE for age in self.children_ages)
+
 
 class CostValidationError(Model):
     code: Literal['INVALID_PLACE_BINDING', 'DUPLICATE_PLACE']
@@ -141,6 +149,9 @@ class EstimatePlaceCostResult(Model):
     needs: list[Literal['place', 'area', 'party', 'nights']] = Field(default_factory=list)
     choices: list[PlaceReference] = Field(default_factory=list, max_length=BATCH_LIMIT * CHOICE_LIMIT)
     context: CostContext | None = None
+    # Places of this request that only the web has a price for.
+    web_prices: list[WebPriceEvidence] = Field(default_factory=list, max_length=BATCH_LIMIT)
+    answer_focus: str | None = None
     error_code: str | None = None
     retryable: StrictBool = False
     validation_error: CostValidationError | None = None

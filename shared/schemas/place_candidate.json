@@ -32,6 +32,48 @@
       "title": "DataQuality",
       "type": "object"
     },
+    "ExperienceType": {
+      "enum": [
+        "beach",
+        "bay_lagoon",
+        "island",
+        "boat_tour",
+        "waterfall",
+        "stream",
+        "lake",
+        "cave",
+        "mountain",
+        "viewpoint",
+        "sand_dune",
+        "nature_reserve",
+        "farm_garden",
+        "urban_park",
+        "bridge",
+        "square_landmark",
+        "walking_street",
+        "village",
+        "craft_village",
+        "pagoda_temple",
+        "church",
+        "assembly_hall",
+        "palace_tomb",
+        "old_house",
+        "historic_site",
+        "museum",
+        "market",
+        "shopping_center",
+        "specialty_shop",
+        "theme_park",
+        "water_park",
+        "hot_spring",
+        "wildlife",
+        "cable_car",
+        "theatre_show",
+        "sport_play"
+      ],
+      "title": "ExperienceType",
+      "type": "string"
+    },
     "FeatureCheck": {
       "additionalProperties": false,
       "properties": {
@@ -784,6 +826,17 @@
       ],
       "title": "Schema Version",
       "type": "string"
+    },
+    "experience_type": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExperienceType"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "dish_types": {
       "anyOf": [

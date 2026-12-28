@@ -17,6 +17,7 @@ from ai.prompts.orchestrator import (
     SEARCH_PROMPT, SEARCH_UNAVAILABLE_PROMPT, TRAVEL_INFORMATION_PROMPT,
 )
 from ai.tools.travel_information import TravelInformationTool
+from ai.schemas.travel_information import TravelInformationArgs
 from ai.schemas.trip_tools import PlanTripArgs
 from ai.tools.budget.estimate_place_cost import EstimatePlaceCostTool
 from ai.tools.itinerary.analyze_itinerary import AnalyzeItineraryTool
@@ -66,7 +67,14 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
     place_tool = PlaceDetailsTool(context, place_reader, place_resolver) if place_reader and place_resolver else None
     route_tool = EstimateRouteTool(context, place_reader, place_resolver, settings) if place_reader and place_resolver else None
     budget_agent = getattr(graph, 'budget_agent', None)
-    cost_tool = (EstimatePlaceCostTool(context, place_reader, place_resolver, budget_agent)
+
+    async def search_price(query):
+        # A separate instance: this search belongs to the cost result, not to a travel information turn.
+        return await TravelInformationTool(context, settings).execute(
+            TravelInformationArgs(kind='web_search', query=query))
+
+    cost_tool = (EstimatePlaceCostTool(context, place_reader, place_resolver, budget_agent,
+                                       web_search=search_price if settings.tavily_api_key is not None else None)
                  if place_reader and place_resolver and budget_agent is not None else None)
 
     analysis_tool = AnalyzeItineraryTool(context) if context.previous is not None else None

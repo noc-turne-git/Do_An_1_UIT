@@ -24,6 +24,7 @@ _ACTION_PRIORITY = {
     Reason.PRICED_ALTERNATIVE: 7,
     Reason.REQUIRED_COST_UNCERTAIN: 8,
     Reason.OPTIONAL_REFERENCE: 9,
+    Reason.SUPPLY_GAP: 9,
     Reason.REQUIRED_AVAILABILITY: 10,
 }
 
@@ -48,6 +49,7 @@ class SearchOpportunity(Model):
     reason: Literal[
         RouteReason.MUST_VISIT_RESOLUTION, RouteReason.REQUIRED_PRICE_FACTS,
         RouteReason.COVERAGE, RouteReason.PRICED_ALTERNATIVE, RouteReason.OPTIONAL_REFERENCE,
+        RouteReason.SUPPLY_GAP,
     ]
     target: SearchTarget
     supported: bool
@@ -142,6 +144,7 @@ def select_route(state: PolicyInput) -> RouteDecision:
     search = sorted(
         (item for item in state.search if state.batches_remaining and item.supported
          and item.work_key not in state.closed_work_keys
+         and (item.reason != Reason.SUPPLY_GAP or not overrun)
          and (item.reason != Reason.OPTIONAL_REFERENCE or (
              state.optional_batches_remaining and not (overrun and state.budget_conflict_retained)))),
         key=_search_order,

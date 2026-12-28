@@ -705,7 +705,14 @@ export function ChatsHome() {
               trip={getTripWorkspaceView(workspaceTripId, workspaceTitle, workspace.itinerary)}
               draftTrip={isDraftItinerary ? workspace : undefined}
               savedTrip={isDraftItinerary ? undefined : workspace}
-            /> : <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-tl-[22px] border-l border-slate-200 bg-white p-6">
+              draftSave={isDraftItinerary && conversationId && displayedItineraryId ? {
+                onSave: () => saveItinerary.mutate({ id: conversationId, itineraryId: displayedItineraryId, revision: checkpoint.data!.revision }),
+                label: savedItineraryId ? 'Save updated itinerary' : 'Save as trip',
+                pending: saveItinerary.isPending,
+                disabled: checkpoint.isFetching || authUserId === 'anonymous',
+                error: saveItinerary.isError ? saveItinerary.error.message : null,
+              } : undefined}
+            /> :<div className="flex min-h-0 flex-1 flex-col gap-3 rounded-tl-[22px] border-l border-slate-200 bg-white p-6">
               <h2 className="text-xl font-semibold">{linkedConversation?.trip_title ?? 'Saved trip'}</h2>
               {savedTrip.isError ? <>
                 <p role="alert" className="text-sm text-slate-600">Could not load the saved trip.</p>

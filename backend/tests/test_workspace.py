@@ -101,8 +101,9 @@ def test_workspace_fills_catalog_fields_without_changing_saved_activities():
     assert second.category == 'Custom' and second.price == 0 and second.catalog_price is None
     assert trip.workspace['activities'][0]['image'] is None
     session.execute.assert_called_once()
-    place.price = dict(min=0, max=0, currency='VND', price_status='VERIFIED_FREE')
-    assert workspace_view(session, trip).activities[0].price == 0
+    for status in ('VERIFIED_FREE', 'ESTIMATED_FREE'):
+        place.price = dict(min=0, max=0, currency='VND', price_status=status)
+        assert workspace_view(session, trip).activities[0].price == 0
 
 
 def test_generated_activity_uses_catalog_name_photo_and_price(monkeypatch):

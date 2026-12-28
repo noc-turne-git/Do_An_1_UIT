@@ -15,17 +15,18 @@ from ai.planning.extraction import extract_itinerary, snapshot
 from ai.planning.constraints import budget_floor_twice
 from ai.planning.objectives import (
     add_budget_priority, budget_diagnostics, budget_pool_cost_upper_bound, budget_quality_utility,
-    budget_search_utility,
+    budget_search_utility, search_value,
 )
 from ai.planning.scheduling_policy import (
     COMPACT_GAP_MINUTES, DISH_FAMILY,
-    check_in_rest_target, day_bounds, full_day, meal_specialty, preferred_node_window, road_policy,
+    check_in_rest_target, day_bounds, full_day, major_attractions, meal_specialty, preferred_node_window, road_policy,
     visit_category, visit_preferences,
 )
 from ai.planning.itinerary_edits import (
     baseline_meals, fills_replacement, matches_target, replacement_groups, slot_key,
 )
-from ai.planning.neighborhoods import replace_poor_value, search_routes, spending_ceiling
+from ai.planning.neighborhoods import replace_poor_value, search_routes, seed_full_model, spending_ceiling
+from ai.planning.preflight import meals_needing_repeats
 from ai.planning.solvers.alns import supported as route_search_supported
 from ai.planning.solvers.cp_sat import build_model, explain_conflict
 from shared.contracts import clock_minutes
@@ -36,6 +37,12 @@ SOLUTION_STATUSES = (cp_model.OPTIMAL, cp_model.FEASIBLE)
 MIN_DENSE_FOLLOWUP_SECONDS = 1.
 MIN_RESTRICTED_FOLLOWUP_SECONDS = .4
 MIN_ROUTE_SEARCH_SECONDS = 3.
+# Smaller trips share the window: route search supplies the start, CP-SAT continues from it.
+SEED_ROUTE_SHARE = .4
+# A 25-node day trip did worse with a shared window, 74 and 82 nodes did better.
+MIN_ROUTE_NODES = 50
+MIN_CEILING_NODES = 20
+SEED_MODEL_SECONDS = 1.5
 SPENDING_CEILING_SECONDS = .15
 VALUE_CEILING_SECONDS = .3
 VALUE_CHECK_SECONDS = .5
@@ -46,7 +53,9 @@ CONFLICT_SECONDS = 5.
 PROVEN_BUDGET_REASONS = {
     "candidate_cost_envelope_below_target": "hard_budget",
     "daily_activity_count_envelope_below_target": "hard_budget_and_activity_limits",
+    "candidate_ceiling_below_target": "all_meals_distinct_venues",
     "price_range_ceiling_below_target": "hard_budget_all_meals_distinct_venues",
+    "repeat_ceiling_below_target": "hard_budget_all_meals",
     "quality_ceiling_below_target": "hard_budget_all_meals_distinct_venues_same_hotel_score_no_extra_visits",
     "below_target_under_incumbent_guardrails": "incumbent_quality_guardrails",
 }
@@ -100,6 +109,10 @@ def budget_shortfall_message(diagnostic, amount):
     """State the share used and whether the shortfall is proven or an unfinished search."""
     percent = str(diagnostic["used_percent"]).replace(".", ",")
     used = f"Chi phí kỳ vọng đạt {percent}% ngân sách, chưa vượt mục tiêu 90%."
+    upper = diagnostic.get("upper_percent")
+    if upper is not None and upper >= 90:
+        # The hard cap applies to the top of every price range.
+        used += f" Nếu mọi dịch vụ ở mức giá cao nhất, chi phí đạt {str(upper).replace('.', ',')}% ngân sách."
     ceilings = [value for key in ("optimistic_pool_upper_vnd", "optimistic_count_upper_vnd", "price_ceiling_vnd",
                                   "quality_ceiling_vnd") if (value := diagnostic.get(key)) is not None]
     # Round the bound up so the stated ceiling is never tighter than the proof.
@@ -108,7 +121,9 @@ def budget_shortfall_message(diagnostic, amount):
         return f"{used} Đã chứng minh không thể chi thêm nếu giữ nguyên chất lượng của lịch hiện có."
     if diagnostic["target_status"] == "proven_infeasible":
         scope = {
+            "candidate_ceiling_below_target": "dù chọn các ứng viên đắt nhất, với đủ bữa và không lặp quán",
             "quality_ceiling_below_target": "khi giữ đủ bữa, không lặp quán, không hạ điểm khách sạn và không thêm điểm tham quan",
+            "repeat_ceiling_below_target": "khi giữ đủ bữa và chi phí cận trên không vượt ngân sách",
             "price_range_ceiling_below_target": "khi giữ đủ bữa, không lặp quán và chi phí cận trên không vượt ngân sách",
         }.get(diagnostic["reason"], "với các ứng viên hiện có")
         return (f"{used} Đã chứng minh mức chi không thể vượt {limit}% {scope}. "
@@ -141,7 +156,7 @@ def incumbent_rank(built, solver):
     value = solver.value
     return (
         value(built.meal_priority) if built.meal_priority is not None else 0,
-        value(built.utility),
+        search_value(built, value),
         -value(built.distance),
         -value(built.travel),
     )
@@ -153,6 +168,7 @@ def restrict_meal_seed(model, built):
     must = (set(p.must_visit_place_ids) | set(p.revisit_counts)
             | {r.place_id for r in [*p.meal_requirements, *p.price_limits] if r.is_hard})
     must.update(pid for group in p.required_place_groups for pid in group.place_ids)
+    must.update(major_attractions(p))
     avoid = set(p.avoid_place_ids)
     guidance = p.budget_guidance
     bands = {item.role: item.reference_per_person_vnd for item in guidance.roles
@@ -506,8 +522,18 @@ def solve_edit(built, solver, started, deadline, callback):
     requested.update(place.place_id for place in p.candidate_places for item in p.visit_requirements
                      if matches_target(item, place.place_id, tags[place.place_id]))
     groups = replacement_groups(baseline)
-    model.maximize(built.utility)
+    # New trip-wide settings reopen whole days, so unspent budget counts as in a new plan.
+    # An edit of single stops keeps to them.
+    spending = (baseline.adaptable_days and p.optimization.budget_profile == "utilization"
+                and built.flexible_cost_inputs is not None and not isinstance(built.cost_midpoint_twice, int))
+    objective = budget_search_utility(built) if spending else built.utility
+    model.maximize(objective)
     seed = model.clone()
+    # Without this hint the search can settle on another hotel and never return.
+    for key, chosen in built.hotel_vars.items():
+        if baseline.hotel_id is not None:
+            for target in (model, seed):
+                target.add_hint(chosen, key == baseline.hotel_id)
     for day, nodes in zip(p.time_constraints.days, built.nodes):
         for node in nodes:
             if node.kind not in {"visit", "meal"}:
@@ -523,21 +549,44 @@ def solve_edit(built, solver, started, deadline, callback):
                     and day.day not in baseline.adaptable_days
                     and not any(fills_replacement(baseline, group, *key, tags[node.place_id]) for group in groups)):
                 seed.add(node.present == 0)
-    seed_solver = cp_model.CpSolver()
-    seed_solver.parameters.copy_from(solver.parameters)
     # repair_hint stays off: with several workers OR-Tools 9.15 can abort the process.
     incumbent = None
-    seed_deadline = started + (deadline - started) * EDIT_SEED_SHARE
-    if callback.set_phase_limit(seed_solver, started, seed_deadline):
-        if seed_solver.solve(seed, callback) in SOLUTION_STATUSES:
-            incumbent = seed_solver
-            model.clear_hints()
-            hint_solution(model, incumbent)
+    seeds = [seed]
+    if (major := major_attractions(p)) and not any(item.place_id in major for item in baseline.activities):
+        # Adding a half-day visit moves several stops at once, which the full search rarely
+        # tries. Keep the accepted stops as the only other visits, keep every meal, and
+        # allow cheaper restaurants to pay for the ticket.
+        with_major = seed.clone()
+        with_major.add(sum(node.present for nodes in built.nodes for node in nodes
+                           if node.kind == "visit" and node.place_id in major) >= 1)
+        for day, nodes in zip(p.time_constraints.days, built.nodes):
+            paid = {node.meal: node.high for node in nodes
+                    if (day.day, node.place_id, node.kind, node.meal) in accepted and node.meal}
+            for meal in day.meal_windows:
+                if (day.day, meal.type) in meals:
+                    with_major.add(sum(node.present for node in nodes if node.meal == meal.type) >= 1)
+            for node in nodes:
+                if (node.kind not in {"visit", "meal"} or node.place_id in requested | major
+                        or (day.day, node.place_id, node.kind, node.meal) in accepted):
+                    continue
+                if node.kind == "visit" or node.meal in paid and node.high >= paid[node.meal]:
+                    with_major.add(node.present == 0)
+        seeds.insert(0, with_major)
+    for index, candidate in enumerate(seeds, 1):  # A second seed takes half a share more.
+        seed_solver = cp_model.CpSolver()
+        seed_solver.parameters.copy_from(solver.parameters)
+        seed_deadline = started + (deadline - started) * EDIT_SEED_SHARE * (1 + index) / 2
+        if callback.set_phase_limit(seed_solver, started, seed_deadline):
+            if seed_solver.solve(candidate, callback) in SOLUTION_STATUSES:
+                incumbent = seed_solver
+                model.clear_hints()
+                hint_solution(model, incumbent)
+                break
     status = cp_model.UNKNOWN
     if callback.set_phase_limit(solver, started, deadline):
         status = solver.solve(model, callback)
     if incumbent is not None and (status not in SOLUTION_STATUSES
-                                  or incumbent.value(built.utility) > solver.value(built.utility)):
+                                  or incumbent.value(objective) > solver.value(objective)):
         return incumbent, cp_model.FEASIBLE, "edit_seed"
     return solver, status, "edit" if status in SOLUTION_STATUSES else None
 
@@ -644,6 +693,8 @@ class CPSATPlanningEngine:
         anchor_seconds = 0.
         anchor_status = None
         timed_route, route_rounds, price_ceiling, value_ceiling = None, [], None, None
+        pool_ceiling = None  # The same bound without the hard cap.
+        ceiling_repeats = False  # Whether the ceilings let a restaurant serve several days.
         solved = built  # The model that `solver` holds values for.
         budget_choices = built.flexible_cost_inputs is not None and not isinstance(built.cost_midpoint_twice, int)
         value_check = (budget_choices and planning_input.optimization.target_budget_percent is None
@@ -662,14 +713,34 @@ class CPSATPlanningEngine:
             meal_incumbent = None
             meal_stage = None
             misses = [miss for day in built.preference_misses for pref, miss in day if not pref.is_hard]
-            if (dense and hint is None and search_budget >= MIN_ROUTE_SEARCH_SECONDS and not built.preflight_issues
+            nodes = sum(map(len, built.nodes))
+            if (hint is None and nodes >= MIN_CEILING_NODES
+                    and search_budget >= MIN_ROUTE_SEARCH_SECONDS and not built.preflight_issues
                     and route_search_supported(built.input)):
                 if budget_choices:
-                    price_ceiling = spending_ceiling(built, SPENDING_CEILING_SECONDS, solver.parameters.random_seed)
+                    repeats_allowed = built.input.optimization.allow_restaurant_repeats
+                    for ceiling_repeats in (False, True) if repeats_allowed else (False,):
+                        price_ceiling = spending_ceiling(
+                            built, SPENDING_CEILING_SECONDS, solver.parameters.random_seed, repeats=ceiling_repeats)
+                        if price_ceiling is not None:
+                            break
+                    if price_ceiling is not None and price_ceiling * 2 < budget_floor_twice(built.input):
+                        pool_ceiling = spending_ceiling(built, SPENDING_CEILING_SECONDS, solver.parameters.random_seed,
+                                                        repeats=ceiling_repeats, capped=False)
                 # A pool that can reach the target needs a second bound after the search.
                 prove_value = price_ceiling is not None and price_ceiling * 2 >= budget_floor_twice(built.input)
-                timed_route, route_rounds = search_routes(
-                    built, solver.parameters, search_started, deadline - (VALUE_CEILING_SECONDS if prove_value else 0), callback)
+                route_deadline = deadline - (VALUE_CEILING_SECONDS if prove_value else 0)
+                if not dense:
+                    route_deadline = search_started + search_budget * SEED_ROUTE_SHARE
+                if nodes >= MIN_ROUTE_NODES:
+                    timed_route, route_rounds = search_routes(
+                        built, solver.parameters, search_started, route_deadline, callback)
+                if timed_route is not None and not dense:
+                    seeded = seed_full_model(built, timed_route, solver.parameters, search_started, min(
+                        deadline, time.monotonic() + SEED_MODEL_SECONDS), callback)
+                    if seeded is not None:
+                        timed_route, meal_incumbent, meal_stage = None, seeded, "route_seed"
+                        meal_search_status = "FEASIBLE"
             global_solver, main_ran, quality_status = solver, False, cp_model.UNKNOWN
             final_deadline = deadline
             if value_check and timed_route is None and deadline - time.monotonic() >= MIN_VALUE_RESERVE_SECONDS:
@@ -687,7 +758,7 @@ class CPSATPlanningEngine:
                 if built.meal_priority is not None and search_budget >= 1:
                     meal_deadline = search_started + search_budget * .6
                     short_seed = False
-                    if dense and search_budget >= 8:
+                    if dense and meal_incumbent is None and search_budget >= 8:
                         short_seed = search_budget < 15
                         # Short dense runs could spend the rest of the meal window
                         # starting a second presolve (RCA 10 s car/short days).
@@ -741,7 +812,9 @@ class CPSATPlanningEngine:
                         anchor_status = anchor_solver.status_name(status)
                         if status in SOLUTION_STATUSES and incumbent_rank(built, anchor_solver) >= incumbent_rank(built, meal_incumbent):
                             hint_solution(built.model, anchor_solver)
-                            guard_budget_quality(built.model, built, anchor_solver, require_quality_gain=True)
+                            # Utilization prices spending against quality in the main objective.
+                            if not utilization:
+                                guard_budget_quality(built.model, built, anchor_solver, require_quality_gain=True)
                         else:
                             anchor_solver = None
                     else:
@@ -805,7 +878,7 @@ class CPSATPlanningEngine:
                         budget_model = built.model.clone()
                         hint_solution(budget_model, solver)
                         guard_budget_quality(budget_model, built, solver, require_quality_gain=(
-                            anchor_solver is not None or economical))
+                            economical or anchor_solver is not None and not utilization))
                         if old_budget["budget_gap"] == 0:
                             budget_model.add(built.cost_midpoint_twice <= solver.value(built.cost_midpoint_twice))
                         if dense:
@@ -848,7 +921,7 @@ class CPSATPlanningEngine:
                             for day, count in zip(built.input.time_constraints.days, solved.day_visit_counts)]
                     value_ceiling = spending_ceiling(
                         built, min(VALUE_CEILING_SECONDS, max(.05, final_deadline - time.monotonic())),
-                        solver.parameters.random_seed, visit_caps=caps,
+                        solver.parameters.random_seed, visit_caps=caps, repeats=ceiling_repeats,
                         hotels={key for key in solved.hotel_vars.keys() | built.hotel_vars.keys() if scores[key] >= kept})
         finally:
             stop.set()
@@ -871,6 +944,10 @@ class CPSATPlanningEngine:
             if seconds > 0:
                 itinerary.diagnostics.unsatisfied_constraints.extend(
                     f"edit_conflict: {key}" for key in explain_conflict(planning_input, seconds))
+        if native_status == "INFEASIBLE":
+            known = itinerary.diagnostics.unsatisfied_constraints
+            known.extend(detail for day, role in meals_needing_repeats(planning_input)
+                         if (detail := f"meal_provider_missing: day {day} has no usable {role} provider") not in known)
         budget_optimization = None
         floor = budget_floor_twice(built.input)
         if metrics is not None and floor is not None:
@@ -881,9 +958,11 @@ class CPSATPlanningEngine:
                 reason = "candidate_cost_envelope_below_target"
             elif count_bound is not None and count_bound * 2 < floor:
                 reason = "daily_activity_count_envelope_below_target"
+            elif pool_ceiling is not None and pool_ceiling * 2 < floor:
+                reason = "candidate_ceiling_below_target"
             elif price_ceiling is not None and price_ceiling * 2 < floor:
-                reason = "price_range_ceiling_below_target"
-            elif value_ceiling is not None and value_ceiling * 2 < floor:
+                reason = "repeat_ceiling_below_target" if ceiling_repeats else "price_range_ceiling_below_target"
+            elif value_ceiling is not None and value_ceiling * 2 < floor and not ceiling_repeats:
                 reason = "quality_ceiling_below_target"
             elif timed_route is not None:
                 reason = "no_better_value_found_at_target"
@@ -892,11 +971,12 @@ class CPSATPlanningEngine:
             else:
                 reason = "budget_search_incomplete"
             proof = PROVEN_BUDGET_REASONS.get(reason)
+            upper_percent = round(100 * metrics["total_cost"]["max"] / built.input.budget.amount, 1)
             used_percent = round(100 * metrics["expected_cost"] / built.input.budget.amount, 1)
             budget_optimization = dict(reason=reason, target_floor_vnd=floor / 2,
                 target_status=("reached" if reason == "target_reached" else "proven_infeasible" if proof
                                else "not_found_within_deadline"),
-                proof_scope=proof, used_percent=used_percent, quality_ceiling_vnd=value_ceiling,
+                proof_scope=proof, used_percent=used_percent, upper_percent=upper_percent, quality_ceiling_vnd=value_ceiling,
                 optimistic_pool_upper_vnd=pool_bound, optimistic_count_upper_vnd=count_bound,
                 anchored=anchor_solver is not None, guarded_status=budget_search_status, guarded_day=budget_search_day,
                 price_ceiling_vnd=price_ceiling,

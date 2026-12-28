@@ -152,7 +152,7 @@ export function ItineraryBoard({ itinerary, place_names: placeNames, place_image
                         <time>{activity.start_time}</time> – <time>{activity.departure_time}</time>
                       </p>
                       <p className="text-sm font-medium text-neutral-700">
-                        {displayCost(activity.price_status, activity.estimated_total_cost, itinerary.currency)}
+                        {activity.shared_pass_key && activity.estimated_total_cost?.max === 0 ? 'Included in shared ticket' : displayCost(activity.price_status, activity.estimated_total_cost, itinerary.currency)}
                       </p>
                     </div>
                   </div>

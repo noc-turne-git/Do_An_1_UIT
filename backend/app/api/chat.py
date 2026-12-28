@@ -624,7 +624,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     place_refs = (*search_context.results, *place_refs)
                 favorite_context = {}
                 if suggestions.enabled:
-                    favorite_context['search_preferences'] = suggestions.search_mappings
+                    favorite_context['search_preferences'] = suggestions.search_interests
                 if favorites.enabled:
                     favorite_context['favorite_adapter'] = favorites
                 if preferences.enabled:

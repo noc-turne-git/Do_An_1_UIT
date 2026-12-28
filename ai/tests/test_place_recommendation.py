@@ -14,7 +14,7 @@ from ai.agents.recommendation.availability import availability, fits_operational
 from ai.agents.recommendation.contracts import Match, Taxonomy
 from ai.agents.recommendation.google_places import FIELD_MASK, SEARCH_URL, map_place, parse_hours
 from ai.agents.recommendation.limiter import GoogleLimiter, TripAllowance
-from ai.agents.recommendation.scoring import export_score, pool_cap, popularity, quality, score
+from ai.agents.recommendation.scoring import export_score, need_relevance, pool_cap, popularity, quality, score
 from ai.agents.recommendation.selection import allocate_demand, demand, group_caps, priority_order, reserve_required_meals, select
 from ai.agents.recommendation.validation import validate_classifications, validate_plan
 from ai.workflows.planning.mock_workflow import fixture
@@ -27,19 +27,26 @@ def test_scoring_and_interpolated_cap():
     assert quality(5, 50) == pytest.approx(.92)
     assert quality(5, 0) == pytest.approx(.84)
     assert quality(5, None) == pytest.approx(.84)
-    assert quality(None, 50) == .3
-    assert popularity(None, 500) == 0
+    # Unknown evidence is neutral: below a typical venue, above a poor one. A stored zero stays zero.
+    assert quality(3, 500) < quality(None, 50) == .7 < quality(4.2, 500)
+    assert popularity(0, 500) == 0 < popularity(None, 500) < popularity(20, 500)
     assert pool_cap([1000] * 9 + [None]) == 500
     assert pool_cap([1000 * n for n in range(10)] + [None]) == pytest.approx(8550)
     result = score(5, 1_000_000, 500, 1, 1, True, AISettings())
     assert result.place_score > 1 and result.bonus == .1 and export_score(result.place_score) == 100
 
 
-@pytest.mark.parametrize("weights", [{"place_score_w1": .4}, {"place_score_w1": -1},
+@pytest.mark.parametrize("weights", [{"place_score_w1": .45}, {"place_score_w1": -1},
                                      {"place_score_w1": float("nan")}])
 def test_invalid_weights(weights):
     with pytest.raises(ValidationError):
         AISettings(**weights)
+
+
+def test_stated_needs_outrank_similarity_alone():
+    assert need_relevance(True) > need_relevance(False)
+    assert need_relevance(True, .4) > need_relevance(False, .6)
+    assert need_relevance(True, .6) > need_relevance(True, .4)
 
 
 def _day(date_, start, end):
@@ -456,7 +463,7 @@ def test_catalog_queries_deduplicate_and_report_remaining_shortage(
             expected_schema = vector_schema if embedding_failure is None else None
             assert params["embedding"] == (vectors[len(queries)] if expected_schema else None)
             assert params["vector_schema"] == expected_schema
-            assert params["limit"] == 3
+            assert params["limit"] == 9
             assert params["min_rating"] == 3
             assert {"avoid", "required", "external"} <= params["excluded"]
             queries.append(taxonomy)

@@ -11,7 +11,7 @@ export type Activity = {
   category?: string | null
   image?: string | null
   price?: number | null
-  catalog_price?: { min: number; max: number; currency: string; price_status: 'ESTIMATED' | 'VERIFIED_FREE' } | null
+  catalog_price?: { min: number; max: number; currency: string; price_status: 'ESTIMATED' | 'VERIFIED_FREE' | 'ESTIMATED_FREE' } | null
   currency?: string
   favorite?: boolean
   comments?: { id: string; text: string }[]

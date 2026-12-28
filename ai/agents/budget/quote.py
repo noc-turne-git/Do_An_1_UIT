@@ -8,7 +8,9 @@ from shared.contracts import RoomRequirement
 
 from .contracts import Group, PriceSelection, PriceStatus, PriceTripContext, Unit
 from .hotel_prices import HOTEL_RATE_VERSION, room_occupancies
-from .prices import normalize_price, profile, read_published_price
+from .prices import (
+    ADULT_FARE_ESTIMATE, charge_meal_payers, estimate_with_adult_fare, normalize_price, profile, read_published_price,
+)
 
 MINIMUM_AREA_SAMPLES = 3
 PRICE_GROUPS = {
@@ -57,8 +59,10 @@ def _price(record, metadata, profiled, published, *, adults, children, ages, nig
                             destination_province=None, activity_windows=((0, 1440),))
     selection = PriceSelection(trip=trip, room_occupancies=rooms,
                                calculation_inputs={'actual_attendees': size} if role == 'meal' else {})
-    return normalize_price(record, metadata, role, unit, selection=selection, children=children,
-                           party_size=size, published_record=published)
+    source = record, metadata, role, unit
+    options = dict(selection=selection, children=children, party_size=size, published_record=published)
+    # Agent C applies the same estimate. An age that decides the fare can still be asked in chat.
+    return estimate_with_adult_fare(normalize_price(*source, **options), *source, ages_askable=True, **options)
 
 
 def quote_place(record, metadata, party, *, nights=None, meals=1, room_count=None, occupancies=(), visit_date=None):
@@ -75,13 +79,14 @@ def quote_place(record, metadata, party, *, nights=None, meals=1, room_count=Non
     if category == 'lodging' and published[0] and published[0].normalization_version == HOTEL_RATE_VERSION:
         requirement = (RoomRequirement(occupancies=occupancies) if occupancies else
                        RoomRequirement(room_count=room_count) if room_count else None)
-        rooms = room_occupancies(party.total, published[0].hotel_reference_occupancy, requirement)
+        rooms = room_occupancies(party.total, published[0].hotel_reference_occupancy, requirement,
+                                 published[0].hotel_max_occupancy)
     arguments = dict(nights=nights, rooms=rooms, visit_date=visit_date)
     price = _price(record, metadata, profiled, published, adults=party.adults, children=party.children,
                    ages=party.children_ages, **arguments)
     charged, missing = party.total, None
     if price.price_min is None and party.children and party.adults and category == 'ticket':
-        # Do not guess a child fare. Quote the adults and report the remainder.
+        # The child fare depends on a fact that is still missing. Quote the adults and report the remainder.
         adult = _price(record, metadata, profiled, published, adults=party.adults, children=0, ages=(), **arguments)
         if adult.price_min is not None:
             missing = 'child_ages' if missing_reason(price) == 'child_ages' else 'child_price'
@@ -91,6 +96,9 @@ def quote_place(record, metadata, party, *, nights=None, meals=1, room_count=Non
                 charged, missing = party.total, None
 
     item.update(_rate_details(price, published[0]))
+    if group == Group.FOOD and (payers := party.meal_payers):
+        price = charge_meal_payers(price, payers, party.total)
+        charged = payers
     if price.price_min is None:
         reason = missing_reason(price)
         if reason == 'invalid_price':
@@ -101,7 +109,7 @@ def quote_place(record, metadata, party, *, nights=None, meals=1, room_count=Non
                  if price.booking_total_vnd is not None else (price.price_min * charged, price.price_max * charged))
     # A lodging booking total covers one night; food prices cover one meal or drink.
     times = nights if category == 'lodging' else meals if category in {'meal', 'cafe', 'snack'} else 1
-    item.update(charged_people=charged, rooms=list(price.room_occupancies),
+    item.update(charged_people=charged, child_fare_estimated=ADULT_FARE_ESTIMATE in price.warnings, rooms=list(price.room_occupancies),
                 nights=nights if category == 'lodging' else None,
                 meals=meals if category in {'meal', 'cafe', 'snack'} else None)
     return CostItem(**item, status='PARTIAL' if missing else 'PRICED', missing=missing,

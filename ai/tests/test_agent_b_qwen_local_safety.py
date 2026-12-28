@@ -102,3 +102,25 @@ def test_incomplete_remote_profile_fails_instead_of_using_qwen_defaults(profile_
     local.REMOTE_ENV.write_text("DATABASE_URL=postgresql://old:password@remote.example/postgres\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match="complete remote"):
         local.remote_settings()
+
+
+@pytest.mark.parametrize("rows, copies", [(5, 0), (0, 1)])
+def test_startup_copies_supabase_only_into_an_empty_catalog(monkeypatch, tmp_path, rows, copies):
+    import asyncio
+    from unittest.mock import AsyncMock, MagicMock
+    import scripts.agent_b_qwen_local as local
+    import scripts.sync_catalog as sync
+
+    engine, read, copy = MagicMock(), MagicMock(return_value={}), MagicMock()
+    engine.connect().__enter__().execute().scalar_one.return_value = rows
+    monkeypatch.setattr(local, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(local, "target_engine", lambda: engine)
+    monkeypatch.setattr(local, "migrate_empty", lambda _: None)
+    monkeypatch.setattr(local, "invalidate_embeddings_needing_regeneration", lambda _: 0)
+    monkeypatch.setattr(local, "generate", AsyncMock())
+    monkeypatch.setattr(local, "verify", lambda _: {})
+    monkeypatch.setattr(sync, "read_source", read)
+    monkeypatch.setattr(sync, "copy_rows", copy)
+    monkeypatch.setattr(sync, "summary", lambda _: {"source_rows": 7})
+    asyncio.run(local.prepare(10))
+    assert read.call_count == copy.call_count == copies

@@ -2,6 +2,7 @@ import logging
 from time import monotonic
 from uuid import uuid4
 from contextlib import asynccontextmanager
+from threading import Thread
 
 from sqlalchemy.exc import SQLAlchemyError
 from fastapi import FastAPI, Request
@@ -19,6 +20,7 @@ from app.api.places import router as places_router
 from app.core.config import Settings, get_settings
 from shared.errors import ApplicationError
 from app.core.logging import configure_logging, RuntimeTraceMiddleware
+from app.db.compatibility import log_compatibility
 from app.db.session import Database
 
 logger = logging.getLogger(__name__)
@@ -32,6 +34,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configure_logging(settings)
         app.state.database = Database(settings)
         logger.info("API started; database configured: %s", settings.database_url is not None)
+        if settings.database_url and settings.place_recommendation_enabled:
+            # A slow or offline database must not delay startup.
+            Thread(target=log_compatibility, args=(settings,), daemon=True).start()
         try:
             yield
         finally:
@@ -40,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
     app.state.settings = settings
     app.state.chat_progress = {}
+    app.state.local_accounts = set()
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                        allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
                        expose_headers=['X-Request-ID', 'X-Trace-Run-ID'])

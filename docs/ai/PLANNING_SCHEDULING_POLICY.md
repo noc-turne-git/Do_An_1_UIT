@@ -153,6 +153,15 @@ production không sửa output để vượt Validator.
 
 ### Đa dạng trải nghiệm và món ăn
 
+Loại trải nghiệm lấy từ `experience_type`. Mua sắm luôn là một nhóm chung. Điểm chưa có
+`experience_type` dùng taxonomy với công thức cũ ở đoạn dưới.
+
+Với loại có `experience_type`, `repeat_rules` đặt mức ưu tiên theo nguồn cung: số ngày tối đa là
+`max(ceil(D/3), tỷ lệ của loại trong pool × D)`, số lượt trong ngày là 1 và tăng khi pool có ít loại hơn
+số lượt mục tiêu. Phần k lượt vượt mức trong ngày bị phạt `300*k + 75*k*(k-1)`. Loại trùng sở thích
+chỉ bị phạt `150*k`. Phạt toàn chuyến giữ công thức bên dưới. Điểm bắt buộc vẫn được xếp.
+Engine, tìm kiếm tuyến và Validator dùng chung `repeat_rules`.
+
 Solver phạt lặp taxonomy trong ngày với hệ số 540 cho nhóm mua sắm và 300
 cho các nhóm khác. Trong toàn chuyến đi D ngày,
 mỗi loại trải nghiệm được ưu tiên xuất hiện tối đa `ceil(D/3)` ngày. Phần vượt
@@ -188,3 +197,26 @@ Không gọi lại OSRM/LLM/catalog giữa hai phía; không chọn bỏ lần c
 Lưu input, model, objective, constraint/solver logs, nghiệm, output, Validator,
 metrics và comparison trong `logs/planning engine/`. Ca NoSegment được giữ làm
 lỗi routing riêng; không đổi tọa độ/ứng viên hoặc fallback Haversine.
+
+## Lặp quán, kiểm tra chất lượng và lập lịch lại
+
+Mỗi quán chỉ phục vụ một bữa trong cả chuyến. `meal_requirements.trip_meal_limit` là quy tắc
+chung của CP-SAT, route search và Validator. Giới hạn được nới khi người dùng đồng ý
+(`TripRequest.allow_restaurant_repeats`), yêu cầu quay lại, nêu tên quán cho nhiều bữa, hoặc khi lịch
+đã chấp nhận trước đó có lặp. Điểm tham quan không lặp nếu không có yêu cầu quay lại.
+Lặp món và loại trải nghiệm vẫn là điều kiện mềm.
+
+Validator ghi nguyên nhân vào trường `expected` của cảnh báo:
+
+| Rule | Nguyên nhân | Nơi xử lý |
+|---|---|---|
+| `meal_coverage` | `no_eligible_provider`, `repeat_not_allowed` | Agent B tìm quán khác, sau đó hỏi người dùng |
+| `meal_coverage` | `combination_not_found` | Engine chạy lại với seed khác |
+| `empty_day`, `day_balance` | `no_eligible_candidate` / `unused_candidates` | Agent B / Engine |
+| `visit_shortage` | `no_eligible_candidate` / `unused_candidates` | Agent B / chỉ ghi nhận |
+| `budget_target` | `candidates` | Agent B, nếu còn lượt tìm bù |
+| `budget_target` | `price_range`, `constraints`, `search_limit` | Chỉ ghi nhận |
+
+Lịch đã đạt chỉ được chạy lại khi còn đủ thời gian cho một lượt Engine. Lịch mới thay lịch cũ khi
+có nhiều bữa hơn, hoặc cùng số bữa và giá trị cao hơn theo thước đo của Engine (`quality.itinerary_rank`).
+Khi sửa lịch đã chấp nhận, hệ thống không chạy lại để cải thiện chất lượng.

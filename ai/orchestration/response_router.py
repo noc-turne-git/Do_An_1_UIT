@@ -14,7 +14,7 @@ from ai.schemas.favorite_places import (
     FavoriteFailure, FavoriteList, FavoriteNeedsInput, FavoritePending, FavoriteResult,
     FavoriteUnchanged, ListFavorites, TOOL_NAME as FAVORITES,
 )
-from ai.orchestration.cost_response import cost_turn
+from ai.orchestration.cost_response import cost_turn, web_source_list
 from ai.schemas.analysis_tools import AnalyzeItineraryResult, TOOL_NAME as ANALYSIS
 from ai.schemas.cost_tools import TOOL_NAME as COST
 from ai.orchestration.place_response import memory_catalog_evidence, place_turn
@@ -70,6 +70,14 @@ def _budget_category_notice(result):
                 'Các nhóm được hỗ trợ gồm ăn uống, lưu trú, vé tham quan và di chuyển. '
                 'Thông tin chuyến đi đã lưu được giữ nguyên.')
     return None
+
+
+def _transport_cost_notice(result):
+    """Plans never price transport, so say so whichever way the composer words the result."""
+    categories = result.facts.get('budget_categories')
+    if categories is None or 'local_transport' in categories.split(', '):
+        return None
+    return 'Lưu ý: Chi phí trong lịch trình chưa bao gồm tiền di chuyển.'
 
 
 def _planning_notice(run, result):
@@ -283,9 +291,16 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         _route('estimate_route', route.status, structured_route=route.status == 'COMPLETED')
         return turn
     if (terminal and terminal.tool_name == COST) or (terminal is None and cost_rejection is not None):
-        turn = cost_turn(context, terminal or cost_rejection, web_available=settings.tavily_api_key is not None,
-                         failure=agent.error.code if agent.error else None)
-        _route('estimate_place_cost', turn.error or turn.tool_status, composer_skipped=True)
+        turn, result = cost_turn(context, terminal or cost_rejection, web_available=settings.tavily_api_key is not None,
+                                 failure=agent.error.code if agent.error else None)
+        from_web = result is not None and bool(result.web_prices)
+        _route('estimate_place_cost', turn.error or turn.tool_status, composer_skipped=not from_web)
+        if from_web:
+            answer = await compose(settings, context, purpose='web_price', result=result,
+                                   response_instruction=result.answer_focus or '', llm=composer_llm)
+            if answer is None:
+                turn.error, answer = 'COMPOSER_FAILED', web_source_list(result)
+            turn.reply += '\n\n---\n\n' + answer
         return turn
     if (terminal and terminal.tool_name == SEARCH) or (terminal is None and search_rejection is not None):
         turn = search_turn(context, terminal or search_rejection, failure=agent.error.code if agent.error else None)
@@ -417,4 +432,6 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
         else:
             turn.error = 'COMPOSER_FAILED'
             turn.reply = _error_message(turn.error)
+    if purpose == 'compose_results' and (notice := _transport_cost_notice(result)):
+        turn.reply += '\n\n' + notice
     return turn

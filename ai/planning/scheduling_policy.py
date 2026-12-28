@@ -1,5 +1,7 @@
 """Approved scheduling policy and input projections, independent of solver state."""
+from collections import Counter
 from dataclasses import dataclass
+from statistics import median_low
 
 from shared.contracts import SCHEDULING_PACE_ALIASES, clock_minutes
 from shared.transport import TransportMode, transport_mode
@@ -19,6 +21,9 @@ SHOPPING_REPEAT_PENALTY = 540
 CROSS_DAY_REPEAT_PENALTY = 240
 EXTRA_REPEAT_STEP = 60
 PREFERRED_REPEAT_PENALTY = 60
+# Only typed experiences escalate. Taxonomy fallbacks keep the linear penalty.
+DAILY_REPEAT_STEP = 75
+PREFERRED_DAILY_REPEAT_PENALTY = 150
 COMPACT_GAP_MINUTES = 75
 CULTURAL_INTEREST_PENALTY = 55
 DISH_REPEAT_WEIGHT = .65
@@ -66,9 +71,69 @@ def type_day_allowance(days):
 
 def preferred_categories(p):
     """A repeated category is preferred only when the trip explicitly targets it."""
+    from shared.experience_types import requested_types
     from shared.taxonomy import planning_interest
-    return {tag for day in p.time_constraints.days for pref in day.preferences
-            for tag in planning_interest(pref, p.interest_types)}
+    targets = set()
+    for day in p.time_constraints.days:
+        for pref in day.preferences:
+            tags = planning_interest(pref, p.interest_types)
+            targets.update(tags)
+            targets.update(requested_types(tags, pref.value))
+    return targets
+
+
+@dataclass(frozen=True)
+class RepeatRule:
+    """Soft variety limits for one visit category. Repeats beyond them stay available at a price."""
+    days_allowed: int
+    daily_allowed: int = 1
+    daily_penalty: int = REPEAT_PENALTY
+    daily_step: int = 0
+    preferred: bool = False
+
+    def daily_cost(self, uses):
+        extra = max(0, uses - self.daily_allowed)
+        return self.daily_penalty * extra + self.daily_step * extra * (extra - 1)
+
+    def trip_cost(self, days):
+        extra = max(0, days - self.days_allowed)
+        if self.preferred:
+            return PREFERRED_REPEAT_PENALTY * extra
+        return CROSS_DAY_REPEAT_PENALTY * extra + EXTRA_REPEAT_STEP * extra * (extra - 1)
+
+
+def repeat_rules(p):
+    """Return the variety rule of every visit category in the solver input.
+
+    Allowances grow when the destination mostly offers one type, or when the pool
+    has fewer types than a day has visits, so scarce supply never costs a visit.
+    """
+    from ai.planning.constraints import is_restaurant
+
+    supply, typed = Counter(), set()
+    for place in p.candidate_places:
+        category = visit_category(place)
+        # Every category gets a rule. Only eligible visits count as supply.
+        supply[category] += not (is_restaurant(place) or place.place_id in p.avoid_place_ids)
+        if place.experience_type and category == place.experience_type:
+            typed.add(category)
+    days, total = len(p.time_constraints.days), sum(supply.values())
+    target = max((visit_preferences(day, p.target_activities_per_day)[0] or 1 for day in p.time_constraints.days), default=1)
+    daily = max(1, -(-target // max(1, sum(count > 0 for count in supply.values()))))
+    allowed, preferred, rules = type_day_allowance(days), preferred_categories(p), {}
+    for category, count in supply.items():
+        if category is None:
+            continue
+        wanted = category in preferred
+        if category not in typed:
+            rules[category] = RepeatRule(allowed, preferred=wanted, daily_penalty=(
+                SHOPPING_REPEAT_PENALTY if category == 'shopping_market' else REPEAT_PENALTY))
+            continue
+        share = (2 * days * count + total) // (2 * total) if total else 0
+        rules[category] = RepeatRule(
+            max(allowed, share), daily, PREFERRED_DAILY_REPEAT_PENALTY if wanted else REPEAT_PENALTY,
+            0 if wanted else DAILY_REPEAT_STEP, wanted)
+    return rules
 
 
 def dish_allowance(days):
@@ -113,8 +178,60 @@ def full_day(left, right):
 
 def visit_category(place):
     from shared.taxonomy import place_services
+    # Markets and malls stay one shopping category for the existing daily limit.
+    if place.experience_type and place.primary_taxonomy != 'shopping_market':
+        return place.experience_type.value
     services = place_services(place)
     return services[0] if services else place.primary_taxonomy or next(iter(place.types), None)
+
+
+# Ticketed half-day parks that travellers plan a day around.
+MAJOR_EXPERIENCES = {'theme_park', 'water_park', 'hot_spring', 'cable_car', 'wildlife'}
+MAJOR_VISIT_MINUTES = 180
+# Utility cost of a trip that can afford a major attraction and visits none.
+MAJOR_ATTRACTION_WEIGHT = 3.
+
+
+def major_attractions(p):
+    """Major attractions the budget still covers after the cheapest hotel and median meals.
+
+    An empty result means the trip owes none: no budget, an economical trip, a single
+    day, an edit of single stops, no such venue, or not enough money left.
+    """
+    from ai.planning.constraints import cost_in_scope, is_restaurant, meal_score
+    from shared.taxonomy import planning_interest
+
+    days = p.time_constraints.days
+    if not p.budget.amount or p.optimization.budget_profile != 'utilization' or len(days) < 2:
+        return frozenset()
+    if p.baseline is not None and not p.baseline.adaptable_days:
+        return frozenset()
+    left = p.budget.amount
+    if p.hotel_candidates and cost_in_scope(p.budget, 'accommodation'):
+        left -= p.hotel_nights*min(hotel.nightly_cost for hotel in p.hotel_candidates)
+    if cost_in_scope(p.budget, 'food'):
+        dining = [place for place in p.candidate_places if is_restaurant(place)]
+        for role, slots in Counter(meal.type for day in days for meal in day.meal_windows).items():
+            if prices := [place.estimated_total_cost.max for place in dining if meal_score(place, role) is not None]:
+                left -= slots*median_low(prices)
+    index = {key: i for i, key in enumerate(p.travel_time_matrix.locations)}
+    times = p.travel_time_matrix.values
+    # A soft interest is priced by P_fit. Only a hard one rules an attraction out for that day.
+    interests = [[tags for pref in day.preferences if pref.is_hard
+                  and (tags := planning_interest(pref, p.interest_types))] for day in days]
+
+    def reachable(place):
+        return any(value is not None for j, value in enumerate(times[index[place.place_id]])
+                   if j != index[place.place_id])
+
+    return frozenset(
+        place.place_id for place in p.candidate_places
+        if place.experience_type and place.experience_type.value in MAJOR_EXPERIENCES
+        and place.visit_duration_typical >= MAJOR_VISIT_MINUTES
+        and not is_restaurant(place) and place.place_id not in p.avoid_place_ids
+        and 0 < place.estimated_total_cost.max <= left and reachable(place)
+        and any(visit_fits_day(place, day) and not visit_mismatch(place, wanted)
+                for day, wanted in zip(days, interests)))
 
 
 TIME_SLOTS = {'morning': (0, 720), 'afternoon': (720, 1080), 'evening': (1080, 1440)}
@@ -170,11 +287,11 @@ def visit_preferences(day, global_target=None):
 
 
 def eligible_visit_count(p):
-    from ai.planning.constraints import is_restaurant, opening_windows
+    from ai.planning.constraints import is_restaurant
 
     indexes = {key: i for i, key in enumerate(p.travel_time_matrix.locations)}
     avoided = set(p.avoid_place_ids)
-    day_windows = [(day.date, *day_bounds(day)) for day in p.time_constraints.days]
+    days = p.time_constraints.days
     count = 0
     for place in p.candidate_places:
         if is_restaurant(place) or place.place_id in avoided:
@@ -182,11 +299,28 @@ def eligible_visit_count(p):
         index = indexes[place.place_id]
         if p.travel_time_matrix.values[index][index] is None:
             continue
-        if any(min(close, end) - max(open_, start) >= place.visit_duration_typical
-               for date, start, end in day_windows
-               for open_, close in opening_windows(place.opening_hours, date, always_open=place.always_open)):
+        if any(visit_fits_day(place, day) for day in days):
             count += 1
     return count
+
+
+def visit_fits_day(place, day):
+    from ai.planning.constraints import opening_windows
+
+    start, end = day_bounds(day)
+    return any(min(close, end) - max(open_, start) >= place.visit_duration_typical
+               for open_, close in opening_windows(place.opening_hours, day.date, always_open=place.always_open))
+
+
+def visit_gap_rule(visits, target, fullest):
+    """Name the visit shortage of a full day, or None. The objective charges the same shortfalls."""
+    if not target:
+        return None
+    if visits == 0:
+        return "empty_day"
+    if visits < target and fullest - visits >= 2:
+        return "day_balance"
+    return "visit_shortage" if visits < target - 1 else None
 
 
 def visit_shortfall_weight(p, visit_supply):

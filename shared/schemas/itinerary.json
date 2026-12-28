@@ -93,6 +93,18 @@
           ],
           "default": null,
           "title": "Meal Type"
+        },
+        "shared_pass_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shared Pass Key"
         }
       },
       "required": [

@@ -131,6 +131,7 @@ class PublishedPrice(Model):
     default_rate: PublishedRate
     resolution: PublishedResolution
     hotel_reference_occupancy: PositiveCount | None = None
+    hotel_max_occupancy: PositiveCount | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_serializer(mode="wrap")
     def compatible_payload(self, handler):
@@ -152,6 +153,7 @@ class PriceTripContext(Model):
     adults: Count | None
     children: Count | None
     children_ages: tuple[Count, ...]
+    children_heights_cm: tuple[PositiveCount, ...] = Field(default=(), exclude_if=lambda value: not value)
     party_size: PositiveCount | None
     dates: tuple[LocalDate | None, ...]
     nights: Count
@@ -202,6 +204,7 @@ class BudgetInput(Model):
         region = self.destination.selected_region
         return PriceTripContext(
             adults=travelers.adults, children=travelers.children, children_ages=tuple(travelers.children_ages),
+            children_heights_cm=tuple(travelers.children_heights_cm),
             party_size=party_size, dates=tuple(day.date for day in self.time_constraints.days), nights=nights,
             destination_city=region.city if region else None, destination_province=region.province if region else None,
             activity_windows=activity_windows,
@@ -460,6 +463,22 @@ class BudgetDiagnostic(Model):
     facts_to_confirm: list[str] = Field(default_factory=list)
 
 
+class SupplyGap(Model):
+    """What the active pool lacks. Agent B can turn each row into one targeted search."""
+    reason: Literal["MISSING_CANDIDATES", "MISSING_PRICES", "BELOW_SPENDING_TARGET"]
+    group: Group
+    role: str
+    price_unit: Unit
+    needed: PositiveCount
+    available: Count
+    missing: PositiveCount
+    # Comparable price per person (or per person-night) that a new candidate should have.
+    price_per_person_vnd: CostRange | None = None
+    shortfall_group_vnd: Count | None = None
+    exclude_place_ids: list[str] = Field(default_factory=list)
+    unusable_place_ids: dict[str, str] = Field(default_factory=dict)
+
+
 class LLMAttempt(Model):
     task: Literal["price_estimation", "budget_preferences", "spending_strategy"]
     attempt: PositiveCount
@@ -484,6 +503,7 @@ class BudgetEvaluation(Contract):
     required_cost: RequiredCostAssessment | None = None
     price_limit_results: dict[str, dict[str, PriceLimitStatus]] = Field(
         default_factory=dict, exclude_if=lambda value: not value)
+    supply_gaps: list[SupplyGap] = Field(default_factory=list, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def active_candidate_keys(self):

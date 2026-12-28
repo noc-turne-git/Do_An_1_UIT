@@ -1,10 +1,21 @@
 """Compile structured interests and the time budget into provider queries."""
 from shared.taxonomy import TERMS, Taxonomy as CatalogTaxonomy
 from .contracts import DINING, QueryGroup, Taxonomy
-from .selection import group_caps, retention_order
+from .selection import ORDER, ORIGINS, group_caps
 
 
-def build_groups(request, dining, others, min_avg, *, google_city=None):
+# Without catalog counts (Google search), these broad groups add variety.
+DEFAULT_DIVERSITY = (Taxonomy.nature_scenery, Taxonomy.culture_history, Taxonomy.photo_spot)
+# With catalog counts, keep about this many slots per sightseeing group.
+SLOTS_PER_GROUP = 3
+
+
+def build_groups(request, dining, others, min_avg, *, google_city=None, supply=None):
+    """List the search groups: stated interests, dining, then sightseeing groups for variety.
+
+    ``supply`` counts the destination's places as {taxonomy: {experience type: places}}.
+    Every group with places can then add variety, those with more experience types first.
+    """
     groups = {}
     mandatory = set()
     texts = {}
@@ -46,13 +57,21 @@ def build_groups(request, dining, others, min_avg, *, google_city=None):
                 add(tag, item.description, origin="explicit", required=bool(item.min_count))
     for tag in (Taxonomy.local_food, Taxonomy.restaurant):
         add(tag)
-    for tag in (Taxonomy.nature_scenery, Taxonomy.culture_history, Taxonomy.photo_spot):
+    for tag in supply or DEFAULT_DIVERSITY:
         add(tag, origin="diversity")
 
+    def breadth(group):
+        types = (supply or {}).get(group.taxonomy, {})
+        return -len(types), -sum(types.values())
+
     selected = []
-    for is_food, cap in zip((True, False), group_caps(dining, others, min_avg)):
+    food_cap, visit_cap = group_caps(dining, others, min_avg)
+    if supply:
+        visit_cap = max(visit_cap, others // SLOTS_PER_GROUP)
+    for is_food, cap in ((True, food_cap), (False, visit_cap)):
         block = [g for g in groups.values() if (g.taxonomy in DINING) == is_food]
-        block.sort(key=lambda g: (g.taxonomy not in mandatory, *retention_order(g)))
+        block.sort(key=lambda g: (g.taxonomy not in mandatory, -ORIGINS[g.origin], -g.priority, *breadth(g),
+                                  ORDER[g.taxonomy]))
         selected.extend(block[:max(cap, sum(g.taxonomy in mandatory for g in block))])
     for group in selected:
         label = group.queries[0]

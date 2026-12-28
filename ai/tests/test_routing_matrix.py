@@ -1,10 +1,10 @@
 import pytest
 from pydantic import ValidationError
 
-from ai.planning.routing_matrix import HaversineRoutingMatrix
-from shared.contracts import TravelMatrix
+from ai.planning.routing_matrix import HaversineRoutingMatrix, routing_quality, with_open_endpoints
+from shared.contracts import RoadRoutingProvenance, TravelMatrix
 from shared.errors import ApplicationError
-from shared.planning_endpoints import VIRTUAL_START
+from shared.planning_endpoints import VIRTUAL_IDS, VIRTUAL_START
 
 
 def test_motorbike_haversine_matrix_in_engine_units():
@@ -77,6 +77,18 @@ def test_reference_profile_and_aliases(alias, mode, distance, minutes):
     assert result.distance.values[0][1] == distance
     assert result.time.values[0][1] == minutes
     assert result.time.values[1][2] == result.distance.values[1][2] == 0
+
+
+@pytest.mark.parametrize("estimated,confidence", [(0, "HIGH"), (2, "MEDIUM"), (3, "LOW")])
+def test_quality_counts_estimates_between_real_places(estimated, confidence):
+    straight = HaversineRoutingMatrix(mode="car").build({"a": (11, 108), "b": (11.1, 108), "c": (11.2, 108)}).time
+    assert routing_quality(straight).confidence == "LOW"
+    pairs = [(0, 1), (1, 0), (0, 2)][:estimated]
+    road = RoadRoutingProvenance(source_url="https://example.com", fallback=straight.provenance if pairs else None)
+    matrix = TravelMatrix.model_validate(straight.model_dump() | {
+        "provenance": road.model_dump(), "estimated_pairs": pairs})
+    quality = routing_quality(with_open_endpoints(matrix, VIRTUAL_IDS))
+    assert (quality.confidence, quality.network_pairs, quality.estimated_pairs) == (confidence, 6 - estimated, estimated)
 
 
 def test_unsupported_transport_does_not_fall_back_to_motorbike():

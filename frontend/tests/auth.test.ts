@@ -20,6 +20,7 @@ beforeEach(() => {
   useAuthStore.setState({ user: null, preferences: {}, ready: false, recovery: false, profileError: '' })
   mock.from.mockReturnValue(mock); mock.select.mockReturnValue(mock); mock.eq.mockReturnValue(mock); mock.update.mockReturnValue(mock)
   mock.single.mockResolvedValue({ data: { preferences: { longTermMemory: false }, first_name: 'Mai', last_name: 'Tran' }, error: null })
+  mock.profilePatch.mockImplementation(async () => (await mock.single()).data)
 })
 it('logs in using Supabase and loads the real profile', async () => {
   mock.auth.signInWithPassword.mockResolvedValue({ data: { session }, error: null })

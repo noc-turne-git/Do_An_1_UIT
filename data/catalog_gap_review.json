@@ -1,0 +1,6516 @@
+{
+ "reviewed_on": "2026-12-28",
+ "reviewer": "catalog_gap_review",
+ "note": "Bổ sung dữ liệu còn thiếu của đợt 2. VERIFIED: nguồn nêu đúng địa điểm. ESTIMATED: suy ra từ nguồn tương đương hoặc nguồn thứ cấp. UNKNOWN: chưa có nguồn.",
+ "prices": [
+  {
+   "place_id": "osm-da_lat-node-6165224585",
+   "name": "Khu du lịch Lá Phong",
+   "min_vnd": 50000,
+   "max_vnd": 80000,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "scenic_garden_admission",
+   "price_status": "ESTIMATED",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/khu-du-lich-la-phong-kham-pha-mot-nhat-ban-dep-ngo-ngang-giua-long-da-lat-1469"
+   ],
+   "note": "Vé người lớn 80.000 đồng theo bài viết, nguồn khác ghi 50.000. Vé trẻ em 35.000–40.000 nhưng nguồn không nêu tuổi hoặc chiều cao."
+  },
+  {
+   "place_id": "curated-ha_noi-13621835ccd4",
+   "name": "X Space Immersive",
+   "min_vnd": 250000,
+   "max_vnd": 300000,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_activity_per_person",
+   "price_status": "VERIFIED_PRICE",
+   "kind": "OFFICIAL_TARIFF",
+   "confidence": "HIGH",
+   "children": [
+    {
+     "min_vnd": 200000,
+     "max_vnd": 250000,
+     "min_height_cm": 80,
+     "max_height_cm": 140
+    },
+    {
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_height_cm": 80
+    }
+   ],
+   "source_urls": [
+    "https://xspaceimmersive.com/vi/gioi-thieu-x-space-immersive-ha-noi/"
+   ],
+   "note": "Vé tiêu chuẩn trên trang chính thức: khách Việt Nam 250.000, khách quốc tế 300.000; trẻ dưới 140 cm 200.000–250.000; dưới 80 cm miễn phí."
+  },
+  {
+   "place_id": "curated-ha_noi-5ed3ad258a13",
+   "name": "Bảo tàng Lịch sử Quân sự Việt Nam",
+   "min_vnd": 40000,
+   "max_vnd": 40000,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "museum_admission",
+   "price_status": "VERIFIED_PRICE",
+   "kind": "PUBLISHED_TARIFF",
+   "confidence": "MEDIUM",
+   "children": [
+    {
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 15
+    }
+   ],
+   "source_urls": [
+    "https://thuvienphapluat.vn/phap-luat-nha-dat/gia-ve-bao-tang-lich-su-quan-su-viet-nam-2025-1992.html",
+    "https://thuvienphapluat.vn/hoi-dap-phap-luat/tre-em-co-duoc-mien-phi-tham-quan-bao-tang-lich-su-quan-su-viet-nam-khong-138064255.html"
+   ],
+   "note": "Thu phí 40.000 đồng/lượt từ 11/4/2025 tại cơ sở Đại lộ Thăng Long; trẻ em dưới 16 tuổi miễn phí.",
+   "min_age": 16
+  },
+  {
+   "place_id": "curated-ninh_binh-45d310a0e2d7",
+   "name": "Hang Bụt",
+   "min_vnd": 250000,
+   "max_vnd": 250000,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_activity_per_person",
+   "price_status": "VERIFIED_PRICE",
+   "kind": "PUBLISHED_TARIFF",
+   "confidence": "MEDIUM",
+   "children": [
+    {
+     "min_vnd": 150000,
+     "max_vnd": 150000,
+     "min_height_cm": 100,
+     "max_height_cm": 130
+    },
+    {
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_height_cm": 100
+    }
+   ],
+   "source_urls": [
+    "https://sunparadiseland.com/SunParadiseLandHaNam/tin-tuc/gia-ve-vuon-chim-thung-nham-moi-nhat-va-kinh-nghiem-mua-ve-39659",
+    "https://dulichninhbinh.com.vn/item/3525"
+   ],
+   "note": "Hang Bụt nằm trong vé Khu du lịch Thung Nham, gồm thuyền; không bán vé riêng.",
+   "min_height_cm": 130,
+   "shared_cost_key": "thung_nham_admission"
+  },
+  {
+   "place_id": "gen-ha_noi-d1e2f3a4b505",
+   "name": "Bảo tàng Cách mạng Việt Nam",
+   "min_vnd": 40000,
+   "max_vnd": 40000,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "museum_admission",
+   "price_status": "VERIFIED_PRICE",
+   "kind": "OFFICIAL_TARIFF",
+   "confidence": "HIGH",
+   "children": [
+    {
+     "min_vnd": 0,
+     "max_vnd": 0,
+     "max_age": 5
+    }
+   ],
+   "source_urls": [
+    "https://baotanglichsu.vn/en/Articles/3197/ticket-price",
+    "https://baotanglichsu.vn/VI/Articles/3108/ve-va-le-phi"
+   ],
+   "note": "Một vé Bảo tàng Lịch sử Quốc gia dùng cho cả hai cơ sở, gồm 216 Trần Quang Khải; trẻ dưới 6 tuổi miễn phí. Học sinh 10.000, sinh viên 20.000 khi có thẻ.",
+   "shared_cost_key": "bao_tang_lich_su_quoc_gia_if_same_ticket"
+  },
+  {
+   "place_id": "curated-hoi_an-296c30a2264c",
+   "name": "Làng gốm Thanh Hà",
+   "min_vnd": 35000,
+   "max_vnd": 35000,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "basic_heritage_admission",
+   "price_status": "ESTIMATED",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "MEDIUM",
+   "children": [],
+   "source_urls": [
+    "https://www.vietnamtourism.com/vi/lang-gom-thanh-ha-hoi-an-lich-su-huong-dan-tham-quan-va-danh"
+   ],
+   "note": "Vé vào làng 35.000 đồng; khác Công viên đất nung Thanh Hà. Vé trẻ em 15.000 nhưng nguồn không nêu tuổi hoặc chiều cao."
+  },
+  {
+   "place_id": "curated-da_nang-71f66d24d591",
+   "name": "Bảo tàng Đà Nẵng",
+   "min_vnd": 20000,
+   "max_vnd": 20000,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "museum_admission",
+   "price_status": "ESTIMATED",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://www.nomadotravel.app/vi/attractions/da-nang-museum",
+    "https://baovanhoa.vn/van-hoa/da-nang-dieu-chinh-gia-ve-tham-quan-bao-tang-my-thuat-va-bao-tang-da-nang-co-so-2-tu-ngay-106-235311.html"
+   ],
+   "note": "Khoảng 20.000 đồng tại cơ sở 42–44 Bạch Đằng / 31 Trần Phú. Báo Văn hóa xác nhận phí cơ sở chính giữ nguyên trong đợt điều chỉnh tháng 6/2026 nhưng không nêu số tiền."
+  },
+  {
+   "place_id": "candidate-ninh_binh-d689faead27d",
+   "name": "Động Mã Tiên",
+   "min_vnd": 0,
+   "max_vnd": 0,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "open_nature_access",
+   "price_status": "ESTIMATED_FREE",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://showcaves.com/english/vn/caves/MaTien.html"
+   ],
+   "note": "Danh mục hang động ghi vào cửa tự do (cập nhật 2024), chưa xác nhận lại tại chỗ.",
+   "everyone": true
+  },
+  {
+   "place_id": "curated-nha_trang-1aeda15f3cf6",
+   "name": "Bãi Tranh",
+   "min_vnd": 50000,
+   "max_vnd": 50000,
+   "unit": "VND_PER_PERSON_VISIT",
+   "service_scope": "managed_beach_admission",
+   "price_status": "ESTIMATED",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/kham-pha-bai-tranh-18899"
+   ],
+   "note": "Vé vào bãi, chưa gồm tàu hoặc cano 150.000–200.000 đồng/người. Vé trẻ em 25.000 nhưng nguồn không nêu tuổi hoặc chiều cao."
+  },
+  {
+   "place_id": "candidate-da_lat-1ef5a50cbf8f",
+   "name": "Fungi Chingu",
+   "min_vnd": 100000,
+   "max_vnd": 270000,
+   "unit": "VND_PER_PERSON_MEAL",
+   "service_scope": "shared_dish_meal",
+   "price_status": "ESTIMATED",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/review-fungi-chingu-cho-dem-da-lat-22202"
+   ],
+   "note": "Món 50.000–100.000 đồng, phần thịt khoảng 99.000 đồng; dự toán bữa nướng ăn chung cho một người."
+  },
+  {
+   "place_id": "osm-da_lat-node-4749866721",
+   "name": "Quán nướng số 1 - Đà Lạt",
+   "min_vnd": 100000,
+   "max_vnd": 150000,
+   "unit": "VND_PER_PERSON_MEAL",
+   "service_scope": "shared_dish_meal",
+   "price_status": "ESTIMATED",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://www.foody.vn/lam-dong/bbq-no-1-le-hong-phong-da-lat"
+   ],
+   "note": "Món 39.000–69.000 đồng; ví dụ hóa đơn khoảng 241.000 đồng cho 2 người theo Foody."
+  },
+  {
+   "place_id": "osm-da_lat-way-1304439984",
+   "name": "Highlands Coffee",
+   "min_vnd": 29000,
+   "max_vnd": 69000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CHAIN_MENU_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://hoiandaytrip.com/highlands-coffee-hoi-an/"
+   ],
+   "note": "Thực đơn 2026 của chuỗi Highlands Coffee, chưa xác nhận tại chi nhánh này."
+  },
+  {
+   "place_id": "osm-da_lat-node-13765523201",
+   "name": "Pho hien",
+   "min_vnd": 30000,
+   "max_vnd": 45000,
+   "unit": "VND_PER_PERSON_MEAL",
+   "service_scope": "main_dish_meal",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://toplist.vn/top-list/quan-pho-ngon-noi-tieng-nhat-tai-da-lat-33695.htm",
+    "https://vinwonders.com/vi/wonderpedia/news/pho-da-lat/"
+   ],
+   "note": "Ước tính theo giá phở tại các quán khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-5389380922",
+   "name": "Pho Tuyen",
+   "min_vnd": 30000,
+   "max_vnd": 45000,
+   "unit": "VND_PER_PERSON_MEAL",
+   "service_scope": "main_dish_meal",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://toplist.vn/top-list/quan-pho-ngon-noi-tieng-nhat-tai-da-lat-33695.htm",
+    "https://vinwonders.com/vi/wonderpedia/news/pho-da-lat/"
+   ],
+   "note": "Ước tính theo giá phở tại các quán khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-14302845302",
+   "name": "Cô Huyền Bánh Bèo Chén Nóng",
+   "min_vnd": 20000,
+   "max_vnd": 40000,
+   "unit": "VND_PER_PERSON_MEAL",
+   "service_scope": "main_dish_meal",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://vinwonders.com/vi/wonderpedia/news/banh-beo-da-lat/"
+   ],
+   "note": "Ước tính theo giá bánh bèo tại các quán khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-12657833701",
+   "name": "Bếp Chay Thiên Bình",
+   "min_vnd": 40000,
+   "max_vnd": 70000,
+   "unit": "VND_PER_PERSON_MEAL",
+   "service_scope": "main_dish_meal",
+   "price_status": "ESTIMATED",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://dalat.app/vi/blog/guides/da-lat-vegetarian-restaurants-guide-plant-based-dining",
+    "https://spinach.guide/venues/bep-chay-thien-binh-190779/"
+   ],
+   "note": "Buffet chay khoảng 50.000 đồng theo người đánh giá; khung 40.000–70.000 là mức quán chay truyền thống tại Đà Lạt."
+  },
+  {
+   "place_id": "osm-da_lat-node-12762075701",
+   "name": "An Lạc Tâm Chay",
+   "min_vnd": 50000,
+   "max_vnd": 100000,
+   "unit": "VND_PER_PERSON_MEAL",
+   "service_scope": "main_dish_meal",
+   "price_status": "ESTIMATED",
+   "kind": "VENUE_REFERENCE",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://dalat.app/blog/venues/best-vegetarian-restaurants-da-lat",
+    "https://www.happycow.net/reviews/an-lac-tam-da-lat-26442"
+   ],
+   "note": "Hai nguồn ghi khoảng 50.000 và 100.000 đồng/người."
+  },
+  {
+   "place_id": "osm-da_lat-node-11836880038",
+   "name": "Mình Có Hẹn ở Đây - Coffee",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-12770400401",
+   "name": "Là Việt Coffee Kiosk",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-13423057901",
+   "name": "HOG Specialty Coffee",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-4265455437",
+   "name": "Book Cafe",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-4285739390",
+   "name": "Windmill Coffee",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-4394491091",
+   "name": "Coffee One Day",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-4398906395",
+   "name": "Len's Cafe",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-5921839185",
+   "name": "Cà phê nguyên chất TRANG - Capuchino Đà Lạt",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-8427516522",
+   "name": "Kyoudai Coffee",
+   "min_vnd": 30000,
+   "max_vnd": 75000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; chưa có thực đơn của quán này."
+  },
+  {
+   "place_id": "osm-da_lat-node-4589456390",
+   "name": "Cafe Đường Lên Trăng",
+   "min_vnd": 30000,
+   "max_vnd": 110000,
+   "unit": "VND_PER_PERSON_DRINK",
+   "service_scope": "cafe_visit",
+   "price_status": "ESTIMATED",
+   "kind": "CITY_COMPARISON",
+   "confidence": "LOW",
+   "children": [],
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/quyen-cafe-da-lat-22196",
+    "https://mia.vn/cam-nang-du-lich/kimochi-coffee-da-lat-22232"
+   ],
+   "note": "Ước tính một đồ uống theo quán cà phê khác ở Đà Lạt; quán rượu đêm nên nâng cận trên."
+  }
+ ],
+ "free_estimates": [
+  {
+   "place_id": "osm-da_lat-node-11505397854",
+   "name": "Yersin",
+   "service_scope": "public_park_or_lakeside"
+  },
+  {
+   "place_id": "osm-da_lat-node-12992069112",
+   "name": "Tiệm Gốm Việt",
+   "service_scope": "public_market_walk"
+  },
+  {
+   "place_id": "osm-da_lat-node-13810749802",
+   "name": "Labata handmade shop",
+   "service_scope": "public_market_walk"
+  },
+  {
+   "place_id": "osm-da_lat-node-6066240085",
+   "name": "lyly’s house",
+   "service_scope": "public_market_walk"
+  },
+  {
+   "place_id": "osm-da_lat-node-6887828286",
+   "name": "Goc Nha Gom",
+   "service_scope": "public_market_walk"
+  },
+  {
+   "place_id": "osm-da_lat-node-14409148035",
+   "name": "Sunset Viewpoint",
+   "service_scope": "public_street_or_view"
+  },
+  {
+   "place_id": "osm-da_lat-way-1355661170",
+   "name": "Đồi Tỉnh Trưởng",
+   "service_scope": "public_park_or_lakeside"
+  },
+  {
+   "place_id": "osm-da_lat-way-1355663200",
+   "name": "Rừng Ái Ân",
+   "service_scope": "public_park_or_lakeside"
+  },
+  {
+   "place_id": "osm-da_lat-way-1427020840",
+   "name": "Công viên Golf Valley",
+   "service_scope": "public_park_or_lakeside"
+  }
+ ],
+ "details": [
+  {
+   "place_id": "osm-da_lat-node-11505397854",
+   "name": "Yersin",
+   "source_urls": [
+    "https://wanderlog.com/place/details/2582217"
+   ],
+   "matched_name": "Yersin Park",
+   "matched_address": "Công Viên, Yersin, Xuân Hương - Đà Lạt, Lâm Đồng, Vietnam",
+   "rating": 4.3,
+   "user_rating_count": 1020,
+   "weekly_schedule": [
+    {
+     "open": "00:00",
+     "close": "23:59",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "00:00",
+     "close": "23:59",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "00:00",
+     "close": "23:59",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "00:00",
+     "close": "23:59",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "00:00",
+     "close": "23:59",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "00:00",
+     "close": "23:59",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "00:00",
+     "close": "23:59",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-12762075701",
+   "name": "An Lạc Tâm Chay",
+   "source_urls": [
+    "https://wanderlog.com/place/details/1413472"
+   ],
+   "matched_name": "Quán cơm chay An Lạc Tâm",
+   "matched_address": "104 Đường Bùi Thị Xuân, Xuân Hương - Đà Lạt, Lâm Đồng, Vietnam",
+   "rating": 4.1,
+   "user_rating_count": 614,
+   "weekly_schedule": [
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-5091233026",
+   "name": "Cơm niêu Như Ngọc",
+   "source_urls": [
+    "https://wanderlog.com/place/details/8859196"
+   ],
+   "matched_name": "Quán Cơm Niêu Như Ngọc",
+   "matched_address": "6 Đường Nguyễn Thị Minh Khai, Xuân Hương - Đà Lạt, Lâm Đồng, Vietnam",
+   "rating": 3.6,
+   "user_rating_count": 123,
+   "weekly_schedule": [
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "20:00",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-5389380922",
+   "name": "Pho Tuyen",
+   "source_urls": [
+    "https://wanderlog.com/place/details/1521902"
+   ],
+   "matched_name": "Phở Tuyền",
+   "matched_address": "427/8 Phan Đình Phùng, Xuân Hương - Đà Lạt, Lâm Đồng 670000, Vietnam",
+   "rating": 4.1,
+   "user_rating_count": 349,
+   "weekly_schedule": [
+    {
+     "open": "05:30",
+     "close": "13:00",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "13:00",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "13:00",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "13:00",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "13:00",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "13:00",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "13:00",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-way-361692317",
+   "name": "Museum Madam De Dalat",
+   "source_urls": [
+    "https://wanderlog.com/place/details/11806781"
+   ],
+   "matched_name": "Madame De Dalat",
+   "matched_address": "2 Đ. Yết Kiêu, Cam Ly - Đà Lạt, Lâm Đồng, Vietnam",
+   "rating": 4.4,
+   "user_rating_count": 234,
+   "weekly_schedule": [
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 6,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-way-361851889",
+   "name": "Nhà thờ Thánh Tâm",
+   "source_urls": [
+    "https://wanderlog.com/place/details/1751382"
+   ],
+   "matched_name": "Thánh Tâm Church",
+   "matched_address": "40 Đ. Trần Phú, Xuân Hương - Đà Lạt, Lâm Đồng, Vietnam",
+   "rating": 4.7,
+   "user_rating_count": 337,
+   "weekly_schedule": [
+    {
+     "open": "08:00",
+     "close": "20:00",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "20:00",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "20:00",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "20:00",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "20:00",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "20:00",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "20:00",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-4589456390",
+   "name": "Cafe Đường Lên Trăng",
+   "source_urls": [
+    "https://wanderlog.com/place/details/1461945"
+   ],
+   "matched_name": "100 Roof Bar",
+   "matched_address": "57 Phan Bội Châu, Xuân Hương - Đà Lạt, Lâm Đồng, Vietnam",
+   "rating": 4.6,
+   "user_rating_count": 572,
+   "weekly_schedule": [
+    {
+     "open": "08:30",
+     "close": "23:59",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "08:30",
+     "close": "23:59",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "08:30",
+     "close": "23:59",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "08:30",
+     "close": "23:59",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "08:30",
+     "close": "23:59",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "08:30",
+     "close": "23:59",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "08:30",
+     "close": "23:59",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-ninh_binh-node-5344416324",
+   "name": "Miến lươn Bà Phấn",
+   "source_urls": [
+    "https://wanderlog.com/place/details/4381360"
+   ],
+   "matched_name": "995 Miến Lươn Bà Phấn Gia Truyền",
+   "matched_address": "995 Trần Hưng Đạo, Hoa Lư, Ninh Bình, Vietnam",
+   "rating": 4.3,
+   "user_rating_count": 241,
+   "weekly_schedule": [
+    {
+     "open": "05:00",
+     "close": "20:30",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "20:30",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "20:30",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "20:30",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "20:30",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "20:30",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "20:30",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "review-ninh_binh-bun-cha-tinh-mai",
+   "name": "Bún chả Tình Mai",
+   "source_urls": [
+    "https://wanderlog.com/place/details/4295897"
+   ],
+   "matched_name": "Bún chả Tình Mai - 7 Phạm Hồng Thái",
+   "matched_address": "07 Phạm Hồng Thái, Hoa Lư, Ninh Bình, Vietnam",
+   "rating": 4,
+   "user_rating_count": 236,
+   "weekly_schedule": [
+    {
+     "open": "05:00",
+     "close": "11:00",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "11:00",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "11:00",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "11:00",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "11:00",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "11:00",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "05:00",
+     "close": "11:00",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-sa_pa-node-13359172504",
+   "name": "Phở sạch Bắc Hà",
+   "source_urls": [
+    "https://wanderlog.com/place/details/5095518"
+   ],
+   "matched_name": "Phở sạch Bắc Hà Kiu Keo",
+   "matched_address": "09 Hoàng Văn Thụ, Sa Pa, Lào Cai 330000, Vietnam",
+   "rating": 4.4,
+   "user_rating_count": 249,
+   "weekly_schedule": [
+    {
+     "open": "05:30",
+     "close": "14:30",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "14:30",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "14:30",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "14:30",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "14:30",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "14:30",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "05:30",
+     "close": "14:30",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-sa_pa-node-13382719001",
+   "name": "Phở Minh",
+   "source_urls": [
+    "https://wanderlog.com/place/details/3258442"
+   ],
+   "matched_name": "Phở Minh",
+   "matched_address": "128 Đ. Thạch Sơn, Sa Pa, Lào Cai, Vietnam",
+   "rating": 4.3,
+   "user_rating_count": 348,
+   "weekly_schedule": [
+    {
+     "open": "06:00",
+     "close": "21:00",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "21:00",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "21:00",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "21:00",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "21:00",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "21:00",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "21:00",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "review-sa_pa-con-sui-ong-ha",
+   "name": "Phở cốn sủi Ông Há",
+   "source_urls": [
+    "https://wanderlog.com/place/details/4554835"
+   ],
+   "matched_name": "Cốn Sủi Ông Há",
+   "matched_address": "436 Đường Điện Biên Phủ, Sa Pa, Lào Cai 31000, Vietnam",
+   "rating": 3.9,
+   "user_rating_count": 1557
+  },
+  {
+   "place_id": "osm-da_lat-node-1152351891",
+   "name": "Du Parc",
+   "source_urls": [
+    "https://wanderlog.com/place/details/1729343"
+   ],
+   "matched_name": "Du Parc Hotel Dalat",
+   "matched_address": "15 Đ. Trần Phú, Xuân Hương - Đà Lạt, Lâm Đồng 670000, Vietnam",
+   "rating": 4,
+   "user_rating_count": 1596
+  },
+  {
+   "place_id": "osm-da_lat-way-407699702",
+   "name": "Dalat Palace Hotel",
+   "source_urls": [
+    "https://wanderlog.com/place/details/537302"
+   ],
+   "matched_name": "Khách sạn Dalat Palace",
+   "matched_address": "2 Đ. Trần Phú, Xuân Hương - Đà Lạt, Lâm Đồng, Vietnam",
+   "rating": 4.4,
+   "user_rating_count": 1489
+  },
+  {
+   "place_id": "candidate-da_lat-1ef5a50cbf8f",
+   "name": "Fungi Chingu",
+   "source_urls": [
+    "https://wanderlog.com/place/details/2625653"
+   ],
+   "matched_name": "Fungi Chingu Chợ Đêm - Quán nướng Hàn Quốc",
+   "matched_address": "1 Đường Nguyễn Thị Minh Khai, Xuân Hương - Đà Lạt, Lâm Đồng 66110, Vietnam",
+   "weekly_schedule": [
+    {
+     "open": "11:00",
+     "close": "13:45",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "17:00",
+     "close": "21:30",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "11:00",
+     "close": "13:45",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "17:00",
+     "close": "21:30",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "11:00",
+     "close": "13:45",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "17:00",
+     "close": "21:30",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "11:00",
+     "close": "13:45",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "17:00",
+     "close": "21:30",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "11:00",
+     "close": "13:45",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "17:00",
+     "close": "21:30",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "11:00",
+     "close": "13:45",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "17:00",
+     "close": "21:30",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "11:00",
+     "close": "13:45",
+     "weekday": 7,
+     "is_closed": false
+    },
+    {
+     "open": "17:00",
+     "close": "21:30",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-13799888704",
+   "name": "Colline Dalat",
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-29515862/hotel/"
+   ],
+   "rating": 4.7,
+   "user_rating_count": 205,
+   "note": "Quy đổi từ 9.3/10 của Trip.com"
+  },
+  {
+   "place_id": "osm-da_lat-way-521510828",
+   "name": "Saphir Dalat Hotel",
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-707236/hotel/"
+   ],
+   "rating": 3.9,
+   "user_rating_count": 40,
+   "note": "Quy đổi từ 7.7/10 của Trip.com"
+  },
+  {
+   "place_id": "osm-da_lat-node-12657833701",
+   "name": "Bếp Chay Thiên Bình",
+   "source_urls": [
+    "https://spinach.guide/venues/bep-chay-thien-binh-190779/"
+   ],
+   "rating": 4.3,
+   "user_rating_count": 374
+  },
+  {
+   "place_id": "osm-da_lat-node-4394491091",
+   "name": "Coffee One Day",
+   "source_urls": [
+    "https://www.openstreetmap.org/node/4394491091"
+   ],
+   "weekly_schedule": [
+    {
+     "open": "06:00",
+     "close": "23:59",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "23:59",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "23:59",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "23:59",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "23:59",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "23:59",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "06:00",
+     "close": "23:59",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-6165224585",
+   "name": "Khu du lịch Lá Phong",
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/khu-du-lich-la-phong-kham-pha-mot-nhat-ban-dep-ngo-ngang-giua-long-da-lat-1469"
+   ],
+   "weekly_schedule": [
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 1,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 2,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 3,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 4,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 5,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 6,
+     "is_closed": false
+    },
+    {
+     "open": "08:00",
+     "close": "17:00",
+     "weekday": 7,
+     "is_closed": false
+    }
+   ]
+  }
+ ],
+ "meals": [
+  {
+   "place_id": "osm-da_lat-node-12657833701",
+   "name": "Bếp Chay Thiên Bình",
+   "source_urls": [],
+   "note": "Suy ra từ tên quán và món chính đã ghi trong catalog.",
+   "dish_types": [
+    "vegetarian"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-12762075701",
+   "name": "An Lạc Tâm Chay",
+   "source_urls": [],
+   "note": "Suy ra từ tên quán và món chính đã ghi trong catalog.",
+   "dish_types": [
+    "vegetarian"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-13765523201",
+   "name": "Pho hien",
+   "source_urls": [],
+   "note": "Suy ra từ tên quán và món chính đã ghi trong catalog.",
+   "dish_types": [
+    "pho"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-5389380922",
+   "name": "Pho Tuyen",
+   "source_urls": [
+    "https://wanderlog.com/place/details/1521902"
+   ],
+   "note": "Nguồn ghi mở 5:30–13:00; ca chiều 15:30–19:00 trong catalog không có nguồn, bỏ bữa tối.",
+   "dish_types": [
+    "pho"
+   ],
+   "supported_meals": [
+    "breakfast",
+    "lunch"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-14302845302",
+   "name": "Cô Huyền Bánh Bèo Chén Nóng",
+   "source_urls": [],
+   "note": "Suy ra từ tên quán và món chính đã ghi trong catalog.",
+   "dish_types": [
+    "banh_beo"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-4749866721",
+   "name": "Quán nướng số 1 - Đà Lạt",
+   "source_urls": [],
+   "note": "Suy ra từ tên quán và món chính đã ghi trong catalog.",
+   "dish_types": [
+    "barbecue"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-8113305933",
+   "name": "Bánh mì xíu mại Bé Linh",
+   "source_urls": [],
+   "note": "Suy ra từ tên quán và món chính đã ghi trong catalog.",
+   "dish_types": [
+    "banh_mi"
+   ]
+  },
+  {
+   "place_id": "osm-ninh_binh-node-7181682985",
+   "name": "Bún mọc Biển Hà",
+   "source_urls": [],
+   "note": "Suy ra từ tên quán và món chính đã ghi trong catalog.",
+   "dish_types": [
+    "bun_moc"
+   ]
+  },
+  {
+   "place_id": "candidate-ha_long-d3955a710336",
+   "name": "Cơm Anh Nguyễn",
+   "source_urls": [],
+   "note": "Suy ra từ tên quán và món chính đã ghi trong catalog.",
+   "dish_types": [
+    "rice_meal"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-5091233026",
+   "name": "Cơm niêu Như Ngọc",
+   "source_urls": [
+    "https://wanderlog.com/place/details/8859196"
+   ],
+   "note": "Cơm niêu; giờ mở cửa 6:00–20:00.",
+   "dish_types": [
+    "claypot_rice"
+   ],
+   "supported_meals": [
+    "lunch",
+    "dinner"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-5470270058",
+   "name": "Brew and Breakfast",
+   "source_urls": [
+    "https://www.happycow.net/reviews/brew-and-breakfast-da-lat-104422"
+   ],
+   "note": "Quán bữa sáng kiểu Âu theo HappyCow.",
+   "dish_types": [
+    "western_breakfast"
+   ]
+  },
+  {
+   "place_id": "review-ninh_binh-bun-cha-tinh-mai",
+   "name": "Bún chả Tình Mai",
+   "source_urls": [
+    "https://wanderlog.com/place/details/4295897"
+   ],
+   "note": "Mở 5:00–11:00 hằng ngày.",
+   "supported_meals": [
+    "breakfast",
+    "lunch"
+   ]
+  },
+  {
+   "place_id": "osm-sa_pa-node-13359172504",
+   "name": "Phở sạch Bắc Hà",
+   "source_urls": [
+    "https://wanderlog.com/place/details/5095518"
+   ],
+   "note": "Mở 5:30–14:30.",
+   "supported_meals": [
+    "breakfast",
+    "lunch"
+   ]
+  },
+  {
+   "place_id": "candidate-da_lat-1ef5a50cbf8f",
+   "name": "Fungi Chingu",
+   "source_urls": [
+    "https://wanderlog.com/place/details/2625653"
+   ],
+   "note": "Mở 11:00–13:45 và 17:00–21:30.",
+   "supported_meals": [
+    "lunch",
+    "dinner"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-11836880038",
+   "name": "Mình Có Hẹn ở Đây - Coffee",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-12770400401",
+   "name": "Là Việt Coffee Kiosk",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-13423057901",
+   "name": "HOG Specialty Coffee",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-4265455437",
+   "name": "Book Cafe",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-4285739390",
+   "name": "Windmill Coffee",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-4394491091",
+   "name": "Coffee One Day",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-4398906395",
+   "name": "Len's Cafe",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-5921839185",
+   "name": "Cà phê nguyên chất TRANG - Capuchino Đà Lạt",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-8427516522",
+   "name": "Kyoudai Coffee",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-node-4589456390",
+   "name": "Cafe Đường Lên Trăng",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  },
+  {
+   "place_id": "osm-da_lat-way-1304439984",
+   "name": "Highlands Coffee",
+   "source_urls": [],
+   "note": "Quán đồ uống, không ghi món ăn chính.",
+   "dish_types": []
+  }
+ ],
+ "hotel_prices": [
+  {
+   "place_id": "osm-da_lat-node-4097274371",
+   "name": "White Star Hotel",
+   "price": {
+    "min": 428500,
+    "max": 428500,
+    "currency": "VND",
+    "price_status": "ESTIMATED",
+    "hotel_budget": {
+     "note": "Phòng đôi khoảng 357.000–500.000 đồng/đêm theo kết quả tìm kiếm của hai trang; trang gốc không tải được để đối chiếu trực tiếp. Dự toán lấy điểm giữa.",
+     "unit": "VND_PER_ROOM_NIGHT",
+     "method": "PUBLISHED_VND_INDICATIVE_QUOTES",
+     "confidence": "LOW",
+     "source_urls": [
+      "https://uhotel.vn/khach-san/da-lat/thanh-pho-da-lat/phan-nhu-thach/white-star_s435",
+      "https://idalat.vn/blog/khach-san-gan-cho-da-lat-gia-binh-dan/"
+     ],
+     "tax_included": null,
+     "price_segment": "REFERENCE_ONLY",
+     "check_in_policy": {
+      "status": "PUBLISHED_OTA",
+      "check_in": "13:00",
+      "check_out": "12:30"
+     },
+     "nightly_cost_vnd": 428500,
+     "planning_defaults": {
+      "score": 50,
+      "status": "ASSUMPTION_NOT_HOTEL_POLICY",
+      "check_in": "14:00",
+      "check_out": "12:00",
+      "breakfast_end": "10:00",
+      "breakfast_start": "06:00",
+      "guests_per_room": 2,
+      "breakfast_included": false,
+      "breakfast_duration_minutes": 30
+     },
+     "breakfast_included": null,
+     "reference_occupancy": 2,
+     "reference_room_type": "PRIVATE_DOUBLE_ASSUMPTION",
+     "business_status_basis": "OSM listing; live operation and inventory not confirmed",
+     "hotel_service_minutes": 15,
+     "hotel_service_minutes_source": "Planning default, not a measured hotel processing time",
+     "raw_currency": "VND",
+     "raw_price_min": 357000,
+     "raw_price_max": 500000,
+     "check_in_policy_source_url": "https://us.trip.com/hotels/dalat-hotel-detail-4969079/hotel/"
+    },
+    "review": {
+     "reviewed_on": "2026-12-28",
+     "source_urls": [
+      "https://uhotel.vn/khach-san/da-lat/thanh-pho-da-lat/phan-nhu-thach/white-star_s435",
+      "https://idalat.vn/blog/khach-san-gan-cho-da-lat-gia-binh-dan/"
+     ],
+     "evidence_level": "VENUE_REFERENCE",
+     "direct_venue_quote": false,
+     "applies_to_user_stay_dates": false,
+     "source_is_not_a_booking_confirmation": true
+    }
+   }
+  }
+ ],
+ "hotel_profiles": [
+  {
+   "place_id": "hotel-can_tho-44277a49377d",
+   "name": "Linh Phuong 3 Hotel",
+   "room_type": {
+    "name": "Superior Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Superior Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Quadruple Room",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Deluxe Double Room with City View",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/can-tho-hotel-detail-1005153/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-can_tho-6944d19c59b7",
+   "name": "Sheraton Can Tho",
+   "room_type": {
+    "name": "Guest Room 2 Twins",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "15:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Guest Room 2 Twins",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Grande Suite 1 King with Club Lounge Access",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Guest Room 1 King with River View",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Guest Room 1 King",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/can-tho-hotel-detail-7064562/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-can_tho-743133509190",
+   "name": "TTC Hotel Can Tho",
+   "room_type": {
+    "name": "Deluxe River View Twin",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "15:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Premium Deluxe River View Triple",
+     "beds": "3 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Executive River View King",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe River View Twin",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Presidential River View King",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/can-tho-hotel-detail-713392/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-da_lat-11ed66b5f072",
+   "name": "Dalat Home",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-da_lat-15dd32c2a39a",
+   "name": "TTC Hotel Dalat",
+   "room_type": {
+    "name": "Superior City View Twin",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Superior City View Twin",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe City View Double",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe City View Twin",
+     "beds": "2 Double bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Superior Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-713949/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-da_lat-356d1d28a557",
+   "name": "Arapang Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-da_lat-6f9511566cd3",
+   "name": "Mercure Da Lat Resort",
+   "room_type": {
+    "name": "Superior Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "15:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Executive Room",
+     "beds": "1 Double Bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room",
+     "beds": "2 Single Beds",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Junior Suite with Balcony, Ideal for Family",
+     "beds": "1 Double Bed and 1 Bunk Bed",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-80834711/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-da_lat-8181bda4df2c",
+   "name": "Lien Huong Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-da_lat-b71e6cece0d0",
+   "name": "Gia Khanh Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-da_lat-ca244cccdda7",
+   "name": "Ngoc Phat Dalat Hotel",
+   "room_type": {
+    "name": "Standard Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Superior Triple Room",
+     "beds": "1 Queen bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Standard Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Family Room -",
+     "beds": "2 Double Beds",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Superior Double Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-2509406/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-da_nang-1a139e204b41",
+   "name": "Centre Hotel",
+   "room_type": {
+    "name": "Superior Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Superior Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Quadruple Room with",
+     "beds": "2 Queen Beds",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Superior Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Quadruple Room",
+     "beds": "2 Queen Beds",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/da-nang-hotel-detail-6118976/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-da_nang-44f760c955be",
+   "name": "Avora Hotel",
+   "room_type": {
+    "name": "Superior Double Room-Non-Smoking",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "NOT_AVAILABLE",
+   "rooms": [
+    {
+     "name": "Superior Double Room-Non-Smoking",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Room, Multiple Beds, Non Smoking, River View",
+     "beds": "2 King bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Suite with River View",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/da-nang-hotel-detail-7624227/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-da_nang-c6924e681103",
+   "name": "Brilliant Hotel Danang",
+   "room_type": {
+    "name": "Superior Room with River View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Deluxe Twin Room with River view",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Double Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Junior Twin Suite River Front",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room with River View",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/da-nang-hotel-detail-713871/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-da_nang-ce514ea4f471",
+   "name": "Ocean Star Da Nang Bay Hotel",
+   "room_type": {
+    "name": "Superior Double/Twin Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "NOT_AVAILABLE",
+   "rooms": [
+    {
+     "name": "Deluxe Double Room With Sea View",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Double/Twin Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Conecting Room",
+     "beds": "1 Queen bed and 1 Double bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Family Room With Sea View",
+     "beds": "2 Small double beds",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/da-nang-hotel-detail-6123718/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_long-21bf25d645d8",
+   "name": "Muong Thanh Grand Ha Long Hotel",
+   "room_type": {
+    "name": "Deluxe Twin City view",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Triple Room",
+     "beds": "3 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Executive Suite with Sea View",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Twin City view",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe King City view",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/halong-bay-hotel-detail-711666/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_long-5a218874e6ef",
+   "name": "Ha Long DC Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-ha_long-d4be92d51c53",
+   "name": "The Light Hotel Halong",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "11:30",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "One-Bedroom Apartment",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Family Studio Suite, Poolside",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Deluxe Triple Room",
+     "beds": "1 Single bed and 1 King bed or 3 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Economy Triple Room",
+     "beds": "1 Queen bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/halong-bay-hotel-detail-2509669/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_long-e185c5f76499",
+   "name": "Wyndham Legend Halong",
+   "room_type": {
+    "name": "Superior Twin Room - Non-Smoking",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "15:00",
+    "check_out": "11:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Superior Twin Room - Non-Smoking",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior King Room - Non-Smoking",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Premier King",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "1 King Bed Non Smoking Superior Family",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/halong-bay-hotel-detail-5207570/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_noi-11979f4ae3d7",
+   "name": "Pullman Hanoi Hotel",
+   "room_type": {
+    "name": "Superior Room with City View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Superior Room with City View",
+     "beds": "1 King bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Premium Deluxe Room, King Sized Bed, City View",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Premium Superior Room, Twin Sized Bed, City View",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Executive Suite",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hanoi-hotel-detail-1484364/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_noi-1b98bd1ea390",
+   "name": "A25 Hotel Doi Can 2",
+   "room_type": {
+    "name": "Standard Double (2) No Window",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 4,
+    "basis": "PUBLISHED_PER_ROOM",
+    "status": "VERIFIED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": 4,
+    "conditions": "Trẻ 5–dưới 13 tuổi tính phụ thu ăn sáng",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "NOT_AVAILABLE",
+   "rooms": [
+    {
+     "name": "Superior Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Double (2) No Window",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Double (1) No Window",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Twin 2 No Window",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hanoi-hotel-detail-3077031/hotel/",
+    "https://a25hotel.com/khach-san-tai-phuong-ngoc-ha/a25-hotel-doi-can-2-pe1069.html"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_noi-5cec22b58797",
+   "name": "Hanoi Antique Legend Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-ha_noi-7b83d54f62aa",
+   "name": "La Nueva Boutique Hotel Hanoi",
+   "room_type": {
+    "name": "Deluxe Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Family Room",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Executive Suite",
+     "beds": "1 Queen bed and 1 Sofa bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Two-Bedroom Suite",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Deluxe Room",
+     "beds": "1 King bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hanoi-hotel-detail-712478/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_noi-b77602037542",
+   "name": "A25 Hotel 26 Hang Non",
+   "room_type": {
+    "name": "Superior Double",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 4,
+    "basis": "PUBLISHED_PER_ROOM",
+    "status": "VERIFIED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": 4,
+    "conditions": "Trẻ 5–dưới 13 tuổi tính phụ thu ăn sáng",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "NOT_AVAILABLE",
+   "rooms": [
+    {
+     "name": "Family Room",
+     "beds": "1 Single bed and 1 Queen bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Deluxe Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Family",
+     "beds": "1 Queen bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Superior Double",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hanoi-hotel-detail-713261/hotel/",
+    "https://a25hotel.com/khach-san-tai-quan-hoan-kiem/a25-hotel-26-hang-non-pe1035.html"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_noi-e0669cf1b485",
+   "name": "The Hanoian Hotel",
+   "room_type": {
+    "name": "Superior Room With Internal View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Executive Suite Internal Window",
+     "beds": "1 Sofa bed and 1 King bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Deluxe Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room With Internal View",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Room Internal Window",
+     "beds": "1 Double bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hanoi-hotel-detail-2487960/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ha_noi-e982ff948096",
+   "name": "Blue 29 Hotel",
+   "room_type": {
+    "name": "Superior Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "12:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED",
+    "other_source": {
+     "check_in": "14:00",
+     "check_out": "12:00"
+    }
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "NOT_AVAILABLE",
+   "rooms": [
+    {
+     "name": "Superior Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Room",
+     "beds": "2 Single bed or 1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hanoi-hotel-detail-2192541/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ho_chi_minh-0616cbe0fff5",
+   "name": "First Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "11:00",
+    "check_out": "13:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": 9,
+    "conditions": "Một trẻ dưới 10 tuổi, dùng giường có sẵn; giường phụ thu phí",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [],
+   "source_urls": [
+    "https://www.hochiminh-cityhotels.com/en/property/first-hotel.html"
+   ]
+  },
+  {
+   "place_id": "hotel-ho_chi_minh-50caaedeec5f",
+   "name": "Duc Vuong 2 Hotel",
+   "room_type": {
+    "name": "Superior Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Deluxe Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/ho-chi-minh-city-hotel-detail-5467507/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ho_chi_minh-8b284a2aa257",
+   "name": "Pullman Saigon Centre Hotel",
+   "room_type": {
+    "name": "Superior Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Superior Room",
+     "beds": "1 King bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Room",
+     "beds": "1 King bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Executive Room",
+     "beds": "1 King bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/ho-chi-minh-city-hotel-detail-1571518/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ho_chi_minh-91e3cd360a34",
+   "name": "Ibis Saigon South Hotel",
+   "room_type": {
+    "name": "Standard Twin Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "NOT_AVAILABLE",
+   "rooms": [
+    {
+     "name": "Standard Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Queen Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/ho-chi-minh-city-hotel-detail-1696466/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ho_chi_minh-921c5f46ec98",
+   "name": "Cozy House 140",
+   "room_type": {
+    "name": "Standard Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "11:30",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Superior Room",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Room",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Room",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/ho-chi-minh-city-hotel-detail-9238535/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-ho_chi_minh-b19d785412c2",
+   "name": "A25 Hotel 19 Bui Thi Xuan",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "12:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": 10,
+    "conditions": "Một trẻ, dùng giường có sẵn",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": [
+    "https://www.qantas.com/hotels/properties/288746-a25-hotel-19-bui-thi-xuan"
+   ]
+  },
+  {
+   "place_id": "hotel-ho_chi_minh-f08b06756600",
+   "name": "Ibis Saigon Airport",
+   "room_type": {
+    "name": "Standard Twin Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Two Bedroom Apartment",
+     "beds": "1 King bed and 1 Double bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Standard Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Apartment One Bedroom",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "King Studio",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/ho-chi-minh-city-hotel-detail-7071803/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-hoi_an-47eab64de1b8",
+   "name": "Hoi An Green Apple Hotel",
+   "room_type": {
+    "name": "Superior Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Junior Suite",
+     "beds": "1 King bed and 1 Single bed or 3 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Superior Double Room",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hoi-an-hotel-detail-6143094/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-hoi_an-779af97893ca",
+   "name": "Hoi An Aurora Riverside Hotel & Spa",
+   "room_type": {
+    "name": "Superior King",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Superior King",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe King",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Triple",
+     "beds": "1 Queen bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hoi-an-hotel-detail-4396027/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-hoi_an-ece88396069b",
+   "name": "Belle Maison Hadana Hoi An Managed by H & K Hospitality",
+   "room_type": {
+    "name": "Deluxe,Guest Room,2 Twin/Single Bed(s) ,City View,Balcony",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "11:00",
+    "status": "ESTIMATED",
+    "other_source": {
+     "check_in": "14:00",
+     "check_out": "12:00"
+    }
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Deluxe,Guest Room,2 Twin/Single Bed(s) ,City View,Balcony",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Senior Deluxe King Room with Balcony and Pool View",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Senior Deluxe twin Room with Balcony and Pool View",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hoi-an-hotel-detail-2381983/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-hoi_an-fb8488b3b691",
+   "name": "Little Riverside A Luxury Hotel & Spa",
+   "room_type": {
+    "name": "Little Suite River View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [
+    {
+     "name": "Connecting Suite",
+     "beds": "2 Single bed and 1 Queen bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Little Suite River View",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Little Suite Garden View",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Little Suite Town View",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hoi-an-hotel-detail-21861676/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-hue-3a1708fd89aa",
+   "name": "Hue Four Seasons Hotel",
+   "room_type": {
+    "name": "Standard Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED",
+    "other_source": {
+     "check_in": "13:00",
+     "check_out": "11:30"
+    }
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED",
+    "min_age": 5
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Single Room",
+     "beds": "1 Single bed",
+     "max_occupancy_estimate": 1
+    },
+    {
+     "name": "Superior Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Double Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hue-hotel-detail-2506827/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-hue-6aaf8fbe98fd",
+   "name": "Cherish Hue Hotel",
+   "room_type": {
+    "name": "Deluxe twin Room with City View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Family Connecting Room with Balcony",
+     "beds": "1 Double bed and 2 Single bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Deluxe twin Room with City View",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe twin Room with Balcony",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hue-hotel-detail-711389/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-hue-bd5b4d7216f1",
+   "name": "Imperial Hotel Hue",
+   "room_type": {
+    "name": "Deluxe City view Twin Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Deluxe City view Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Junior Suite with River View",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe City view Double Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe twin Room with River View",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/hue-hotel-detail-711345/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-nha_trang-047e0bc28171",
+   "name": "Novotel Nha Trang Hotel",
+   "room_type": {
+    "name": "Standard twin Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": 15,
+    "conditions": "Dùng giường có sẵn; giường phụ USD 46/đêm",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Deluxe Room",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior twin Room with Ocean View",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Executive King Room with Ocean View",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/nha-trang-hotel-detail-1952313/hotel/",
+    "https://www.super.com/travel/hotels/novotel-nha-trang-nha-trang/XWzmByGM"
+   ]
+  },
+  {
+   "place_id": "hotel-nha_trang-0684bd5cd080",
+   "name": "Asia Paradise Hotel Nha Trang",
+   "room_type": {
+    "name": "Standard Double Room Non Smoking",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Family Senior Deluxe Room Non smoking",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Apartment Two Bedroom",
+     "beds": "2 Double bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Standard Double Room Non Smoking",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Suite with Sea View Non smoking",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/nha-trang-hotel-detail-713652/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-nha_trang-07b1a59e06d8",
+   "name": "Thien Nga Family Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "13:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-nha_trang-2c68ddf4f973",
+   "name": "Quinter Central Nha Trang Hotel",
+   "room_type": {
+    "name": "Superior Room No Window",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "12:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED",
+    "other_source": {
+     "check_in": "14:00",
+     "check_out": "12:00"
+    }
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Executive Suite",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Quinter Suite",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room No Window",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/nha-trang-hotel-detail-14001084/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-nha_trang-929780514b2e",
+   "name": "Nhatrang Cozy Hotel",
+   "room_type": {
+    "name": "Standard Room-No View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Standard Room-No View",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Family Room with Balcony",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/nha-trang-hotel-detail-2649296/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-nha_trang-a742e30f02d0",
+   "name": "Blue Pearl Hotel",
+   "room_type": {
+    "name": "Deluxe Double Room With City View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "One Bedroom Queen",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Double Room With City View",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Triple Room",
+     "beds": "1 Double bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Superior Double Room",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/nha-trang-hotel-detail-713280/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-nha_trang-c894bc221d69",
+   "name": "Phuong Hoa Hotel Nha Trang",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "13:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-ninh_binh-18a287956ce7",
+   "name": "Binh Minh Hotel Ninh Binh",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-ninh_binh-aec12bb72f25",
+   "name": "Ninh Binh Legend Hotel",
+   "room_type": {
+    "name": "Grand Deluxe Double Room (Indochine Wing)",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 3,
+    "basis": "PUBLISHED_PER_ROOM",
+    "status": "VERIFIED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": 6,
+    "conditions": "Một trẻ mỗi phòng, không kê giường phụ; từ 7 tuổi tính như người lớn",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Grand Deluxe Double Room (Indochine Wing)",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Grand Deluxe Double Room with Balcony (Indochine Wing)",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Suite (French Wing)",
+     "beds": "1 King bed and 2 Double bed",
+     "max_occupancy_estimate": 6
+    },
+    {
+     "name": "Grand Deluxe Twin Room with Balcony (Indochine Wing)",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/ninh-binh-hotel-detail-2507040/hotel/",
+    "https://www.vietnambookingcenter.com/hotel/ninh-binh-legend-hotel"
+   ]
+  },
+  {
+   "place_id": "hotel-ninh_binh-d560f1fc562a",
+   "name": "The Vissai Hotel",
+   "room_type": {
+    "name": "Superior King Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Family Room",
+     "beds": "1 Single bed and 1 Double bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Triple Room",
+     "beds": "3 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Superior King Room",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/ninh-binh-hotel-detail-713663/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-phan_thiet-3c79d7f4927c",
+   "name": "Victoria Phan Thiet Beach Resort",
+   "room_type": {
+    "name": "Superior Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Deluxe Garden View Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Garden View Bungalow",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Bungalow",
+     "beds": "1 Double bed and 1 Queen bed",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/phan-thiet-hotel-detail-993628/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-phan_thiet-7168531e4311",
+   "name": "Sun and Sands Beach Hotel Spa",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-phan_thiet-811a814bec62",
+   "name": "Bamboo Village Beach Resort & Spa",
+   "room_type": {
+    "name": "Cozy Deluxe Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Seabreeze Bungalow",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Cozy Deluxe Room",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Serene Elite Premier Beach Front Bungalow",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Sea Breeze Deluxe Room",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/phan-thiet-hotel-detail-713543/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-phan_thiet-bc5171857f88",
+   "name": "Xin Chao Hotel",
+   "room_type": {
+    "name": "Standard Double Room with Pool View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "11:30",
+    "status": "ESTIMATED",
+    "other_source": {
+     "check_in": "14:00",
+     "check_out": "11:00"
+    }
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "NOT_AVAILABLE",
+   "rooms": [
+    {
+     "name": "Deluxe Double Room with Pool View",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Double Room with Pool View",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Basic Villa Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/phan-thiet-hotel-detail-1508507/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-phu_quoc-02ce471d9b43",
+   "name": "Lotus Phu Quoc Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-phu_quoc-4610c89a7f23",
+   "name": "Sunrise Boutique Hotel Phu Quoc",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-phu_quoc-5ba90443dc9e",
+   "name": "Brenta Phu Quoc Hotel",
+   "room_type": {
+    "name": "Superior Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Premier Room With King Bed",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Double Room",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Triple Room",
+     "beds": "1 King bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Suite Family With Balcony With View",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/phu-quoc-island-hotel-detail-7600048/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-phu_quoc-73d59da3fbdc",
+   "name": "Gaia Hotel PhuQuoc",
+   "room_type": {
+    "name": "Standard Room with Sea View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Standard Room with Sea View",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Premium Room",
+     "beds": "1 Queen bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/phu-quoc-island-hotel-detail-9639134/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-phu_quoc-8ea9b99c618a",
+   "name": "Saigon Phu Quoc Resort & Spa",
+   "room_type": {
+    "name": "Vip Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED",
+    "other_source": {
+     "check_in": "15:00",
+     "check_out": "12:00"
+    }
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Two-Bedroom Suite With Sea View",
+     "beds": "1 King bed and 1 Double bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Vip Room",
+     "beds": "1 Double bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Star Cruise Room",
+     "beds": "1 Double bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "President Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/phu-quoc-island-hotel-detail-713829/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-phu_quoc-a08fdc46eccd",
+   "name": "Blue Sky Phu Quoc Hotel",
+   "room_type": {
+    "name": "Superior Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Superior Double Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Room (4 People)",
+     "beds": "2 Queen bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Deluxe Double Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Room (3 People)",
+     "beds": "1 Queen bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/phu-quoc-island-hotel-detail-6167786/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-phu_quoc-fbc26dcebdbb",
+   "name": "Boulevard Hotel Phu Quoc",
+   "room_type": {
+    "name": "Superior Room With Double Bed",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Superior Family Room",
+     "beds": "1 Queen bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Superior Room With Double Bed",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room",
+     "beds": "1 Double Bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/phu-quoc-island-hotel-detail-3515924/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-sa_pa-2632299cde2e",
+   "name": "Hotel de la Coupole Sapa",
+   "room_type": {
+    "name": "Deluxe King Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Deluxe King Room",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe King Suite",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Classic Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/sapa-hotel-detail-23226215/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-sa_pa-6357a33ac7c2",
+   "name": "Sapa Panorama Hotel",
+   "room_type": {
+    "name": "Superior Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Standard Triple Room",
+     "beds": "1 Double bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Deluxe Room with Balcony",
+     "beds": "1 Double bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Family Room",
+     "beds": "1 Double bed and 1 Single bed",
+     "max_occupancy_estimate": 3
+    },
+    {
+     "name": "Superior Room",
+     "beds": "1 Double bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/sapa-hotel-detail-2499573/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-sa_pa-7ca3f43cc60a",
+   "name": "Amazing Hotel Sapa",
+   "room_type": {
+    "name": "Superior Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Junior king Suite",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room",
+     "beds": "2 Single bed or 1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/sapa-hotel-detail-2097283/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-sa_pa-d58f3c2b9f24",
+   "name": "Bamboo Sapa Hotel",
+   "room_type": {
+    "name": "Superior Balcony",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:30",
+    "status": "ESTIMATED",
+    "other_source": {
+     "check_in": "14:00",
+     "check_out": "12:00"
+    }
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Superior Balcony",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Mountain View",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Grand Mountain View",
+     "beds": "1 Queen bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Bamboo Suite",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/sapa-hotel-detail-714398/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-vung_tau-712f88edeec9",
+   "name": "Palace Hotel",
+   "room_type": {
+    "name": "Deluxe Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Deluxe Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Double Room with Sea View",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Studio",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Sea View Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/vung-tau-hotel-detail-1005329/hotel/"
+   ]
+  },
+  {
+   "place_id": "hotel-vung_tau-7d45c031717f",
+   "name": "Ngoc Linh Luxury Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "12:00",
+    "check_out": "14:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "hotel-vung_tau-e9b44abdda87",
+   "name": "Pullman Vung Tau",
+   "room_type": {
+    "name": "Superior King Room with City View",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "15:00",
+    "check_out": "11:00",
+    "status": "ESTIMATED",
+    "other_source": {
+     "check_in": "15:00",
+     "check_out": "12:00"
+    }
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": 5,
+    "conditions": "Một trẻ; giường phụ 2.300.000 đồng/đêm",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "AVAILABLE_WITH_FEE",
+   "rooms": [
+    {
+     "name": "Deluxe King Room with Sea View",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior King Room with City View",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Executive Twin Room with Lounge Access",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Twin Room with Sea View",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/vung-tau-hotel-detail-3735622/hotel/",
+    "https://www.super.com/travel/hotels/pullman-vung-tau-ho-chi-minh-city/9WQX3arG"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-1152351891",
+   "name": "Du Parc",
+   "room_type": {
+    "name": "Standard Twin Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Standard Twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior twin Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Standard Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room",
+     "beds": "1 Double bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-993584/hotel/"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-11921008601",
+   "name": "Pontus Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": null,
+    "check_out": null,
+    "status": "UNKNOWN"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "osm-da_lat-node-13799888704",
+   "name": "Colline Dalat",
+   "room_type": {
+    "name": "Superior Room With No Window",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "11:30",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": 5,
+    "conditions": "Trẻ em dưới 6 tuổi miễn phí",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Colline Junior Suite",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Colline Suite",
+     "beds": "1 King bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Deluxe Double Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room With No Window",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-29515862/hotel/",
+    "https://vietgoing.com/hotel/513-colline-hotel-da-lat.html"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-4097274371",
+   "name": "White Star Hotel",
+   "room_type": {
+    "name": "Standard Double Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "13:00",
+    "check_out": "12:30",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "NOT_AVAILABLE",
+   "rooms": [
+    {
+     "name": "Standard Double Room (4 People)",
+     "beds": "2 Double bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Standard Double Room",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Family Room",
+     "beds": "3 Double bed",
+     "max_occupancy_estimate": 6
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-4969079/hotel/"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-9864008602",
+   "name": "Nature Boutique Hotel",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "ESTIMATED"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "osm-da_lat-way-1320611044",
+   "name": "La Pente",
+   "room_type": {
+    "name": null,
+    "status": "UNKNOWN"
+   },
+   "max_occupancy": {
+    "guests": null,
+    "basis": null,
+    "status": "UNKNOWN"
+   },
+   "check_in_out": {
+    "check_in": null,
+    "check_out": null,
+    "status": "UNKNOWN"
+   },
+   "child_policy": {
+    "accepts_children": null,
+    "free_stay_max_age": null,
+    "conditions": null,
+    "status": "UNKNOWN"
+   },
+   "extra_bed": "UNKNOWN",
+   "rooms": [],
+   "source_urls": []
+  },
+  {
+   "place_id": "osm-da_lat-way-407699702",
+   "name": "Dalat Palace Hotel",
+   "room_type": {
+    "name": "Royal Superior Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "14:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Royal Superior Room",
+     "beds": "2 Single bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Luxury Room With Balcony",
+     "beds": "1 Double bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Superior Room",
+     "beds": "1 Double bed or 2 Single bed",
+     "max_occupancy_estimate": 2
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-993587/hotel/"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-way-521510828",
+   "name": "Saphir Dalat Hotel",
+   "room_type": {
+    "name": "Grand Deluxe Double City View Room",
+    "status": "VERIFIED"
+   },
+   "max_occupancy": {
+    "guests": 2,
+    "basis": "BED_COUNT",
+    "status": "ESTIMATED"
+   },
+   "check_in_out": {
+    "check_in": "15:00",
+    "check_out": "12:00",
+    "status": "VERIFIED"
+   },
+   "child_policy": {
+    "accepts_children": true,
+    "free_stay_max_age": null,
+    "conditions": "Có thể thu thêm phí khi trẻ dùng giường có sẵn; nguồn không nêu mức phí.",
+    "status": "VERIFIED"
+   },
+   "extra_bed": "VARIES_BY_ROOM",
+   "rooms": [
+    {
+     "name": "Grand Deluxe Double City View Room",
+     "beds": "1 Queen bed",
+     "max_occupancy_estimate": 2
+    },
+    {
+     "name": "Basement Floor Twin",
+     "beds": "2 Small double beds",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Grand Deluxe Twin City Room",
+     "beds": "2 Double bed",
+     "max_occupancy_estimate": 4
+    },
+    {
+     "name": "Superior Twin Room",
+     "beds": "2 Small double beds",
+     "max_occupancy_estimate": 4
+    }
+   ],
+   "source_urls": [
+    "https://us.trip.com/hotels/dalat-hotel-detail-707236/hotel/"
+   ]
+  }
+ ],
+ "locations": [
+  {
+   "place_id": "candidate-da_lat-1394bd8076dd",
+   "name": "Cút Kít Đà Lạt Buffet BBQ",
+   "latitude": 11.976602,
+   "longitude": 108.445288,
+   "source": "https://wanderlog.com/place/details/6424795",
+   "moved_km": 10.55,
+   "previous": [
+    11.898378,
+    108.500212
+   ],
+   "matched_name": "Cút Kít - Đà Lạt Buffet BBQ",
+   "address": "222 Đường Mai Anh Đào, Lâm Viên - Đà Lạt, Lâm Đồng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-da_lat-1ef5a50cbf8f",
+   "name": "Fungi Chingu",
+   "latitude": 11.942082,
+   "longitude": 108.436832,
+   "source": "https://wanderlog.com/place/details/2625653",
+   "moved_km": 0.67,
+   "previous": [
+    11.942556,
+    108.430676
+   ],
+   "matched_name": "Fungi Chingu Chợ Đêm - Quán nướng Hàn Quốc",
+   "address": "1 Đường Nguyễn Thị Minh Khai, Xuân Hương - Đà Lạt, Lâm Đồng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-da_lat-438152e61d5a",
+   "name": "Bánh ướt lòng gà Long Chuyên",
+   "latitude": 11.948518,
+   "longitude": 108.436305,
+   "source": "https://wanderlog.com/place/details/679410",
+   "moved_km": 0.74,
+   "previous": [
+    11.943035,
+    108.432498
+   ],
+   "matched_name": "Bánh ướt lòng gà LONG CHUYÊN",
+   "address": "Hẻm 202 Phan Đình Phùng, Xuân Hương - Đà Lạt, Lâm Đồng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-da_nang-3c1c1b02d47c",
+   "name": "Bún chả cá Ông Tạ",
+   "latitude": 16.07413,
+   "longitude": 108.220862,
+   "source": "https://wanderlog.com/place/details/3923551",
+   "moved_km": 0.32,
+   "previous": [
+    16.073728,
+    108.223861
+   ],
+   "matched_name": "Bún Chả cá Ông Tạ"
+  },
+  {
+   "place_id": "candidate-da_nang-7960da3e152a",
+   "name": "Bánh mì Bà Lan Đà Nẵng",
+   "latitude": 16.059627,
+   "longitude": 108.221812,
+   "source": "https://wanderlog.com/place/details/1279388",
+   "moved_km": 1.93,
+   "previous": [
+    16.076934,
+    108.221166
+   ],
+   "matched_name": "Bánh mì Bà Lan",
+   "address": "62 Trưng Nữ Vương, Hải Châu, Đà Nẵng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-ha_long-082519a88d08",
+   "name": "Nhà hàng Ngọc Lục Bảo",
+   "latitude": 20.957376,
+   "longitude": 107.05816,
+   "source": "https://wanderlog.com/place/details/1280058",
+   "moved_km": 11.12,
+   "previous": [
+    20.865728,
+    107.100958
+   ],
+   "matched_name": "Nhà hàng Ngọc Lục Bảo - Nhà Hàng Hải Sản Quảng Ninh",
+   "address": "26 Hạ Long, Bãi Cháy, Hạ Long, Quảng Ninh, Việt Nam"
+  },
+  {
+   "place_id": "candidate-ha_long-26464480ba22",
+   "name": "Nhà hàng Kim Quy",
+   "latitude": 20.951832,
+   "longitude": 107.026092,
+   "source": "https://wanderlog.com/place/details/11973669",
+   "moved_km": 2.34,
+   "previous": [
+    20.954552,
+    107.048428
+   ],
+   "matched_name": "Nhà Hàng Kim Quy",
+   "address": "276 Hạ Long, Bãi Cháy, Quảng Ninh, Việt Nam"
+  },
+  {
+   "place_id": "candidate-ha_long-3f0be2d0c8f7",
+   "name": "Nhà hàng Hồng Hạnh 3",
+   "latitude": 20.956621,
+   "longitude": 107.055753,
+   "source": "https://wanderlog.com/place/details/1137950",
+   "moved_km": 31.97,
+   "previous": [
+    21.04785,
+    107.347854
+   ],
+   "matched_name": "Nhà hàng Hồng Hạnh 3",
+   "address": "50 Hạ Long, Bãi Cháy, Quảng Ninh, Việt Nam"
+  },
+  {
+   "place_id": "candidate-ha_long-3fcfc1e0536d",
+   "name": "Nhà hàng Thiên Anh",
+   "latitude": 20.956386,
+   "longitude": 107.021415,
+   "source": "https://wanderlog.com/place/details/1137948",
+   "moved_km": 5.87,
+   "previous": [
+    20.953586,
+    107.077845
+   ],
+   "matched_name": "Nhà Hàng Thiên Anh",
+   "address": "11 Đường Phan Bội Châu, Bãi Cháy, Quảng Ninh, Việt Nam"
+  },
+  {
+   "place_id": "candidate-ha_long-8064638a9cba",
+   "name": "Nhà hàng Cổ Ngư",
+   "latitude": 20.956287,
+   "longitude": 107.054527,
+   "source": "https://wanderlog.com/place/details/1137942",
+   "moved_km": 23.8,
+   "previous": [
+    20.848731,
+    107.252563
+   ],
+   "matched_name": "Nhà hàng Cổ Ngư",
+   "address": "66 Hạ Long, Bãi Cháy, Quảng Ninh, Việt Nam"
+  },
+  {
+   "place_id": "candidate-ha_long-a3a48a8faee5",
+   "name": "Bún bề bề Huy Chiên",
+   "latitude": 20.94533,
+   "longitude": 107.104249,
+   "source": "https://wanderlog.com/place/details/7508686",
+   "moved_km": 2.96,
+   "previous": [
+    20.951936,
+    107.076667
+   ],
+   "matched_name": "Bún Bề Bề Huy Chiên"
+  },
+  {
+   "place_id": "candidate-hoi_an-cb8953cd9525",
+   "name": "Chùa Vạn Đức",
+   "latitude": 15.904602,
+   "longitude": 108.321793,
+   "source": "https://wanderlog.com/place/details/4154481",
+   "moved_km": 3.37,
+   "previous": [
+    15.874637,
+    108.326308
+   ],
+   "matched_name": "Van Duc Pagoda"
+  },
+  {
+   "place_id": "candidate-hoi_an-da1c8b553e87",
+   "name": "Cơm gà Bà Nga",
+   "latitude": 15.878295,
+   "longitude": 108.331547,
+   "source": "https://wanderlog.com/place/details/20312757",
+   "moved_km": 0.5,
+   "previous": [
+    15.877303,
+    108.327013
+   ],
+   "matched_name": "Cơm Gà bà Nga Hội an",
+   "address": "09 Phan Châu Trinh, Hội An, Đà Nẵng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-hue-35165a456b25",
+   "name": "Nhà hàng Tịnh Gia Viên",
+   "latitude": 16.473104,
+   "longitude": 107.584819,
+   "source": "https://wanderlog.com/place/details/1137369",
+   "moved_km": 9.43,
+   "previous": [
+    16.414082,
+    107.521329
+   ],
+   "matched_name": "Tinh Gia Vien Restaurant",
+   "address": "7 kiet 28 Lê Thánh Tôn, Phú Xuân, Huế, Việt Nam"
+  },
+  {
+   "place_id": "candidate-hue-c06393370af2",
+   "name": "Nhà hàng Cung Đình",
+   "latitude": 16.475719,
+   "longitude": 107.600191,
+   "source": "https://wanderlog.com/place/details/1409407",
+   "moved_km": 6.21,
+   "previous": [
+    16.432665,
+    107.563108
+   ],
+   "matched_name": "Nhà Hàng Cung Đình",
+   "address": "03 Nguyễn Sinh Sắc, Vỹ Dạ, Huế, Việt Nam"
+  },
+  {
+   "place_id": "candidate-nha_trang-dc66bdd475ea",
+   "name": "Quán Ốc Xuân Anh",
+   "latitude": 12.265427,
+   "longitude": 109.198892,
+   "source": "https://wanderlog.com/place/details/3455042",
+   "moved_km": 2.43,
+   "previous": [
+    12.244197,
+    109.193411
+   ],
+   "matched_name": "Quán ốc Xuân Anh",
+   "address": "25 Tháp Bà, Bắc Nha Trang, Khánh Hòa, Việt Nam"
+  },
+  {
+   "place_id": "candidate-ninh_binh-2822588739a1",
+   "name": "Nhà hàng Dũng Phố Núi",
+   "latitude": 20.252463,
+   "longitude": 105.92602,
+   "source": "https://wanderlog.com/place/details/4361637",
+   "moved_km": 3.81,
+   "previous": [
+    20.283237,
+    105.909905
+   ],
+   "matched_name": "Dũng Phố Núi"
+  },
+  {
+   "place_id": "candidate-ninh_binh-76d0133b8935",
+   "name": "Bamboo Bar and Restaurant",
+   "latitude": 20.217161,
+   "longitude": 105.944911,
+   "source": "https://wanderlog.com/place/details/1160214",
+   "moved_km": 2.23,
+   "previous": [
+    20.228499,
+    105.927323
+   ],
+   "matched_name": "Bamboo bar and Restaurant"
+  },
+  {
+   "place_id": "candidate-ninh_binh-dce2d92b5197",
+   "name": "Nhà hàng Ba Cửa",
+   "latitude": 20.270701,
+   "longitude": 105.913741,
+   "source": "https://wanderlog.com/place/details/2453717",
+   "moved_km": 6.4,
+   "previous": [
+    20.213268,
+    105.917266
+   ],
+   "matched_name": "Nhà hàng Ba Cửa Ninh Bình"
+  },
+  {
+   "place_id": "candidate-phan_thiet-0d3e5f7189b0",
+   "name": "Bánh quai vạc Cô Lục",
+   "latitude": 10.923749,
+   "longitude": 108.107138,
+   "source": "https://wanderlog.com/place/details/4389172",
+   "moved_km": 20.56,
+   "previous": [
+    10.937683,
+    108.294929
+   ],
+   "matched_name": "Bánh Quai Vạc Cô Lục",
+   "address": "164 Võ Thị Sáu, Phan Thiết, Lâm Đồng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-phan_thiet-295ea450e29a",
+   "name": "Bảo tàng Nước Mắm Làng Chài Xưa",
+   "latitude": 10.93922,
+   "longitude": 108.164832,
+   "source": "https://wanderlog.com/place/details/4041392",
+   "moved_km": 6.66,
+   "previous": [
+    10.930895,
+    108.104461
+   ],
+   "matched_name": "Bảo tàng nước mắm Làng Chài Xưa - Fish Sauce Museum",
+   "address": "360 Nguyễn Thông, khu phố 1, Phú Thủy, Lâm Đồng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-phan_thiet-38b1314864a0",
+   "name": "Bánh canh Bà Lý",
+   "latitude": 10.92065,
+   "longitude": 108.090965,
+   "source": "https://wanderlog.com/place/details/6238532",
+   "moved_km": 1.33,
+   "previous": [
+    10.925746,
+    108.101985
+   ],
+   "matched_name": "Bánh canh Bà Lý",
+   "address": "566 Trần Hưng Đạo, Tiến Thành, Lâm Đồng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-phan_thiet-8ce5a74a6e35",
+   "name": "Bánh căn Lân Nguyệt",
+   "latitude": 10.930512,
+   "longitude": 108.098965,
+   "source": "https://wanderlog.com/place/details/1813777",
+   "moved_km": 0.44,
+   "previous": [
+    10.927209,
+    108.101214
+   ],
+   "matched_name": "Banh Can Lan Nguyet",
+   "address": "8 Hải Thượng Lãn Ông, Phan Thiết, Lâm Đồng, Việt Nam"
+  },
+  {
+   "place_id": "candidate-phu_quoc-6040dd474660",
+   "name": "Nhà hàng The Spice House",
+   "latitude": 10.198301,
+   "longitude": 103.963445,
+   "source": "https://wanderlog.com/place/details/2669600",
+   "moved_km": 20.84,
+   "previous": [
+    10.019435,
+    104.020239
+   ],
+   "matched_name": "The Spice House Restaurant at Cassia Cottage Phu Quoc",
+   "address": "100/12c, Đường Trần Hưng Đạo Tổ 7, Khu Phố 7, Phú Quốc, An Giang, Việt Nam"
+  },
+  {
+   "place_id": "candidate-phu_quoc-6aaf762b70a3",
+   "name": "Nhà hàng Xin Chào",
+   "latitude": 10.212216,
+   "longitude": 103.959107,
+   "source": "https://wanderlog.com/place/details/756141",
+   "moved_km": 4.08,
+   "previous": [
+    10.248127,
+    103.951344
+   ],
+   "matched_name": "Xin Chao seafood restaurant",
+   "address": "66 Đường Trần Hưng Đạo, Khu 1, Phú Quốc, An Giang, Việt Nam"
+  },
+  {
+   "place_id": "candidate-phu_quoc-9fe8fe6039c4",
+   "name": "Bánh canh Phụng",
+   "latitude": 10.219903,
+   "longitude": 103.958596,
+   "source": "https://wanderlog.com/place/details/780870",
+   "moved_km": 1.0,
+   "previous": [
+    10.212945,
+    103.964452
+   ],
+   "matched_name": "Bánh Canh Phụng",
+   "address": "27 Đường Bạch Đằng, Khu 1, Phú Quốc, An Giang, Việt Nam"
+  },
+  {
+   "place_id": "candidate-phu_quoc-fe3075fc9eeb",
+   "name": "Dinh Bà Thủy Long Thánh Mẫu",
+   "latitude": 10.216801,
+   "longitude": 103.957256,
+   "source": "https://wanderlog.com/place/details/251347",
+   "moved_km": 0.34,
+   "previous": [
+    10.215581,
+    103.960146
+   ],
+   "matched_name": "Dinh Bà Thủy Long Thánh Mẫu",
+   "address": "44 Võ Thị Sáu, Khu 1, Phú Quốc, An Giang, Việt Nam"
+  },
+  {
+   "place_id": "candidate-sa_pa-15e4265b195d",
+   "name": "Nhà hàng Hoa Đồng Tiền",
+   "latitude": 22.333661,
+   "longitude": 103.842437,
+   "source": "https://wanderlog.com/place/details/1392256",
+   "moved_km": 0.4,
+   "previous": [
+    22.336378,
+    103.845053
+   ],
+   "matched_name": "Nhà hàng Hoa Đồng Tiền",
+   "address": "29 Ng. Cầu Mây, Sa Pa, Lào Cai, Việt Nam"
+  },
+  {
+   "place_id": "candidate-sa_pa-37489f5df236",
+   "name": "Nhà hàng Hải Lâm",
+   "latitude": 22.336989,
+   "longitude": 103.843929,
+   "source": "https://wanderlog.com/place/details/1186429",
+   "moved_km": 0.44,
+   "previous": [
+    22.33548,
+    103.839971
+   ],
+   "matched_name": "Nhà hàng Hải Lâm",
+   "address": "69 Xuân Viên, Sa Pa, Lào Cai, Việt Nam"
+  },
+  {
+   "place_id": "candidate-sa_pa-70c9bbabc8d2",
+   "name": "Swing Sapa",
+   "latitude": 22.339237,
+   "longitude": 103.830387,
+   "source": "https://wanderlog.com/place/details/7816764",
+   "moved_km": 0.94,
+   "previous": [
+    22.336782,
+    103.839106
+   ],
+   "matched_name": "Swing Sapa",
+   "address": "98 Nguyễn Chí Thanh, Sa Pa, Lào Cai, Việt Nam"
+  },
+  {
+   "place_id": "candidate-sa_pa-c40ea61484ce",
+   "name": "Nhà hàng Little Sapa",
+   "latitude": 22.333563,
+   "longitude": 103.8415,
+   "source": "https://wanderlog.com/place/details/1138238",
+   "moved_km": 0.54,
+   "previous": [
+    22.337527,
+    103.844549
+   ],
+   "matched_name": "Little Sapa restaurant",
+   "address": "05 Đ. Đông Lợi, Sa Pa, Lào Cai, Việt Nam"
+  },
+  {
+   "place_id": "curated-da_lat-b6eedf98631c",
+   "name": "Nem nướng Bà Hùng",
+   "latitude": 11.937197,
+   "longitude": 108.4431,
+   "source": "https://wanderlog.com/place/details/14061062",
+   "moved_km": 1.93,
+   "previous": [
+    11.9516986,
+    108.4333264
+   ],
+   "matched_name": "Nem nướng Bà Hùng",
+   "address": "3A Trần Hưng Đạo, Xuân Hương - Đà Lạt, Lâm Đồng, Việt Nam"
+  },
+  {
+   "place_id": "curated-hoi_an-7f7d9b36f31a",
+   "name": "Cao lầu Thanh",
+   "latitude": 15.881693,
+   "longitude": 108.328508,
+   "source": "https://wanderlog.com/place/details/1121735",
+   "moved_km": 0.41,
+   "previous": [
+    15.8783,
+    108.327
+   ],
+   "matched_name": "Quán Cao Lầu Thanh"
+  },
+  {
+   "place_id": "curated-nha_trang-1aeda15f3cf6",
+   "name": "Bãi Tranh",
+   "latitude": 12.187767,
+   "longitude": 109.226441,
+   "source": "https://wanderlog.com/place/details/1641821",
+   "moved_km": 8.24,
+   "previous": [
+    12.17,
+    109.3
+   ],
+   "matched_name": "Bai Tranh Beach",
+   "address": "Bãi Tranh, đảo Hòn Miễu, Nha Trang, Khánh Hòa"
+  },
+  {
+   "place_id": "curated-nha_trang-2ceffde32415",
+   "name": "Nem nướng Đặng Văn Quyên",
+   "latitude": 12.25372,
+   "longitude": 109.193829,
+   "source": "https://wanderlog.com/place/details/1452355",
+   "moved_km": 1.34,
+   "previous": [
+    12.2417,
+    109.1946
+   ],
+   "matched_name": "Nem Nướng Đặng Văn Quyên",
+   "address": "16A Lãn Ông, Nha Trang, Khánh Hòa, Việt Nam"
+  },
+  {
+   "place_id": "curated-nha_trang-89c8a036793c",
+   "name": "Sailing Club Nha Trang",
+   "latitude": 12.234093,
+   "longitude": 109.198022,
+   "source": "https://wanderlog.com/place/details/105739",
+   "moved_km": 0.98,
+   "previous": [
+    12.2427,
+    109.1963
+   ],
+   "matched_name": "Sailing Club Nha Trang"
+  },
+  {
+   "place_id": "curated-ninh_binh-bbe81f00892d",
+   "name": "Khu du lịch Thung Nham",
+   "latitude": 20.218126,
+   "longitude": 105.893247,
+   "source": "https://wanderlog.com/place/details/285244",
+   "moved_km": 0.83,
+   "previous": [
+    20.222,
+    105.9
+   ],
+   "matched_name": "Thung Nham Ecotourism Zone - Ninh Binh"
+  },
+  {
+   "place_id": "curated-ninh_binh-e5002fdca44d",
+   "name": "Cố Viên Lầu",
+   "latitude": 20.218911,
+   "longitude": 105.936242,
+   "source": "https://wanderlog.com/place/details/7042482",
+   "moved_km": 2.57,
+   "previous": [
+    20.242,
+    105.938
+   ],
+   "matched_name": "Cố Viên Lầu"
+  },
+  {
+   "place_id": "curated-phu_quoc-07366610a5a1",
+   "name": "Suối Đá Bàn",
+   "latitude": 10.245446,
+   "longitude": 104.027033,
+   "source": "https://wanderlog.com/place/details/5097202",
+   "moved_km": 8.83,
+   "previous": [
+    10.31,
+    103.98
+   ],
+   "matched_name": "Khu du lịch sinh thái (Suối Đá Bàn)"
+  },
+  {
+   "place_id": "curated-phu_quoc-89eb4381f102",
+   "name": "Bún quậy Kiến Xây",
+   "latitude": 10.218847,
+   "longitude": 103.958516,
+   "source": "https://wanderlog.com/place/details/756145",
+   "moved_km": 0.97,
+   "previous": [
+    10.2146,
+    103.9663
+   ],
+   "matched_name": "Bún quậy KIẾN - XÂY",
+   "address": "28 Đường Bạch Đằng, Phú Quốc, An Giang, Việt Nam"
+  },
+  {
+   "place_id": "est-da_lat-350874c9e63c",
+   "name": "Hoa Sơn Điền Trang",
+   "latitude": 11.933854,
+   "longitude": 108.37615,
+   "source": "https://wanderlog.com/place/details/247575",
+   "moved_km": 5.65,
+   "previous": [
+    11.89,
+    108.35
+   ],
+   "matched_name": "Hoa Son Dien Trang Ecotourism Destination"
+  },
+  {
+   "place_id": "est-phu_quoc-2b22c08ff3ea",
+   "name": "Bảo tàng Cội Nguồn Phú Quốc",
+   "latitude": 10.192845,
+   "longitude": 103.967318,
+   "source": "https://wanderlog.com/place/details/118313",
+   "moved_km": 0.8,
+   "previous": [
+    10.2,
+    103.967
+   ],
+   "matched_name": "Coi Nguon Museum"
+  },
+  {
+   "place_id": "gen-hoi_an-a1b2c3d4e503",
+   "name": "Chùa Long Tuyền",
+   "latitude": 15.886654,
+   "longitude": 108.318053,
+   "source": "https://wanderlog.com/place/details/1836863",
+   "moved_km": 2.68,
+   "previous": [
+    15.8742,
+    108.3395
+   ],
+   "matched_name": "Chùa Long Tuyền"
+  },
+  {
+   "place_id": "gen-hoi_an-a1b2c3d4e506",
+   "name": "Mì Quảng Ông Hai",
+   "latitude": 15.877428,
+   "longitude": 108.334283,
+   "source": "https://wanderlog.com/place/details/1089197",
+   "moved_km": 0.89,
+   "previous": [
+    15.8795,
+    108.3262
+   ],
+   "matched_name": "Mì Quảng Ông Hai - Mr. Hai Noodles",
+   "address": "6A Trương Minh Lượng, Hội An, Đà Nẵng, Việt Nam"
+  },
+  {
+   "place_id": "gen-hoi_an-a1b2c3d4e509",
+   "name": "Bãi biển Hà My",
+   "latitude": 15.927401,
+   "longitude": 108.322312,
+   "source": "https://wanderlog.com/place/details/14611106",
+   "moved_km": 4.54,
+   "previous": [
+    15.948,
+    108.359
+   ],
+   "matched_name": "Bãi biển Hà My"
+  },
+  {
+   "place_id": "candidate-sa_pa-aebcef476da2",
+   "name": "Nhà hàng Ô Quý Hồ",
+   "latitude": 22.3360221,
+   "longitude": 103.8434704,
+   "source": "https://www.openstreetmap.org/node/4297711790",
+   "moved_km": 0.39,
+   "previous": [
+    22.333581,
+    103.846253
+   ],
+   "matched_name": "Nhà hàng Ô Quý Hồ",
+   "address": "8 Thạch Sơn, Sa Pa, Lào Cai"
+  },
+  {
+   "place_id": "curated-da_lat-9d62137a2079",
+   "name": "Làng hoa Vạn Thành",
+   "latitude": 11.9473417,
+   "longitude": 108.4144729,
+   "source": "https://www.openstreetmap.org/node/4444199589",
+   "moved_km": 6.38,
+   "previous": [
+    11.981,
+    108.462
+   ],
+   "matched_name": "Làng Hoa Van Thành"
+  },
+  {
+   "place_id": "curated-da_lat-b5e9fc2e860f",
+   "name": "Chùa Thiên Vương Cổ Sát",
+   "latitude": 11.9259429,
+   "longitude": 108.45959,
+   "source": "https://www.openstreetmap.org/node/1152350935",
+   "moved_km": 1.15,
+   "previous": [
+    11.9215,
+    108.45
+   ],
+   "matched_name": "Thiên Vương Cổ Sát (Chùa Tàu)"
+  },
+  {
+   "place_id": "curated-ho_chi_minh-2a17b6ad54dd",
+   "name": "Chùa Vĩnh Nghiêm",
+   "latitude": 10.7903631,
+   "longitude": 106.6822945,
+   "source": "https://www.openstreetmap.org/way/494789249",
+   "moved_km": 0.41,
+   "previous": [
+    10.7871,
+    106.6805
+   ],
+   "matched_name": "Chùa Vĩnh Nghiêm"
+  },
+  {
+   "place_id": "curated-nha_trang-911db894907d",
+   "name": "Đảo Khỉ",
+   "latitude": 12.3597651,
+   "longitude": 109.2136043,
+   "source": "https://www.openstreetmap.org/node/4248697393",
+   "moved_km": 7.96,
+   "previous": [
+    12.29,
+    109.23
+   ],
+   "matched_name": "Monkey Island"
+  },
+  {
+   "place_id": "curated-ninh_binh-be260b6be10c",
+   "name": "Đền Thái Vi",
+   "latitude": 20.2242291,
+   "longitude": 105.9299277,
+   "source": "https://www.openstreetmap.org/way/772057039",
+   "moved_km": 7.03,
+   "previous": [
+    20.2835,
+    105.9065
+   ],
+   "matched_name": "Thai Vi"
+  },
+  {
+   "place_id": "wv-phu_quoc-d742f6bd4060",
+   "name": "Suối Tranh",
+   "latitude": 10.1837812,
+   "longitude": 104.0153429,
+   "source": "https://www.openstreetmap.org/node/357411250",
+   "moved_km": 0.61,
+   "previous": [
+    10.178668,
+    104.013358
+   ],
+   "matched_name": "Suối Tranh"
+  },
+  {
+   "place_id": "est-nha_trang-3580121256b0",
+   "name": "Bún cá Nguyên Loan",
+   "latitude": 12.2411036,
+   "longitude": 109.1881889,
+   "source": "https://www.openstreetmap.org/node/4316529789",
+   "moved_km": 0.31,
+   "previous": [
+    12.2385,
+    109.1893
+   ],
+   "matched_name": "Bún Nguyên Loan"
+  },
+  {
+   "place_id": "curated-can_tho-eb0944ad585a",
+   "name": "Công viên Hồ Xáng Thổi",
+   "latitude": 10.0360445,
+   "longitude": 105.7804569,
+   "source": "https://www.openstreetmap.org/way/89626365",
+   "moved_km": 1.48,
+   "previous": [
+    10.0455,
+    105.771
+   ],
+   "matched_name": "Hồ Xáng Thổi"
+  },
+  {
+   "place_id": "candidate-ninh_binh-d689faead27d",
+   "name": "Động Mã Tiên",
+   "latitude": 20.0717306,
+   "longitude": 105.9653797,
+   "source": "https://showcaves.com/english/vn/caves/MaTien.html",
+   "moved_km": 32.28,
+   "previous": [
+    20.35104,
+    105.880938
+   ],
+   "address": "Yên Đồng, Yên Mô, Ninh Bình"
+  }
+ ],
+ "addresses": [
+  {
+   "place_id": "curated-ha_noi-13621835ccd4",
+   "name": "X Space Immersive",
+   "address": "B2 Vincom Mega Mall Royal City, 72A Nguyễn Trãi, Thanh Xuân, Hà Nội",
+   "source_urls": [
+    "https://xspaceimmersive.com/vi/gioi-thieu-x-space-immersive-ha-noi/"
+   ]
+  },
+  {
+   "place_id": "curated-ha_noi-5ed3ad258a13",
+   "name": "Bảo tàng Lịch sử Quân sự Việt Nam",
+   "address": "Km 6+500 Đại lộ Thăng Long, Nam Từ Liêm, Hà Nội",
+   "source_urls": [
+    "https://thuvienphapluat.vn/phap-luat-nha-dat/gia-ve-bao-tang-lich-su-quan-su-viet-nam-2025-1992.html"
+   ]
+  },
+  {
+   "place_id": "curated-da_nang-71f66d24d591",
+   "name": "Bảo tàng Đà Nẵng",
+   "address": "42–44 Bạch Đằng / 31 Trần Phú, Hải Châu, Đà Nẵng",
+   "source_urls": [
+    "https://danangfantasticity.com/en/bao-tang-lich-su/bao-tang-da-nang-42-44-bach-dang-31-tran-phu"
+   ]
+  },
+  {
+   "place_id": "gen-ha_noi-d1e2f3a4b505",
+   "name": "Bảo tàng Cách mạng Việt Nam",
+   "address": "216 Trần Quang Khải (cổng cũ 25 Tông Đản), Hoàn Kiếm, Hà Nội",
+   "source_urls": [
+    "https://baotanglichsu.vn/en/Articles/3197/ticket-price"
+   ]
+  },
+  {
+   "place_id": "curated-hoi_an-296c30a2264c",
+   "name": "Làng gốm Thanh Hà",
+   "address": "Phạm Phán, Thanh Hà, Hội An",
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/lang-gom-thanh-ha-hoi-an-13387"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-6165224585",
+   "name": "Khu du lịch Lá Phong",
+   "address": "45 Đặng Thái Thân, Đà Lạt, Lâm Đồng",
+   "source_urls": [
+    "https://mia.vn/cam-nang-du-lich/khu-du-lich-la-phong-kham-pha-mot-nhat-ban-dep-ngo-ngang-giua-long-da-lat-1469"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-12657833701",
+   "name": "Bếp Chay Thiên Bình",
+   "address": "84D Nguyễn Chí Thanh, Đà Lạt, Lâm Đồng",
+   "source_urls": [
+    "https://spinach.guide/venues/bep-chay-thien-binh-190779/"
+   ]
+  },
+  {
+   "place_id": "osm-sa_pa-node-13359172504",
+   "name": "Phở sạch Bắc Hà",
+   "address": "9 Hoàng Văn Thụ, Sa Pa",
+   "source_urls": [
+    "https://wanderlog.com/place/details/5095518"
+   ]
+  },
+  {
+   "place_id": "osm-da_lat-node-4097274371",
+   "name": "White Star Hotel",
+   "address": "2–4 Phan Như Thạch, Đà Lạt, Lâm Đồng",
+   "source_urls": [
+    "https://uhotel.vn/khach-san/da-lat/thanh-pho-da-lat/phan-nhu-thach/white-star_s435"
+   ]
+  }
+ ],
+ "unresolved": [
+  {
+   "place_id": "curated-da_nang-273e986ff524",
+   "name": "Công viên Châu Á - Asia Park",
+   "field": "price",
+   "reason": "Tạm dừng hoạt động"
+  },
+  {
+   "place_id": "gen-can_tho-c1d2e3f4a509",
+   "name": "Cù lao Tân Lập",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-node-1152319817",
+   "name": "Hồ Bơi Phù Đổng",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-node-13651417101",
+   "name": "An Hy - the horse farm",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-node-13810170401",
+   "name": "Dalat Sport Pickleball Bong Ban",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-node-13826605501",
+   "name": "Oh Mykids Indoor Playground",
+   "field": "price",
+   "reason": "Chỉ có giá vé trẻ em dự kiến 50.000–70.000 đồng"
+  },
+  {
+   "place_id": "osm-da_lat-node-13953793101",
+   "name": "Memories +84 Gallery",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-node-3377406129",
+   "name": "Ga Trại Mát",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-node-4299365893",
+   "name": "Coffee weasels plantation",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-node-4956621222",
+   "name": "Ngộ quán",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-node-5330468303",
+   "name": "Paddle Boat Rental",
+   "field": "price",
+   "reason": "Dịch vụ tạm dừng"
+  },
+  {
+   "place_id": "osm-da_lat-node-5470270058",
+   "name": "Brew and Breakfast",
+   "field": "price",
+   "reason": "Nguồn chỉ ghi quán hơi đắt, không có số tiền"
+  },
+  {
+   "place_id": "osm-da_lat-node-9644488565",
+   "name": "3D World",
+   "field": "price",
+   "reason": "Chưa có nguồn nêu giá đúng địa điểm"
+  },
+  {
+   "place_id": "osm-da_lat-way-1320611044",
+   "name": "La Pente",
+   "field": "price",
+   "reason": "Chưa có nguồn trùng danh tính; La Pensée là khách sạn khác"
+  },
+  {
+   "place_id": "candidate-da_lat-1394bd8076dd",
+   "name": "Cút Kít Đà Lạt Buffet BBQ",
+   "field": "business_status",
+   "reason": "Wanderlog ghi tạm đóng cửa, dữ liệu có thể cũ; chưa đổi trạng thái"
+  },
+  {
+   "place_id": "candidate-ha_long-8064638a9cba",
+   "name": "Nhà hàng Cổ Ngư",
+   "field": "business_status",
+   "reason": "Wanderlog ghi tạm đóng cửa, dữ liệu có thể cũ; chưa đổi trạng thái"
+  },
+  {
+   "place_id": "osm-ninh_binh-node-4757339544",
+   "name": "Bún chả Toàn",
+   "field": "identity",
+   "reason": "OSM hiện ghi tên Bún Chả 734 tại cùng địa chỉ, mở 6:00–18:00"
+  },
+  {
+   "place_id": "curated-nha_trang-621d985e7ab0",
+   "name": "Hòn Khô",
+   "field": "price_conflict",
+   "reason": "OSM ghi Hòn Khô là tên khác của Núi Cô Tiên"
+  },
+  {
+   "place_id": "gen-phu_quoc-b1c2d3e4f516",
+   "name": "Bảo tàng Sinh vật biển Phú Quốc",
+   "field": "price_conflict",
+   "reason": "Chưa xác nhận cơ sở ở Dương Đông"
+  },
+  {
+   "place_id": "gen-can_tho-c1d2e3f4a519",
+   "name": "Vườn cò Thới Lai",
+   "field": "price_conflict",
+   "reason": "Chưa có nguồn xác nhận danh tính hoặc giá của địa điểm"
+  },
+  {
+   "place_id": "curated-da_lat-52cde734b779",
+   "name": "Vườn hoa Mini Đà Lạt",
+   "field": "price_conflict",
+   "reason": "Chưa có nguồn xác nhận danh tính hoặc giá của địa điểm"
+  },
+  {
+   "place_id": "curated-nha_trang-60d2935d173f",
+   "name": "Nhà hàng Hải sản Bé Mặn",
+   "field": "price_conflict",
+   "reason": "Chưa có nguồn xác nhận danh tính hoặc giá của địa điểm"
+  },
+  {
+   "place_id": "candidate-sa_pa-bbc8f0c85178",
+   "name": "Thác Tà Lâm",
+   "field": "price_conflict",
+   "reason": "Chưa có nguồn xác nhận danh tính hoặc giá của địa điểm"
+  }
+ ],
+ "location_review": {
+  "confirmed": {
+   "candidate-da_nang-388f5f86d3b4": "https://www.openstreetmap.org/node/5678663421",
+   "candidate-ha_noi-a8ac8ae64765": "https://www.openstreetmap.org/node/773601261",
+   "candidate-nha_trang-26d5035c99df": "https://www.openstreetmap.org/node/6363423685",
+   "candidate-sa_pa-32365e57bbe5": "https://wanderlog.com/place/details/8758017",
+   "candidate-sa_pa-9a30b179d8c3": "https://www.openstreetmap.org/node/5473353423",
+   "curated-can_tho-30814ccf64a0": "https://wanderlog.com/place/details/5396340",
+   "curated-can_tho-b07f380b0800": "https://www.openstreetmap.org/node/5211512490",
+   "curated-da_lat-07cbf599f2b6": "https://wanderlog.com/place/details/117897",
+   "curated-da_lat-52cf23be8483": "https://www.openstreetmap.org/node/13757722501",
+   "curated-da_lat-55cf98023a13": "https://www.openstreetmap.org/node/1164597191",
+   "curated-da_lat-61b284dc9719": "https://www.openstreetmap.org/relation/17877171",
+   "curated-da_lat-637fb903c4fd": "https://www.openstreetmap.org/way/125165263",
+   "curated-da_lat-6398e499642f": "https://www.openstreetmap.org/node/6546427967",
+   "curated-da_lat-8f52f7789c57": "https://www.openstreetmap.org/way/407704132",
+   "curated-da_lat-99fb5cdd22fb": "https://www.openstreetmap.org/relation/4119185",
+   "curated-da_lat-bd461a57c4ce": "https://www.openstreetmap.org/way/361851927",
+   "curated-da_lat-d614121bfbb6": "https://www.openstreetmap.org/node/1152347338",
+   "curated-da_lat-ec677fff417a": "https://www.openstreetmap.org/node/2688028631",
+   "curated-da_lat-fd1173b11557": "https://www.openstreetmap.org/node/11916349146",
+   "curated-da_nang-1cb2c4bef323": "https://www.openstreetmap.org/way/694831926",
+   "curated-da_nang-31be90489ef3": "https://www.openstreetmap.org/way/1369549706",
+   "curated-da_nang-36a32afbe8cb": "https://wanderlog.com/place/details/402925",
+   "curated-da_nang-40ab17f2b775": "https://www.openstreetmap.org/way/1369549710",
+   "curated-da_nang-51840f1e390f": "https://www.openstreetmap.org/relation/8552348",
+   "curated-da_nang-71f66d24d591": "https://www.openstreetmap.org/way/1368599361",
+   "curated-da_nang-9e5edcfa2ec4": "https://www.openstreetmap.org/way/404714309",
+   "curated-da_nang-b1b7e7e5586c": "https://www.openstreetmap.org/way/204790989",
+   "curated-da_nang-e06a04f2467c": "https://www.openstreetmap.org/way/204885903",
+   "curated-da_nang-e1716f03d56e": "https://www.openstreetmap.org/way/118691767",
+   "curated-ha_noi-014dba57a9ed": "https://www.openstreetmap.org/node/5384986723",
+   "curated-ha_noi-02873b0ca0d9": "https://www.openstreetmap.org/way/1190941789",
+   "curated-ha_noi-04a52537d79a": "https://www.openstreetmap.org/node/6801247419",
+   "curated-ha_noi-04b5d5d7e1ba": "https://www.openstreetmap.org/way/37625751",
+   "curated-ha_noi-0a7c212c1f2d": "https://www.openstreetmap.org/node/11609621388",
+   "curated-ha_noi-0ee713cb5c8b": "https://www.openstreetmap.org/way/944513319",
+   "curated-ha_noi-13621835ccd4": "https://wanderlog.com/place/details/16819427",
+   "curated-ha_noi-1e97456ee048": "https://www.openstreetmap.org/way/9566542",
+   "curated-ha_noi-1fe7180a53b4": "https://www.openstreetmap.org/way/1582903212",
+   "curated-ha_noi-27bc024ce4d3": "https://www.openstreetmap.org/way/1582902098",
+   "curated-ha_noi-2bdce113b199": "https://www.openstreetmap.org/node/4306911795",
+   "curated-ha_noi-2f1617fa5c55": "https://www.openstreetmap.org/way/37933050",
+   "curated-ha_noi-362452c481c7": "https://www.openstreetmap.org/way/700840711",
+   "curated-ha_noi-40b017290f12": "https://www.openstreetmap.org/relation/9735266",
+   "curated-ha_noi-49e2be7653ba": "https://www.openstreetmap.org/way/704147278",
+   "curated-ha_noi-4f2bdf4272b1": "https://www.openstreetmap.org/way/37629143",
+   "curated-ha_noi-5a83606a96a3": "https://www.openstreetmap.org/node/5004266348",
+   "curated-ha_noi-5ed3ad258a13": "https://www.openstreetmap.org/way/1148571536",
+   "curated-ha_noi-6483d69b6b98": "https://www.openstreetmap.org/way/1219524639",
+   "curated-ha_noi-722737a52333": "https://www.openstreetmap.org/way/704134588",
+   "curated-ha_noi-845ec63fe97b": "https://www.openstreetmap.org/way/697326496",
+   "curated-ha_noi-9abed44f295e": "https://www.openstreetmap.org/way/698018249",
+   "curated-ha_noi-a9ddfc89ff85": "https://www.openstreetmap.org/node/11491397157",
+   "curated-ha_noi-aa98cd059a48": "https://www.openstreetmap.org/way/207178319",
+   "curated-ha_noi-aed76cc65ee3": "https://wanderlog.com/place/details/37799",
+   "curated-ha_noi-aee4e0c5d33b": "https://wanderlog.com/place/details/120113",
+   "curated-ha_noi-be209d3a951d": "https://www.openstreetmap.org/way/220302249",
+   "curated-ha_noi-de107a1eca13": "https://www.openstreetmap.org/way/1212230635",
+   "curated-ha_noi-df0a779218b4": "https://www.openstreetmap.org/way/874082896",
+   "curated-ha_noi-dfd301d09d51": "https://www.openstreetmap.org/way/1162603502",
+   "curated-ha_noi-e3e32d16320c": "https://www.openstreetmap.org/node/10783518305",
+   "curated-ha_noi-e9bd692aba05": "https://www.openstreetmap.org/relation/21404732",
+   "curated-ha_noi-ed00faf0d456": "https://www.openstreetmap.org/way/207178320",
+   "curated-ha_noi-ee45208a4f9f": "https://www.openstreetmap.org/way/340128580",
+   "curated-ha_noi-eef77dba3a0f": "https://www.openstreetmap.org/way/339936730",
+   "curated-ha_noi-fdd07dcff04e": "https://www.openstreetmap.org/way/208255133",
+   "curated-ha_noi-fee10076acd7": "https://www.openstreetmap.org/relation/3375635",
+   "curated-ho_chi_minh-01113409d55e": "https://www.openstreetmap.org/way/727014725",
+   "curated-ho_chi_minh-01f3d65a9c65": "https://www.openstreetmap.org/way/39598471",
+   "curated-ho_chi_minh-04a7d74f7dca": "https://www.openstreetmap.org/way/802157425",
+   "curated-ho_chi_minh-15b0cfc50db8": "https://www.openstreetmap.org/node/4214872992",
+   "curated-ho_chi_minh-169633d6fdc8": "https://wanderlog.com/place/details/3842219",
+   "curated-ho_chi_minh-221ca3bc4020": "https://www.openstreetmap.org/way/801710792",
+   "curated-ho_chi_minh-282f99ffaf52": "https://www.openstreetmap.org/way/39514795",
+   "curated-ho_chi_minh-37ef176a8b92": "https://www.openstreetmap.org/node/5015735821",
+   "curated-ho_chi_minh-44a6b430b6e2": "https://www.openstreetmap.org/way/500888743",
+   "curated-ho_chi_minh-56c4d69ae45d": "https://wanderlog.com/place/details/1702966",
+   "curated-ho_chi_minh-56fca38bf24d": "https://www.openstreetmap.org/way/188114097",
+   "curated-ho_chi_minh-636703f80694": "https://www.openstreetmap.org/way/60118189",
+   "curated-ho_chi_minh-649430c303ce": "https://wanderlog.com/place/details/6520302",
+   "curated-ho_chi_minh-7f90ecbb880f": "https://www.openstreetmap.org/way/187895174",
+   "curated-ho_chi_minh-8303b49add73": "https://www.openstreetmap.org/way/39514793",
+   "curated-ho_chi_minh-8a27677c05e3": "https://www.openstreetmap.org/way/808033616",
+   "curated-ho_chi_minh-8bf26885c81d": "https://www.openstreetmap.org/way/585932824",
+   "curated-ho_chi_minh-9e85260ed73f": "https://www.openstreetmap.org/relation/2552505",
+   "curated-ho_chi_minh-a3270d4bb4e1": "https://www.openstreetmap.org/way/1019040791",
+   "curated-ho_chi_minh-a9bb983847fe": "https://www.openstreetmap.org/way/32735038",
+   "curated-ho_chi_minh-b779d4c19eb8": "https://www.openstreetmap.org/way/1168427916",
+   "curated-ho_chi_minh-b8aeec31d7b7": "https://www.openstreetmap.org/way/802105071",
+   "curated-ho_chi_minh-bc5807570bd0": "https://www.openstreetmap.org/node/9593386625",
+   "curated-ho_chi_minh-c6b015510476": "https://www.openstreetmap.org/way/39598493",
+   "curated-ho_chi_minh-c855d55f901f": "https://www.openstreetmap.org/node/4216588690",
+   "curated-ho_chi_minh-d6ac08aef3e5": "https://www.openstreetmap.org/way/1221686026",
+   "curated-ho_chi_minh-e112485a605d": "https://www.openstreetmap.org/way/1272651080",
+   "curated-ho_chi_minh-e875cdee695c": "https://www.openstreetmap.org/node/5312851022",
+   "curated-ho_chi_minh-f6146ce03998": "https://www.openstreetmap.org/way/186249226",
+   "curated-ho_chi_minh-f7b6b6cfa6ab": "https://www.openstreetmap.org/way/801950766",
+   "curated-ho_chi_minh-f963774a0ffb": "https://www.openstreetmap.org/node/10293027910",
+   "curated-ho_chi_minh-fdd6f568b7ff": "https://www.openstreetmap.org/way/1536912862",
+   "curated-hoi_an-039e925f2b5f": "https://www.openstreetmap.org/node/4279640089",
+   "curated-hoi_an-9dd8e3d6873e": "https://www.openstreetmap.org/node/2076855954",
+   "curated-hoi_an-b06ffa5328f4": "https://www.openstreetmap.org/node/2076855866",
+   "curated-hoi_an-d8189c5d59a5": "https://www.openstreetmap.org/node/4889357333",
+   "curated-hoi_an-dcd5a09d4eb4": "https://www.openstreetmap.org/way/35952504",
+   "curated-hoi_an-ee856249299d": "https://www.openstreetmap.org/way/320722329",
+   "curated-hoi_an-f0189e9287f3": "https://www.openstreetmap.org/node/5197657823",
+   "curated-hoi_an-f5f338ae5712": "https://www.openstreetmap.org/way/39268284",
+   "curated-hoi_an-fecca4c4a2b2": "https://wanderlog.com/place/details/402816",
+   "curated-hue-2ce9675d84d7": "https://www.openstreetmap.org/node/5182931945",
+   "curated-hue-4fdc1e33b301": "https://www.openstreetmap.org/way/175035807",
+   "curated-hue-82c4de37e5bb": "https://www.openstreetmap.org/way/161714451",
+   "curated-hue-943d45babf4e": "https://www.openstreetmap.org/way/205794912",
+   "curated-hue-9a0ce5791a2a": "https://www.openstreetmap.org/way/695810710",
+   "curated-hue-ca1044cb9e7a": "https://www.openstreetmap.org/way/631871434",
+   "curated-hue-e19a9502bab8": "https://www.openstreetmap.org/relation/18005954",
+   "curated-hue-e1c24fca9ebf": "https://www.openstreetmap.org/way/1431129413",
+   "curated-nha_trang-52d8e509df02": "https://www.openstreetmap.org/way/1193057654",
+   "curated-nha_trang-544ab1ecddd6": "https://www.openstreetmap.org/node/4683680191",
+   "curated-nha_trang-927ba2a85871": "https://www.openstreetmap.org/relation/15662995",
+   "curated-nha_trang-e0b756631dd6": "https://wanderlog.com/place/details/21829",
+   "curated-nha_trang-edfc9af20477": "https://www.openstreetmap.org/way/753516951",
+   "curated-ninh_binh-9f2a65e6425c": "https://www.openstreetmap.org/way/161664822",
+   "curated-phu_quoc-c132e66a5822": "https://www.openstreetmap.org/way/1491082316",
+   "curated-vung_tau-3121cbd457e2": "https://www.openstreetmap.org/way/235008112",
+   "curated-vung_tau-eefbe0400641": "https://www.openstreetmap.org/way/220821647",
+   "est-can_tho-870d6ecfd7c2": "https://www.openstreetmap.org/relation/1326051",
+   "est-da_lat-ddf8c84d67b9": "https://www.openstreetmap.org/node/6152463985",
+   "est-da_lat-f4f42b4e03af": "https://www.openstreetmap.org/node/3770188796",
+   "est-da_nang-4265a5641cdc": "https://www.openstreetmap.org/way/1574932306",
+   "est-da_nang-63c030d5fd51": "https://www.openstreetmap.org/node/3763846156",
+   "est-da_nang-d79afa5bf0d0": "https://www.openstreetmap.org/way/1556362196",
+   "est-ha_noi-73f70ad74f21": "https://www.openstreetmap.org/way/1192928626",
+   "est-ha_noi-82fbbf0e8c87": "https://www.openstreetmap.org/node/4210706604",
+   "est-ha_noi-b3e5b3e5f376": "https://www.openstreetmap.org/way/941901613",
+   "est-ha_noi-c9306639e606": "https://www.openstreetmap.org/way/480826771",
+   "est-ha_noi-e1412b16dd53": "https://www.openstreetmap.org/way/770299553",
+   "est-ho_chi_minh-a8f8e56a4038": "https://www.openstreetmap.org/way/1499809233",
+   "est-ho_chi_minh-cbefe21e830f": "https://www.openstreetmap.org/node/1770193841",
+   "est-hoi_an-18d708d75cb4": "https://www.openstreetmap.org/way/565592419",
+   "est-hoi_an-59aba3072504": "https://www.openstreetmap.org/node/4582592213",
+   "est-hue-315a24412271": "https://www.openstreetmap.org/way/1172897446",
+   "est-nha_trang-15a9b1e4583a": "https://www.openstreetmap.org/way/385195311",
+   "est-nha_trang-4186690bfab8": "https://www.openstreetmap.org/way/650959852",
+   "est-ninh_binh-1a83579ecd53": "https://www.openstreetmap.org/way/237358188",
+   "est-phan_thiet-4c92a2043816": "https://www.openstreetmap.org/node/12698961567",
+   "est-sa_pa-15f4d3278ca2": "https://wanderlog.com/place/details/4131893",
+   "est-vung_tau-0c265bb4479a": "https://www.openstreetmap.org/way/314386465",
+   "gen-can_tho-c1d2e3f4a503": "https://www.openstreetmap.org/way/1489994542",
+   "gen-ha_noi-d1e2f3a4b505": "https://www.openstreetmap.org/way/37933258",
+   "gen-ha_noi-d1e2f3a4b506": "https://www.openstreetmap.org/node/4499978190",
+   "gen-ha_noi-d1e2f3a4b507": "https://www.openstreetmap.org/way/28847036",
+   "gen-ha_noi-d1e2f3a4b511": "https://www.openstreetmap.org/node/4576377989",
+   "gen-ha_noi-d1e2f3a4b514": "https://www.openstreetmap.org/node/3678370944",
+   "gen-ha_noi-d1e2f3a4b515": "https://www.openstreetmap.org/way/776437158",
+   "gen-hoi_an-a1b2c3d4e504": "https://www.openstreetmap.org/way/210966819",
+   "gen-hoi_an-a1b2c3d4e508": "https://www.openstreetmap.org/node/1726781610",
+   "review-sa_pa-con-sui-ong-ha": "https://wanderlog.com/place/details/4554835",
+   "seed-ha_noi-den-ngoc-son": "https://www.openstreetmap.org/way/178995262",
+   "seed-ha_noi-ho-hoan-kiem": "https://www.openstreetmap.org/relation/198437",
+   "seed-ha_noi-thap-rua": "https://www.openstreetmap.org/way/178995269",
+   "seed-nha_trang-chua-long-son": "https://www.openstreetmap.org/way/196896036",
+   "seed-nha_trang-hon-mun": "https://www.openstreetmap.org/relation/6726645",
+   "seed-nha_trang-nha-tho-nui": "https://www.openstreetmap.org/way/162818208",
+   "wv-phu_quoc-9a6a20e26921": "https://www.openstreetmap.org/way/451452489",
+   "wv-vung_tau-3e719ae16029": "https://www.openstreetmap.org/node/2262455091",
+   "wv-vung_tau-534f3afe644d": "https://www.openstreetmap.org/node/11425585331",
+   "wv-vung_tau-6832444d00b9": "https://www.openstreetmap.org/node/11425559028",
+   "wv-vung_tau-c65d1a88c7cc": "https://wanderlog.com/place/details/2673411",
+   "wv-vung_tau-d33a20e6c644": "https://www.openstreetmap.org/node/11425552827",
+   "wv-vung_tau-d45b0e0b3616": "https://www.openstreetmap.org/node/2669581769"
+  },
+  "unverified": [
+   "candidate-can_tho-4bea6d02b76e",
+   "candidate-can_tho-529f9180b987",
+   "candidate-can_tho-5c9759fe6c40",
+   "candidate-can_tho-9b8f90555605",
+   "candidate-can_tho-b650b49476ac",
+   "candidate-can_tho-f129437b334e",
+   "candidate-da_lat-0e89cde151e2",
+   "candidate-da_lat-5014cf5921de",
+   "candidate-da_lat-57732d1fcf86",
+   "candidate-da_lat-6e6baf5f49f2",
+   "candidate-da_lat-76d333e69a46",
+   "candidate-da_lat-7bd659b19d0a",
+   "candidate-da_lat-bbbbd3423e78",
+   "candidate-da_lat-e77172a21bd0",
+   "candidate-da_nang-0ba50f9d8d8d",
+   "candidate-da_nang-0ff00a392cfb",
+   "candidate-da_nang-2576d0e82763",
+   "candidate-da_nang-4cebbdd5cab6",
+   "candidate-da_nang-601116cb309d",
+   "candidate-da_nang-7b1b36ecdd1a",
+   "candidate-da_nang-9b9d95213475",
+   "candidate-da_nang-bef373528e4f",
+   "candidate-da_nang-c6cec497cc96",
+   "candidate-da_nang-d62edee9ce16",
+   "candidate-ha_long-05cff149cf31",
+   "candidate-ha_long-08700d9408f0",
+   "candidate-ha_long-1506ce20de58",
+   "candidate-ha_long-24540e0c1057",
+   "candidate-ha_long-32e258f6a11b",
+   "candidate-ha_long-4625cee50da7",
+   "candidate-ha_long-594573c90acc",
+   "candidate-ha_long-7543a2337d70",
+   "candidate-ha_long-ab8218f15837",
+   "candidate-ha_long-b186db15b378",
+   "candidate-ha_long-b8490c628be6",
+   "candidate-ha_long-cd4bb1459301",
+   "candidate-ha_long-d3955a710336",
+   "candidate-ha_long-d5b0e0963819",
+   "candidate-ha_noi-2d5267dd58f0",
+   "candidate-ha_noi-41ca935f3696",
+   "candidate-ha_noi-87b44b45b914",
+   "candidate-ha_noi-9bb8e8e9ca0f",
+   "candidate-ha_noi-d708223075d0",
+   "candidate-ha_noi-dc16130a650c",
+   "candidate-ha_noi-e3361f0c813e",
+   "candidate-ho_chi_minh-0b13869cbb62",
+   "candidate-ho_chi_minh-107674952ff8",
+   "candidate-ho_chi_minh-61e2a2ebea52",
+   "candidate-ho_chi_minh-a334a20e5086",
+   "candidate-ho_chi_minh-a4191319d104",
+   "candidate-ho_chi_minh-d31e9652f312",
+   "candidate-ho_chi_minh-f9dad850e2aa",
+   "candidate-hoi_an-12108d5bf2f3",
+   "candidate-hoi_an-21583d00373a",
+   "candidate-hoi_an-3239ca99f615",
+   "candidate-hoi_an-7fa7977ff1ab",
+   "candidate-hoi_an-8eed4e1f29b1",
+   "candidate-hoi_an-bd0618cd289f",
+   "candidate-hoi_an-e2bce58ab470",
+   "candidate-hoi_an-ee2941c9c1a5",
+   "candidate-hoi_an-f5e43549f201",
+   "candidate-hue-02aad7aee880",
+   "candidate-hue-2365a4bc6ae5",
+   "candidate-hue-408c20e6ed1a",
+   "candidate-hue-446900248044",
+   "candidate-hue-82e674bf777c",
+   "candidate-hue-c6e691343242",
+   "candidate-hue-cd6f7e91140f",
+   "candidate-hue-de268b72dda4",
+   "candidate-nha_trang-2c5bba78343e",
+   "candidate-nha_trang-2f52d4c75269",
+   "candidate-nha_trang-7d7e127ff005",
+   "candidate-nha_trang-7f17703ca7e7",
+   "candidate-nha_trang-8affa106f308",
+   "candidate-nha_trang-b7d05c8beac6",
+   "candidate-ninh_binh-0d34b14bd7b8",
+   "candidate-ninh_binh-11384806c2b0",
+   "candidate-ninh_binh-25272e2ec4c0",
+   "candidate-ninh_binh-255a30add923",
+   "candidate-ninh_binh-3bffa49a23c6",
+   "candidate-ninh_binh-898e319afc47",
+   "candidate-ninh_binh-8ab8fbdeb8e8",
+   "candidate-ninh_binh-d3a3c4eb9b75",
+   "candidate-ninh_binh-f9bc4b446855",
+   "candidate-phan_thiet-2f1a4f167f03",
+   "candidate-phan_thiet-33ad0c0cf9d2",
+   "candidate-phan_thiet-63fc82c77972",
+   "candidate-phan_thiet-7c39fbe79111",
+   "candidate-phan_thiet-83c9a16d42a1",
+   "candidate-phan_thiet-913df0f7d403",
+   "candidate-phan_thiet-a08dede0d94f",
+   "candidate-phan_thiet-aae59778696f",
+   "candidate-phan_thiet-b16221afcf01",
+   "candidate-phan_thiet-eaa0f843d71a",
+   "candidate-phan_thiet-ef38455df236",
+   "candidate-phan_thiet-f0e4db860843",
+   "candidate-phan_thiet-f9de2a30ed2e",
+   "candidate-phu_quoc-0040468d5bfa",
+   "candidate-phu_quoc-080c1eede0f9",
+   "candidate-phu_quoc-16698350c081",
+   "candidate-phu_quoc-210737dc4b7d",
+   "candidate-phu_quoc-3bcfadf0b0f2",
+   "candidate-phu_quoc-5bf9a212f9bf",
+   "candidate-phu_quoc-9c9d350b9231",
+   "candidate-phu_quoc-9deb42d7719c",
+   "candidate-phu_quoc-ea50b56f9a26",
+   "candidate-sa_pa-01f33ef2d06a",
+   "candidate-sa_pa-1b26a9582c8e",
+   "candidate-sa_pa-2d1fa9f8149e",
+   "candidate-sa_pa-51644a6334d9",
+   "candidate-sa_pa-7b61fb06cb11",
+   "candidate-sa_pa-9a1b921c5dd1",
+   "candidate-sa_pa-9c0c63fbd313",
+   "candidate-sa_pa-bbc8f0c85178",
+   "candidate-sa_pa-c612c339438a",
+   "candidate-sa_pa-d26061df239c",
+   "candidate-sa_pa-e4ba9ce1fd06",
+   "candidate-sa_pa-f6be72d9b079",
+   "candidate-vung_tau-1c835e440f2c",
+   "candidate-vung_tau-266496760cf6",
+   "candidate-vung_tau-72959662d4a4",
+   "candidate-vung_tau-b8f41f8adbab",
+   "candidate-vung_tau-b92020e15aa8",
+   "candidate-vung_tau-c3467901bf10",
+   "candidate-vung_tau-ca7edbe287f3",
+   "candidate-vung_tau-d9a6080a0efe",
+   "curated-can_tho-0a35fc686c34",
+   "curated-can_tho-15bc24620e66",
+   "curated-can_tho-32b8ff4aa8b7",
+   "curated-can_tho-333bd2b1ce30",
+   "curated-can_tho-4eec7ceb6e92",
+   "curated-can_tho-6788307edc94",
+   "curated-can_tho-7afc2d46f7dc",
+   "curated-can_tho-81304d497d04",
+   "curated-can_tho-964e4186ed75",
+   "curated-can_tho-b1242418c4f5",
+   "curated-can_tho-d3c78588295f",
+   "curated-can_tho-f53f2b0a75b0",
+   "curated-can_tho-f835bd8b9998",
+   "curated-da_lat-0b979b893269",
+   "curated-da_lat-34cef46888ab",
+   "curated-da_lat-41a6448f6c73",
+   "curated-da_lat-52cde734b779",
+   "curated-da_lat-5fb9dc580914",
+   "curated-da_lat-609a8eb9e2eb",
+   "curated-da_lat-8c611c378c17",
+   "curated-da_lat-8e7d31785fca",
+   "curated-da_lat-98804329838b",
+   "curated-da_lat-9a71516f63d2",
+   "curated-da_lat-b60b30307a25",
+   "curated-da_lat-cd17865f217a",
+   "curated-da_lat-d0dba3087348",
+   "curated-da_lat-e64eff4b6e6c",
+   "curated-da_lat-f6600c0c0d2c",
+   "curated-da_nang-1bb18beac26b",
+   "curated-da_nang-273e986ff524",
+   "curated-da_nang-47e2adcc3e43",
+   "curated-da_nang-48e38aa41cef",
+   "curated-da_nang-798386d2d3fe",
+   "curated-da_nang-7d42d9ecc91a",
+   "curated-da_nang-91f3e96cdb61",
+   "curated-da_nang-a91fe5758905",
+   "curated-da_nang-b36fc9337da8",
+   "curated-ha_long-0e13f8297697",
+   "curated-ha_long-269c98c9c677",
+   "curated-ha_long-2e447f97adc5",
+   "curated-ha_long-33d6086dac7e",
+   "curated-ha_long-4991f9e5c1b7",
+   "curated-ha_long-4b2bafb59f38",
+   "curated-ha_long-4ee4a4bd2cfa",
+   "curated-ha_long-623ea80d60b7",
+   "curated-ha_long-75b8fa42d781",
+   "curated-ha_long-95189c7dab86",
+   "curated-ha_long-a0998fc8c345",
+   "curated-ha_long-a25b606292ce",
+   "curated-ha_long-ad5830394825",
+   "curated-ha_long-b5669ca1b9af",
+   "curated-ha_long-c84e17ea2d78",
+   "curated-ha_long-e01a310365b0",
+   "curated-ha_noi-046b0144a6a8",
+   "curated-ha_noi-0d53d37cdcb6",
+   "curated-ha_noi-0e2190c85a0e",
+   "curated-ha_noi-0e93be00848e",
+   "curated-ha_noi-0f708fb521de",
+   "curated-ha_noi-1655c8f0f270",
+   "curated-ha_noi-20d6f733ea69",
+   "curated-ha_noi-24c22f129171",
+   "curated-ha_noi-288ec3d59d36",
+   "curated-ha_noi-2edc88ea66b3",
+   "curated-ha_noi-71306cbef86b",
+   "curated-ha_noi-885d9db26869",
+   "curated-ha_noi-91b326a9458d",
+   "curated-ha_noi-9e3a72e8fff7",
+   "curated-ha_noi-a858c77c6b26",
+   "curated-ha_noi-c6ce0db80d94",
+   "curated-ha_noi-ea8c442310d7",
+   "curated-ha_noi-f0580623dcd8",
+   "curated-ha_noi-f97756a203f4",
+   "curated-ha_noi-fa2ca526c9fd",
+   "curated-ho_chi_minh-09820de5a913",
+   "curated-ho_chi_minh-0f1c41f2b947",
+   "curated-ho_chi_minh-366d7e2ebf71",
+   "curated-ho_chi_minh-37635ff592d4",
+   "curated-ho_chi_minh-38aeab565aa1",
+   "curated-ho_chi_minh-424060979d72",
+   "curated-ho_chi_minh-5144a9180ee6",
+   "curated-ho_chi_minh-6ce8e22828a3",
+   "curated-ho_chi_minh-72d9cb33e34c",
+   "curated-ho_chi_minh-968ac1d21b47",
+   "curated-ho_chi_minh-9ff782c281fa",
+   "curated-ho_chi_minh-a352e4bdcbd5",
+   "curated-ho_chi_minh-bdf7ed675e9d",
+   "curated-ho_chi_minh-dce72c51024a",
+   "curated-ho_chi_minh-ea9b1ddd799a",
+   "curated-ho_chi_minh-fa65e79f157a",
+   "curated-ho_chi_minh-fe99a4ee4cf0",
+   "curated-hoi_an-012937de1e10",
+   "curated-hoi_an-296c30a2264c",
+   "curated-hoi_an-3f7a8bf718ed",
+   "curated-hoi_an-49ab786e00fc",
+   "curated-hoi_an-59f4705bffe5",
+   "curated-hoi_an-63e01ffaccf8",
+   "curated-hoi_an-9189e6eae714",
+   "curated-hoi_an-9df606bf53b5",
+   "curated-hoi_an-a2d74bdd9f23",
+   "curated-hoi_an-a302496c853e",
+   "curated-hoi_an-a7ea6f16f88a",
+   "curated-hoi_an-c3817d527e92",
+   "curated-hoi_an-e5a22dced9ae",
+   "curated-hoi_an-ede2ed1afdc0",
+   "curated-hue-061be143d4b4",
+   "curated-hue-235c325879ac",
+   "curated-hue-37b7ebefc924",
+   "curated-hue-42339676b979",
+   "curated-hue-76bd279aae93",
+   "curated-hue-85aac365e23d",
+   "curated-hue-c499b4c7c9ca",
+   "curated-hue-d82f41e56093",
+   "curated-hue-f84a7b23bb54",
+   "curated-nha_trang-02f76cb310d2",
+   "curated-nha_trang-1193e120c460",
+   "curated-nha_trang-1510e07d5dc3",
+   "curated-nha_trang-25d0b26aca00",
+   "curated-nha_trang-27ddb9849192",
+   "curated-nha_trang-507f2be167ee",
+   "curated-nha_trang-588d135d114b",
+   "curated-nha_trang-60d2935d173f",
+   "curated-nha_trang-621d985e7ab0",
+   "curated-nha_trang-664d41ce7d25",
+   "curated-nha_trang-774204890876",
+   "curated-nha_trang-8dbb44d3eab7",
+   "curated-nha_trang-951017939557",
+   "curated-nha_trang-9fe60353a9d5",
+   "curated-nha_trang-b2ac695cdbef",
+   "curated-nha_trang-b89df3af4822",
+   "curated-nha_trang-be36e430c0b9",
+   "curated-nha_trang-c71fbafc37cf",
+   "curated-nha_trang-cbf7aa736ad4",
+   "curated-nha_trang-dd0462a20293",
+   "curated-nha_trang-e361dbcd55ae",
+   "curated-nha_trang-ed1db927ae53",
+   "curated-ninh_binh-035ea5fca672",
+   "curated-ninh_binh-21781eb3b107",
+   "curated-ninh_binh-25004423f0eb",
+   "curated-ninh_binh-333389b818e1",
+   "curated-ninh_binh-40fdb82dbe71",
+   "curated-ninh_binh-45d310a0e2d7",
+   "curated-ninh_binh-77de1d463c02",
+   "curated-ninh_binh-90bc239b6ceb",
+   "curated-ninh_binh-a7892d5e75f3",
+   "curated-ninh_binh-b6e1fb20107a",
+   "curated-ninh_binh-ba1943c0eefc",
+   "curated-ninh_binh-bd8ee927f8d9",
+   "curated-ninh_binh-d14e7dc0e164",
+   "curated-ninh_binh-df399df8653b",
+   "curated-phan_thiet-1662d7d6ea14",
+   "curated-phan_thiet-1872ebf6b270",
+   "curated-phan_thiet-3ec408b70dbc",
+   "curated-phan_thiet-59038b2abf9c",
+   "curated-phan_thiet-88f6b08e8500",
+   "curated-phan_thiet-8c26e4ab0af7",
+   "curated-phan_thiet-936cebed03b9",
+   "curated-phan_thiet-a10e05ac590c",
+   "curated-phan_thiet-ab84a8e43e33",
+   "curated-phan_thiet-bad9583c940b",
+   "curated-phan_thiet-bca2dffece04",
+   "curated-phan_thiet-bd501c550e77",
+   "curated-phan_thiet-d1caeccd0608",
+   "curated-phan_thiet-e45bd4d94a80",
+   "curated-phan_thiet-e463b04af22d",
+   "curated-phan_thiet-f0f3a4e64abb",
+   "curated-phu_quoc-24602e32b5ac",
+   "curated-phu_quoc-3625b9742523",
+   "curated-phu_quoc-571ded66724b",
+   "curated-phu_quoc-5ea738f54224",
+   "curated-phu_quoc-648bf3d19543",
+   "curated-phu_quoc-68b3812e732b",
+   "curated-phu_quoc-74e9992a255a",
+   "curated-phu_quoc-a3186bdccd87",
+   "curated-phu_quoc-addfc00a11fa",
+   "curated-phu_quoc-b82e6d60425a",
+   "curated-phu_quoc-d24292a3a15b",
+   "curated-phu_quoc-d31dcbeeb0e1",
+   "curated-phu_quoc-f6142ce41777",
+   "curated-sa_pa-0540ae5a993a",
+   "curated-sa_pa-2105423e0cb3",
+   "curated-sa_pa-22d92c4169cb",
+   "curated-sa_pa-27358cf50c04",
+   "curated-sa_pa-319e19665ed8",
+   "curated-sa_pa-55d75cce12d0",
+   "curated-sa_pa-796c5179b2bf",
+   "curated-sa_pa-83912a21a61e",
+   "curated-sa_pa-8f2298978259",
+   "curated-sa_pa-97606a393f5a",
+   "curated-sa_pa-97c5fead8f62",
+   "curated-sa_pa-a19c2702f97a",
+   "curated-sa_pa-afd40f875b0c",
+   "curated-sa_pa-cf58e94eab47",
+   "curated-sa_pa-d815dc9f7a46",
+   "curated-sa_pa-e4f38332a523",
+   "curated-sa_pa-fe0e89a6f87e",
+   "curated-vung_tau-6a53063d8399",
+   "curated-vung_tau-b362d8b9fc31",
+   "est-can_tho-833d67943b93",
+   "est-da_lat-011c106d5533",
+   "est-da_lat-27e8c44d9658",
+   "est-da_lat-edea80ec730f",
+   "est-da_nang-83fcab51193e",
+   "est-ha_long-5b491145a7dd",
+   "est-ha_long-5fc7f8e54598",
+   "est-ha_noi-c5622c1c65aa",
+   "est-ho_chi_minh-17b732d49493",
+   "est-ho_chi_minh-3afb072f7e0b",
+   "est-ho_chi_minh-b78c47ec5536",
+   "est-nha_trang-1ebd60cb7725",
+   "est-nha_trang-b75046f5b8c9",
+   "est-nha_trang-e30f893e0180",
+   "est-nha_trang-eb362251f088",
+   "est-ninh_binh-969bbb519a60",
+   "est-ninh_binh-f770a98ed96b",
+   "est-phan_thiet-3120881e4320",
+   "est-phan_thiet-631f418e06d4",
+   "est-phu_quoc-3a0ed8a1bf52",
+   "est-phu_quoc-b769b96367aa",
+   "est-sa_pa-2e4ce765ca04",
+   "est-sa_pa-b3322171ff12",
+   "est-sa_pa-f11eeba73b92",
+   "est-vung_tau-eeebc8069055",
+   "gen-can_tho-c1d2e3f4a501",
+   "gen-can_tho-c1d2e3f4a505",
+   "gen-can_tho-c1d2e3f4a506",
+   "gen-can_tho-c1d2e3f4a507",
+   "gen-can_tho-c1d2e3f4a508",
+   "gen-can_tho-c1d2e3f4a509",
+   "gen-can_tho-c1d2e3f4a511",
+   "gen-can_tho-c1d2e3f4a512",
+   "gen-can_tho-c1d2e3f4a513",
+   "gen-can_tho-c1d2e3f4a514",
+   "gen-can_tho-c1d2e3f4a515",
+   "gen-can_tho-c1d2e3f4a516",
+   "gen-can_tho-c1d2e3f4a518",
+   "gen-can_tho-c1d2e3f4a519",
+   "gen-can_tho-c1d2e3f4a520",
+   "gen-can_tho-c1d2e3f4a522",
+   "gen-ha_noi-d1e2f3a4b501",
+   "gen-ha_noi-d1e2f3a4b503",
+   "gen-ha_noi-d1e2f3a4b504",
+   "gen-ha_noi-d1e2f3a4b509",
+   "gen-ha_noi-d1e2f3a4b510",
+   "gen-ha_noi-d1e2f3a4b512",
+   "gen-hoi_an-a1b2c3d4e501",
+   "gen-hoi_an-a1b2c3d4e502",
+   "gen-hoi_an-a1b2c3d4e505",
+   "gen-hoi_an-a1b2c3d4e507",
+   "gen-hoi_an-a1b2c3d4e510",
+   "gen-hoi_an-a1b2c3d4e511",
+   "gen-hoi_an-a1b2c3d4e513",
+   "gen-hoi_an-a1b2c3d4e514",
+   "gen-hoi_an-a1b2c3d4e515",
+   "gen-phu_quoc-b1c2d3e4f501",
+   "gen-phu_quoc-b1c2d3e4f502",
+   "gen-phu_quoc-b1c2d3e4f503",
+   "gen-phu_quoc-b1c2d3e4f504",
+   "gen-phu_quoc-b1c2d3e4f505",
+   "gen-phu_quoc-b1c2d3e4f506",
+   "gen-phu_quoc-b1c2d3e4f507",
+   "gen-phu_quoc-b1c2d3e4f509",
+   "gen-phu_quoc-b1c2d3e4f510",
+   "gen-phu_quoc-b1c2d3e4f511",
+   "gen-phu_quoc-b1c2d3e4f512",
+   "gen-phu_quoc-b1c2d3e4f516",
+   "local-nha_trang-cafe-culture",
+   "review-ninh_binh-bun-cha-tinh-mai",
+   "review-sa_pa-pho-gia-truyen-tung",
+   "seed-nha_trang-thap-ba-ponagar",
+   "wv-phu_quoc-a09e6104652e",
+   "wv-vung_tau-3b38828e7790",
+   "wv-vung_tau-db2ec1faead0"
+  ]
+ }
+}
