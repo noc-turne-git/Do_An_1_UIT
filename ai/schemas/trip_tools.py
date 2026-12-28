@@ -1,5 +1,6 @@
 """Closed model-facing schemas. Workflow IDs, counters and provenance stay server-side."""
 from typing import Literal
+from datetime import date
 from pydantic import Field, StrictBool, StrictInt, model_validator
 
 from ai.schemas.itinerary_edits import KeptPart, ReplacedPlace
@@ -22,6 +23,16 @@ class ProposalResponse(Model):
 class RecommendDestinationArgs(RequestPatch):
     ranked_areas: list[RankedArea] = Field(max_length=3)
     destination_action: Literal['none', 'suggest_again', 'refine']
+    event_window_start: date | None = None
+    event_window_end: date | None = None
+
+    @model_validator(mode='after')
+    def event_dates(self):
+        if (self.event_window_start is None) != (self.event_window_end is None):
+            raise ValueError('Supply both event window dates')
+        if self.event_window_start and self.event_window_end < self.event_window_start:
+            raise ValueError('Event window dates must be ordered')
+        return self
 
 
 class PlanningResponse(Model):
@@ -45,6 +56,19 @@ class PlanTripArgs(RequestPatch):
     planning_response: PlanningResponse | None = None
     keep: list[KeptPart] = Field(default_factory=list, max_length=20)
     replace: list[ReplacedPlace] = Field(default_factory=list, max_length=20)
+    event_window_start: date | None = None
+    event_window_end: date | None = None
+
+    @model_validator(mode='after')
+    def event_dates(self):
+        if (self.event_window_start is None) != (self.event_window_end is None):
+            raise ValueError('Supply both event window dates')
+        if self.event_window_start is not None:
+            if self.event_window_end < self.event_window_start:
+                raise ValueError('Event window dates must be ordered')
+            if self.action != 'destination_recommendation':
+                raise ValueError('Event discovery dates belong to destination_recommendation')
+        return self
 
     @model_validator(mode='after')
     def edits_need_modification(self):

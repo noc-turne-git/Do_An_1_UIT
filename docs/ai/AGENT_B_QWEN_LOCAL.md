@@ -133,9 +133,16 @@ Dừng `dev:all` bằng Ctrl+C (dừng frontend/backend, giữ Docker và dữ l
 chạy bản phụ remote với database nguồn tương ứng:
 
 ```powershell
-npm run dev:all:remote
+npm run dev:remote
 ```
 
+`dev:all:remote` vẫn là alias. Lệnh dùng `backend/.env.embedding-remote.local`
+nếu có; nếu chưa có thì dùng cấu hình remote trong `backend/.env`.
+Map/Explore cũng đọc database đã chọn qua API backend, còn Supabase Auth giữ nguyên.
+Model remote có thể là Qwen nếu vector trong Supabase được tạo bằng Qwen.
+Lệnh không khởi động Docker/Ollama; endpoint embedding phải truy cập được từ máy
+chạy backend. Khi chuyển sang local lần đầu, cấu hình database remote vẫn được
+giữ riêng kể cả khi hai database dùng cùng model embedding.
 Lệnh này không ghi đè cấu hình chính Qwen trong `.env`. Khả năng phục vụ remote
 phụ thuộc endpoint/model/key của provider. Kiểm tra ngày 20/12/2026: cấu hình
 Nemotron cũ và cả tên model canonical vẫn trả HTTP 400; profile đã được giữ lại

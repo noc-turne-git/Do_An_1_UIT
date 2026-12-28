@@ -7,6 +7,7 @@ from ai.interface import GraphRun, empty_request
 from ai.logging import log_execution
 from ai.schemas.chat_memory import MEMORY_CATALOG_RECEIPT_KEY
 from ai.schemas.place_contracts import PlaceReceipt, PlaceReference, SearchContext
+from ai.schemas.destination_showcase import DestinationShowcase
 from ai.workflows.turns import DestinationConsultation, check_reference
 from app.db.models import ConversationTurnRecord, MessageRecord
 from app.repositories.conversation_memory import ConversationMemoryRepository
@@ -56,6 +57,25 @@ def load_search_context(session, conversation):
         return SearchContext.model_validate(payload) if payload else None
     except ValidationError:
         return None
+
+
+def load_destination_showcase(session, conversation):
+    turn = ConversationTurnRecord
+    data = turn.response_payload['assistant']['destination_showcase']
+    payload = session.scalar(select(data).join(MessageRecord, MessageRecord.message_id == turn.message_id).where(
+        turn.conversation_id == conversation.conversation_id, data.astext.is_not(None))
+        .order_by(MessageRecord.created_at.desc(), MessageRecord.message_id.desc()).limit(1))
+    try:
+        return DestinationShowcase.model_validate(payload) if payload else None
+    except ValidationError:
+        return None
+
+
+def showcase_references(showcase):
+    if showcase is None:
+        return ()
+    return tuple(PlaceReference(place_id=p.place_id, name=p.name, area_id=p.area_id, address=p.address,
+        source='catalog', reference_id=f'destination:{showcase.question_id}:{p.place_id}') for p in showcase.places)
 
 
 def itinerary_place_references(run):

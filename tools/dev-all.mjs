@@ -97,7 +97,9 @@ async function main() {
     const argument = args[index];
     if (argument === '--help' || argument === '-h') {
       console.log('npm run dev:all                 Qwen CPU Docker + matching local database (default)');
-      console.log('npm run dev:all:remote          Remote embedding + its original database');
+      console.log('npm run dev:remote              Supabase database + configured embedding (does not start Docker)');
+      console.log('npm run dev:all:remote          Alias for dev:remote');
+      console.log('Map/Explore catalog follows the selected backend database.');
       console.log('Frontend: http://localhost:5173; API: http://127.0.0.1:8001');
       return;
     }

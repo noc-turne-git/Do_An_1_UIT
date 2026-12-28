@@ -18,19 +18,41 @@ class DestinationFailure(Exception):
 
 class PlanTripTool:
     """A fresh binding per turn. Retain the authoritative result outside the model."""
-    def __init__(self, service, context, *, available=None):
+    def __init__(self, service, context, *, available=None, showcase=None):
         self.service = service
         self.context = context
         self.turn = None
         self.result = None
         self.needs_item_number = False
         self.available = available
+        self.showcase = showcase
+
+    async def _enrich(self, turn, args):
+        if self.showcase is not None:
+            try:
+                await self.showcase.enrich(turn, args)
+            except Exception as exc:
+                code = getattr(exc, 'code', 'DESTINATION_ADVICE_FAILED')
+                log_execution(step='destination.showcase', event_type='destination.presentation', phase='failed',
+                              error=code, result={'previous_snapshot_retained': True, 'type': type(exc).__name__})
+                raise DestinationFailure(code) from exc
+
+    def _destination_failure(self, error):
+        self.turn = TurnResult(self.context.request, run=self.context.previous, planning=False,
+                              consultation=self.context.consultation, error=str(error))
+        self.result = PlanTripResult(status='FAILED', error_code=self.turn.error)
+        return self.result
 
     async def recommend(self, args: RecommendDestinationArgs) -> PlanTripResult:
         # Both planning and destination tools retain the latest authoritative
         # turn in this per-turn binding for the response router and read_result.
-        self.turn, self.result = await recommend_destination(
+        turn, result = await recommend_destination(
             self.context, self.service.graph.components.destination_agent, args, next_trip=self.service.next_trip)
+        try:
+            await self._enrich(turn, args)
+        except DestinationFailure as exc:
+            return self._destination_failure(exc)
+        self.turn, self.result = turn, result
         return self.result
 
     async def execute(self, args: PlanTripArgs) -> PlanTripResult:
@@ -67,11 +89,10 @@ class PlanTripTool:
                         # The graph can detect a conflict after staging a checkpoint.
                         # Keep the previous snapshot and its revision intact on rejection.
                         raise InvalidAnswer('The workflow rejected this answer')
+                    await self._enrich(turn, args)
                 turn.planning_turn = bool(turn.planning and turn.run and turn.run.itinerary_requested)
             except DestinationFailure as exc:
-                self.turn = TurnResult(context.request, run=context.previous, error=str(exc))
-                self.result = PlanTripResult(status='FAILED', error_code=self.turn.error)
-                return self.result
+                return self._destination_failure(exc)
             except ApplicationError as exc:
                 if self.available is None or args.action not in {
                         'destination_selection', 'destination_recommendation', 'selection_delegation'}:

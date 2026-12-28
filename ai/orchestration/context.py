@@ -9,6 +9,7 @@ from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
 from ai.schemas.chat_memory import MemorySnapshot
 from ai.workflows.planning.graph_workflow import GraphRun
 from ai.schemas.place_contracts import CostContext, DetailFields, PlaceReference, SearchContext
+from ai.schemas.destination_showcase import DestinationShowcase
 from ai.schemas.favorite_places import FavoriteChoice, ListFavorites
 from ai.workflows.request_updates import empty_request
 from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
@@ -67,6 +68,7 @@ class TurnContext:
     place_choice_fields: DetailFields | None = None
     cost_context: CostContext | None = None
     search_context: SearchContext | None = None
+    destination_showcase: DestinationShowcase | None = None
     memory: MemorySnapshot | None = None
     favorite_places: tuple[FavoriteChoice, ...] = ()
     favorite_page: ListFavorites | None = None
@@ -183,6 +185,8 @@ class TurnContext:
                 criteria=self.search_context.criteria.model_dump(mode='json', exclude_none=True),
                 near=self.search_context.anchor.reference.name if self.search_context.anchor else None,
                 shown=len(self.search_context.shown_ids), has_more=self.search_context.has_more)
+        if self.destination_showcase is not None:
+            projection['destination_showcase'] = self.destination_showcase.reference_context()
         if self.memory is not None and run:
             projection['artifacts'] = run.state.artifacts.model_dump(mode='json', exclude_none=True)
         return {k: v for k, v in projection.items() if v is not None and v != {}}

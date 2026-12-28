@@ -72,7 +72,7 @@ def test_verified_tool_output_can_be_read_again_and_composed_once():
     assert turn.tool_status == 'COMPLETED' and turn.reply == 'Lịch trình đã sẵn sàng.'
     graph.run_turn.assert_awaited_once()
     assert len(llm.requests) == 3
-    assert all(step.parallel_tool_calls is False for step in llm.requests)
+    assert all(step.parallel_tool_calls is True for step in llm.requests)
     for step in llm.requests[1:]:
         result = step.messages[-1]['output']
         assert result['accepted_itinerary_id'] == str(turn.run.state.artifacts.itinerary_id)
@@ -125,7 +125,8 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     from test_openai_infrastructure import FakeClient, response
 
     arguments = dict(action='itinerary_planning', changes=[], bindings=[], destination_action='none',
-                     selected_option_id=None, proposal_response=None, planning_response=None, keep=[], replace=[])
+                     selected_option_id=None, proposal_response=None, planning_response=None, keep=[], replace=[],
+                     event_window_start=None, event_window_end=None)
     client = FakeClient([response([dict(type='function_call', id='fc_plan', call_id='plan',
         name='plan_trip', arguments=json.dumps(arguments), status='completed')])])
     llm = OpenAILLMAdapter(model='test-model', client=client)
@@ -134,7 +135,7 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     assert turn.tool_status == 'NEEDS_INPUT' and turn.reply.startswith('1. ')
     assert len(client.requests) == 1 and not composer.requests
     payload = client.requests[0]
-    assert payload['parallel_tool_calls'] is False
+    assert payload['parallel_tool_calls'] is True
     assert all(t['strict'] for t in payload['tools'])
     assert all('title' not in t['parameters'] for t in payload['tools'])
     plan = next(t for t in payload['tools'] if t['name'] == 'plan_trip')

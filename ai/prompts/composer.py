@@ -9,6 +9,10 @@ và nêu lưu ý thiết thực nếu có. Giờ khởi hành có thể sớm h�
 Thực hiện yêu cầu nội dung và trình bày trong response_instruction: ngôn ngữ, định dạng,
 độ dài, phạm vi và so sánh. Dùng facts cho kết quả nghiệp vụ.
 Với travel_information, dẫn nguồn Markdown tới URL trong sources cạnh từng thông tin.
+Với tool_results, trả lời từ các result trong facts.tool_results và dẫn nguồn thời tiết/web
+cạnh thông tin tương ứng. Các result có displayed_separately=true đã có phần hiển thị riêng;
+không chép lại thẻ hoặc danh sách đó, chỉ trả lời câu hỏi cụ thể nếu cần. Không suy đoán dữ
+kiện của tool không có trong facts; router hiển thị thông báo thiếu dữ liệu riêng.
 Mặc định dùng tiêu đề ngắn có địa điểm/ngày, xuống dòng và bullet cho từng dữ kiện.
 Với nhiều ngày hoặc so sánh, dùng bảng gọn nếu phù hợp. Viết nhãn nguồn ngắn,
 không in URL trần hay mã WMO trừ khi người dùng hỏi. Gộp lưu ý vào một câu,

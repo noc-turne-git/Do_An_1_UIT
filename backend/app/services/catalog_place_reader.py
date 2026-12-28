@@ -14,10 +14,12 @@ from ai.schemas.place_contracts import (
     CatalogOpeningHours, PlaceAmount, PlaceDetailsData, PlaceDetailsResult, PlaceDetailField, PlacePhoto, PlacePrice,
 )
 from app.repositories.place_catalog import (
+    destination_candidates,
     fetch_place_identities, get_public_place, get_public_places, has_partial_place_name, has_public_place_area,
     lookup_place_identities, lookup_place_identity_batch, search_distances, search_public_places,
 )
 from ai.schemas.search_tools import SearchHit
+from app.models.workspace import validate_photo
 from shared.contracts import SpecialHours, Trip, VisitDuration, WeeklyHours
 from shared.errors import ApplicationError
 
@@ -30,6 +32,15 @@ def public_url(value):
         return value if url.scheme in {"https", "http"} and url.hostname and not url.username else None
     except ValueError:
         return None
+
+
+def photo_url(value):
+    if isinstance(value, str) and value.startswith('data:'):
+        try:
+            return validate_photo(value)
+        except ValueError:
+            return None
+    return public_url(value)
 
 
 def catalog_price(row, warn):
@@ -116,6 +127,25 @@ class CatalogPlaceReader:
     async def read_identities(self, place_ids):
         return await self._read(fetch_place_identities, place_ids)
 
+    async def read_destination_candidates(self, area_ids, request, *, preferred_place_ids=()):
+        from ai.schemas.destination_showcase import ShowcasePlace
+
+        taxonomies = list({str(t.value if hasattr(t, 'value') else t)
+                           for interest in (request.preferences.taxonomy_interests or []) for t in interest.taxonomy_ids})
+        def read(session):
+            places = []
+            for row in destination_candidates(session, area_ids, taxonomies, request.destination.avoid_places, preferred_place_ids):
+                photos = row['photos'] if isinstance(row['photos'], list) else [row['photos']]
+                photo = next((p for p in photos if isinstance(p, dict) and isinstance(p.get('url'), str)
+                              and (public_url(p['url']) or p['url'].startswith(('data:image/png;base64,',
+                                  'data:image/jpeg;base64,', 'data:image/webp;base64,')))), None)
+                places.append(ShowcasePlace(place_id=row['place_id'], name=row['name'], area_id=row['area_id'],
+                    description=(row['description'] or '')[:1600] or None, category=row['primary_taxonomy'],
+                    address=row['address'], rating=row['rating'], price=catalog_price_summary(row['price']),
+                    photos=[{key: photo[key] for key in ('url', 'attributions') if key in photo}] if photo else []))
+            return places
+        return await self._read(read)
+
     async def read_details(self, place_id, fields):
         def read(session):
             row = get_public_place(session, place_id)
@@ -153,7 +183,15 @@ class CatalogPlaceReader:
 
 
 SEARCH_FIELDS = [PlaceDetailField.DESCRIPTION, PlaceDetailField.CLASSIFICATION, PlaceDetailField.ADDRESS,
-                 PlaceDetailField.RATING, PlaceDetailField.OPENING_HOURS, PlaceDetailField.PRICE]
+                 PlaceDetailField.RATING, PlaceDetailField.OPENING_HOURS, PlaceDetailField.PRICE, PlaceDetailField.PHOTOS]
+
+
+def catalog_price_summary(value):
+    if not isinstance(value, Mapping):
+        return None
+    rate = value.get('agent_c_budget', {}).get('default_rate') if isinstance(value.get('agent_c_budget'), dict) else None
+    raw = rate if isinstance(rate, dict) else value
+    return {key: raw[key] for key in ('min', 'max', 'min_vnd', 'max_vnd', 'currency', 'unit', 'price_status') if key in raw} or None
 
 
 def get_catalog_place_reader(request: Request):
@@ -272,7 +310,7 @@ def project_details(row, fields):
             if isinstance(row.photos, list):
                 for raw in limited(row.photos, 4):
                     photo = checked(PlacePhoto, raw)
-                    url = public_url(photo.url) if photo else None
+                    url = photo_url(photo.url) if photo else None
                     ref = photo.photo_reference if photo else None
                     if ref and len(ref) > 512:
                         warn("TRUNCATED")

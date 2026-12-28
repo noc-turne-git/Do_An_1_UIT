@@ -1,6 +1,6 @@
 """Public place catalog and account-scoped saved places and profile."""
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,7 +11,7 @@ from app.api.auth import get_current_user_id
 from app.db.models import PlaceRecord
 from app.db.session import get_session
 from app.models.workspace import Input, Label
-from app.repositories.place_catalog import get_public_place
+from app.repositories.place_catalog import get_public_place, read_map_catalog
 from app.repositories.saved_places import SavedPlaces, filtered_places
 from ai.schemas.favorite_places import Note
 from app.repositories.profile_preferences import ProfilePreferences
@@ -59,6 +59,14 @@ class SavedPlaceView(PlaceView):
     updated_at: datetime
     revision: UUID
     note: str | None
+
+
+@router.get('/place-catalog', response_model=list[dict[str, Any]])
+def map_catalog(session: DB, projection: Literal['map', 'index', 'areas'] = 'map',
+                area_id: Annotated[list[Label] | None, Query()] = None,
+                limit: Limit = 250, offset: Offset = 0):
+    return read_map_catalog(session, projection=projection, area_ids=area_id or (),
+                            limit=limit, offset=offset)
 
 
 @router.get('/places', response_model=list[PlaceView])

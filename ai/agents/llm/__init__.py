@@ -10,6 +10,11 @@ class ToolCall(Contract):
     name: str = Field(min_length=1)
     arguments: dict[str, Any]
 
+class ToolPlan(Contract):
+    """One model decision: independent calls, followed by wording or another decision."""
+    calls: list[ToolCall] = Field(min_length=1, max_length=3)
+    after_tools: Literal['compose', 'continue']
+
 class LLMResponse(Contract):
     kind: Literal['final', 'tools', 'needs_input']
     output: Any = None

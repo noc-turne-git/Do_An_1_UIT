@@ -1,14 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { fetchMapAreas, fetchMapPlaces, type CatalogMapRow } from '../src/features/place/services/mapPlaceService'
+import { fetchMapAreas, fetchMapPlaces, fetchPlaceDetail, fetchPlaceIndex, type CatalogMapRow } from '../src/features/place/services/mapPlaceService'
 import { catalogToPlace } from '../src/features/place/services/catalogAdapters'
 import { catalogToMapPlace, catalogHours, catalogPrice } from '../src/features/trip/map/catalogAdapters'
 
-const db = vi.hoisted(() => ({ from: vi.fn(), query: { select: vi.fn(), in: vi.fn(), or: vi.fn(), order: vi.fn(), range: vi.fn(), abortSignal: vi.fn(), returns: vi.fn() } }))
-vi.mock('../src/lib/supabase', () => ({ requireSupabase: () => ({ from: db.from }) }))
+const api = vi.hoisted(() => ({ request: vi.fn() }))
+vi.mock('../src/services/api/client', () => ({ apiRequest: api.request }))
+vi.mock('../src/lib/supabase', () => ({ requireSupabase: () => { throw new Error('Catalog must use the selected backend') } }))
 beforeEach(() => {
-  vi.clearAllMocks()
-  db.from.mockReturnValue(db.query)
-  for (const [key, method] of Object.entries(db.query)) if (key !== 'returns') method.mockReturnValue(db.query)
+  api.request.mockReset()
 })
 const row: CatalogMapRow = { place_id: 'db-place', name: 'Địa điểm đã lưu', area_id: 'da_lat', category: null,
   primary_taxonomy: 'scenic_cafe', taxonomy_tags: ['scenic_cafe'], types: ['food'], latitude: 11.94, longitude: 108.44,
@@ -28,33 +27,47 @@ it('displays bounded images embedded in the database while rejecting active or m
 
 it('reads only destination catalog columns with abort support and pagination, never mutates DB', async () => {
   const page = Array.from({ length: 250 }, (_, index) => ({ ...row, place_id: `db-${index}` }))
-  db.query.returns.mockResolvedValueOnce({ data: page, error: null }).mockResolvedValueOnce({ data: [row], error: null })
+  api.request.mockResolvedValueOnce(page).mockResolvedValueOnce([row])
   const signal = new AbortController().signal
   expect(await fetchMapPlaces(['da_lat'], signal)).toHaveLength(251)
-  expect(db.from).toHaveBeenCalledWith('places')
-  expect(db.query.in).toHaveBeenCalledWith('area_id', ['da_lat'])
-  expect(db.query.range.mock.calls).toEqual([[0, 249], [250, 499]])
-  expect(db.query.abortSignal).toHaveBeenCalledWith(signal)
-  expect(db.query.select.mock.calls[0][0]).not.toContain('embedding')
+  expect(api.request.mock.calls).toEqual([
+    ['/api/v1/place-catalog?projection=map&limit=250&offset=0&area_id=da_lat', { signal }],
+    ['/api/v1/place-catalog?projection=map&limit=250&offset=250&area_id=da_lat', { signal }],
+  ])
 })
 it('lists only catalog area IDs, deduplicates them and supports cancellation', async () => {
-  db.query.returns.mockResolvedValue({ data: [
+  api.request.mockResolvedValue([
     { place_id: '1', area_id: 'nha_trang' }, { place_id: '2', area_id: 'da_lat' },
     { place_id: '3', area_id: 'nha_trang' }, { place_id: '4', area_id: null },
-  ], error: null })
+  ])
   const signal = new AbortController().signal
   expect(await fetchMapAreas(signal)).toEqual(['da_lat', 'nha_trang'])
-  expect(db.from).toHaveBeenCalledWith('places')
-  expect(db.query.select).toHaveBeenCalledWith('place_id,area_id')
-  expect(db.query.abortSignal).toHaveBeenCalledWith(signal)
+  expect(api.request).toHaveBeenCalledWith('/api/v1/place-catalog?projection=areas&limit=250&offset=0', { signal })
 })
 it('does not query unknown destinations and surfaces a DB error instead of substituting fake places', async () => {
   expect(await fetchMapPlaces([], new AbortController().signal)).toEqual([])
-  expect(db.from).not.toHaveBeenCalled()
-  db.query.returns.mockResolvedValueOnce({ data: null, error: { message: 'failure' } })
-  await expect(fetchMapPlaces(['da_nang'], new AbortController().signal)).rejects.toThrow('database')
-  db.query.returns.mockResolvedValueOnce({ data: null, error: { code: '42703' } })
-  await expect(fetchMapPlaces(['da_lat'], new AbortController().signal)).rejects.toThrow('Schema database')
+  expect(api.request).not.toHaveBeenCalled()
+  api.request.mockRejectedValueOnce(new Error('Database unavailable'))
+  await expect(fetchMapPlaces(['da_nang'], new AbortController().signal)).rejects.toThrow('Database unavailable')
+})
+
+it('uses lightweight backend projections for search and preserves multiple destination filters', async () => {
+  const signal = new AbortController().signal
+  api.request.mockResolvedValue([])
+  await fetchPlaceIndex(signal)
+  expect(api.request).toHaveBeenLastCalledWith('/api/v1/place-catalog?projection=index&limit=250&offset=0', { signal })
+  await fetchMapPlaces(['da_nang', 'hoi_an'], signal)
+  expect(api.request).toHaveBeenLastCalledWith('/api/v1/place-catalog?projection=map&limit=250&offset=0&area_id=da_nang&area_id=hoi_an', { signal })
+})
+
+it('loads details from the same backend, encodes IDs and treats only 404 as missing', async () => {
+  const signal = new AbortController().signal
+  api.request.mockResolvedValueOnce({ ...row, description: 'Detail' })
+  expect(await fetchPlaceDetail('place/a', signal)).toMatchObject({ description: 'Detail' })
+  expect(api.request).toHaveBeenLastCalledWith('/api/v1/places/place%2Fa', { signal })
+  api.request.mockRejectedValueOnce({ status: 404 }).mockRejectedValueOnce({ status: 500 })
+  expect(await fetchPlaceDetail('missing', signal)).toBeNull()
+  await expect(fetchPlaceDetail('broken', signal)).rejects.toMatchObject({ status: 500 })
 })
 it('preserves database coordinates, rating, attribution, price status and structured hours', () => {
   const place = catalogToMapPlace(row)

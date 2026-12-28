@@ -1,5 +1,6 @@
 """Render validated search results and keep them for follow-up questions."""
 import re
+from math import ceil
 
 from pydantic import ValidationError
 
@@ -7,7 +8,7 @@ from ai.agents.destination.catalog import AREA_CITIES
 from ai.orchestration.cost_response import UNITS, _money
 from ai.orchestration.place_response import PRICE_STATUS
 from ai.schemas.place_contracts import PlaceTurnState
-from ai.schemas.search_tools import DEFAULT_RADIUS_KM, SearchPlacesResult
+from ai.schemas.search_tools import DEFAULT_RADIUS_KM, SearchDisplayItem, SearchPlacesResult, SearchPresentation
 from ai.workflows.turns import TurnResult
 from shared.taxonomy import TERMS, Taxonomy
 
@@ -90,17 +91,40 @@ def _criteria(result):
     return ', '.join(parts)
 
 
-def _gaps(result):
-    return [text for count, text in (
-        (result.price_straddles, f'{result.price_straddles} nơi có khoảng giá vượt ra ngoài mức bạn yêu cầu'),
-        (result.price_unknown, f'{result.price_unknown} nơi chưa có giá'),
-        (result.hours_unknown, f'{result.hours_unknown} nơi chưa có giờ mở cửa'),
-        (result.quality_unknown, f'{result.quality_unknown} nơi '
-         + ('không có từ khóa phù hợp trong mô tả' if result.mode == 'keyword' else 'chưa có thông tin về tiêu chí bạn cần')),
-    ) if count]
+def _relaxation(result):
+    """Suggest changes to applied criteria; never apply them to a search."""
+    criteria, anchor = result.context.criteria, result.context.anchor
+    options = []
+    if criteria.max_price_vnd is not None:
+        amount = ceil(max(criteria.max_price_vnd * 1.25, criteria.max_price_vnd + 10000) / 10000) * 10000
+        options.append(f'nâng mức giá tối đa lên khoảng {_money(amount, amount)}')
+    if criteria.min_price_vnd is not None and criteria.min_price_vnd > 0:
+        amount = int(criteria.min_price_vnd * .8 / 10000) * 10000
+        options.append(f'hạ mức giá tối thiểu xuống khoảng {_money(amount, amount)}')
+    if anchor:
+        radius = criteria.radius_km or DEFAULT_RADIUS_KM
+        if radius < 30:
+            options.append(f'mở rộng bán kính lên khoảng {_number(min(30, ceil(radius * 1.5 * 10) / 10))} km')
+    if criteria.min_rating is not None and criteria.min_rating > 0:
+        options.append(f'hạ mức đánh giá tối thiểu xuống {_number(max(0, criteria.min_rating - .5))}/5')
+    if criteria.open_now or criteria.open_on or criteria.open_time:
+        options.append('linh hoạt thời gian ghé thay vì giữ điều kiện giờ mở cửa hiện tại')
+    if criteria.name_query:
+        options.append(f'mở rộng ngoài tên hoặc địa chỉ “{_text(criteria.name_query)}”')
+    if criteria.semantic_query:
+        options.append(f'linh hoạt hơn với tiêu chí “{_text(criteria.semantic_query)}”')
+    if criteria.categories:
+        options.append('tìm thêm nhóm địa điểm tương tự')
+    if criteria.area and not anchor:
+        options.append(f'mở rộng sang khu vực lân cận {_text(criteria.area)}')
+    if not options:
+        return ''
+    return ('Để tìm thêm, mình gợi ý một vài cách nới điều kiện:\n\n'
+            + '\n'.join(f'- {option[0].upper() + option[1:]}.' for option in options)
+            + '\n\nBạn muốn nới điều kiện nào? Mình sẽ tìm lại sau khi bạn đồng ý.')
 
 
-def render_search(result):
+def render_search(result, *, sections=False):
     if result.status == 'NEEDS_CHOICE':
         lines = ['Mình tìm thấy các địa điểm sau. Bạn muốn tìm quanh địa điểm nào?']
         for index, choice in enumerate(result.choices, 1):
@@ -123,18 +147,22 @@ def render_search(result):
             'ANCHOR_WITHOUT_COORDINATES': 'Địa điểm này chưa có tọa độ, nên mình chưa tìm quanh đó được.',
         }[result.reason]
 
-    context, gaps = result.context, _gaps(result)
+    context = result.context
     more = result.skipped_shown > 0
     conditions = _criteria(result)
     if result.status == 'NO_RESULTS':
         lines = [f"Mình không tìm thấy địa điểm {'nào khác ' if more else ''}phù hợp" + (f': {conditions}.' if conditions else '.')]
     else:
         lines = [f"Mình tìm được {len(result.items)} địa điểm{' khác' if more else ''}" + (f': {conditions}.' if conditions else '.')]
-        lines.extend(_item(index, item, show_area=result.area_id is None) for index, item in enumerate(result.items, 1))
-        if len(result.items) < result.requested_limit:
-            lines.append(f"Đây là tất cả nơi {'còn lại ' if more else ''}đáp ứng điều kiện trong dữ liệu của mình.")
-    if gaps:
-        lines.append(f"Mình không đưa vào {', '.join(gaps)}.")
+    introduction = lines[0]
+    lines = []
+    # The default page size is not a quantity requested by the user.
+    if len(result.items) < (context.criteria.limit or 1):
+        if context.criteria.limit:
+            lines.append(f"Mình mới tìm được {len(result.items)}/{context.criteria.limit} địa điểm phù hợp trong dữ liệu hiện có.")
+        suggestion = _relaxation(result)
+        if suggestion:
+            lines.append(suggestion)
     lines.extend(notices)
     if result.items:
         notes = []
@@ -148,9 +176,11 @@ def render_search(result):
             lines.append(' '.join(notes))
         if context.has_more:
             lines.append('Bạn có thể yêu cầu xem thêm nơi khác.')
-    elif not more:
-        lines.append('Bạn có muốn đổi khu vực hoặc điều kiện nào không?')
-    return '\n\n'.join(lines)
+    conclusion = '\n\n'.join(lines)
+    if sections:
+        return introduction, conclusion
+    return '\n\n'.join(filter(None, [introduction,
+        *(_item(index, item, show_area=result.area_id is None) for index, item in enumerate(result.items, 1)), conclusion]))
 
 
 def search_turn(context, terminal, *, failure=None):
@@ -176,6 +206,12 @@ def search_turn(context, terminal, *, failure=None):
         return turn
     turn.tool_status = result.status
     turn.reply = render_search(result)
+    if result.status in {'COMPLETED', 'NO_RESULTS'} and not result.reason:
+        introduction, conclusion = render_search(result, sections=True)
+        turn.search_results = SearchPresentation(text=turn.reply, introduction=introduction, conclusion=conclusion,
+            items=[SearchDisplayItem(**item.model_dump(), price_label=_price(item.place.price),
+                category_label=CATEGORY_NAMES.get(item.place.primary_taxonomy) or CATEGORY_NAMES.get(item.place.category))
+                for item in result.items])
     state.search = result.context
     state.choices = [choice.model_copy(update={'position': index}) for index, choice in enumerate(result.choices, 1)]
     return turn

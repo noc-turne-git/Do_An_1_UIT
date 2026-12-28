@@ -5,12 +5,28 @@ import pytest
 
 from ai.config import AISettings
 from ai.planning import road_routing
-from ai.planning.road_routing import OSRMRoutingMatrix
+from ai.planning.road_routing import OSRMRoutingMatrix, _wait_for_slot as wait_for_slot
 from ai.planning.routing_matrix import HaversineRoutingMatrix
 from shared.contracts import Itinerary, RoadRoutingProvenance, RoutingEstimate, TravelMatrix
 from shared.errors import ApplicationError
 
 LOCATIONS = {"b": (11.94, 108.448), "a": (11.942, 108.442)}
+
+
+@pytest.mark.parametrize('url', ['http://127.0.0.1:5003', 'http://localhost:5000', 'http://[::1]:5000'])
+def test_local_graphs_do_not_wait_for_the_public_server_quota(monkeypatch, url):
+    monkeypatch.setattr(road_routing, 'sleep', lambda _: pytest.fail('Local graph must not be throttled'))
+    wait_for_slot(url, 0)
+
+
+def test_remote_servers_still_share_the_host_quota(monkeypatch):
+    waits = []
+    monkeypatch.setattr(road_routing, '_next_start', {})
+    monkeypatch.setattr(road_routing, 'monotonic', lambda: 100)
+    monkeypatch.setattr(road_routing, 'sleep', waits.append)
+    wait_for_slot('https://router.project-osrm.org', 110)
+    wait_for_slot('https://router.project-osrm.org', 110)
+    assert waits == pytest.approx([0, 1.05])
 
 
 @pytest.fixture(autouse=True)

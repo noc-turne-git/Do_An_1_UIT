@@ -1,0 +1,2 @@
+docker/osrm/*.sh text eol=lf
+docker/osrm/*.lua text eol=lf

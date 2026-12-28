@@ -78,6 +78,30 @@ def get_public_place(session, place_id):
     return row if row is not None and row.source != "mock" else None
 
 
+# Public projections shared by Map, Explore, area menus and their search index.
+# Explicit columns keep embeddings and other internal catalog data off this read path.
+MAP_CATALOG_PROJECTIONS = {
+    'areas': ('place_id', 'area_id'),
+    'index': ('place_id', 'area_id', 'name', 'address', 'latitude', 'longitude',
+              'primary_taxonomy', 'category', 'taxonomy_tags', 'types'),
+    'map': ('place_id', 'name', 'area_id', 'category', 'primary_taxonomy', 'taxonomy_tags',
+            'types', 'latitude', 'longitude', 'routing_latitude', 'routing_longitude',
+            'routing_label', 'address', 'rating', 'user_rating_count', 'photos',
+            'opening_hours', 'opening_hours_verified', 'price', 'source'),
+}
+
+
+def read_map_catalog(session, *, projection='map', area_ids=(), limit=250, offset=0):
+    columns = MAP_CATALOG_PROJECTIONS[projection]
+    query = select(*(getattr(PlaceRecord, name) for name in columns)).where(
+        PlaceRecord.source.is_distinct_from('mock'),
+        PlaceRecord.business_status.is_distinct_from('CLOSED_PERMANENTLY'))
+    if area_ids:
+        query = query.where(PlaceRecord.area_id.in_(area_ids))
+    rows = session.execute(query.order_by(PlaceRecord.place_id).limit(limit).offset(offset)).mappings()
+    return [dict(row) for row in rows]
+
+
 def get_public_places(session, place_ids):
     return session.scalars(select(PlaceRecord).where(
         PlaceRecord.place_id.in_(place_ids), PlaceRecord.source.is_distinct_from("mock"),
@@ -149,6 +173,32 @@ def fetch_place_identities(session, place_ids):
     return session.execute(text(f"""
         {PUBLIC_IDENTITIES} AND place_id = ANY(CAST(:ids AS text[]))
     """), {"ids": list(place_ids), "virtual_ids": sorted(VIRTUAL_IDS)}).mappings().all()
+
+
+def destination_candidates(session, area_ids, taxonomies, excluded_names, preferred_place_ids=()):
+    """One query for all cities; retain variety before taking 15 candidates per city."""
+    return session.execute(text(f"""
+        WITH candidates AS (
+            SELECT place_id, name, area_id, description, primary_taxonomy, address, rating, price, photos,
+                row_number() OVER (PARTITION BY area_id, primary_taxonomy ORDER BY
+                    (place_id = ANY(CAST(:favorites AS text[]))) DESC,
+                    (photos IS NOT NULL AND photos NOT IN ('[]'::jsonb, '{{}}'::jsonb, 'null'::jsonb)) DESC,
+                    rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id) AS category_rank,
+                (primary_taxonomy = ANY(CAST(:taxonomies AS text[]))
+                    OR taxonomy_tags && CAST(:taxonomies AS text[])) AS interest_match
+            {PUBLIC_PLACES}
+              AND area_id = ANY(CAST(:areas AS text[])) AND {ACTIVITY_FILTER}
+              AND COALESCE(business_status, '') NOT IN ('CLOSED_PERMANENTLY', 'CLOSED_TEMPORARILY')
+              AND lower(name) <> ALL(CAST(:excluded AS text[]))
+              AND place_id <> ALL(CAST(:excluded_ids AS text[]))
+        ), ranked AS (
+            SELECT *, row_number() OVER (PARTITION BY area_id ORDER BY
+                interest_match DESC NULLS LAST, category_rank, rating DESC NULLS LAST, place_id) AS area_rank
+            FROM candidates
+        ) SELECT * FROM ranked WHERE area_rank <= 15 ORDER BY area_id, area_rank
+    """), {'areas': area_ids, 'taxonomies': taxonomies, 'excluded': [n.lower() for n in excluded_names],
+           'excluded_ids': excluded_names, 'favorites': list(preferred_place_ids),
+           'virtual_ids': sorted(VIRTUAL_IDS)}).mappings().all()
 
 
 def discover_places(session, *, city=None, latitude=None, longitude=None, limit=8):
@@ -237,7 +287,7 @@ SEARCH_COLUMNS = (
     PlaceRecord.category, PlaceRecord.types, PlaceRecord.primary_taxonomy, PlaceRecord.taxonomy_tags,
     PlaceRecord.address, PlaceRecord.rating, PlaceRecord.user_rating_count, PlaceRecord.business_status,
     PlaceRecord.timezone, PlaceRecord.opening_hours, PlaceRecord.opening_hours_verified, PlaceRecord.price,
-    PlaceRecord.last_verified_at,
+    PlaceRecord.last_verified_at, PlaceRecord.photos,
 )
 
 

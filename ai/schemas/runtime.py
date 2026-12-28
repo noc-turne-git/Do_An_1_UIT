@@ -74,6 +74,7 @@ class AgentResult(Contract):
     status: AgentStatus
     output: Any = None
     terminal_tool_result: ToolResult | None = None
+    tool_results: list[ToolResult] = Field(default_factory=list)
     error: AgentError | None = None
     pending_fields: list[str] = Field(default_factory=list)
     events: list[ExecutionEvent] = Field(default_factory=list)

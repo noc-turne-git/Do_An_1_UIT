@@ -3,6 +3,7 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from contextlib import nullcontext
 from itertools import combinations
+from ipaddress import ip_address
 from math import ceil, isfinite
 import re
 from threading import Lock
@@ -30,6 +31,12 @@ _cache: OrderedDict[tuple, tuple[float, dict]] = OrderedDict()
 
 
 def _wait_for_slot(base_url: str, deadline: float) -> None:
+    hostname = urlsplit(base_url).hostname
+    try:
+        if hostname == 'localhost' or ip_address(hostname or '').is_loopback:
+            return  # Local Docker graphs do not share the public demo-server quota.
+    except ValueError:
+        pass
     # Share the public-service rate limit across workflows in this process.
     host = urlsplit(base_url).netloc
     with _lock:

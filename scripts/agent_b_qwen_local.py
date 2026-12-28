@@ -137,7 +137,7 @@ def configure_primary():
     local = dotenv_values(TRIAL_ENV)
     if not REMOTE_ENV.exists():
         database = current.get("DATABASE_URL")
-        if database and database != local["DATABASE_URL"] and current.get("PLACE_EMBEDDING_MODEL") != MODEL:
+        if database and database != local["DATABASE_URL"]:
             write_env_values(REMOTE_ENV, {key: current.get(key) or "" for key in PROFILE_KEYS})
     if any(current.get(key) != local[key] for key in PROFILE_KEYS):
         write_env_values(PRIMARY_ENV, {key: local[key] for key in PROFILE_KEYS})
@@ -149,11 +149,19 @@ def configure_primary():
 
 
 def remote_settings():
-    values = dotenv_values(REMOTE_ENV) if REMOTE_ENV.exists() else dotenv_values(PRIMARY_ENV)
-    if any(not values.get(key) for key in PROFILE_KEYS):
-        raise RuntimeError("Configure the complete remote model/endpoint/key/dimensions/database profile in backend/.env.embedding-remote.local")
-    if values["PLACE_EMBEDDING_MODEL"] == MODEL:
-        raise RuntimeError("The remote profile must use its own encoder and matching catalog")
+    path = REMOTE_ENV if REMOTE_ENV.exists() else PRIMARY_ENV
+    values = dotenv_values(path)
+    missing = [key for key in PROFILE_KEYS if not values.get(key)]
+    if missing:
+        raise RuntimeError(f"Incomplete remote profile in {path.name}: missing {', '.join(missing)}. "
+                           "See backend/.env.embedding-remote.example.")
+    database = make_url(values["DATABASE_URL"])
+    if (database.host in {"127.0.0.1", "localhost", "::1"}
+            and database.port == 55437 and database.database == DB_NAME):
+        raise RuntimeError(f"Remote profile in {path.name} points to the local Docker catalog. "
+                           "Configure its Supabase DATABASE_URL or use npm run dev:all.")
+    # Database location selects this profile. Its real encoder can also be Qwen;
+    # keep the configured model/endpoint paired with that database's vectors.
     return Settings(_env_file=PRIMARY_ENV, database_url=values["DATABASE_URL"],
         place_embedding_model=values["PLACE_EMBEDDING_MODEL"], place_embedding_base_url=values["PLACE_EMBEDDING_BASE_URL"],
         place_embedding_api_key=values["PLACE_EMBEDDING_API_KEY"], place_embedding_dimensions=values["PLACE_EMBEDDING_DIMENSIONS"])
@@ -574,7 +582,10 @@ def main():
                     await embed_texts(client, settings, ["Kiểm tra khởi động embedding địa điểm."])
             asyncio.run(warmup())
         else:
-            settings = remote_settings()
+            try:
+                settings = remote_settings()
+            except RuntimeError as exc:
+                parser.error(str(exc))
         overrides = {"DATABASE_URL": settings.database_url.get_secret_value(),
             "PLACE_EMBEDDING_MODEL": settings.place_embedding_model,
             "PLACE_EMBEDDING_BASE_URL": settings.place_embedding_base_url,
