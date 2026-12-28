@@ -35,10 +35,13 @@ class EstimateRouteTool:
         if failed is not None:
             return EstimateRouteResult(status='FAILED', error_code=failed.error_code or 'PLACE_LOOKUP_FAILED',
                 message='Mình chưa thể xác minh đầy đủ địa điểm được yêu cầu.')
-        found = [item.result.place if item.result.status == 'FOUND' else None for item in raw.items]
-        if any(place is None for place in found):
-            return EstimateRouteResult(status='FAILED', error_code='PLACE_NOT_FOUND',
-                message='Mình chưa tìm thấy đầy đủ các địa điểm trong danh mục.')
+        missing = [item.label or f'điểm thứ {item.request_index}' for item in raw.items
+                   if item.result.status == 'NOT_FOUND']
+        if missing:
+            return EstimateRouteResult(status='NOT_FOUND', error_code='PLACE_NOT_FOUND',
+                message=f"Mình chưa tìm thấy {', '.join(missing)} trong danh mục nên chưa tính được tuyến. "
+                        "Bạn cho mình tên khác hoặc địa chỉ của điểm đó nhé.")
+        found = [item.result.place for item in raw.items]
         stops = [RouteStop(place_id=place.place_id, name=place.name,
             latitude=place.latitude, longitude=place.longitude) for place in found]
         if any(stop.latitude is None or stop.longitude is None for stop in stops):

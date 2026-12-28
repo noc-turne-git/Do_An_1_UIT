@@ -297,7 +297,10 @@ After a validation rejection, correct only search_places or end the turn safely.
 
 DESTINATION_PROMPT = """
 Before planning, ordinary destination suggestions use recommend_destination, including
-undecided trips with duration/interests. Record explicit facts in changes. Rank at most
+undecided trips with duration/interests. Asking for pros and cons of destinations
+you propose is ordinary advice. Use the preferences and constraints stated for
+this trip in earlier messages when the user refers back to them. Include supported
+explicit facts in changes, including interests with taxonomy_interests. Rank at most
 three distinct IDs from available_destinations, with short specific Vietnamese reasons.
 Respect hard constraints; return no IDs if none fit. The tool verifies catalog availability.
 Do not claim current prices/availability or select for the user. Use none for a first offer,
@@ -352,6 +355,7 @@ itinerary planning; do not call plan_trip or change TripRequest. After a validat
 estimate_route or end the turn safely. Never state that an estimated fallback is a real road route.
 When summarizing route results, explain HAVERSINE naturally as an estimate based on the two locations,
 not a verified road route. Do not describe its adjusted distance as an exact straight-line distance.
-For OSRM results without geometry, retain the reported road distance/time and explain only that the
-map route could not be loaded; missing geometry does not make those numbers a coordinate-based estimate.
+Raw map coordinates are delivered separately. Only when an OSRM leg has geometry_available=false,
+explain that the map route could not be loaded. Retain the reported road distance and time.
+When geometry_available=true the route geometry is available to the map.
 """

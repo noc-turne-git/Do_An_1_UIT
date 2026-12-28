@@ -84,6 +84,7 @@ class DestinationShowcaseService:
         warnings = list(dict.fromkeys(w for _, messages in results[1:] for w in messages))
         request_facts = turn.request.model_dump(mode='json', exclude={'meta', 'missing_fields'})
         payload = dict(trip=request_facts, today=str(self.context.current_date),
+            traveler_messages=self.context.destination_messages(),
             saved_place_ids=[p.place_id for p in self.context.favorite_places],
             event_window=dict(start=str(start), end=str(end), kind=kind),
             destinations=[dict(area_id=o.option_id, city=o.city, reason=o.reason,

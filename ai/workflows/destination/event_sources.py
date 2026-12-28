@@ -41,8 +41,9 @@ async def event_sources(settings, area_id, city, start, end, *, timing_note=None
         with trace_span('destination.events'):
             log_execution(step='destination.events', event_type='destination.source', phase='requested',
                           input={'area_id': area_id, 'query': query})
-            async with asyncio.timeout(5):
-                async with httpx.AsyncClient(timeout=5, transport=transport) as client:
+            timeout = settings.travel_information_timeout_seconds
+            async with asyncio.timeout(timeout):
+                async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
                     response = await client.post(SEARCH,
                         headers={'Authorization': f'Bearer {settings.tavily_api_key.get_secret_value()}'},
                         json={'query': query, 'search_depth': 'basic', 'auto_parameters': False,

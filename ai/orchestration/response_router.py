@@ -283,7 +283,7 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
             route = EstimateRouteResult(status='FAILED', error_code='INVALID_TOOL_OUTPUT')
         turn.route_result = route if route.status == 'COMPLETED' else None
         turn.tool_status = route.status
-        turn.error = route.error_code if route.status == 'FAILED' else None
+        turn.error = route.error_code if route.status in {'FAILED', 'NOT_FOUND'} else None
         if route.status == 'COMPLETED':
             labels = {'car': 'Ô tô', 'motorbike': 'Xe máy', 'bicycle': 'Xe đạp', 'walking': 'Đi bộ'}
             turn.reply = '\n'.join(

@@ -14,6 +14,22 @@ class ChatToolPolicy:
     parallel_tool_calls = True
     read_tools = frozenset({TOOL_NAME, TRAVEL, ROUTE, COST, SEARCH, ANALYSIS})
 
+    @staticmethod
+    def model_result(result):
+        """Keep card images and route polylines in the receipt and raw trace only."""
+        if result.tool_name not in {SEARCH, ROUTE} or result.error or result.output is None:
+            return result
+        facts = result.model_dump(mode='json', include={'output'})
+        if result.tool_name == SEARCH:
+            for item in facts['output'].get('items', []):
+                place = item['place']
+                place['photo_count'] = len(place.pop('photos', None) or [])
+        else:
+            for option in facts['output'].get('options', []):
+                for leg in option['legs']:
+                    leg['geometry_available'] = bool(leg.pop('geometry', None))
+        return result.model_copy(update=facts)
+
     def __init__(self):
         self.place_rejection = None
         self.favorite_rejection = None

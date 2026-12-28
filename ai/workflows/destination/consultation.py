@@ -28,7 +28,9 @@ async def consult(context, request, action, catalog, available, *, ranking: Area
     if ranking is not None and request.destination.selection_intent == 'EXPLICIT':
         raise ValueError('A chosen city cannot be replaced by a recommendation')
     with trace_span('destination_consultation'):
-        result = await catalog.select(request, context=conversation.model_dump(mode='json'),
+        evidence = conversation.model_dump(mode='json')
+        evidence['traveler_messages'] = context.destination_messages()
+        result = await catalog.select(request, context=evidence,
                                       available=available, ranking=ranking)
         result = validate_destination_output(request, result, conversation)
     if result.selection_status == 'needs_user_choice':

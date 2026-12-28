@@ -351,14 +351,16 @@ class AgentHarness:
                         results = [await execute_call(call) for call in batch]
                     # Every result is recorded before stop/retry decisions; completion order
                     # never changes the model's requested order or hides a sibling result.
-                    messages.extend(dict(role='user', content={'trust': 'untrusted_tool_result',
-                        **result.model_dump(mode='json')}) if plan is not None else
-                        dict(role='tool', **result.model_dump(mode='json')) for result in results)
+                    project = getattr(tool_policy, 'model_result', None)
                     retry_needed = False
                     terminal = None
                     for result in results:
-                        if len(result.model_dump_json().encode()) > definition.limits.max_output_bytes:
+                        model_result = project(result) if project else result
+                        if len(model_result.model_dump_json().encode()) > definition.limits.max_output_bytes:
                             return failure('MAX_OUTPUT_BYTES')
+                        data = model_result.model_dump(mode='json')
+                        messages.append(dict(role='user', content={'trust': 'untrusted_tool_result', **data})
+                                        if plan is not None else dict(role='tool', **data))
                         rejected = getattr(tool_policy, 'validation_rejected', None)
                         validation_failed = ((result.error and result.error.code == 'INVALID_TOOL_ARGUMENTS')
                                              or (rejected and rejected(result)))

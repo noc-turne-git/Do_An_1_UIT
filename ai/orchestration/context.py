@@ -122,15 +122,24 @@ class TurnContext:
             request = TripRequest.model_validate(request.model_dump())
         return request
 
+    def _recent_messages(self):
+        return self.history[-12:] if self.memory is None else [
+            {'role': message.role, 'content': message.content}
+            for turn in self.memory.recent for message in turn.messages
+        ]
+
+    def destination_messages(self):
+        """Read-only trip context for ranking and advice, including free-form preferences."""
+        recent = [m['content'] for m in self._recent_messages()
+                  if m.get('role') == 'user' and isinstance(m.get('content'), str)]
+        return recent[-3:] + [self.content]
+
     def model_input(self):
         base = self.update_base()
         run = self.previous
         question = self.question
         active = None
-        history = (self.history[-12:] if self.memory is None else [
-            {'role': message.role, 'content': message.content}
-            for turn in self.memory.recent for message in turn.messages
-        ])
+        history = self._recent_messages()
         if question:
             active = question.model_dump(mode='json', include={
                 'kind', 'fields', 'items', 'options', 'constraint_proposal'})

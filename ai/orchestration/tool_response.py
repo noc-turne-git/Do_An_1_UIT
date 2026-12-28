@@ -40,7 +40,7 @@ async def route_tool_results(settings, context, agent, tool, *, composer_llm=Non
             or result.tool_name == 'get_place_details' and result.output.get('answer_focus'))
         if successful:
             facts.append({'tool_name': result.tool_name, 'call_id': result.call_id,
-                          'result': result.output, 'displayed_separately': not needs_wording
+                          'result': policy.model_result(result).output, 'displayed_separately': not needs_wording
                           or result.tool_name == 'get_place_details'})
         if needs_wording and agent.output is not None:
             if compose_at is None:

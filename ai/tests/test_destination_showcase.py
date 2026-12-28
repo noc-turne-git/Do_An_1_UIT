@@ -50,10 +50,12 @@ def setup(monkeypatch, outputs=None):
     return graph, reader, events, llm
 
 
-def test_offer_uses_one_agent_a_for_all_cities_and_keeps_photos_out_of_model(monkeypatch):
+@pytest.mark.parametrize('disable_timeouts', [False, True])
+def test_offer_uses_one_agent_a_for_all_cities_and_keeps_photos_out_of_model(monkeypatch, disable_timeouts):
     graph, reader, events, llm = setup(monkeypatch)
     composer = scripted()
     turn = chat(graph, 'Gợi ý hai nơi', recommendation('da_lat', 'hoi_an'),
+        settings=AISettings(_env_file=None, disable_execution_timeouts=disable_timeouts),
         place_reader=reader, destination_events=events, destination_llm=llm, composer=composer)
     assert turn.error is None and turn.tool_status == 'NEEDS_INPUT'
     assert turn.destination_showcase.content == DestinationShowcaseOutput.model_validate(advice())
@@ -64,6 +66,21 @@ def test_offer_uses_one_agent_a_for_all_cities_and_keeps_photos_out_of_model(mon
     assert 'has_photo' in json.dumps(llm.requests[0].messages)
     assert turn.request.destination.city is None and turn.run is None
     assert 'Thưởng thức không gian' in turn.reply
+
+
+def test_ranker_and_adviser_share_previous_user_needs_without_mutating_request(monkeypatch):
+    graph, reader, events, llm = setup(monkeypatch)
+    graph.components.destination_agent, ranker = resolver(monkeypatch, ['da_lat', 'hoi_an'])
+    needs = 'Mình thích núi đồi, cần nơi yên tĩnh và ít đi bộ.'
+    followup = 'So sánh hai điểm đến theo nhu cầu vừa nêu.'
+    turn = chat(graph, followup, planning_call(action='destination_recommendation'),
+        history=[dict(role='user', content=needs), dict(role='assistant', content='Assistant-only text')],
+        place_reader=reader, destination_events=events, destination_llm=llm)
+    assert turn.error is None and turn.destination_showcase
+    assert ranker.run.call_args.args[1].input_data['traveler_messages'] == [needs, followup]
+    data = json.dumps(llm.requests[0].messages, ensure_ascii=False)
+    assert needs in data and followup in data and 'Assistant-only text' not in data
+    assert not turn.request.preferences.interests and turn.run is None
 
 
 def test_choice_keeps_the_original_consultation_and_does_not_regenerate(monkeypatch):

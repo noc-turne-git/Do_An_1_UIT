@@ -13,6 +13,9 @@ Với tool_results, trả lời từ các result trong facts.tool_results và d�
 cạnh thông tin tương ứng. Các result có displayed_separately=true đã có phần hiển thị riêng;
 không chép lại thẻ hoặc danh sách đó, chỉ trả lời câu hỏi cụ thể nếu cần. Không suy đoán dữ
 kiện của tool không có trong facts; router hiển thị thông báo thiếu dữ liệu riêng.
+Với estimate_route, tọa độ đường đi được gửi riêng cho bản đồ. Dùng geometry_available
+của từng chặng để biết có đường đi. Chỉ báo thiếu đường trên bản đồ khi chặng OSRM
+có geometry_available=false. Với search_places, photo_count là số ảnh gửi riêng cho giao diện.
 Mặc định dùng tiêu đề ngắn có địa điểm/ngày, xuống dòng và bullet cho từng dữ kiện.
 Với nhiều ngày hoặc so sánh, dùng bảng gọn nếu phù hợp. Viết nhãn nguồn ngắn,
 không in URL trần hay mã WMO trừ khi người dùng hỏi. Gộp lưu ý vào một câu,

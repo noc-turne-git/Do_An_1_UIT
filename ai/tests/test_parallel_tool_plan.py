@@ -84,15 +84,65 @@ def test_search_cards_survive_a_batch_with_a_composed_weather_reply(monkeypatch)
     from test_search_places import hit
 
     graph, reader, resolver, _ = providers(monkeypatch)
-    reader.search_places = AsyncMock(return_value=[hit('cafe', photos=[{'url': 'https://example.org/cafe.jpg'}])])
+    photo = 'data:image/webp;base64,' + 'A' * 180_000
+    reader.search_places = AsyncMock(return_value=[hit('cafe', photos=[{'url': photo}])])
     search_call = dict(id='search', name='search_places', arguments=dict(area='Đà Lạt', categories=['cafe'], limit=1))
     llm = MockLLMAdapter([plan(WEATHER, search_call)])
     composer = MockLLMAdapter([dict(kind='final', output=dict(text='Thời tiết thuận tiện.'))])
     turn = run(graph, reader, resolver, llm, composer)
     assert turn.error is None
     assert turn.search_results.items[0].place.place_id == 'cafe'
+    assert turn.search_results.items[0].place.photos[0].url == photo
+    assert 'data:image' not in json.dumps(composer.requests[0].messages)
     assert turn.search_results.text in turn.reply and 'Thời tiết thuận tiện.' in turn.reply
     assert '?' not in turn.search_results.conclusion
+
+
+def test_continuation_keeps_search_facts_without_card_images(monkeypatch):
+    from test_search_places import hit
+
+    graph, reader, resolver, _ = providers(monkeypatch)
+    photo = 'data:image/webp;base64,' + 'A' * 180_000
+    reader.search_places = AsyncMock(return_value=[hit('cafe', photos=[{'url': photo}])])
+    search = dict(id='cafes', name='search_places', arguments=dict(area='Đà Lạt', categories=['cafe']))
+    llm = MockLLMAdapter([plan(search, after='continue'), plan(WEATHER)])
+    turn = run(graph, reader, resolver, llm, MockLLMAdapter([dict(kind='final', output=dict(text='Dự báo'))]))
+    assert not turn.error and turn.search_results.items[0].place.photos[0].url == photo
+    evidence = llm.requests[1].messages[-1]['content']['output']
+    assert evidence['items'][0]['place']['place_id'] == 'cafe'
+    assert evidence['items'][0]['place']['photo_count'] == 1
+    assert 'data:image' not in json.dumps(llm.requests[1].messages)
+
+
+@pytest.mark.parametrize('geometry', [None, [[108.455, 11.942]] * 5000], ids=['missing', 'long'])
+def test_route_map_evidence_is_compact_and_preserves_availability(geometry):
+    from ai.agents.contracts import ToolResult
+    from ai.orchestration.tool_policy import ChatToolPolicy
+
+    leg = dict(method='OSRM', geometry=geometry, distance_m=3334, duration_minutes=5)
+    result = ToolResult(tool_name='estimate_route', call_id='route',
+                        output=dict(options=[dict(mode='car', legs=[leg])]))
+    projected = ChatToolPolicy.model_result(result)
+    assert projected.output['options'][0]['legs'][0] == dict(
+        method='OSRM', distance_m=3334, duration_minutes=5, geometry_available=bool(geometry))
+    assert len(projected.model_dump_json().encode()) < 65536
+    assert result.output['options'][0]['legs'][0]['geometry'] == geometry
+
+
+def test_unknown_route_stop_does_not_hide_independent_place_details(monkeypatch):
+    graph, reader, resolver, _ = providers(monkeypatch, found=True)
+    resolver.resolve_batch = AsyncMock(return_value=[PlaceResolution(place_id='crazy-house'),
+        PlaceResolution(result=PlaceDetailsResult(status='NOT_FOUND', error_code='PLACE_NOT_FOUND'))])
+    reader.read_details_batch = AsyncMock(return_value={'crazy-house': PlaceDetailsResult(status='FOUND',
+        requested_fields=['coordinates'], place=dict(place_id='crazy-house', name='Crazy House',
+                                                     latitude=11.94, longitude=108.43))})
+    route = dict(id='route', name='estimate_route', arguments=dict(modes=['car'],
+        places=[dict(place_name='Crazy House'), dict(place_name='Missing stop')]))
+    llm = MockLLMAdapter([plan(PLACE, route)])
+    turn = run(graph, reader, resolver, llm, MockLLMAdapter([]))
+    assert turn.tool_status == 'PARTIAL' and turn.error == 'PLACE_NOT_FOUND'
+    assert 'Thông tin địa điểm — Crazy House' in turn.reply and 'Missing stop' in turn.reply
+    assert turn.route_result is None and len(llm.requests) == 1
 
 
 @pytest.mark.parametrize('found', [False, True])
