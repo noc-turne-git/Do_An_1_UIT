@@ -60,6 +60,19 @@ def profile_files(monkeypatch, tmp_path):
     return local, remote, qwen
 
 
+def test_fallback_port_is_runtime_only_and_stays_local(profile_files, monkeypatch):
+    local, _, qwen = profile_files
+    saved = local.TRIAL_ENV.read_bytes()
+    monkeypatch.setattr(local, "DB_PORT", 15437)
+    url = local.trial_settings().database_url.get_secret_value()
+    assert url == qwen["DATABASE_URL"].replace(":55437/", ":15437/")
+    assert local.TRIAL_ENV.read_bytes() == saved
+    local.guard_target(url)
+    for other in (qwen["DATABASE_URL"], url.replace("127.0.0.1", "remote.example")):
+        with pytest.raises(RuntimeError, match="Refusing to write"):
+            local.guard_target(other)
+
+
 def test_promotion_preserves_remote_secrets_chat_settings_and_is_idempotent(profile_files):
     from dotenv import dotenv_values
 

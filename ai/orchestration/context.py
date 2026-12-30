@@ -9,6 +9,7 @@ from ai.agents.destination.timezone import VIETNAM_TIMEZONE, timezone_or_none
 from ai.schemas.chat_memory import MemorySnapshot
 from ai.workflows.planning.graph_workflow import GraphRun
 from ai.schemas.place_contracts import ALL_INTERESTS, CostContext, DetailFields, PlaceReference, SearchContext
+from ai.schemas.destination_showcase import DestinationShowcase
 from ai.schemas.favorite_places import FavoriteChoice, ListFavorites
 from ai.workflows.request_updates import empty_request
 from ai.workflows.turns import DestinationConsultation, StaleTurn, check_reference
@@ -67,6 +68,7 @@ class TurnContext:
     place_choice_fields: DetailFields | None = None
     cost_context: CostContext | None = None
     search_context: SearchContext | None = None
+    destination_showcase: DestinationShowcase | None = None
     memory: MemorySnapshot | None = None
     favorite_places: tuple[FavoriteChoice, ...] = ()
     favorite_page: ListFavorites | None = None
@@ -121,15 +123,24 @@ class TurnContext:
             request = TripRequest.model_validate(request.model_dump())
         return request
 
+    def _recent_messages(self):
+        return self.history[-12:] if self.memory is None else [
+            {'role': message.role, 'content': message.content}
+            for turn in self.memory.recent for message in turn.messages
+        ]
+
+    def destination_messages(self):
+        """Read-only trip context for ranking and advice, including free-form preferences."""
+        recent = [m['content'] for m in self._recent_messages()
+                  if m.get('role') == 'user' and isinstance(m.get('content'), str)]
+        return recent[-3:] + [self.content]
+
     def model_input(self):
         base = self.update_base()
         run = self.previous
         question = self.question
         active = None
-        history = (self.history[-12:] if self.memory is None else [
-            {'role': message.role, 'content': message.content}
-            for turn in self.memory.recent for message in turn.messages
-        ])
+        history = self._recent_messages()
         if question:
             active = question.model_dump(mode='json', include={
                 'kind', 'fields', 'items', 'options', 'constraint_proposal'})
@@ -192,6 +203,8 @@ class TurnContext:
                     for number, option in enumerate(self.search_context.interest_options, 2))]
             if self.search_context.pending:
                 projection['search_context']['open_question'] = self.search_context.pending
+        if self.destination_showcase is not None:
+            projection['destination_showcase'] = self.destination_showcase.reference_context()
         if self.memory is not None and run:
             projection['artifacts'] = run.state.artifacts.model_dump(mode='json', exclude_none=True)
         return {k: v for k, v in projection.items() if v is not None and v != {}}

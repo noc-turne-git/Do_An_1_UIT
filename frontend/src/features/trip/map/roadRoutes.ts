@@ -26,9 +26,14 @@ export function itineraryRouting(estimate?: SavedItinerary['itinerary']['routing
   }
   if (mode === 'walking' || mode === 'bicycle') {
     return { mode, profile: 'driving', source_url: mode === 'walking'
-      ? 'https://routing.openstreetmap.de/routed-foot' : 'https://routing.openstreetmap.de/routed-bike' }
+      ? (import.meta.env.VITE_OSRM_WALKING_BASE_URL || 'https://routing.openstreetmap.de/routed-foot')
+      : (import.meta.env.VITE_OSRM_BICYCLE_BASE_URL || 'https://routing.openstreetmap.de/routed-bike') }
   }
-  if (mode === 'motorbike') return { mode, network_mode: 'car', profile: 'driving', source_url: osrmBaseUrl }
+  if (mode === 'motorbike') return {
+    mode, network_mode: 'motorbike', profile: 'driving',
+    source_url: (import.meta.env.VITE_OSRM_MOTORBIKE_BASE_URL || osrmBaseUrl).replace(/\/+$/, ''),
+    ...(!import.meta.env.VITE_OSRM_MOTORBIKE_BASE_URL ? { roadLegKeys: new Set<string>() } : {}),
+  }
 }
 
 type Batch = { dayId: string; first: number; stops: string[] }

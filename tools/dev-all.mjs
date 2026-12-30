@@ -72,7 +72,7 @@ async function waitFor(check, milliseconds, description) {
 function requireFreePort(port, host) {
   return new Promise((done, reject) => {
     const server = createServer();
-    server.once('error', () => reject(new Error(`Port ${port} is occupied. Stop the existing dev server before restarting.`)));
+    server.once('error', (cause) => reject(new Error(`Port ${port} is unavailable: ${cause.message}`, { cause })));
     server.listen(port, host, () => server.close(done));
   });
 }
@@ -97,7 +97,9 @@ async function main() {
     const argument = args[index];
     if (argument === '--help' || argument === '-h') {
       console.log('npm run dev:all                 Qwen CPU Docker + matching local database (default)');
-      console.log('npm run dev:all:remote          Remote embedding + its original database');
+      console.log('npm run dev:remote              Supabase database + configured embedding (does not start Docker)');
+      console.log('npm run dev:all:remote          Alias for dev:remote');
+      console.log('Map/Explore catalog follows the selected backend database.');
       console.log('Frontend: http://localhost:5173; API: http://127.0.0.1:8001');
       return;
     }
@@ -120,6 +122,21 @@ async function main() {
     }
     if (!await succeeds('docker', ['image', 'inspect', 'travel-web/ollama-cpu:0.13.0-r0'])) {
       await run('docker', [...compose, 'build', 'ollama']);
+    }
+    // Hyper-V can reserve the default port when Docker Desktop starts.
+    // EADDRINUSE is expected if the catalog is already running.
+    process.env.QWEN_CATALOG_PORT = '55437';
+    if (isWindows) {
+      try {
+        await requireFreePort(55437, '127.0.0.1');
+      } catch (error) {
+        if (error.cause?.code === 'EACCES') {
+          process.env.QWEN_CATALOG_PORT = '15437';
+          console.log('Windows reserved port 55437. Using 15437 for the local Qwen catalog.');
+        } else if (error.cause?.code !== 'EADDRINUSE') {
+          throw error;
+        }
+      }
     }
     await run('docker', [...compose, 'up', '-d', '--wait']);
     if (!await succeeds('docker', [...compose, 'exec', '-T', 'ollama', 'ollama', 'show', 'qwen3-embedding:0.6b'])) {

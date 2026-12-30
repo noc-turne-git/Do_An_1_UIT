@@ -1,0 +1,4 @@
+# Generated runtime evidence and batch reports stay local.
+/trace/*/*/
+/reports/
+/.test-tmp*/

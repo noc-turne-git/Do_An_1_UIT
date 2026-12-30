@@ -28,7 +28,7 @@ export function ChatRouteMapPanel({ result, onBack }: { result: RouteResult; onB
       <ArrowLeft size={16} aria-hidden="true" /> Back to itinerary</button>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-lg font-semibold">Ước tính tuyến đường</h2>
-        <p className="text-sm text-slate-600">{labels[option.mode]} · {option.estimated ? 'Có chặng ước tính' : 'Theo graph đường bộ'}</p></div>
+        <p className="text-sm text-slate-600">{labels[option.mode]} · {option.estimated ? 'Có chặng ước tính' : 'Theo đường bộ'}</p></div>
       {result.options.length > 1 && <label className="text-sm">Phương tiện{' '}
         <select aria-label="Phương tiện định tuyến" value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}
           className="rounded-lg border border-slate-300 px-2 py-1">{result.options.map((item) =>
@@ -46,7 +46,9 @@ export function ChatRouteMapPanel({ result, onBack }: { result: RouteResult; onB
       {option.legs.map((leg, index) => <li key={`${leg.from_place_id}-${index}`}>
         <span className="font-medium">{result.stops[index]?.name} → {result.stops[index + 1]?.name}</span>
         <span className="block text-slate-600">{km(leg.distance_m)} · {minutes(leg.duration_minutes)}
-          {leg.method === 'HAVERSINE' ? ' · Ước tính, không có hình học tuyến đường' : ''}</span>
+          {leg.method === 'HAVERSINE'
+            ? ' · Ước tính theo vị trí hai điểm, chưa xác minh theo đường bộ'
+            : !leg.geometry ? ' · Chưa tải được đường đi trên bản đồ' : ''}</span>
       </li>)}
     </ol>
   </section>

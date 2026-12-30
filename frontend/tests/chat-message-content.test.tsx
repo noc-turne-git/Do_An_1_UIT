@@ -4,6 +4,19 @@ import { ChatItinerary } from '../src/features/chat/components/ChatItinerary'
 
 afterEach(cleanup)
 
+it('keeps the place card when one reply also answers another question', () => {
+  const { container } = render(<ChatItinerary content={[
+    '**Thời tiết Đà Nẵng**', '- Trời mát, ít mưa.', '---',
+    '## Thông tin địa điểm — Bảo tàng Điêu khắc Chăm', 'Khu vực — Đà Nẵng',
+    'Thứ 3 — 08:00–17:00', 'Chủ nhật — 08:00–17:00', '---', 'Nội dung sau thẻ.',
+  ].join('\n\n')} />)
+  const card = container.querySelector<HTMLElement>('.chat-place-details')!
+  expect(within(card).getByText('Bảo tàng Điêu khắc Chăm')).toBeTruthy()
+  expect(card.querySelectorAll('.chat-place-schedule .chat-place-row')).toHaveLength(2)
+  expect(card.textContent).not.toContain('Trời mát')
+  expect(card.textContent).not.toContain('Nội dung sau thẻ')
+})
+
 it('renders undated itinerary days and activities in saved chat messages', () => {
   const savedDisplay = [
     'Lịch trình chuyến đi',

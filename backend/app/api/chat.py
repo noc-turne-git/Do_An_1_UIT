@@ -35,11 +35,14 @@ from ai.orchestration.response_router import preference_turn
 from app.services.chat_travel_preferences import ChatTravelPreferences, CARD as PREF_CARD, RESOLUTION as PREF_RESOLUTION, PRIVATE_TURN as PREF_PRIVATE
 from ai.schemas.favorite_places import FavoriteAnswer, FavoriteCard, ListFavorites
 from ai.schemas.route_tools import EstimateRouteResult
+from ai.schemas.destination_showcase import DestinationShowcase
+from ai.schemas.search_tools import SearchPresentation
 from ai.schemas.interaction_contracts import InteractionAnswer, InteractionQuestion
 from ai.workflows.planning.planning_handoff import PlanningHandoff
 from ai.workflows.planning.progress import PlanningStage, planning_progress
 from app.core.logging import log_chat_turn
 from app.services.chat_context import (
+    load_destination_showcase, showcase_references,
     fill_itinerary_identities, itinerary_place_references, load_chat_memory, load_consultation, load_place_receipt,
     load_search_context, resume_context, stage_chat_memory, store_place_receipt,
 )
@@ -162,6 +165,8 @@ class ItineraryBudgetView(BaseModel):
 
 
 class ChatAssistantView(MessageView):
+    search_results: SearchPresentation | None = None
+    destination_showcase: DestinationShowcase | None = None
     favorite_card: FavoriteCard | None = None
     travel_preferences_card: ManagementCard | None = None
     trip_preference_suggestion_card: SuggestionCardView | None = None
@@ -611,6 +616,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                 memory = (load_chat_memory(session, conversation, before=message.memory_seq)
                           if postgres and request.app.state.settings.chat_memory_enabled else None)
                 place_refs = itinerary_place_references(previous_run)
+                destination_showcase = load_destination_showcase(session, conversation)
+                place_refs = (*showcase_references(destination_showcase), *place_refs)
                 if place_reader is not None and place_refs:
                     place_refs = await fill_itinerary_identities(place_reader, place_refs)
                 if place_receipt:
@@ -652,6 +659,7 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
                     place_refs=place_refs, place_choice_fields=place_receipt.fields if place_receipt else None,
                     cost_context=place_receipt.cost if place_receipt else None,
                     search_context=search_context,
+                    destination_showcase=destination_showcase,
                     earlier_itinerary=(partial(_earlier_itinerary_evidence, session, conversation.conversation_id)
                                        if postgres else None),
                     place_reader=place_reader,
@@ -707,6 +715,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     assistant_view.trip_preference_suggestion_card = SuggestionCardView.from_card(suggestion_card or suggestions.card) if suggestion_card or suggestions.card else None
     assistant_view.next_trip_offer = next_trip_card or turn.next_trip_offer
     assistant_view.route_result = turn.route_result
+    assistant_view.destination_showcase = turn.destination_showcase
+    assistant_view.search_results = turn.search_results
     if turn.planning and run is not None and run.planning_outcome == "completed" and run.final_result is not None:
         itinerary_id = run.state.artifacts.itinerary_id
         if itinerary_id is not None and itinerary_id != previous_itinerary_id:
@@ -822,6 +832,8 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
             assistant['planning_turn'].as_boolean().label('planning_turn'),
             assistant['favorite_card'].label('favorite_card'),
             assistant['route_result'].label('route_result'),
+            assistant['destination_showcase'].label('destination_showcase'),
+            assistant['search_results'].label('search_results'),
             payload[RESOLUTION].label('favorite_resolution'),
             payload[PREF_CARD].label('preference_card'),
             payload[PREF_RESOLUTION].label('preference_resolution'),
@@ -864,6 +876,12 @@ def list_messages(conversation_id: UUID, limit: int = Query(default=100, ge=1, l
         if turn is not None:
             message.trip_snapshot = TripRequest.model_validate(turn.trip_snapshot)
             message.planning_turn = turn.planning_turn
+            search_results = getattr(turn, 'search_results', None)
+            if search_results is not None:
+                message.search_results = SearchPresentation.model_validate(search_results)
+            showcase = getattr(turn, 'destination_showcase', None)
+            if showcase is not None:
+                message.destination_showcase = DestinationShowcase.model_validate(showcase)
             route_result = getattr(turn, 'route_result', None)
             if route_result is not None:
                 message.route_result = EstimateRouteResult.model_validate(route_result)

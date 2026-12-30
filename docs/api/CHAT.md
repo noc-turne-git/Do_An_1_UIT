@@ -232,8 +232,34 @@ short request timeout and does not cancel the chat turn.
 Configure `ORCHESTRATOR_TIMEOUT_SECONDS`, `PLAN_TRIP_TIMEOUT_SECONDS` and
 `COMPOSER_TIMEOUT_SECONDS` respectively.
 
-The model selects one tool at a time. Before a catalog-backed chat starts planning,
+The model can return an `execute_tools` decision with `tool_plan.calls`, `tool_plan.after_tools`
+and a complete `response_instruction`. The calls carry IDs, names and typed arguments from
+the currently registered read tools. One decision may contain up to three independent calls,
+with each tool name appearing once. The harness validates the whole batch before executing
+it concurrently, retains the requested result order and counts each call against the same
+three-tool turn budget. Planning, Saved Places and profile operations remain isolated.
+`after_tools=compose` routes results directly without another Orchestrator call; `continue`
+returns all results to the model before it chooses a dependent call or conditional branch.
+The router preserves existing cards and lookup context, composes only validated facts, and
+keeps a successful independent result visible when another lookup returns `NOT_FOUND`.
+Native single-tool calls remain supported. Before a catalog-backed chat starts planning,
 `recommend_destination` accepts up to three ranked area IDs and their reasons.
+Optional `event_window_start` and `event_window_end` must be provided together in
+ascending order. They describe an explicit event discovery period, without writing
+trip dates. Otherwise event discovery uses the trip dates or a clearly labeled
+30-day reference window when timing is unknown.
+
+New destination-choice offers include `assistant.destination_showcase`. It holds
+the issued question/episode IDs, event window, Agent A's structured prose,
+comparison, selected catalog places/photos, and the cited event sources. Agent A
+uses one call for all cities, with at most one repair for schema/ID/field errors.
+Images stay outside model input. Tavily failures produce a notice and an empty
+event source set; they never authorize invented events. Agent A failure retains
+the saved request and open question. The same payload is persisted in the turn
+receipt and restored by the message-history endpoint without external calls.
+Follow-up place lookups can reference the selected place IDs. Only cards whose
+question_id and episode_id match the current destination question can select a
+city. Legacy responses without the field retain their existing rendering.
 An offer may have an episode and open question while `workflow_id` is null.
 To select an option directly, send `destination_option_id`, its city as `content`,
 and the current `expected_revision`, `episode_id` and `question_id` with a new input ID.
@@ -241,13 +267,20 @@ Text replies and combined selection and planning requests use the regular chat p
 `search_places` is a read-only tool for finding venues without planning. It accepts `area`, `categories`,
 `name_query`, `near` with `radius_km` (3 km in a straight line by default), price bounds, `min_rating`, opening time,
 `use_preferences`, `sort_by` and `limit` (5 by default, at most 10). These are hard conditions: a price range must lie
-completely within the requested bounds, and places without the required data are only counted in the reply.
+completely within the requested bounds, and places without the required data are excluded.
 `semantic_query` with `keywords` ranks the remaining places. Places without a comparable embedding or a matching
 keyword are left out. If the embedding request fails or takes over 6 seconds, keywords rank the places and the reply
 says so. Only permanently closed places are always excluded. `continue_previous` reuses the latest search of the
 conversation: `more` skips every place already shown, `refine` changes conditions, and `drop_criteria` removes them.
 `tool_status` is `COMPLETED`, `NO_RESULTS`, `NEEDS_INPUT`, `NEEDS_CHOICE` or an error code. TripRequest and the
 workflow never change. Without a catalog connection the tool is not offered to the model.
+
+Finished searches include `assistant.search_results`: `introduction`, catalog-backed `items` with photos,
+price/category labels and distance, `conclusion`, and the exact plain-text fallback in `text`. The same payload
+is stored in the receipt and restored in message history. Cards open the existing place details panel by catalog ID.
+The reply suggests relaxing applied conditions only when fewer results than an explicitly requested count are
+found, or no results are found. Default page size is not a requested count. Numeric suggestions are offers;
+the criteria stay unchanged until the user agrees, and the follow-up search retains the other conditions.
 
 `estimate_place_cost` is a read-only tool for standalone cost questions. It accepts up to five venues
 (`places`, each with optional `nights` or `meals`) or general food cost (`area_meals`), plus optional

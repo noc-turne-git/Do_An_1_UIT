@@ -35,10 +35,13 @@ class EstimateRouteTool:
         if failed is not None:
             return EstimateRouteResult(status='FAILED', error_code=failed.error_code or 'PLACE_LOOKUP_FAILED',
                 message='Mình chưa thể xác minh đầy đủ địa điểm được yêu cầu.')
-        found = [item.result.place if item.result.status == 'FOUND' else None for item in raw.items]
-        if any(place is None for place in found):
-            return EstimateRouteResult(status='FAILED', error_code='PLACE_NOT_FOUND',
-                message='Mình chưa tìm thấy đầy đủ các địa điểm trong danh mục.')
+        missing = [item.label or f'điểm thứ {item.request_index}' for item in raw.items
+                   if item.result.status == 'NOT_FOUND']
+        if missing:
+            return EstimateRouteResult(status='NOT_FOUND', error_code='PLACE_NOT_FOUND',
+                message=f"Mình chưa tìm thấy {', '.join(missing)} trong danh mục nên chưa tính được tuyến. "
+                        "Bạn cho mình tên khác hoặc địa chỉ của điểm đó nhé.")
+        found = [item.result.place for item in raw.items]
         stops = [RouteStop(place_id=place.place_id, name=place.name,
             latitude=place.latitude, longitude=place.longitude) for place in found]
         if any(stop.latitude is None or stop.longitude is None for stop in stops):
@@ -58,21 +61,15 @@ class EstimateRouteTool:
                 if distance is None or duration is None:
                     return EstimateRouteResult(status='FAILED', error_code='NO_ROUTE', stops=stops,
                         message='Không tìm thấy tuyến đường giữa một số địa điểm.')
-                estimated = (i, j) in matrices.distance.estimated_pairs
+                estimated = (matrices.distance.provenance is not None
+                    and matrices.distance.provenance.method == 'HAVERSINE') or (
+                    (i, j) in matrices.distance.estimated_pairs)
                 route_geometry = getattr(provider, 'route_geometry', None)
                 geometry = (await asyncio.to_thread(route_geometry,
                     (origin.latitude, origin.longitude), (destination.latitude, destination.longitude))
                     if not estimated and route_geometry else None)
-                if not estimated and geometry is None:
-                    estimator = getattr(provider, 'estimator', provider)
-                    duration, distance = await asyncio.to_thread(estimator.estimate,
-                        (origin.latitude, origin.longitude), (destination.latitude, destination.longitude))
-                    duration_minutes, distance_m = duration, distance
-                    estimated = True
-                else:
-                    duration_minutes, distance_m = duration, distance
                 legs.append(RouteLeg(from_place_id=origin.place_id, to_place_id=destination.place_id,
-                    distance_m=distance_m, duration_minutes=duration_minutes, method='HAVERSINE' if estimated else 'OSRM',
+                    distance_m=distance, duration_minutes=duration, method='HAVERSINE' if estimated else 'OSRM',
                     geometry=geometry if not estimated else None))
             options.append(RouteOption(mode=mode, distance_m=sum(leg.distance_m for leg in legs),
                 duration_minutes=sum(leg.duration_minutes for leg in legs),

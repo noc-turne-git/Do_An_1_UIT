@@ -23,6 +23,19 @@ xác minh lựa chọn và múi giờ với workflow; Agent B dùng chung hợp 
 với graph. `ai/planning/` sở hữu constraint planner, adapter, routing, solver và
 validator. Backend lắp provider và persistence qua các interface hiện có.
 
+Khi Chat phát một câu hỏi `destination_choice` mới, `PlanTripTool` gọi
+`ai/workflows/destination/showcase.py` bên trong giao dịch của tool. Catalog reader
+đọc tối đa 15 địa điểm mỗi khu vực trong một truy vấn, provider sự kiện đọc Tavily
+basic song song và cache nguồn trong 6 giờ. Agent A `destination_highlights` nhận
+tất cả khu vực cùng lúc, chọn ID địa điểm và viết tư vấn có cấu trúc. Nguồn web
+là bằng chứng chưa được coi là sự kiện cho tới khi Agent A trích xuất ngày và địa
+điểm. Validator chỉ kiểm schema, ID, mâu thuẫn trường và giới hạn; lỗi được trả về
+chính Agent A tối đa một lần. Hết lượt thì rollback, giữ trạng thái trước tool.
+Router render kết quả hợp lệ, bỏ qua Composer. `assistant.destination_showcase`
+được lưu trong receipt của từng tin nhắn và phục hồi trong history; context chỉ
+nhận nội dung và tham chiếu, không nhận ảnh. UI chỉ cho chọn thẻ trùng cả question
+và episode hiện hành. Chọn đích không tạo lại phần tư vấn và không thêm must_visit.
+
 Chat Context Manager tải Short-term Memory theo conversation. TurnContext giữ
 context của lượt, Orchestrator dùng lại Agent Harness để compact các lượt cũ và
 chọn nhóm context trước từng request. Repository ghi summary và cursor trong
@@ -101,10 +114,20 @@ flowchart TD
 ```
 
 Mỗi lượt chat có tối đa 4 bước suy luận thông thường, 3 lần gọi tool và một lần ghi
-thành công qua `plan_trip` hoặc `recommend_destination`. Mỗi bước nhận một lời gọi. Orchestrator có thể chạy thêm
+thành công qua `plan_trip` hoặc `recommend_destination`. Orchestrator có thể trả
+`execute_tools` với `tool_plan.calls` (1–3 lời gọi đọc độc lập, mỗi tên tool một lần),
+`after_tools` và `response_instruction` ngay trong một quyết định. Schema tham số lấy từ
+registry hiện hành. Harness kiểm tra cả nhóm trước khi thực thi đồng thời, đếm từng tool
+vào giới hạn chung và giữ kết quả theo thứ tự yêu cầu. `after_tools=compose` chuyển thẳng
+sang router; `continue` gửi đủ kết quả về LLM để quyết định bước phụ thuộc tiếp theo.
+`tool_response.py` giữ các phần hiển thị/receipt hiện có, gom facts hợp lệ cho tối đa một
+Composer và hiển thị riêng thông báo của tool không có kết quả; `NOT_FOUND` không làm
+mất kết quả đọc độc lập đã thành công. Tool ghi vẫn chạy riêng. Orchestrator có thể chạy thêm
 một bước để sửa lỗi kiểm tra đầu ra. Sau `COMPLETED`, model có thể đọc lại kết quả
 hoặc kết thúc. Sau `DESTINATION_RESOLVED`, router hỏi người dùng muốn làm gì tiếp.
-Các trạng thái cần chờ, lỗi và câu hỏi dừng ngay tại runtime. Đọc lại và
+Lỗi thực thi và lỗi kiểm tra đã hết lượt sửa dừng ngay tại runtime. Lời gọi đơn vẫn
+dừng khi cần chờ hoặc hỏi người dùng; nhóm đọc dùng quyết định `after_tools` để
+chuyển router hoặc trả kết quả về model. Đọc lại và
 gửi lại cùng lời gọi không làm tăng counter. Xem [contract chat](../api/CHAT.md).
 
 Registry chỉ công bố tool có handler. Với `get_place_details`, Router dựng thẻ chi tiết từ
@@ -253,7 +276,7 @@ automatic provider retry/reconciliation và không bảo đảm external exactly
 
 | Đường vào | Bắt đầu đọc | Vai trò |
 | --- | --- | --- |
-| Khởi động local | `tools/dev-all.mjs`, `scripts/agent_b_qwen_local.py:configure_primary/remote_settings` | `npm run dev:all` chọn Qwen CPU và catalog PostgreSQL local, khởi động Docker, kiểm tra vector rồi warmup. `dev:all:remote` chọn cấu hình encoder + database nguồn được giữ riêng; frontend cùng dùng proxy tới backend 8001. |
+| Khởi động local/remote | `tools/dev-all.mjs`, `scripts/agent_b_qwen_local.py:configure_primary/remote_settings` | `npm run dev:all` chọn Qwen CPU và catalog PostgreSQL local, khởi động Docker, kiểm tra vector rồi warmup. `npm run dev:remote` (alias cũ `dev:all:remote`) chọn cấu hình encoder + database Supabase remote; frontend cùng dùng proxy tới backend 8001. |
 | Đồng bộ catalog, kiểm tra tương thích | `scripts/sync_catalog.py`, `backend/app/db/compatibility.py` | DB local là catalog phát triển chung; bản đồ đọc qua `backend/app/api/catalog.py`. Script chỉ đọc Supabase khi được gọi. API kiểm tra cột và model embedding khi khởi động. |
 | Giao diện | `frontend/src/main.tsx`, `frontend/src/app/App.tsx`, `frontend/src/app/routes.tsx` | Khởi tạo React, providers và route; trang ghép các feature. |
 | Chat | `backend/app/api/chat.py:send_message`, `ai/interface.py:run_turn` | Xác thực, khóa lượt, khôi phục ngữ cảnh và gọi LLM Orchestrator. |
@@ -327,6 +350,16 @@ Adapter lấy một phương tiện nội vùng từ yêu cầu. Orchestrator h�
 
 `AISettings.build_routing_provider` sở hữu cấu hình máy chủ `OSRM_BASE_URL`, `OSRM_WALKING_BASE_URL`, `OSRM_BICYCLE_BASE_URL`, `OSRM_MOTORBIKE_BASE_URL` và timeout. Factory backend và entry point AI truyền factory này vào graph. Ô tô, đi bộ và xe đạp dùng graph tương ứng. Xe máy dùng Haversine khi thiếu graph xe máy. Phương tiện công cộng dùng Haversine với tốc độ, hệ số khoảng cách và thời gian chờ riêng. Cả hai nguồn dữ liệu đi bộ áp dụng giới hạn 15 km/ngày. OSRM provider chia ma trận lớn thành các khối tối đa 100 tọa độ, giới hạn khoảng một yêu cầu/giây theo host trong tiến trình và cache kết quả hợp lệ 30 phút. Ngân sách thời gian gọi OSRM cho một ma trận là 40 giây.
 
+Triển khai OSRM local ở `compose.osrm.yaml` dùng bốn graph riêng trên dữ liệu toàn Việt Nam;
+`scripts/osrm-local.ps1` tải/kiểm checksum và điều phối chuẩn bị, `docker/osrm/prepare.sh`
+dựng dữ liệu MLD, `docker/osrm/motorbike.lua` sở hữu profile xe máy. Xem
+[hướng dẫn OSRM local](../ai/OSRM_LOCAL.md). Chat giữ nguyên số liệu OSRM khi chỉ thiếu
+geometry; khoảng cách/thời gian và khả năng vẽ bản đồ là hai dữ kiện riêng. Khi dùng
+ước lượng do thiếu dịch vụ hoặc graph, nội bộ vẫn lưu HAVERSINE và giao diện giải thích
+"ước tính theo vị trí hai điểm, chưa xác minh theo đường bộ".
+Provider bỏ nhịp giới hạn của demo server cho địa chỉ loopback của Docker local;
+các server từ xa tiếp tục dùng giới hạn theo host.
+
 Caller kiểm thử offline có thể truyền `routing_provider=HaversineRoutingMatrix(mode="car", speed_kmh=35)` hoặc provider khác theo `RoutingMatrixProvider`. Adapter đối chiếu phương tiện với cả hai ma trận. Engine và Validator đối chiếu với ràng buộc từng ngày. Itinerary ghi ID hai đầu, phương pháp, thời gian và khoảng cách của từng chặng đã chọn vào artifact đã kiểm tra. Endpoint chỉ định cần tọa độ trong pool hoặc `endpoint_locations` khi dùng provider. Caller cũng có thể cung cấp cặp ma trận chứa ID tương ứng.
 
 Trong `PlanningInput`, endpoint trống từ ngày nhận đến ngày trả phòng dùng khách sạn do CP-SAT chọn. Những ngày ngoài kỳ lưu trú dùng đầu mở khi người dùng để trống. Chỉ ma trận mô hình có hàng và cột 0 cho đầu mở. Itinerary ghi `null` cho thời gian di chuyển qua các đầu này và tổng di chuyển chỉ cộng các chặng có dữ liệu định tuyến. `plan_handoff` gọi Engine một lần rồi chuyển kết quả sang Validator.
@@ -394,7 +427,7 @@ Tab Map dùng chung component MapLibre/OpenFreeMap cho kết quả thật và d�
 
 `features/place/components/PlaceDetailsMap.tsx` ghép `TripMap` với `PlaceDetailPanel` trên Map của chuyến đi. `TripMap` hiển thị thẻ xem nhanh trên ghim và phát `onOpenPlaceDetails`. `ExploreView` giữ một khung chi tiết chung cho thẻ trong danh sách và thẻ xem nhanh trên ghim. Khung nằm ở cột danh sách để bản đồ bên phải giữ trạng thái khi mở hoặc đóng chi tiết. Khung chi tiết đọc catalog theo đúng ID qua `features/place/services/mapPlaceService.ts:fetchPlaceDetail`.
 
-Explore dùng cùng `public.places`, bộ đọc `features/place/services/mapPlaceService.ts`, bộ chuyển đổi `features/place/services/catalogAdapters.ts` và cache catalog theo khu vực với Map của chuyến đi. Thẻ và ghim dùng cùng `place_id`, tọa độ và phân loại; `usePlaces.ts` sở hữu truy vấn. Khung nhìn theo điểm đến dùng chung nằm trong `features/map/destinationViews.ts`. Saved places đọc và ghi qua API `/api/v1/saved-places` theo tài khoản đăng nhập.
+Explore dùng cùng `public.places`, bộ đọc `features/place/services/mapPlaceService.ts`, bộ chuyển đổi `features/place/services/catalogAdapters.ts` và cache catalog theo khu vực với Map của chuyến đi. Bộ đọc gọi `GET /api/v1/place-catalog` (projection `areas`, `index`, `map`, phân trang ổn định theo `place_id`, lọc nhiều `area_id`) và `GET /api/v1/places/{place_id}` cho chi tiết. `backend/app/repositories/place_catalog.py:read_map_catalog` sở hữu truy vấn và danh sách cột công khai; session backend theo `DATABASE_URL` của profile đã chọn, không đọc catalog qua Supabase client trình duyệt. Supabase client tiếp tục phục vụ Auth. Thẻ và ghim dùng cùng `place_id`, tọa độ và phân loại; `usePlaces.ts` sở hữu truy vấn. Khung nhìn theo điểm đến dùng chung nằm trong `features/map/destinationViews.ts`. Saved places đọc và ghi qua API `/api/v1/saved-places` theo tài khoản đăng nhập.
 
 ## Tài liệu chi tiết
 

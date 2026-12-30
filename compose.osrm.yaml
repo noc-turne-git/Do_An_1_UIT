@@ -1,0 +1,66 @@
+name: travel-web-osrm
+
+x-osrm: &osrm
+  image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
+
+x-server: &server
+  <<: *osrm
+  command: [osrm-routed, --algorithm, mld, --mmap, --max-table-size, "2147483647", --max-viaroute-size, "2147483647", /data/vietnam.osrm]
+  restart: unless-stopped
+
+x-prepare: &prepare
+  <<: *osrm
+  profiles: [prepare]
+  restart: "no"
+
+services:
+  car:
+    <<: *server
+    ports: ["127.0.0.1:5000:5000"]
+    volumes: [car-data:/data:ro]
+  motorbike:
+    <<: *server
+    ports: ["127.0.0.1:5003:5000"]
+    volumes: [motorbike-data:/data:ro]
+  walking:
+    <<: *server
+    ports: ["127.0.0.1:5001:5000"]
+    volumes: [walking-data:/data:ro]
+  bicycle:
+    <<: *server
+    ports: ["127.0.0.1:5002:5000"]
+    volumes: [bicycle-data:/data:ro]
+  prepare-car:
+    <<: *prepare
+    entrypoint: [sh, /scripts/prepare.sh, /opt/car.lua]
+    volumes:
+      - car-data:/data
+      - ./docker/osrm/data:/source:ro
+      - ./docker/osrm:/scripts:ro
+  prepare-motorbike:
+    <<: *prepare
+    entrypoint: [sh, /scripts/prepare.sh, /scripts/motorbike.lua]
+    volumes:
+      - motorbike-data:/data
+      - ./docker/osrm/data:/source:ro
+      - ./docker/osrm:/scripts:ro
+  prepare-walking:
+    <<: *prepare
+    entrypoint: [sh, /scripts/prepare.sh, /opt/foot.lua]
+    volumes:
+      - walking-data:/data
+      - ./docker/osrm/data:/source:ro
+      - ./docker/osrm:/scripts:ro
+  prepare-bicycle:
+    <<: *prepare
+    entrypoint: [sh, /scripts/prepare.sh, /opt/bicycle.lua]
+    volumes:
+      - bicycle-data:/data
+      - ./docker/osrm/data:/source:ro
+      - ./docker/osrm:/scripts:ro
+
+volumes:
+  car-data:
+  motorbike-data:
+  walking-data:
+  bicycle-data:

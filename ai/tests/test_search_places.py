@@ -301,7 +301,8 @@ def test_follow_up_keeps_conditions_and_never_repeats_places():
     assert projected['place_refs'][1]['position'] == 2
     shown = [{ref.place_id for ref in turn.place_lookup.search.results} for turn in (first, second)]
     assert len(shown[1]) == 2 and not shown[0] & shown[1]
-    assert reader.filters[-1]['min_rating'] == 3.5 and 'tất cả nơi còn lại' in second.reply
+    assert reader.filters[-1]['min_rating'] == 3.5 and 'Mình tìm được 2 địa điểm khác' in second.reply
+    assert '?' not in second.reply
     third = ask(reader, call(continue_previous='more'), last=second)
     assert third.tool_status == 'NO_RESULTS' and third.place_lookup.search.results == second.place_lookup.search.results
 
@@ -342,11 +343,54 @@ def test_rejected_arguments_are_corrected_once_by_the_model():
 def test_reply_shows_stored_facts_and_the_limits_of_the_data():
     reader = Reader(hit('a', name='Quán *A*', low=100000, high=200000, description='View đồi'), hit('b', low=1, high=900000),
                     hit('c'))
-    turn = ask(reader, call(area='Đà Lạt', categories=['cafe'], max_price_vnd=300000, max_price_exclusive=True))
+    turn = ask(reader, call(area='Đà Lạt', categories=['cafe'], max_price_vnd=300000, max_price_exclusive=True, limit=5))
     assert 'Mình tìm được 1 địa điểm: quán cà phê, tại Đà Lạt, giá dưới 300.000đ.' in turn.reply
     assert r'**Quán \*A\*** — 4/5 (100 đánh giá) · 100.000–200.000đ/phòng/đêm (ước tính)' in turn.reply
-    assert '1 nơi có khoảng giá vượt' in turn.reply and '1 nơi chưa có giá' in turn.reply
-    assert 'Đây là tất cả nơi đáp ứng điều kiện' in turn.reply
+    assert 'Mình không đưa vào' not in turn.reply and 'nơi chưa có giá' not in turn.reply
+    assert '1/5 địa điểm' in turn.reply and '380.000đ' in turn.reply
+    assert turn.search_results.items[0].place.name == 'Quán *A*'
+    assert turn.search_results.text == turn.reply
+
+
+def test_shortfall_suggests_a_price_change_but_never_changes_the_search():
+    reader = Reader(hit('a', low=30000, high=60000), hit('b', low=40000, high=80000), hit('unknown'))
+    turn = ask(reader, call(area='Đà Lạt', categories=['cafe'], max_price_vnd=60000, limit=3))
+    assert '1/3 địa điểm' in turn.reply and '80.000đ' in turn.reply
+    assert [item.place.place_id for item in turn.search_results.items] == ['a']
+    assert turn.place_lookup.search.criteria.max_price_vnd == 60000
+    assert 'đồng ý' in turn.reply
+
+
+def test_enough_results_never_asks_to_relax_even_when_other_places_were_excluded():
+    reader = Reader(hit('a', low=30000, high=60000), hit('b', low=40000, high=80000), hit('unknown'))
+    turn = ask(reader, call(area='Đà Lạt', max_price_vnd=60000, limit=1))
+    assert '?' not in turn.reply and '80.000đ' not in turn.reply
+    assert turn.search_results.conclusion == ''
+
+
+def test_default_page_size_does_not_create_a_shortfall_requirement():
+    turn = ask(Reader(hit('a', low=30000, high=60000)), call(area='Đà Lạt', max_price_vnd=60000))
+    assert '?' not in turn.reply and turn.search_results.conclusion == ''
+
+
+def test_empty_results_only_suggest_applied_conditions():
+    turn = ask(Reader(), call(area='Đà Lạt', min_rating=4.5, open_time='09:00', limit=3))
+    assert turn.tool_status == 'NO_RESULTS' and turn.search_results.items == []
+    assert '0/3 địa điểm' in turn.reply and '4/5' in turn.reply and 'thời gian ghé' in turn.reply
+    assert 'mức giá' not in turn.reply and 'bán kính' not in turn.reply
+
+
+def test_follow_up_shortfall_uses_inherited_conditions():
+    first = ask(Reader(hit('a', low=30000, high=50000)), call(area='Đà Lạt', max_price_vnd=60000, limit=3))
+    second = ask(Reader(), call(continue_previous='more'), last=first)
+    assert '80.000đ' in second.reply and second.place_lookup.search.criteria.max_price_vnd == 60000
+
+
+def test_search_cards_keep_catalog_photos_and_plain_text_fallback():
+    photos = [{'url': 'https://example.org/cafe.jpg', 'attributions': ['Catalog']}]
+    turn = ask(Reader(hit('a', photos=photos)), call(area='Đà Lạt', limit=1))
+    assert turn.search_results.items[0].place.photos[0].url == photos[0]['url']
+    assert '**A**' in turn.reply and turn.search_results.text == turn.reply
 
 
 def test_catalog_outage_is_reported():

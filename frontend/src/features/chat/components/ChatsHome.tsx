@@ -35,6 +35,8 @@ import { asksForBasicGardenTicket } from '../services/planningFacts'
 import { DiscoverPanel } from './DiscoverPanel'
 import { ChatTripOverview, ChatDestinationChoices, ChatBudgetChart } from './ChatRichCards'
 import { ChatRouteMapPanel } from './ChatRouteMapPanel'
+import { ChatDestinationShowcase } from './ChatDestinationShowcase'
+import { ChatSearchResults } from './ChatSearchResults'
 import { completedItinerary, tripFacts, tripOverviewKey, tripOverviewLabels, tripOverviewUpdates } from '../services/tripFacts'
 import { readSessionDraft, sessionDraftKey, useSessionDraft, writeSessionDraft } from '../../../hooks/useSessionDraft'
 
@@ -476,7 +478,8 @@ export function ChatsHome() {
                             </p>
                           ) : (
                             <ChatItinerary
-                              content={message.content
+                              content={(message.destination_showcase?.content.introduction ?? message.content)
+                                .replace(message.search_results?.text || '\u0000', message.search_results?.introduction ?? '')
                                 .replace(previousRoomQuestion, roomQuestionText)
                                 .replace(previousGardenQuestion, gardenQuestionText)}
                               itineraryDisplay={itineraryDisplay}
@@ -500,6 +503,10 @@ export function ChatsHome() {
                               { confirmation_id: card.confirmation_id, decision }, card.revision)} />}
                         </div>
                       </article>
+                      {!isUser && message.destination_showcase && <ChatDestinationShowcase showcase={message.destination_showcase}
+                        question={openQuestion} disabled={sending || history.isFetching || checkpoint.isFetching || saveItinerary.isPending}
+                        onSelect={(option) => void sendTurn(option.city, undefined, option.option_id)} />}
+                      {!isUser && message.search_results && <ChatSearchResults results={message.search_results} />}
                       {!isUser && itineraryBudget && <ChatBudgetChart itinerary={itineraryBudget} />}
                       {!isUser && isCurrentItinerary && (
                         <p role="status" className="pl-11 text-sm text-[#555]">Lịch trình hiện tại đã được kiểm tra.</p>
@@ -508,7 +515,8 @@ export function ChatsHome() {
                     </Fragment>
                   )
                 })}
-                {!sending && openQuestion?.kind === 'destination_choice' && openQuestion.question_id && (
+                {!sending && openQuestion?.kind === 'destination_choice' && openQuestion.question_id
+                  && !(history.data ?? []).some((message) => message.destination_showcase?.question_id === openQuestion.question_id) && (
                   <ChatDestinationChoices options={openQuestion.options}
                     disabled={history.isFetching || checkpoint.isFetching || saveItinerary.isPending}
                     onSelect={(option) => void sendTurn(option.city, undefined, option.option_id)} />

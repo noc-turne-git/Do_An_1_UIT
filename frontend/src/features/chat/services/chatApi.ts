@@ -46,6 +46,8 @@ export type NextTripOffer = { offer_id: string; revision: number; expires_at: st
   status: 'pending' | 'continued' | 'declined' | 'stale' | 'expired' }
 export type NextTripAnswer = { offer_id: string; decision: 'continue' | 'decline' }
 export type ChatMessage = {
+  search_results?: SearchPresentation | null
+  destination_showcase?: DestinationShowcase | null
   trip_preference_suggestion_card?: SuggestionCard | null
   next_trip_offer?: NextTripOffer | null
   travel_preferences_card?: ManagementCard | null
@@ -62,6 +64,49 @@ export type ChatMessage = {
   itinerary_display?: string | null
   itinerary_budget?: ChatItineraryBudget | null
   route_result?: RouteResult | null
+}
+
+export type SearchPresentation = {
+  text: string
+  introduction: string
+  conclusion: string
+  items: Array<{
+    price_label: string
+    category_label: string | null
+    distance_km: number | null
+    place: {
+      place_id: string; name: string; address: string | null; description: string | null
+      rating: number | null; rating_count: number | null; business_status: string | null
+      photos: Array<{ url?: string | null; attributions?: string[] | null }> | null
+    }
+  }>
+}
+
+export type DestinationShowcase = {
+  question_id: string
+  episode_id: string
+  generated_at: string
+  window_start: string
+  window_end: string
+  window_kind: 'trip' | 'requested' | 'reference'
+  cities: Record<string, string>
+  content: {
+    introduction: string
+    destinations: Array<{ area_id: string; headline: string; description: string; why_it_fits: string
+      highlights: Array<{ place_id: string; experience: string }>
+      events: Array<{ source_id: string; name: string; start_date: string; end_date: string; location: string
+        experience: string; evidence: string; image_index: number | null }>
+      considerations: string }>
+    comparison: Array<{ criterion: string; values: Array<{ area_id: string; text: string }> }>
+    recommendation: string
+    follow_up_question: string
+  }
+  places: Array<{ place_id: string; name: string; area_id: string; address: string | null
+    description: string | null; category: string | null; rating: number | null
+    price: Record<string, unknown> | null; photos: Array<{ url: string; attributions?: string[] }> }>
+  sources: Array<{ source_id: string; area_id: string; title: string; url: string; excerpt: string
+    retrieved_at: string; images: Array<{ url: string; description: string }> }>
+  warnings: string[]
 }
 
 export type RouteResult = {

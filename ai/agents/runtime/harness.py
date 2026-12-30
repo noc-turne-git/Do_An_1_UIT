@@ -34,9 +34,11 @@ class AgentHarness:
         'adapter': type(self.llm).__name__, 'model': getattr(self.llm, 'model', None)})
     async def run(self, definition: AgentDefinition, context: AgentContext, *, skills=(),
                   tool_policy=None, initial_tool_call: ToolCall | None = None, validate_output=None,
-                  prepare_request=None):
+                  prepare_request=None, plan_tools=None):
         events = []
         usage = {}
+        executed = {}
+        execution_order = []
         started = monotonic()
         step = 0
         def event(name, *, tool_name=None, duration=0, error_code=None):
@@ -57,7 +59,8 @@ class AgentHarness:
         def failure(code):
             event('failed', duration=monotonic()-started, error_code=code)
             return AgentResult(status=AgentStatus.FAILED,
-                error=AgentError(code=code, message='Agent execution failed'), events=events, token_usage=usage)
+                error=AgentError(code=code, message='Agent execution failed'), events=events, token_usage=usage,
+                tool_results=[executed[call_id][1] for call_id in execution_order if call_id in executed])
         def record_usage(tokens):
             for key, value in tokens.items():
                 usage[key] = usage.get(key, 0) + value
@@ -105,7 +108,6 @@ class AgentHarness:
                                 input_schema=TypeAdapter(tool.input_schema).json_schema())
                     available.append(spec)
                 output_adapter = TypeAdapter(definition.output_schema)
-                executed = {}
                 calls = retries = validation_retries = 0
 
                 def retry_validation(code, *, issues=None, output=None):
@@ -233,12 +235,14 @@ class AgentHarness:
                         event('needs_input', duration=monotonic()-started)
                         return AgentResult(status=AgentStatus.NEEDS_INPUT,
                                            pending_fields=response.pending_fields, events=events, token_usage=usage)
+                    plan = plan_output = None
                     if response.kind == 'final':
                         try:
                             output = output_adapter.validate_python(response.output)
                             if validate_output is not None:
                                 # Contextual schema checks share the same feedback budget.
                                 validate_output(output)
+                            plan = plan_tools(output) if plan_tools else None
                         except (ValidationError, TypeError, ValueError) as exc:
                             log_execution(run_id=context.request_id, trip_id=(execution_identity.get() or {}).get('trip_id'),
                                 step='agent_runtime.llm', event_type='llm.output_validation', phase='failed',
@@ -253,25 +257,64 @@ class AgentHarness:
                             input={'response_output': response.output,
                                    'output_schema': output_adapter.json_schema()},
                             result={'agent': definition.name, 'output': output})
-                        event('completed', duration=monotonic()-started)
-                        return AgentResult(status=AgentStatus.SUCCESS, output=output, events=events, token_usage=usage)
+                        if plan is None:
+                            event('completed', duration=monotonic()-started)
+                            return AgentResult(status=AgentStatus.SUCCESS, output=output, events=events, token_usage=usage,
+                                               tool_results=[executed[call_id][1] for call_id in execution_order])
+                        plan_output = output
+                    batch = ([ToolCall.model_validate(call.model_dump(mode='json')) for call in plan.calls]
+                             if plan is not None else response.tool_calls)
                     # Budget the entire batch before any side effects. Replayed IDs reuse results.
-                    new_ids = {call.id for call in response.tool_calls if call.id not in executed}
+                    new_ids = {call.id for call in batch if call.id not in executed}
                     if calls + len(new_ids) > definition.limits.max_tool_calls:
+                        if plan is not None and retry_validation('MAX_TOOL_CALLS',
+                                issues=[{'msg': 'The turn permits at most three actual tool calls'}], output=response.output):
+                            continue
                         return failure('MAX_TOOL_CALLS')
+                    if len({call.id for call in batch}) != len(batch):
+                        if retry_validation('DUPLICATE_TOOL_CALL_ID', issues=[{'msg': 'Call IDs must be unique within a batch'}],
+                                            output=response.model_dump(mode='json')):
+                            continue
+                        return failure('DUPLICATE_TOOL_CALL_ID')
+                    if any(call.id in executed and executed[call.id][0] != call for call in batch):
+                        if plan is not None and retry_validation('TOOL_CALL_ID_CONFLICT',
+                                issues=[{'msg': 'A replayed call ID must retain its name and arguments'}], output=response.output):
+                            continue
+                        return failure('TOOL_CALL_ID_CONFLICT')
                     if tool_policy is not None:
-                        error = tool_policy.check_batch(response.tool_calls, executed)
+                        error = tool_policy.check_batch(batch, executed)
                         if error:
+                            if plan is not None and retry_validation(error, issues=[{'msg': error}], output=response.output):
+                                continue
                             return failure(error)
-                    assistant = dict(role='assistant', tool_calls=[c.model_dump() for c in response.tool_calls])
-                    if response.provider_items:
+                    # Check every argument before starting an independent batch.
+                    if len(batch) > 1:
+                        try:
+                            for call in batch:
+                                spec = self.tools.lookup(call.name)
+                                if call.name not in definition.allowed_tools or spec is None:
+                                    return failure('TOOL_NOT_ALLOWED')
+                                TypeAdapter(spec.input_schema).validate_python(call.arguments)
+                        except (ValidationError, TypeError, ValueError) as exc:
+                            if retry_validation('INVALID_TOOL_ARGUMENTS', issues=_validation_issues(exc),
+                                                output=response.model_dump(mode='json')):
+                                continue
+                            return failure('INVALID_TOOL_ARGUMENTS')
+                    assistant = (dict(role='assistant', content=response.output) if plan is not None
+                                 else dict(role='assistant', tool_calls=[c.model_dump() for c in batch]))
+                    if plan is None and response.provider_items:
                         assistant['provider_items'] = response.provider_items
                     messages.append(assistant)
-                    for call in response.tool_calls:
+                    execution_order.extend(call.id for call in batch if call.id not in executed)
+                    log_execution(step='agent_runtime.tool_batch', event_type='agent.tool_batch', phase='prepared',
+                        result={'agent': definition.name, 'agent_step': step, 'tool_count': len(batch),
+                                'call_ids': [call.id for call in batch],
+                                'after_tools': plan.after_tools if plan is not None else None})
+
+                    async def execute_call(call):
+                        nonlocal calls
                         if call.id in executed:
-                            previous_call, result = executed[call.id]
-                            if previous_call != call:
-                                return failure('TOOL_CALL_ID_CONFLICT')
+                            _, result = executed[call.id]
                             event('tool_replayed', tool_name=call.name)
                         else:
                             calls += 1
@@ -297,23 +340,63 @@ class AgentHarness:
                             executed[call.id] = (call.model_copy(deep=True), result)
                             event('tool_result', tool_name=call.name, duration=result.duration,
                                   error_code=result.error.code if result.error else None)
-                        if len(result.model_dump_json().encode()) > definition.limits.max_output_bytes:
+                        return result
+
+                    if len(batch) > 1 and getattr(tool_policy, 'parallel_tool_calls', False):
+                        # TaskGroup waits for cancellation/cleanup before leaving the turn.
+                        async with asyncio.TaskGroup() as group:
+                            tasks = [group.create_task(execute_call(call)) for call in batch]
+                        results = [task.result() for task in tasks]
+                    else:
+                        results = [await execute_call(call) for call in batch]
+                    # Every result is recorded before stop/retry decisions; completion order
+                    # never changes the model's requested order or hides a sibling result.
+                    project = getattr(tool_policy, 'model_result', None)
+                    retry_needed = False
+                    terminal = None
+                    for result in results:
+                        model_result = project(result) if project else result
+                        if len(model_result.model_dump_json().encode()) > definition.limits.max_output_bytes:
                             return failure('MAX_OUTPUT_BYTES')
+                        data = model_result.model_dump(mode='json')
+                        messages.append(dict(role='user', content={'trust': 'untrusted_tool_result', **data})
+                                        if plan is not None else dict(role='tool', **data))
                         rejected = getattr(tool_policy, 'validation_rejected', None)
                         validation_failed = ((result.error and result.error.code == 'INVALID_TOOL_ARGUMENTS')
                                              or (rejected and rejected(result)))
-                        if validation_failed and retry_validation(
-                                result.error.code if result.error else 'INVALID_TOOL_ARGUMENTS'):
+                        if validation_failed:
                             on_retry = getattr(tool_policy, 'on_validation_retry', None)
                             if on_retry:
                                 on_retry(result)
-                            messages.append(dict(role='tool', **result.model_dump(mode='json')))
+                            retry_needed = True
                             continue
                         if tool_policy is not None and tool_policy.stop_after(result):
-                            event('stopped_after_tool', tool_name=call.name, duration=monotonic()-started)
-                            return AgentResult(status=AgentStatus.SUCCESS, terminal_tool_result=result,
-                                               events=events, token_usage=usage)
-                        messages.append(dict(role='tool', **result.model_dump(mode='json')))
+                            terminal = result
+                    if retry_needed:
+                        if retry_validation('INVALID_TOOL_ARGUMENTS'):
+                            continue
+                        if len(results) > 1 or plan is not None:
+                            return failure('INVALID_TOOL_ARGUMENTS')
+                        if tool_policy is not None:
+                            terminal = results[0]
+                    all_results = [executed[call_id][1] for call_id in execution_order]
+                    if tool_policy is not None and (plan is not None or len(results) > 1):
+                        failed = next((result for result in results if result.error
+                                       or result.output.get('status') == 'FAILED'), None)
+                        if failed is not None:
+                            return failure(failed.error.code if failed.error else
+                                           failed.output.get('error_code') or 'TOOL_EXECUTION_ERROR')
+                    if plan is not None:
+                        if plan.after_tools == 'compose':
+                            event('completed', duration=monotonic()-started)
+                            return AgentResult(status=AgentStatus.SUCCESS, output=plan_output,
+                                tool_results=all_results, events=events, token_usage=usage)
+                        # The next choice belongs to the model, after it has all results.
+                        continue
+                    if terminal is not None and len(results) == 1:
+                        event('stopped_after_tool', tool_name=terminal.tool_name, duration=monotonic()-started)
+                        return AgentResult(status=AgentStatus.SUCCESS, terminal_tool_result=terminal,
+                                           tool_results=all_results, events=events, token_usage=usage)
                 return failure('MAX_STEPS')
         except TimeoutError:
             return failure('AGENT_TIMEOUT')

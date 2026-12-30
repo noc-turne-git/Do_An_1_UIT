@@ -48,3 +48,4 @@ build/
 .tmp-monorepo-wheels/
 .places-cache/
 /agent_results/
+/docker/osrm/data/

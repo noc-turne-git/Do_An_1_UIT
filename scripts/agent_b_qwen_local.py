@@ -31,6 +31,9 @@ from scripts.embed_places import READ_BATCH, UPDATE_BATCH, place_text
 MODEL = "qwen3-embedding:0.6b"
 DB_NAME = "travel_agent_b_qwen_test"
 DB_USER = "travel_qwen"
+DB_PORT = int(os.environ.get("QWEN_CATALOG_PORT", "55437"))
+if DB_PORT not in (55437, 15437):
+    raise RuntimeError("Unexpected local Qwen catalog port")
 TRIAL_ENV = ROOT / "backend/.env.agent-b-qwen.local"
 DOCKER_ENV = ROOT / "docker/agent-b-qwen/.env.local"
 PRIMARY_ENV = ROOT / "backend/.env"
@@ -104,7 +107,11 @@ def trial_settings():
     if not TRIAL_ENV.exists():
         raise RuntimeError("Run init first")
     values = dotenv_values(TRIAL_ENV)
-    settings = Settings(_env_file=PRIMARY_ENV, database_url=values["DATABASE_URL"], place_embedding_model=values["PLACE_EMBEDDING_MODEL"],
+    # Keep the saved profile canonical. Override only the published Docker port.
+    saved_url = make_url(values["DATABASE_URL"])
+    guard_target(saved_url, port=55437)
+    runtime_url = saved_url.set(port=DB_PORT).render_as_string(hide_password=False)
+    settings = Settings(_env_file=PRIMARY_ENV, database_url=runtime_url, place_embedding_model=values["PLACE_EMBEDDING_MODEL"],
                         place_embedding_base_url=values["PLACE_EMBEDDING_BASE_URL"],
                         place_embedding_api_key=values["PLACE_EMBEDDING_API_KEY"],
                         place_embedding_dimensions=values["PLACE_EMBEDDING_DIMENSIONS"])
@@ -132,7 +139,7 @@ def configure_primary():
     local = dotenv_values(TRIAL_ENV)
     if not REMOTE_ENV.exists():
         database = current.get("DATABASE_URL")
-        if database and database != local["DATABASE_URL"] and current.get("PLACE_EMBEDDING_MODEL") != MODEL:
+        if database and database != local["DATABASE_URL"]:
             write_env_values(REMOTE_ENV, {key: current.get(key) or "" for key in PROFILE_KEYS})
     if any(current.get(key) != local[key] for key in PROFILE_KEYS):
         write_env_values(PRIMARY_ENV, {key: local[key] for key in PROFILE_KEYS})
@@ -144,20 +151,29 @@ def configure_primary():
 
 
 def remote_settings():
-    values = dotenv_values(REMOTE_ENV) if REMOTE_ENV.exists() else dotenv_values(PRIMARY_ENV)
-    if any(not values.get(key) for key in PROFILE_KEYS):
-        raise RuntimeError("Configure the complete remote model/endpoint/key/dimensions/database profile in backend/.env.embedding-remote.local")
-    if values["PLACE_EMBEDDING_MODEL"] == MODEL:
-        raise RuntimeError("The remote profile must use its own encoder and matching catalog")
+    path = REMOTE_ENV if REMOTE_ENV.exists() else PRIMARY_ENV
+    values = dotenv_values(path)
+    missing = [key for key in PROFILE_KEYS if not values.get(key)]
+    if missing:
+        raise RuntimeError(f"Incomplete remote profile in {path.name}: missing {', '.join(missing)}. "
+                           "See backend/.env.embedding-remote.example.")
+    database = make_url(values["DATABASE_URL"])
+    if (database.host in {"127.0.0.1", "localhost", "::1"}
+            and database.port in (55437, 15437) and database.database == DB_NAME):
+        raise RuntimeError(f"Remote profile in {path.name} points to the local Docker catalog. "
+                           "Configure its Supabase DATABASE_URL or use npm run dev:all.")
+    # Database location selects this profile. Its real encoder can also be Qwen;
+    # keep the configured model/endpoint paired with that database's vectors.
     return Settings(_env_file=PRIMARY_ENV, database_url=values["DATABASE_URL"],
         place_embedding_model=values["PLACE_EMBEDDING_MODEL"], place_embedding_base_url=values["PLACE_EMBEDDING_BASE_URL"],
         place_embedding_api_key=values["PLACE_EMBEDDING_API_KEY"], place_embedding_dimensions=values["PLACE_EMBEDDING_DIMENSIONS"])
 
 
-def guard_target(url):
+def guard_target(url, *, port=None):
     parsed = make_url(url)
-    if not (parsed.get_backend_name() == "postgresql" and parsed.host == "127.0.0.1"
-            and parsed.port == 55437 and parsed.database == DB_NAME and parsed.username == DB_USER):
+    expected = DB_PORT if port is None else port
+    if not (expected in (55437, 15437) and parsed.get_backend_name() == "postgresql" and parsed.host == "127.0.0.1"
+            and parsed.port == expected and parsed.database == DB_NAME and parsed.username == DB_USER):
         raise RuntimeError("Refusing to write outside the dedicated local Qwen test database")
 
 
@@ -376,8 +392,11 @@ def main():
                 engine.dispose()
             require_compatible(settings, probe)
         else:
-            settings = remote_settings()
-            require_compatible(settings)
+            try:
+                settings = remote_settings()
+                require_compatible(settings)
+            except RuntimeError as exc:
+                parser.error(str(exc))
         overrides = {"DATABASE_URL": settings.database_url.get_secret_value(),
             "PLACE_EMBEDDING_MODEL": settings.place_embedding_model,
             "PLACE_EMBEDDING_BASE_URL": settings.place_embedding_base_url,

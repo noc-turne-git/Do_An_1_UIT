@@ -43,6 +43,18 @@ class SearchItem(Model):
     distance_km: float | None = Field(default=None, ge=0)
 
 
+class SearchDisplayItem(SearchItem):
+    price_label: str
+    category_label: str | None = None
+
+
+class SearchPresentation(Model):
+    text: str
+    introduction: str
+    items: list[SearchDisplayItem] = Field(default_factory=list, max_length=SEARCH_LIMIT)
+    conclusion: str
+
+
 SearchWarning = Literal[
     'EMBEDDING_UNAVAILABLE',    # The provider failed or timed out, so keywords ranked the places.
     'EMBEDDING_MISSING',        # No candidate has a comparable stored vector.

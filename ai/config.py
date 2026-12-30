@@ -37,6 +37,8 @@ class AISettings(BaseSettings):
     openai_model: str | None = None
     openai_include_encrypted_reasoning: bool = False
     llm_timeout_seconds: float = Field(default=30, gt=0)
+    # One answer covers every candidate city, so it streams far longer than other calls.
+    destination_advice_timeout_seconds: float = Field(default=100, gt=0)
     disable_execution_timeouts: bool = False
     orchestrator_timeout_seconds: float = Field(default=330, gt=0)
     plan_trip_timeout_seconds: float = Field(default=300, gt=0)

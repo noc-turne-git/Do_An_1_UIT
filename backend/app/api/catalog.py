@@ -1,6 +1,6 @@
 """Public place catalog and account-scoped saved places and profile."""
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,7 +11,7 @@ from app.api.auth import get_current_user_id
 from app.db.models import PlaceRecord
 from app.db.session import get_session
 from app.models.workspace import Input, Label
-from app.repositories.place_catalog import get_public_place
+from app.repositories.place_catalog import get_public_place, read_map_catalog
 from app.repositories.saved_places import SavedPlaces, filtered_places
 from ai.schemas.favorite_places import Note
 from app.repositories.profile_preferences import ProfilePreferences
@@ -61,6 +61,14 @@ class SavedPlaceView(PlaceView):
     note: str | None
 
 
+@router.get('/place-catalog', response_model=list[dict[str, Any]])
+def map_catalog(session: DB, projection: Literal['map', 'index', 'areas'] = 'map',
+                area_id: Annotated[list[Label] | None, Query()] = None,
+                limit: Limit = 250, offset: Offset = 0):
+    return read_map_catalog(session, projection=projection, area_ids=area_id or (),
+                            limit=limit, offset=offset)
+
+
 @router.get('/places', response_model=list[PlaceView])
 def explore(session: DB, q: Label | None = None, category: Label | None = None, area_id: Label | None = None,
             min_rating: float = Query(default=0, ge=0, le=5), limit: Limit = 50, offset: Offset = 0):
@@ -70,28 +78,6 @@ def explore(session: DB, q: Label | None = None, category: Label | None = None, 
         query = query.where(PlaceRecord.rating >= min_rating)
     return session.scalars(query.order_by(PlaceRecord.rating.desc().nulls_last(),
         PlaceRecord.user_rating_count.desc().nulls_last(), PlaceRecord.place_id).limit(limit).offset(offset)).all()
-
-
-class PlaceIndexView(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    place_id: str
-    area_id: str | None
-    name: str
-    address: str | None
-    latitude: float | None
-    longitude: float | None
-    primary_taxonomy: str | None
-    category: str | None
-    taxonomy_tags: list[str] | None
-    types: list[str] | None
-
-
-@router.get('/places/index', response_model=list[PlaceIndexView])
-def place_index(session: DB):
-    """Every public place without photos, prices or descriptions, for map search and area names."""
-    columns = [getattr(PlaceRecord, name) for name in PlaceIndexView.model_fields]
-    return session.execute(filtered_places(None, None, None).with_only_columns(*columns).where(
-        PlaceRecord.business_status.is_distinct_from('CLOSED_PERMANENTLY')).order_by(PlaceRecord.place_id)).all()
 
 
 @router.get('/places/{place_id}', response_model=PlaceView)

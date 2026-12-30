@@ -120,6 +120,23 @@ def catalog_transaction(database):
 
 
 @pytest.mark.postgres
+def test_verified_alias_respects_area_and_ambiguity(catalog_transaction):
+    catalog_transaction.execute(text("""
+        INSERT INTO public.places (place_id, name, area_id, source)
+        VALUES ('curated-da_lat-d614121bfbb6', 'Biệt thự Hằng Nga', 'da_lat', 'csv'),
+               ('second-house', 'Crazy House', 'hue', 'csv')
+    """))
+    resolver = PlaceIdentityResolver(CatalogPlaceReader(catalog_transaction))
+    selectors = [PlaceDetailsArgs(place_name='Crazy House', area=area)
+                 for area in ('Đà Lạt', 'Huế', None)]
+    single = asyncio.run(resolver.resolve(selectors[0], (), ['address']))
+    local, other, both = asyncio.run(resolver.resolve_batch(selectors, (), ['address']))
+    assert local.place_id == single.place_id == 'curated-da_lat-d614121bfbb6'
+    assert other.place_id == 'second-house'
+    assert both.result.status == 'NEEDS_CHOICE'
+
+
+@pytest.mark.postgres
 def test_postgres_identity_projection_and_counts(catalog_transaction):
     from sqlalchemy.orm import Session
 
@@ -170,7 +187,7 @@ def test_postgres_identity_projection_and_counts(catalog_transaction):
         batch_details = asyncio.run(reader.read_details_batch(['B:001', 'A:001', 'C:001', 'missing'], fields))
         assert set(batch_details) == {'A:001', 'B:001'}
         assert batch_details['A:001'] == details
-        assert queries == ['SELECT'] * 4
+        assert queries == ['SELECT', 'WITH', 'SELECT', 'SELECT']
         assert asyncio.run(reader.read_details("C:001", fields)) is None
         with Session(connection) as session:
             assert get_public_place(session, "C:001") is None

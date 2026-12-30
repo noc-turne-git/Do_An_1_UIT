@@ -12,6 +12,28 @@ const firstLeg = { steps: [
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
+it('uses the dedicated motorcycle graph when configured', () => {
+  vi.stubEnv('VITE_OSRM_MOTORBIKE_BASE_URL', 'http://127.0.0.1:5003/')
+  try {
+    expect(itineraryRouting({ mode: 'motorbike', total_distance_m: 300 })).toMatchObject({
+      mode: 'motorbike', network_mode: 'motorbike',
+      source_url: 'http://127.0.0.1:5003', profile: 'driving',
+    })
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
+it('does not draw a car route for a motorcycle when no motorcycle graph is configured', () => {
+  vi.stubEnv('VITE_OSRM_MOTORBIKE_BASE_URL', '')
+  try {
+    const routing = itineraryRouting({ mode: 'motorbike', total_distance_m: 300 })
+    expect(routeBatches(places, [day(['0', '1', '2'])], routing?.roadLegKeys)).toEqual([])
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
 it('routes both directions through the land access point and keeps the original pin', () => {
   const island = { ...places[1], roadAccess: { latitude: 12.2, longitude: 109.2, label: 'Pier' } }
   const [batch] = routeBatches([places[0], island], [day(['0', '1', '0'])])

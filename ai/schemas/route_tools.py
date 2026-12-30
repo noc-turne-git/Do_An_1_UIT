@@ -39,7 +39,7 @@ class RouteOption(Model):
     legs: list[RouteLeg]
 
 class EstimateRouteResult(Model):
-    status: Literal['COMPLETED', 'NEEDS_INPUT', 'NEEDS_CHOICE', 'FAILED']
+    status: Literal['COMPLETED', 'NEEDS_INPUT', 'NEEDS_CHOICE', 'NOT_FOUND', 'FAILED']
     stops: list[RouteStop] = Field(default_factory=list)
     options: list[RouteOption] = Field(default_factory=list)
     message: str | None = None

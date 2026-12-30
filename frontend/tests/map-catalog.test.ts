@@ -1,11 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { fetchMapAreas, fetchMapPlaces, fetchPlaceDetail, type CatalogMapRow } from '../src/features/place/services/mapPlaceService'
+import { fetchMapAreas, fetchMapPlaces, fetchPlaceDetail, fetchPlaceIndex, type CatalogMapRow } from '../src/features/place/services/mapPlaceService'
 import { catalogToPlace } from '../src/features/place/services/catalogAdapters'
 import { catalogToMapPlace, catalogHours, catalogPrice } from '../src/features/trip/map/catalogAdapters'
 
 const api = vi.hoisted(() => ({ request: vi.fn() }))
 vi.mock('../src/services/api/client', () => ({ apiRequest: api.request }))
-beforeEach(() => { api.request.mockReset() })
+vi.mock('../src/lib/supabase', () => ({ requireSupabase: () => { throw new Error('Catalog must use the selected backend') } }))
+beforeEach(() => {
+  api.request.mockReset()
+})
 const row: CatalogMapRow = { place_id: 'db-place', name: 'Địa điểm đã lưu', area_id: 'da_lat', category: null,
   primary_taxonomy: 'scenic_cafe', taxonomy_tags: ['scenic_cafe'], types: ['food'], latitude: 11.94, longitude: 108.44,
   address: 'Địa chỉ DB', rating: 4.5, user_rating_count: 123, source: 'curated_csv',
@@ -28,33 +31,43 @@ it('reads the destination catalog from the backend with abort support and pagina
   const signal = new AbortController().signal
   expect(await fetchMapPlaces(['da_lat'], signal)).toHaveLength(251)
   expect(api.request.mock.calls).toEqual([
-    ['/api/v1/places?area_id=da_lat&limit=250&offset=0', { signal }],
-    ['/api/v1/places?area_id=da_lat&limit=250&offset=250', { signal }],
+    ['/api/v1/place-catalog?projection=map&limit=250&offset=0&area_id=da_lat', { signal }],
+    ['/api/v1/place-catalog?projection=map&limit=250&offset=250&area_id=da_lat', { signal }],
   ])
 })
-it('combines several areas in a stable ID order', async () => {
-  api.request.mockImplementation(async (path: string) => [{ ...row, place_id: path.includes('hue') ? 'a' : 'b' }])
-  const places = await fetchMapPlaces(['da_lat', 'hue'], new AbortController().signal)
-  expect(places.map((place) => place.place_id)).toEqual(['a', 'b'])
-})
 it('lists only catalog area IDs, deduplicates them and supports cancellation', async () => {
-  api.request.mockResolvedValue([{ place_id: '1', area_id: 'nha_trang' }, { place_id: '2', area_id: 'da_lat' },
-    { place_id: '3', area_id: 'nha_trang' }, { place_id: '4', area_id: null }])
+  api.request.mockResolvedValue([
+    { place_id: '1', area_id: 'nha_trang' }, { place_id: '2', area_id: 'da_lat' },
+    { place_id: '3', area_id: 'nha_trang' }, { place_id: '4', area_id: null },
+  ])
   const signal = new AbortController().signal
   expect(await fetchMapAreas(signal)).toEqual(['da_lat', 'nha_trang'])
-  expect(api.request).toHaveBeenCalledWith('/api/v1/places/index', { signal })
+  expect(api.request).toHaveBeenCalledWith('/api/v1/place-catalog?projection=areas&limit=250&offset=0', { signal })
 })
 it('does not query unknown destinations and surfaces an API error instead of substituting fake places', async () => {
   expect(await fetchMapPlaces([], new AbortController().signal)).toEqual([])
   expect(api.request).not.toHaveBeenCalled()
-  api.request.mockRejectedValue({ message: 'failure', status: 503 })
-  await expect(fetchMapPlaces(['da_nang'], new AbortController().signal)).rejects.toThrow('database')
-})
-it('distinguishes a missing place from a failed request', async () => {
-  api.request.mockRejectedValueOnce({ message: 'Not Found', status: 404 })
-  expect(await fetchPlaceDetail('gone', new AbortController().signal)).toBeNull()
   api.request.mockRejectedValueOnce({ message: 'failure', status: 503 })
-  await expect(fetchPlaceDetail('db-place', new AbortController().signal)).rejects.toThrow('database')
+  await expect(fetchMapPlaces(['da_nang'], new AbortController().signal)).rejects.toThrow('Không đọc được địa điểm từ database')
+})
+
+it('uses lightweight backend projections for search and preserves multiple destination filters', async () => {
+  const signal = new AbortController().signal
+  api.request.mockResolvedValue([])
+  await fetchPlaceIndex(signal)
+  expect(api.request).toHaveBeenLastCalledWith('/api/v1/place-catalog?projection=index&limit=250&offset=0', { signal })
+  await fetchMapPlaces(['da_nang', 'hoi_an'], signal)
+  expect(api.request).toHaveBeenLastCalledWith('/api/v1/place-catalog?projection=map&limit=250&offset=0&area_id=da_nang&area_id=hoi_an', { signal })
+})
+
+it('loads details from the same backend, encodes IDs and treats only 404 as missing', async () => {
+  const signal = new AbortController().signal
+  api.request.mockResolvedValueOnce({ ...row, description: 'Detail' })
+  expect(await fetchPlaceDetail('place/a', signal)).toMatchObject({ description: 'Detail' })
+  expect(api.request).toHaveBeenLastCalledWith('/api/v1/places/place%2Fa', { signal })
+  api.request.mockRejectedValueOnce({ status: 404 }).mockRejectedValueOnce({ status: 500 })
+  expect(await fetchPlaceDetail('missing', signal)).toBeNull()
+  await expect(fetchPlaceDetail('broken', signal)).rejects.toMatchObject({ status: 500 })
 })
 it('preserves database coordinates, rating, attribution, price status and structured hours', () => {
   const place = catalogToMapPlace(row)

@@ -76,6 +76,11 @@ PUBLIC_PLACES = """FROM public.places WHERE source IS DISTINCT FROM 'mock'
 PUBLIC_IDENTITIES = f"""SELECT place_id, name, area_id, address, google_place_id AS external_id
     {PUBLIC_PLACES}"""
 
+# Verified public names of curated records. Match the ID alongside exact name
+# matches so area, visibility, ownership and disambiguation still apply.
+# https://crazyhouse.vn/public/biet-thu-hang-nga-va-crazy-house
+PLACE_ALIASES = {'crazy house': 'curated-da_lat-d614121bfbb6'}
+
 
 DISTANCE_KM = """6371 * 2 * asin(sqrt(least(1.0,
                     power(sin(radians(latitude - :latitude) / 2), 2)
@@ -89,6 +94,30 @@ def get_public_place(session, place_id):
     return row if row is not None and row.source != "mock" else None
 
 
+# Public projections shared by Map, Explore, area menus and their search index.
+# Explicit columns keep embeddings and other internal catalog data off this read path.
+MAP_CATALOG_PROJECTIONS = {
+    'areas': ('place_id', 'area_id'),
+    'index': ('place_id', 'area_id', 'name', 'address', 'latitude', 'longitude',
+              'primary_taxonomy', 'category', 'taxonomy_tags', 'types'),
+    'map': ('place_id', 'name', 'area_id', 'category', 'primary_taxonomy', 'taxonomy_tags',
+            'types', 'latitude', 'longitude', 'routing_latitude', 'routing_longitude',
+            'routing_label', 'address', 'rating', 'user_rating_count', 'photos',
+            'opening_hours', 'opening_hours_verified', 'price', 'source'),
+}
+
+
+def read_map_catalog(session, *, projection='map', area_ids=(), limit=250, offset=0):
+    columns = MAP_CATALOG_PROJECTIONS[projection]
+    query = select(*(getattr(PlaceRecord, name) for name in columns)).where(
+        PlaceRecord.source.is_distinct_from('mock'),
+        PlaceRecord.business_status.is_distinct_from('CLOSED_PERMANENTLY'))
+    if area_ids:
+        query = query.where(PlaceRecord.area_id.in_(area_ids))
+    rows = session.execute(query.order_by(PlaceRecord.place_id).limit(limit).offset(offset)).mappings()
+    return [dict(row) for row in rows]
+
+
 def get_public_places(session, place_ids):
     return session.scalars(select(PlaceRecord).where(
         PlaceRecord.place_id.in_(place_ids), PlaceRecord.source.is_distinct_from("mock"),
@@ -98,24 +127,36 @@ def get_public_places(session, place_ids):
 
 def lookup_place_identity_batch(session, keys, *, limit):
     names, areas = zip(*keys)
+    normalized = [place_key(name) for name in names]
+    # Normalize each visible name once for all stops, including partial matches.
     rows = session.execute(text(f"""
+        WITH requested AS (
+            SELECT * FROM unnest(CAST(:names AS text[]), CAST(:areas AS text[]), CAST(:aliases AS text[]))
+                WITH ORDINALITY AS r(normalized_name, area, alias_id, ordinal)
+        ), catalog AS MATERIALIZED (
+            SELECT place_id, name, area_id, address, google_place_id AS external_id,
+                   {NORMALIZED_NAME} AS catalog_name
+            {PUBLIC_PLACES} AND (EXISTS (SELECT 1 FROM requested WHERE area IS NULL)
+                                 OR area_id IN (SELECT area FROM requested))
+        )
         SELECT requested.ordinal, matched.*,
             CASE WHEN matched.place_id IS NULL THEN requested.area IS NULL OR EXISTS (
-                SELECT 1 {PUBLIC_PLACES} AND area_id = requested.area
+                SELECT 1 FROM catalog WHERE area_id = requested.area
             ) ELSE true END AS area_exists,
             CASE WHEN matched.place_id IS NULL THEN EXISTS (
-                SELECT 1 {PUBLIC_PLACES} AND (requested.area IS NULL OR area_id = requested.area)
-                    AND strpos({NORMALIZED_NAME}, requested.normalized_name) > 0
+                SELECT 1 FROM catalog WHERE (requested.area IS NULL OR area_id = requested.area)
+                    AND strpos(catalog_name, requested.normalized_name) > 0
             ) ELSE false END AS partial
-        FROM unnest(CAST(:names AS text[]), CAST(:areas AS text[])) WITH ORDINALITY
-            AS requested(normalized_name, area, ordinal)
+        FROM requested
         LEFT JOIN LATERAL (
-            {PUBLIC_IDENTITIES} AND (requested.area IS NULL OR area_id = requested.area)
-                AND {NORMALIZED_NAME} = requested.normalized_name
+            SELECT place_id, name, area_id, address, external_id FROM catalog
+            WHERE (requested.area IS NULL OR area_id = requested.area)
+                AND (catalog_name = requested.normalized_name OR place_id = requested.alias_id)
             ORDER BY place_id LIMIT :limit
         ) AS matched ON true
         ORDER BY requested.ordinal, matched.place_id
-    """), {"names": [place_key(name) for name in names], "areas": list(areas), "limit": limit,
+    """), {"names": normalized, "aliases": [PLACE_ALIASES.get(name) for name in normalized],
+           "areas": list(areas), "limit": limit,
            "virtual_ids": sorted(VIRTUAL_IDS), "combining_marks": COMBINING_MARKS}).mappings().all()
     results = {}
     for row in rows:
@@ -127,14 +168,15 @@ def lookup_place_identity_batch(session, keys, *, limit):
 
 
 def lookup_place_identities(session, name, *, area_id, limit, saved_by=None):
+    normalized = place_key(name)
     scope = ('AND EXISTS (SELECT 1 FROM public.saved_places s '
              'WHERE s.user_id = :saved_by AND s.place_id = places.place_id)') if saved_by is not None else ''
     return session.execute(text(f"""
-        {PUBLIC_IDENTITIES} AND {NORMALIZED_NAME} = :name
+        {PUBLIC_IDENTITIES} AND ({NORMALIZED_NAME} = :name OR place_id = :alias_id)
         AND (CAST(:area_id AS text) IS NULL OR area_id = :area_id)
         {scope}
         ORDER BY place_id LIMIT :limit
-    """), {"name": place_key(name), "combining_marks": COMBINING_MARKS,
+    """), {"name": normalized, "alias_id": PLACE_ALIASES.get(normalized), "combining_marks": COMBINING_MARKS,
            "area_id": area_id, "limit": limit, "virtual_ids": sorted(VIRTUAL_IDS), "saved_by": saved_by}).mappings().all()
 
 
@@ -160,6 +202,41 @@ def fetch_place_identities(session, place_ids):
     return session.execute(text(f"""
         {PUBLIC_IDENTITIES} AND place_id = ANY(CAST(:ids AS text[]))
     """), {"ids": list(place_ids), "virtual_ids": sorted(VIRTUAL_IDS)}).mappings().all()
+
+
+def destination_candidates(session, area_ids, taxonomies, excluded_names, preferred_place_ids=()):
+    """One query for all cities; retain variety before taking 15 candidates per city."""
+    # Do not fetch large TOASTed photos to compare them with empty JSON literals.
+    # Rank narrow rows first and load the public fields only for the shortlist.
+    return session.execute(text(f"""
+        WITH candidates AS (
+            SELECT place_id, area_id, rating,
+                row_number() OVER (PARTITION BY area_id, primary_taxonomy ORDER BY
+                    (place_id = ANY(CAST(:favorites AS text[]))) DESC,
+                    (CASE WHEN pg_column_size(photos) > 32 THEN true
+                          ELSE photos IS NOT NULL AND photos NOT IN ('[]'::jsonb, '{{}}'::jsonb, 'null'::jsonb) END) DESC,
+                    rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id) AS category_rank,
+                (primary_taxonomy = ANY(CAST(:taxonomies AS text[]))
+                    OR taxonomy_tags && CAST(:taxonomies AS text[])) AS interest_match
+            {PUBLIC_PLACES}
+              AND area_id = ANY(CAST(:areas AS text[])) AND {ACTIVITY_FILTER}
+              AND COALESCE(business_status, '') NOT IN ('CLOSED_PERMANENTLY', 'CLOSED_TEMPORARILY')
+              AND lower(name) <> ALL(CAST(:excluded AS text[]))
+              AND place_id <> ALL(CAST(:excluded_ids AS text[]))
+        ), ranked AS (
+            SELECT *, row_number() OVER (PARTITION BY area_id ORDER BY
+                interest_match DESC NULLS LAST, category_rank, rating DESC NULLS LAST, place_id) AS area_rank
+            FROM candidates
+        ), shortlist AS MATERIALIZED (
+            SELECT place_id, area_rank FROM ranked WHERE area_rank <= 15
+        )
+        SELECT p.place_id, p.name, p.area_id, p.description, p.primary_taxonomy, p.address,
+               p.rating, p.price, p.photos
+        FROM shortlist s JOIN public.places p ON p.place_id = s.place_id
+        ORDER BY p.area_id, s.area_rank
+    """), {'areas': area_ids, 'taxonomies': taxonomies, 'excluded': [n.lower() for n in excluded_names],
+           'excluded_ids': excluded_names, 'favorites': list(preferred_place_ids),
+           'virtual_ids': sorted(VIRTUAL_IDS)}).mappings().all()
 
 
 def discover_places(session, *, city=None, latitude=None, longitude=None, limit=8):
@@ -274,7 +351,7 @@ SEARCH_COLUMNS = (
     PlaceRecord.category, PlaceRecord.types, PlaceRecord.primary_taxonomy, PlaceRecord.taxonomy_tags,
     PlaceRecord.address, PlaceRecord.rating, PlaceRecord.user_rating_count, PlaceRecord.business_status,
     PlaceRecord.timezone, PlaceRecord.opening_hours, PlaceRecord.opening_hours_verified, PlaceRecord.price,
-    PlaceRecord.last_verified_at,
+    PlaceRecord.last_verified_at, PlaceRecord.photos,
 )
 
 

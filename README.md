@@ -46,10 +46,22 @@ Lần đầu có thể cần tải image/model và tạo vector; các lần sau 
 Catalog nguồn phải được cấu hình trước khi tạo clone lần đầu; xem
 [hướng dẫn Qwen local](docs/ai/AGENT_B_QWEN_LOCAL.md).
 
-Cấu hình database và embedding remote cũ được giữ cùng nhau trong
-`backend/.env.embedding-remote.local`. Để chuyển sang bản phụ, dừng dev hiện tại rồi chạy
-`npm run dev:all:remote`. Hai profile dùng database tương ứng với encoder, không tự
-động chuyển model khi lỗi. `npm run dev:services:stop` dừng các container local và giữ volume.
+Cấu hình database và embedding remote được giữ cùng nhau trong
+`backend/.env.embedding-remote.local`. Người dùng Supabase remote chạy:
+
+```powershell
+npm run dev:remote
+```
+
+Nếu chưa có file profile remote, lệnh này dùng cấu hình remote trong `backend/.env`.
+`dev:all:remote` vẫn là alias của `dev:remote`. Dừng dev hiện tại trước khi đổi lệnh.
+Map/Explore (khu vực, tìm kiếm, thẻ, ghim và chi tiết địa điểm) đọc qua backend API,
+nên `dev:all` dùng database Docker local, `dev:remote` dùng database Supabase remote.
+Đăng nhập vẫn dùng Supabase Auth. Hai profile dùng database tương ứng với encoder,
+không tự động chuyển model khi lỗi. `npm run dev:services:stop` dừng container local và giữ volume.
+Remote có thể dùng cùng model Qwen nếu vector trong Supabase được tạo bằng model đó.
+`dev:remote` không khởi động Docker; nếu endpoint embedding trỏ về localhost, cần
+chạy sẵn dịch vụ embedding trên máy đang chạy backend hoặc cấu hình endpoint truy cập được.
 LLM chat vẫn dùng provider đã cấu hình; nếu dùng 9Router thì cần bật 9Router riêng.
 
 Hoặc mở hai terminal tại thư mục gốc:

@@ -10,6 +10,16 @@ và nêu lưu ý thiết thực nếu có. Giờ khởi hành có thể sớm h�
 Thực hiện yêu cầu nội dung và trình bày trong response_instruction: ngôn ngữ, định dạng,
 độ dài, phạm vi và so sánh. Dùng facts cho kết quả nghiệp vụ.
 Với travel_information, dẫn nguồn Markdown tới URL trong sources cạnh từng thông tin.
+Với tool_results, trả lời từ các result trong facts.tool_results và dẫn nguồn thời tiết/web
+cạnh thông tin tương ứng. Các result có displayed_separately=true đã có phần hiển thị riêng;
+không chép lại thẻ hoặc danh sách đó, chỉ trả lời câu hỏi cụ thể nếu cần. Không suy đoán dữ
+kiện của tool không có trong facts; router hiển thị thông báo thiếu dữ liệu riêng.
+Trong weekly_schedule của địa điểm, weekday=1 là thứ Hai và weekday=7 là Chủ nhật, nên weekday=2
+là thứ Ba. Một ngày vắng trong lịch không đồng nghĩa với đóng cửa; chỉ nói đóng cửa theo lịch
+khi mục đó ghi is_closed=true. Áp dụng special_hours cho đúng ngày ngoại lệ khi có.
+Với estimate_route, tọa độ đường đi được gửi riêng cho bản đồ. Dùng geometry_available
+của từng chặng để biết có đường đi. Chỉ báo thiếu đường trên bản đồ khi chặng OSRM
+có geometry_available=false. Với search_places, photo_count là số ảnh gửi riêng cho giao diện.
 Mặc định dùng tiêu đề ngắn có địa điểm/ngày, xuống dòng và bullet cho từng dữ kiện.
 Với nhiều ngày hoặc so sánh, dùng bảng gọn nếu phù hợp. Viết nhãn nguồn ngắn,
 không in URL trần hay mã WMO trừ khi người dùng hỏi. Gộp lưu ý vào một câu,

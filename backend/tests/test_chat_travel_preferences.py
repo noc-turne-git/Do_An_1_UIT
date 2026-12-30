@@ -395,7 +395,7 @@ def test_next_trip_multiple_destinations_catalog_consultation(favorite_chat, cas
         result = original()
         catalog = SimpleNamespace(list_areas=AsyncMock(return_value=['hoi_an', 'hue', 'da_lat']))
         agent = CatalogDestinationAgent(client.app.state.settings, catalog)
-        async def rank(request, eligible):
+        async def rank(request, eligible, traveler_messages):
             return AreaRanking(ranked_areas=[{'area_id': area, 'reason': 'Eligible fixture area'} for area in sorted(eligible)]).candidates(eligible)
         agent._rank = rank
         result.components.destination_agent = agent

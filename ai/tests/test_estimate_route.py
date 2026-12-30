@@ -50,6 +50,43 @@ def test_two_stops_falls_back_without_drawing_geometry():
     assert result.options[0].legs[0].geometry is None
 
 
+@pytest.mark.parametrize('geometry', [None, [[106.0, 10.0], [107.0, 11.0]]])
+def test_osrm_numbers_are_preserved_when_geometry_is_missing(geometry):
+    from ai.planning.routing_matrix import RoutingMatrices
+    from shared.contracts import RoadRoutingProvenance, TravelMatrix
+
+    provenance = RoadRoutingProvenance(source_url='http://localhost:5000', network_mode='car')
+    matrices = RoutingMatrices(
+        time=TravelMatrix(locations=['a', 'b'], mode='car', unit='minutes',
+            values=[[0, 31], [32, 0]], provenance=provenance),
+        distance=TravelMatrix(locations=['a', 'b'], mode='car', unit='m',
+            values=[[0, 25481], [25000, 0]], provenance=provenance))
+    tool = EstimateRouteTool.__new__(EstimateRouteTool)
+    tool.place_tool = SimpleNamespace(execute=AsyncMock(return_value=batch(
+        found('a', 'A', 10, 106), found('b', 'B', 11, 107))))
+    estimator = SimpleNamespace(estimate=lambda *_: pytest.fail('OSRM numbers must not be replaced'))
+    provider = SimpleNamespace(build=lambda _: matrices, route_geometry=lambda *_: geometry,
+                               estimator=estimator)
+    tool.settings = SimpleNamespace(build_routing_provider=lambda _: provider)
+    result = run(tool.execute(args()))
+    option = result.options[0]
+    assert (option.distance_m, option.duration_minutes, option.estimated) == (25481, 31, False)
+    assert option.legs[0].method == 'OSRM'
+    assert option.legs[0].geometry == geometry
+
+
+def test_full_estimated_matrix_does_not_try_to_fetch_road_geometry():
+    tool = EstimateRouteTool.__new__(EstimateRouteTool)
+    tool.place_tool = SimpleNamespace(execute=AsyncMock(return_value=batch(
+        found('a', 'A', 10, 106), found('b', 'B', 11, 107))))
+    provider = HaversineRoutingMatrix(mode='motorbike')
+    provider.route_geometry = lambda *_: pytest.fail('Estimated coordinates are not a road route')
+    tool.settings = SimpleNamespace(build_routing_provider=lambda _: provider)
+    result = run(tool.execute(args(('motorbike',))))
+    assert result.options[0].estimated is True
+    assert result.options[0].legs[0].method == 'HAVERSINE'
+
+
 def test_multiple_stops_and_modes_preserve_requested_order():
     place_tool = SimpleNamespace(execute=AsyncMock(return_value=batch(*[
         found(key, key.upper(), 10 + i, 106 + i) for i, key in enumerate('abc')])))
@@ -141,3 +178,29 @@ def test_route_execution_error_preserves_the_runtime_error(monkeypatch):
     assert turn.error == turn.tool_status == 'TOOL_EXECUTION_ERROR'
     assert turn.route_result is None
     assert not turn.planning and len(model.requests) == 1
+
+
+@pytest.mark.parametrize('estimated', [True, False])
+def test_route_reply_explains_coordinate_estimate_or_missing_map_without_changing_numbers(monkeypatch, estimated):
+    from ai.agents.llm import MockLLMAdapter
+    from ai.schemas.route_tools import EstimateRouteResult, RouteLeg, RouteOption, RouteStop
+    from orchestrator_support import chat
+    from test_graph_workflow import workflow
+
+    route = EstimateRouteResult(status='COMPLETED', stops=[
+        RouteStop(place_id=name, name=name, latitude=10, longitude=106) for name in ['A', 'B']],
+        options=[RouteOption(mode='car', distance_m=25481, duration_minutes=31, estimated=estimated,
+            legs=[RouteLeg(from_place_id='A', to_place_id='B', distance_m=25481, duration_minutes=31,
+                           method='HAVERSINE' if estimated else 'OSRM', geometry=None)])])
+    monkeypatch.setattr(EstimateRouteTool, 'execute', AsyncMock(return_value=route))
+    model = MockLLMAdapter([{'kind': 'tools', 'tool_calls': [{'id': 'route', 'name': 'estimate_route',
+        'arguments': {'places': [{'place_name': 'A'}, {'place_name': 'B'}], 'modes': ['car']}}]}])
+    turn = chat(workflow(), 'Travel time', llm=model, place_reader=object(), place_resolver=object())
+    assert turn.route_result == route
+    assert '31 phút' in turn.reply and '25.48 km' in turn.reply
+    assert 'Haversine' not in turn.reply
+    if estimated:
+        assert 'ước tính theo vị trí hai điểm' in turn.reply
+    else:
+        assert 'chưa tải được đường đi trên bản đồ' in turn.reply
+    assert len(model.requests) == 1

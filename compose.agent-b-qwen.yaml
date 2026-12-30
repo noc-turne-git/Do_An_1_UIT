@@ -4,7 +4,7 @@ services:
     profiles: [agent-b-qwen]
     env_file: ./docker/agent-b-qwen/.env.local
     ports:
-      - "127.0.0.1:55437:5432"
+      - "127.0.0.1:${QWEN_CATALOG_PORT:-55437}:5432"
     volumes:
       - qwen-catalog:/var/lib/postgresql/data
     cpus: 0.5

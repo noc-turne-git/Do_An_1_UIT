@@ -11,7 +11,24 @@ from ai.tools.travel_information import TOOL_NAME as TRAVEL
 
 class ChatToolPolicy:
     """A single writer per user input, even if the model changes call IDs."""
-    parallel_tool_calls = False
+    parallel_tool_calls = True
+    read_tools = frozenset({TOOL_NAME, TRAVEL, ROUTE, COST, SEARCH, ANALYSIS})
+
+    @staticmethod
+    def model_result(result):
+        """Keep card images and route polylines in the receipt and raw trace only."""
+        if result.tool_name not in {SEARCH, ROUTE} or result.error or result.output is None:
+            return result
+        facts = result.model_dump(mode='json', include={'output'})
+        if result.tool_name == SEARCH:
+            for item in facts['output'].get('items', []):
+                place = item['place']
+                place['photo_count'] = len(place.pop('photos', None) or [])
+        else:
+            for option in facts['output'].get('options', []):
+                for leg in option['legs']:
+                    leg['geometry_available'] = bool(leg.pop('geometry', None))
+        return result.model_copy(update=facts)
 
     def __init__(self):
         self.place_rejection = None
@@ -64,9 +81,17 @@ class ChatToolPolicy:
             self.analysis_rejection = result
 
     def check_batch(self, calls, executed):
-        if len(calls) != 1:
+        # Repeated venue reads belong in get_place_details.places; stateful tools stay isolated.
+        if len(calls) > 1 and (any(call.name not in self.read_tools for call in calls)
+                              or len({call.name for call in calls}) != len(calls)):
             return 'MULTIPLE_TOOL_CALLS'
-        call = calls[0]
+        for call in calls:
+            error = self._check_call(call, executed)
+            if error:
+                return error
+        return None
+
+    def _check_call(self, call, executed):
         if self.travel_rejection is not None and call.name != TRAVEL:
             return 'TRAVEL_INFORMATION_RETRY_REQUIRED'
         if self.place_rejection is not None and call.name != TOOL_NAME:
@@ -118,6 +143,8 @@ class ChatToolPolicy:
         return bool(result.output.get('validation_error'))
 
     def stop_after(self, result):
+        if result.error:
+            return True
         if result.tool_name == TRAVEL and result.output.get('response_mode') == 'brief_weather':
             return True
         return bool(result.tool_name in {TOOL_NAME, FAVORITES, PREFERENCES, ROUTE, COST, SEARCH, ANALYSIS} or result.error

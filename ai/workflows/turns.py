@@ -5,6 +5,8 @@ from uuid import UUID, uuid4
 from pydantic import Field
 from ai.schemas.chat_memory import ReceiptEvidence, SummaryUpdate
 from ai.schemas.place_contracts import PlaceTurnState
+from ai.schemas.search_tools import SearchPresentation
+from ai.schemas.destination_showcase import DestinationShowcase
 from ai.workflows.destination.next_trip import NextTripOffer
 from ai.schemas.travel_preferences import ManagementCard
 from ai.schemas.favorite_places import FavoriteCard, FavoriteChoice, FavoriteProposal, ListFavorites
@@ -40,6 +42,8 @@ class TurnResult:
     consultation: DestinationConsultation | None = None
     place_lookup: PlaceTurnState | None = None
     route_result: object | None = None
+    search_results: SearchPresentation | None = None
+    destination_showcase: DestinationShowcase | None = None
     memory_update: SummaryUpdate | None = None
     memory_catalog_evidence: tuple[ReceiptEvidence, ...] = ()
     planning_turn: bool = False
