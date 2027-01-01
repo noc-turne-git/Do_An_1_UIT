@@ -15,7 +15,7 @@ from ai.planning.extraction import extract_itinerary, snapshot
 from ai.planning.constraints import budget_floor_twice
 from ai.planning.objectives import (
     add_budget_priority, budget_diagnostics, budget_pool_cost_upper_bound, budget_quality_utility,
-    budget_search_utility, search_value,
+    budget_search_utility, raised_budget_utility, search_value,
 )
 from ai.planning.scheduling_policy import (
     COMPACT_GAP_MINUTES, DISH_FAMILY,
@@ -526,7 +526,9 @@ def solve_edit(built, solver, started, deadline, callback):
     # An edit of single stops keeps to them.
     spending = (baseline.adaptable_days and p.optimization.budget_profile == "utilization"
                 and built.flexible_cost_inputs is not None and not isinstance(built.cost_midpoint_twice, int))
-    objective = budget_search_utility(built) if spending else built.utility
+    raised = baseline.spending_target_vnd if spending else None
+    objective = (raised_budget_utility(built, raised) if raised else
+                 budget_search_utility(built) if spending else built.utility)
     model.maximize(objective)
     seed = model.clone()
     # Without this hint the search can settle on another hotel and never return.
@@ -572,7 +574,13 @@ def solve_edit(built, solver, started, deadline, callback):
                 if node.kind == "visit" or node.meal in paid and node.high >= paid[node.meal]:
                     with_major.add(node.present == 0)
         seeds.insert(0, with_major)
-    for index, candidate in enumerate(seeds, 1):  # A second seed takes half a share more.
+    if raised:
+        # The search rarely leaves the accepted stops by itself, so first ask for a plan
+        # that reaches the target. The other seeds follow when there is none.
+        upgraded = model.clone()
+        upgraded.add(built.cost_midpoint_twice >= 2 * raised)
+        seeds.insert(0, upgraded)
+    for index, candidate in enumerate(seeds, 1):  # Each further seed takes half a share more.
         seed_solver = cp_model.CpSolver()
         seed_solver.parameters.copy_from(solver.parameters)
         seed_deadline = started + (deadline - started) * EDIT_SEED_SHARE * (1 + index) / 2

@@ -18,6 +18,7 @@ from app.models.workspace import Input, ItineraryPresentation, Label, TripWorksp
 from app.services.conversations import ConversationRepository, ConversationWorkflowPersistence
 from app.repositories.workflows import try_chat_turn_lock
 from shared.contracts import CostRange, PriceStatus, TripRequest, AnswerHistory, Itinerary, PendingQuestion, SelectionPolicy
+from ai.agents.recommendation.embeddings import warm_local_embedding
 from ai.interface import GraphRun, empty_request, run_turn, StaleTurn
 from ai.planning.cost_projection import project_itinerary_costs
 from ai.planning.itinerary_analysis import ItineraryEvidence
@@ -321,6 +322,8 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     next_trip_interaction = body.next_trip_answer is not None
     suggestion_interaction = body.trip_preference_suggestion_answer is not None
     management_interaction = body.favorite_answer is not None or preference_interaction
+    if not management_interaction:
+        warm_local_embedding(request.app.state.settings)
     if not management_interaction and isinstance(graph, partial):
         graph = graph()
     # Bind an existing conversation before its first database lookup so the

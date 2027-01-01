@@ -3,7 +3,7 @@ import json
 
 from pydantic import Field
 
-from ai.planning.constraints import opening_windows
+from ai.planning.constraints import budget_cost_categories, opening_windows
 from ai.planning.itinerary_edits import slot_key
 from ai.planning.place_references import match_place_references, place_key, required_place_references
 from ai.schemas.itinerary_edits import EditInstructions
@@ -214,6 +214,17 @@ def with_accepted_places(run, pool, *, max_pool):
                             avoid_refs=request.destination.avoid_places).candidates
 
 
+def raised_spending_target(itinerary, before, request, old_input, planning_input):
+    """Scale the expected cost with a budget raise for the same group, dates and cost scope."""
+    old, new, cost = old_input.budget.amount, planning_input.budget.amount, itinerary.summary.total_cost
+    if (not old or not new or new <= old or cost is None or before.travelers != request.travelers
+            or len(old_input.time_constraints.days) != len(planning_input.time_constraints.days)
+            or budget_cost_categories(old_input) != budget_cost_categories(planning_input)):
+        return None
+    # Nine tenths is the spending floor of a new plan. Beyond it, more spending has no value.
+    return min((cost.min + cost.max) * new // (2 * old), 9 * new // 10) or None
+
+
 def apply_baseline(run, planning_input, handoff):
     """Attach the accepted itinerary to a solver input built for the edited request."""
     itinerary, places, before, old_input = accepted_itinerary(run)
@@ -266,7 +277,9 @@ def apply_baseline(run, planning_input, handoff):
     adaptable = [number for number, day in days.items() if number not in plan.fixed_days and (
         retune or old_days.get(number) != day.model_dump(exclude={"date", "meal_windows"}))]
     baseline = ItineraryBaseline(activities=activities, replacements=replacements, fixed_days=plan.fixed_days,
-                                 adaptable_days=adaptable, hotel_id=hotel, keep_hotel=plan.keep_hotel)
+                                 adaptable_days=adaptable, hotel_id=hotel, keep_hotel=plan.keep_hotel,
+                                 spending_target_vnd=raised_spending_target(
+                                     itinerary, before, request, old_input, planning_input))
     # Assign through validation so the baseline is checked against this input.
     return PlanningInput.model_validate(planning_input.model_dump() | {"baseline": baseline.model_dump()})
 

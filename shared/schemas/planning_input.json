@@ -661,6 +661,20 @@
           "default": false,
           "title": "Keep Hotel",
           "type": "boolean"
+        },
+        "spending_target_vnd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Expected trip cost to aim for after the user raised the budget.",
+          "title": "Spending Target Vnd"
         }
       },
       "title": "ItineraryBaseline",

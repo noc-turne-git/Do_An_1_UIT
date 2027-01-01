@@ -1,9 +1,16 @@
 """Generate place and query vectors using the same configured provider."""
+import asyncio
+import logging
 from math import isfinite
+from urllib.parse import urlsplit
 
 from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI, OpenAIError
 
 from shared.errors import ApplicationError
+
+logger = logging.getLogger(__name__)
+WARMUP_TIMEOUT_SECONDS = 60  # A cold CPU load has taken up to 26 seconds.
+_warmup = None
 
 
 def embedding_client(settings):
@@ -56,3 +63,26 @@ async def embed_texts(client, settings, texts):
     ):
         raise ApplicationError("place_embedding_invalid", "Provider returned invalid place embeddings")
     return [item.embedding for item in data]
+
+
+def warm_local_embedding(settings):
+    """Load the local model in the background while the turn is being understood.
+
+    Ollama unloads an idle model, and a search waits less time than a reload takes.
+    Remote providers have nothing to load, so they are never called here.
+    """
+    global _warmup
+    host = urlsplit(settings.place_embedding_base_url or '').hostname
+    if settings.llm_provider == 'mock' or host not in {'127.0.0.1', 'localhost', '::1'}:
+        return None
+    if _warmup is None or _warmup.done():
+        _warmup = asyncio.create_task(_load_model(settings))
+    return _warmup
+
+
+async def _load_model(settings):
+    try:
+        async with embedding_client(settings) as client:
+            await embed_texts(client.with_options(timeout=WARMUP_TIMEOUT_SECONDS, max_retries=0), settings, ['warmup'])
+    except Exception as exc:  # The search reports its own failure. Warming up must never affect a turn.
+        logger.warning('Embedding warmup failed: %s', getattr(exc, 'code', type(exc).__name__))

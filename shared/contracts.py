@@ -1531,6 +1531,9 @@ class ItineraryBaseline(Model):
         default_factory=list, description="Days whose own settings changed, where keeping old stops matters less.")
     hotel_id: str | None = None
     keep_hotel: StrictBool = False
+    spending_target_vnd: PositiveInt | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="Expected trip cost to aim for after the user raised the budget.")
 
     @model_validator(mode="after")
     def consistent_keeps(self):

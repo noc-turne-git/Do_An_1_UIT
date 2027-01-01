@@ -27,6 +27,8 @@ from shared.taxonomy import planning_interest
 from ai.planning.scheduling_policy import type_day_allowance, dish_allowance, meal_specialty, DISH_REPEAT_WEIGHT
 
 EARLY_BUDGET_WEIGHT = Fraction(1, 4)
+# After a budget raise, spending below the raised target outweighs small quality differences.
+RAISED_BUDGET_WEIGHT = Fraction(2)
 PREFERENCE_COVERAGE_WEIGHT = Fraction(9, 20)
 EARLY_TRAVEL_WEIGHT = Fraction(3, 5)
 BUDGET_RESOLUTION = 1_000
@@ -108,6 +110,17 @@ def budget_search_utility(built, value=None):
     coefficient = round(built.utility_scale * EARLY_BUDGET_WEIGHT * Fraction(step, 2 * p.budget.amount))
     quality = budget_quality_utility(built) if p.optimization.budget_profile == "utilization" else built.utility
     return quality - coefficient * rounded_gap
+
+
+def raised_budget_utility(built, target):
+    """The early search objective, less a charge for expected spending below a raised target."""
+    model, amount = built.model, built.input.budget.amount
+    step = max(1, 2 * amount // BUDGET_RESOLUTION)
+    steps = (2 * target + step - 1) // step
+    short = model.new_int_var(0, steps, "raised_budget_shortfall_steps")
+    model.add(short * step >= 2 * target - built.cost_midpoint_twice)
+    coefficient = round(built.utility_scale * RAISED_BUDGET_WEIGHT * Fraction(step, 2 * amount))
+    return budget_search_utility(built) - coefficient * short
 
 
 def budget_quality_utility(built):
