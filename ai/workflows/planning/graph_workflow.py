@@ -70,7 +70,7 @@ from ai.schemas.interaction_contracts import (
     SupplementalSearchRequest, SupplementalSearchResult,
 )
 from ai.workflows.planning.itinerary_edit import (
-    EditFailure, ItineraryEdit, apply_baseline, bind_instructions, conflict_explanation, is_accepted,
+    EditFailure, ItineraryEdit, accepted_itinerary, apply_baseline, bind_instructions, conflict_explanation, is_accepted,
     restore_accepted, snapshot_accepted, with_accepted_places,
 )
 from ai.workflows.planning.interaction_runtime import collect_interactions
@@ -81,7 +81,9 @@ from ai.agents.recommendation.scoring import pool_cap
 from ai.workflows.planning.search_progress import assess_progress, target_metrics
 from ai.workflows.planning.progress import report_planning_stage
 from ai.workflows.planning.workflow_state import ArtifactLineage, PendingProgress
-from ai.workflows.planning.planning_response import PLANNING_FAILURE_MESSAGES, PLANNING_MESSAGES, render_itinerary
+from ai.workflows.planning.planning_response import (
+    PLANNING_FAILURE_MESSAGES, PLANNING_MESSAGES, meal_conflict_text, render_itinerary,
+)
 
 UNSCHEDULABLE_SERVICES = {"shared_purchase_unsupported", "boat_transit_unsupported"}
 PlanningOutcome = Literal["completed", "blocked", "shared_purchase_unsupported",
@@ -969,6 +971,8 @@ class LangGraphOrchestrator:
                     explanation = f"Chưa xác định được địa điểm trong danh mục: {', '.join(unresolved)}."
         names = ({item.place_id: item.candidate.name for item in handoff.budget_evaluation.places}
                  if isinstance(handoff, PlanningHandoff) else {})
+        if run.edit is not None:  # A replaced venue has left the new candidate pool.
+            names = {place.place_id: place.name for place in accepted_itinerary(run)[1]} | names
         run.explanation = conflict_explanation(run.solver_input, itinerary, names) or explanation
         StateMachine(run).update(status="awaiting_relaxation")
         if (outcome not in {"blocked", "infeasible"} or not isinstance(handoff, PlanningHandoff)
@@ -1528,7 +1532,9 @@ class LangGraphOrchestrator:
                     result={'code': exc.code, 'message': exc.message,
                             'pending_fields': exc.pending_fields, 'issues': exc.issues})
                 fields = actionable_time_fields(r.outputs["request_parser"], exc.issues) if r.interaction else []
-                if fields:
+                if exc.issues and all(issue.meal_conflicts for issue in exc.issues):
+                    self._ask_about_meal_times(r, exc)
+                elif fields:
                     self._ask_planner(r, fields, issues=exc.issues)
                 elif exc.pending_fields and all(i.code == "missing_required_field" for i in exc.issues):
                     StateMachine(r, self.persistence).clarify(
@@ -1766,6 +1772,19 @@ class LangGraphOrchestrator:
             wording = ("Giờ đến hoặc giờ rời đang xung đột với khung hoạt động. "
                        "Bạn có thể xác nhận lại giờ địa phương không?")
         StateMachine(run, self.persistence).clarify(fields, request=run.outputs["request_parser"], wording=wording)
+
+    def _ask_about_meal_times(self, run, error):
+        """The user decides between a required meal and the day hours. Neither is changed here."""
+        statement, choice = meal_conflict_text([item for issue in error.issues for item in issue.meal_conflicts])
+        sm = StateMachine(run, self.persistence)
+        if run.state.clarification_round >= run.state.max_clarification_rounds:
+            run.explanation = f"{statement} {choice}"
+            sm.fail(run.state.current_step, error.code, error.message)
+            return
+        kept = "Lịch hiện tại vẫn được giữ cho đến khi bạn chọn. " if run.edit is not None else ""
+        sm.issue_question(QuestionSpec("trip_request", ("meal_requirements", "omitted_meals", "daily_preferences"),
+                                       wording=f"{statement} {kept}{choice}", resolves_conflict=True),
+                          request=run.outputs["request_parser"])
 
     def _update_episode_policy(self, r, request):
         episode = r.state.destination_episode
@@ -2231,6 +2250,10 @@ class LangGraphOrchestrator:
         if not legacy and self.persistence:
             trip_id, request_id = self.persistence.prepare_turn(request, previous,
                 trip_id=trip_id, request_id=request_id)
+        if previous and question is not None and edit_instructions and previous.edit is not None:
+            # A reply to a question of this edit can also say what to keep or swap.
+            previous = previous.model_copy(deep=True)
+            self._start_edit(previous, edit_instructions)
         # An unreferenced input is an edit. It may supersede an open question,
         # but a referenced response was already checked above and cannot escape it.
         if previous and not legacy and question is None and answer_raw is not None:

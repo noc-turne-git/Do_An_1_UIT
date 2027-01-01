@@ -9,7 +9,7 @@ from sqlalchemy.orm import load_only
 from ai.agents.budget.hotel_prices import read_hotel_rate
 from ai.agents.recommendation.contracts import GooglePlace
 from ai.agents.destination.catalog import AREA_CITIES, PROVINCES, area_key
-from ai.planning.place_references import place_key
+from ai.planning.place_references import PLACE_ALIASES, place_key, reference_keys
 from app.db.models import PlaceRecord
 from shared.contracts import Location, OpeningHours, VisitDuration
 from shared.errors import ApplicationError
@@ -75,11 +75,6 @@ PUBLIC_PLACES = """FROM public.places WHERE source IS DISTINCT FROM 'mock'
     AND place_id <> ALL(CAST(:virtual_ids AS text[]))"""
 PUBLIC_IDENTITIES = f"""SELECT place_id, name, area_id, address, google_place_id AS external_id
     {PUBLIC_PLACES}"""
-
-# Verified public names of curated records. Match the ID alongside exact name
-# matches so area, visibility, ownership and disambiguation still apply.
-# https://crazyhouse.vn/public/biet-thu-hang-nga-va-crazy-house
-PLACE_ALIASES = {'crazy house': 'curated-da_lat-d614121bfbb6'}
 
 
 DISTANCE_KM = """6371 * 2 * asin(sqrt(least(1.0,
@@ -484,7 +479,7 @@ class PlaceCatalog:
                            lower(translate(normalize(access.label, NFKD), 'Đđ', 'Dd')),
                            :combining_marks, '', 'g'), '[[:space:]]+', ' ', 'g'))
                        = ANY(CAST(:names AS text[]))))
-        """), area_id=self._area_id(city), ids=list(references),
+        """), area_id=self._area_id(city), ids=sorted({*references, *reference_keys(references)}),
             names=[place_key(ref) for ref in references], combining_marks=COMBINING_MARKS)
         return self._places(rows, timezone)
 

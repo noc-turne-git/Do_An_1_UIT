@@ -17,8 +17,9 @@ So sánh, nhiều câu/ngày, lời khuyên, ngôn ngữ hoặc định dạng r
 
 Tool không ghi workflow. Input `kind=weather` dùng `city` (và `country_code` nếu cần)
 hoặc `place: PlaceSelector`, kèm `start_date/end_date` tường minh. Địa điểm catalog
-dùng lại PlaceDetailsTool và resolver; thành phố dùng lại area_key/AREA_CITIES trước
-khi geocode. Không tự chọn một kết quả gần đúng hoặc nhiều địa danh cùng tên.
+dùng lại PlaceDetailsTool và resolver. 14 thành phố trong AREA_CITIES dùng tọa độ cố định
+từ GeoNames (`AREA_COORDINATES`) khi `country_code` là null hoặc VN và ghi nguồn GeoNames;
+thành phố khác được geocode qua Open-Meteo. Không tự chọn một kết quả gần đúng hoặc nhiều địa danh cùng tên.
 Khoảng dự báo hỗ trợ hôm nay đến 15 ngày tới; ngoài khoảng trả lỗi, không cắt ngày.
 `kind=web_search` nhận query đầy đủ địa điểm, thời gian và phạm vi.
 

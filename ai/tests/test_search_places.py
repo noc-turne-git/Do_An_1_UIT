@@ -352,6 +352,22 @@ def test_reply_shows_stored_facts_and_the_limits_of_the_data():
     assert turn.search_results.text == turn.reply
 
 
+@pytest.mark.parametrize('flags,intro,note', [
+    ((None, False, None), 'theo lịch đã lưu (chưa xác minh).', 'Mình chưa xác minh được giờ mở cửa ngày 02/01/2027, bạn'),
+    ((True, None, None), 'theo lịch đã lưu.', 'Mình chưa xác minh được giờ mở cửa ngày 02/01/2027 của 2/3 địa điểm, bạn'),
+    ((True, True, True), 'theo lịch đã lưu.', 'Giờ mở cửa lấy theo lịch đã lưu, bạn'),
+])
+def test_reply_about_opening_hours_follows_the_verification_flag(flags, intro, note):
+    hours = {'weekly_schedule': [{'weekday': day, 'open': '08:00', 'close': '17:00', 'is_closed': False}
+                                 for day in range(1, 8)]}
+    reader = Reader(*(hit(f'm{index}', opening_hours=hours, opening_hours_verified=flag)
+                      for index, flag in enumerate(flags)))
+    turn = ask(reader, call(area='Huế', categories=['museum'], open_on='2027-01-02'))
+    assert f'Mình tìm được 3 địa điểm: bảo tàng, tại Huế, mở cửa ngày 02/01/2027 {intro}' in turn.reply
+    assert note in turn.reply
+    assert turn.search_results.introduction in turn.reply and note in turn.search_results.conclusion
+
+
 def test_shortfall_suggests_a_price_change_but_never_changes_the_search():
     reader = Reader(hit('a', low=30000, high=60000), hit('b', low=40000, high=80000), hit('unknown'))
     turn = ask(reader, call(area='Đà Lạt', categories=['cafe'], max_price_vnd=60000, limit=3))

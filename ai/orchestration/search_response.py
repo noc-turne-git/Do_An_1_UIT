@@ -60,10 +60,24 @@ def _item(index, item, *, show_area):
     return '\n\n   '.join(lines)
 
 
+def _unverified_hours(result):
+    """The hours filter reads stored schedules. Only the catalog flag shows that one was verified."""
+    return sum(item.place.opening_hours_verified is not True for item in result.items)
+
+
+def _opening_moment(criteria):
+    if criteria.open_now:
+        return 'lúc này'
+    return ' '.join(filter(None, (f'lúc {criteria.open_time}' if criteria.open_time else None,
+                                  f'ngày {criteria.open_on:%d/%m/%Y}' if criteria.open_on else 'hôm nay')))
+
+
 def _criteria(result):
     """Repeat the applied conditions, so a misread request is visible."""
     criteria, anchor = result.context.criteria, result.context.anchor
     parts = []
+    saved = 'theo lịch đã lưu' + (
+        ' (chưa xác minh)' if result.items and _unverified_hours(result) == len(result.items) else '')
     if criteria.categories:
         parts.append(', '.join(CATEGORY_NAMES[tag].lower() for tag in criteria.categories)
                      if len(criteria.categories) <= 3 else 'nhiều nhóm địa điểm')
@@ -81,11 +95,9 @@ def _criteria(result):
     if criteria.min_rating is not None:
         parts.append(f'đánh giá từ {_number(criteria.min_rating)}')
     if criteria.open_now:
-        parts.append('đang trong giờ mở cửa theo lịch')
+        parts.append(f'đang trong giờ mở cửa {saved}')
     elif criteria.open_on or criteria.open_time:
-        parts.append('mở cửa ' + ' '.join(filter(None, (
-            f'lúc {criteria.open_time}' if criteria.open_time else None,
-            f'ngày {criteria.open_on:%d/%m/%Y}' if criteria.open_on else 'hôm nay'))))
+        parts.append(f"mở cửa {_opening_moment(criteria)} {saved}")
     if criteria.semantic_query:
         parts.append(f'ưu tiên “{_text(criteria.semantic_query)}”')
     return ', '.join(parts)
@@ -182,7 +194,11 @@ def render_search(result, *, sections=False):
         if context.anchor:
             notes.append('Khoảng cách tính theo đường chim bay.')
         if context.criteria.open_now or context.criteria.open_on or context.criteria.open_time:
-            notes.append('Giờ mở cửa lấy theo lịch đã lưu, bạn nên xác nhận trước khi đi.')
+            unverified = _unverified_hours(result)
+            some = f' của {unverified}/{len(result.items)} địa điểm' if unverified < len(result.items) else ''
+            notes.append(f'Mình chưa xác minh được giờ mở cửa {_opening_moment(context.criteria)}{some}, '
+                         'bạn nên xác nhận trước khi đi.' if unverified else
+                         'Giờ mở cửa lấy theo lịch đã lưu, bạn nên xác nhận trước khi đi.')
         if notes:
             lines.append(' '.join(notes))
         if context.has_more:

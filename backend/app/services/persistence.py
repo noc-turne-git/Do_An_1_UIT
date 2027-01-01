@@ -341,10 +341,11 @@ class WorkflowPersistence(OwnedRepository):
         # Legacy snapshots can still contain questions for decisions now known
         # to be closed. Retire the entire wording, including grouped questions,
         # without refunding either counter or changing destination-agent choices.
+        # A conflict question reopens settled fields on purpose and stays open.
         from ai.workflows.clarification.clarification_questions import askable_fields
         collected = run.outputs.get('request_parser')
         if not read_only and collected is not None and run.state.status == 'clarifying' and any(
-                question.kind != 'planning_interaction'
+                question.kind != 'planning_interaction' and not question.resolves_conflict
                 and askable_fields(collected, question.kind, question.fields,
                     constraint_proposal=question.constraint_proposal,
                     parser=run.state.current_step == 'request_parser') != tuple(question.fields)

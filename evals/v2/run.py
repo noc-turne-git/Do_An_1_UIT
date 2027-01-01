@@ -22,7 +22,7 @@ from evals.v2.artifacts import (export_turn, generate_report, read_json, review_
 ROOT = Path(__file__).resolve().parent
 DEFAULT_SOURCE = ROOT.parents[1] / 'ai' / 'logs' / 'conversations'
 DEMO_EMAIL = 'demo@example.com'
-DEMO_PASSWORD = '1'
+DEMO_PASSWORD = '123456'
 
 
 def validate_dataset(dataset):

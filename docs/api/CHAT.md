@@ -220,7 +220,7 @@ Configure `LLM_PROVIDER=openai`, `OPENAI_MODEL` and `OPENAI_API_KEY` (or
 `LLM_MODEL` and `LLM_API_KEY`). The HTTP graph also requires PostgreSQL and
 the place catalog. `OPENAI_BASE_URL` optionally selects a compatible provider.
 The chat orchestrator always uses AgentHarness. Default timeouts are 330 seconds
-for the orchestrator including tools, 300 for plan_trip, and 10 for the composer.
+for the orchestrator including tools, 300 for plan_trip, and 30 for the composer.
 For local experiments, `DISABLE_EXECUTION_TIMEOUTS=true` disables these execution
 deadlines and LLM/embedding client HTTP timeouts. Manual cancellation still works.
 The solver keeps its own configured search limit.

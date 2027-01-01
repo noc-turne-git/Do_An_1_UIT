@@ -42,7 +42,7 @@ class AISettings(BaseSettings):
     disable_execution_timeouts: bool = False
     orchestrator_timeout_seconds: float = Field(default=330, gt=0)
     plan_trip_timeout_seconds: float = Field(default=300, gt=0)
-    composer_timeout_seconds: float = Field(default=10, gt=0)
+    composer_timeout_seconds: float = Field(default=30, gt=0)
     tavily_api_key: SecretStr | None = None
     travel_information_timeout_seconds: float = Field(default=12, gt=0, le=25)
     chat_memory_enabled: bool = True

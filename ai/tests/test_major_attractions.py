@@ -130,3 +130,18 @@ def test_ba_na_is_reached_at_the_cable_car_station_for_half_a_day():
     key = "curated-da_nang-a29ad7176213"
     changes, _ = plan("routing", {key: dict.fromkeys(columns) | {"place_id": key}}, {"locations": []})
     assert VisitDuration.model_validate(changes[key]["visit_duration"]).typical_minutes == 240
+
+
+def test_vinpearl_nha_trang_is_reached_at_the_mainland_cable_car_station():
+    access = json.loads((ROOT / "data/road_access.json").read_text(encoding="utf-8"))
+    key = "curated-nha_trang-be36e430c0b9"
+    station = access[key]
+    # The island station is near 109.239 E. Cars can only reach the mainland one.
+    assert 12.2021 < station["latitude"] < 12.2036 and 109.2169 < station["longitude"] < 109.2177
+    columns = ("name", "area_id", "primary_taxonomy", "price", "routing_latitude", "routing_longitude",
+               "routing_label", "visit_duration")
+    changes, _ = plan("routing", {key: dict.fromkeys(columns) | {"place_id": key}}, {"locations": []})
+    assert (changes[key]["routing_latitude"], changes[key]["routing_longitude"], changes[key]["routing_label"]) == (
+        station["latitude"], station["longitude"], station["label"])
+    # 300 minutes in the park plus the ride both ways.
+    assert VisitDuration.model_validate(changes[key]["visit_duration"]).typical_minutes == 320

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from ai.agents.destination.catalog import area_key
+from ai.agents.destination.catalog import AREA_CITIES, AREA_COORDINATES, area_key
 from ai.config import AISettings
 from ai.agents.llm import MockLLMAdapter
 from ai.schemas.travel_information import TravelInformationArgs
@@ -21,6 +21,11 @@ def weather(**kwargs):
         start_date=date(2026, 11, 4), end_date=date(2026, 11, 4), **kwargs)
 
 
+def elsewhere(city='Buôn Ma Thuột', **kwargs):
+    """A city outside the catalog, which still needs geocoding."""
+    return weather(**kwargs).model_copy(update={'city': city})
+
+
 def tool(handler, **kwargs):
     return TravelInformationTool(SimpleNamespace(current_date=date(2026, 11, 4)),
         AISettings(_env_file=None, **kwargs), transport=httpx.MockTransport(handler))
@@ -28,7 +33,7 @@ def tool(handler, **kwargs):
 
 def forecast(request):
     if str(request.url).startswith(GEOCODE):
-        return httpx.Response(200, json={'results': [dict(name='Đà Lạt', country_code='VN', latitude=11.94, longitude=108.44)]})
+        return httpx.Response(200, json={'results': [dict(name='Buôn Ma Thuột', country_code='VN', latitude=12.67, longitude=108.04)]})
     assert str(request.url).startswith(FORECAST)
     return httpx.Response(200, json={'timezone': 'Asia/Ho_Chi_Minh', 'daily_units': {
         'temperature_2m_max': '°C', 'temperature_2m_min': '°C', 'precipitation_probability_max': '%'},
@@ -40,7 +45,7 @@ def test_weather_sources_and_exact_dates():
     result = asyncio.run(tool(forecast).execute(weather()))
     assert result.status == 'COMPLETED'
     assert result.facts['daily'][0]['temperature_2m_max'] == 24
-    assert len(result.facts['sources']) == 2
+    assert [source['title'] for source in result.facts['sources']] == ['GeoNames', 'Weather data by Open-Meteo']
     assert 'start_date=2026-11-04' in result.facts['sources'][-1]['url']
 
 
@@ -54,7 +59,7 @@ def test_area_key_folds_every_d_variant(letter):
 def eth_forecast(request):
     if str(request.url).startswith(GEOCODE):
         return httpx.Response(200, json={'results': [
-            dict(name='\u00d0à Lạt', country_code='VN', latitude=11.94, longitude=108.44)]})
+            dict(name='\u00d0ồng Hới', country_code='VN', latitude=17.47, longitude=106.62)]})
     return forecast(request)
 
 
@@ -63,8 +68,8 @@ def test_chat_weather_accepts_eth_spelling_from_geocoder(monkeypatch):
     monkeypatch.setattr(module, 'TravelInformationTool', lambda context, settings, *a:
         TravelInformationTool(context, settings, transport=httpx.MockTransport(eth_forecast)))
     call = dict(kind='tools', tool_calls=[dict(id='weather', name='get_travel_information',
-                arguments=weather(response_mode='brief_weather').model_dump(mode='json'))])
-    turn = chat(workflow(), 'Thời tiết Đà Lạt hôm nay?', call, composer=MockLLMAdapter([]))
+                arguments=elsewhere('Đồng Hới', response_mode='brief_weather').model_dump(mode='json'))])
+    turn = chat(workflow(), 'Thời tiết Đồng Hới hôm nay?', call, composer=MockLLMAdapter([]))
     assert turn.error is None and turn.tool_status == 'COMPLETED'
     assert '**Cao nhất:** 24°C' in turn.reply
 
@@ -72,7 +77,7 @@ def test_chat_weather_accepts_eth_spelling_from_geocoder(monkeypatch):
 def test_geocoding_and_forecast_durations_are_logged_separately(caplog):
     caplog.set_level('INFO', logger='ai.tools.travel_information')
     steps = lambda: [record.args[:2] for record in caplog.records if record.name == 'ai.tools.travel_information']
-    asyncio.run(tool(forecast).execute(weather()))
+    asyncio.run(tool(forecast).execute(elsewhere()))
     assert steps() == [('geocoding', 'completed'), ('forecast', 'completed')]
 
     caplog.clear()
@@ -80,7 +85,7 @@ def test_geocoding_and_forecast_durations_are_logged_separately(caplog):
         if str(request.url).startswith(FORECAST):
             await asyncio.sleep(5)
         return forecast(request)
-    result = asyncio.run(tool(slow_forecast, travel_information_timeout_seconds=.2).execute(weather()))
+    result = asyncio.run(tool(slow_forecast, travel_information_timeout_seconds=.2).execute(elsewhere()))
     assert result.error_code == 'TRAVEL_INFORMATION_TIMEOUT'
     assert steps() == [('geocoding', 'completed'), ('forecast', 'failed')]
     assert AISettings.model_fields['travel_information_timeout_seconds'].default == 12
@@ -96,7 +101,7 @@ def test_timeout_and_no_data():
     def timeout(request):
         raise httpx.ReadTimeout('timeout', request=request)
     assert asyncio.run(tool(timeout).execute(weather())).error_code == 'TRAVEL_INFORMATION_TIMEOUT'
-    assert asyncio.run(tool(lambda r: httpx.Response(200, json={})).execute(weather())).status == 'NEEDS_INPUT'
+    assert asyncio.run(tool(lambda r: httpx.Response(200, json={})).execute(elsewhere())).status == 'NEEDS_INPUT'
     args = weather().model_copy(update={'end_date': date(2026, 12, 1)})
     assert asyncio.run(tool(lambda r: pytest.fail('outside forecast horizon')).execute(args)).error_code == 'FORECAST_RANGE_UNAVAILABLE'
 
@@ -207,3 +212,53 @@ def test_brief_weather_rejects_incompatible_mode_and_keeps_missing_values():
     assert '**Thấp nhất:** Chưa có dữ liệu' in text
     assert 'Chưa có mô tả thời tiết' in text
     assert result.model_dump() == before
+
+
+@pytest.mark.parametrize('area_id', sorted(AREA_CITIES))
+@pytest.mark.parametrize('country_code', [None, 'VN'])
+def test_catalog_cities_use_verified_coordinates_without_geocoding(area_id, country_code):
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return forecast(request)
+
+    args = elsewhere(AREA_CITIES[area_id], country_code=country_code)
+    result = asyncio.run(tool(handler).execute(args))
+    geoname_id, latitude, longitude = AREA_COORDINATES[area_id]
+    assert result.status == 'COMPLETED' and result.facts['location'] == AREA_CITIES[area_id]
+    assert [str(request.url).split('?')[0] for request in requests] == [FORECAST]
+    assert (float(requests[0].url.params['latitude']), float(requests[0].url.params['longitude'])) == (latitude, longitude)
+    assert result.facts['sources'][0] == {'title': 'GeoNames', 'url': f'https://www.geonames.org/{geoname_id}'}
+    assert not any('Geocoding' in source['title'] for source in result.facts['sources'])
+
+
+def test_every_catalog_city_has_coordinates():
+    assert AREA_COORDINATES.keys() == AREA_CITIES.keys()
+
+
+def test_other_countries_and_cities_still_use_geocoding():
+    def places(*rows):
+        return lambda request: (httpx.Response(200, json={'results': list(rows)})
+                                if str(request.url).startswith(GEOCODE) else forecast(request))
+
+    french = dict(name='Hue', country_code='FR', latitude=48.1, longitude=2.5)
+    result = asyncio.run(tool(places(french)).execute(elsewhere('Huế', country_code='FR')))
+    assert (result.facts['latitude'], result.facts['sources'][0]['title']) == (48.1, 'Open-Meteo Geocoding')
+    twin = dict(name='Buôn Ma Thuột', country_code='VN', latitude=1, longitude=1)
+    result = asyncio.run(tool(places(twin, twin)).execute(elsewhere()))
+    assert result.error_code == 'LOCATION_UNRESOLVED'
+
+
+def test_model_is_told_that_web_search_takes_only_a_query():
+    from pydantic import ValidationError
+    from ai.prompts.orchestrator import DESTINATION_PROMPT, TRAVEL_INFORMATION_PROMPT
+
+    schema = TravelInformationArgs.model_json_schema()['properties']
+    for field, value in dict(city='Đà Lạt', country_code='VN', place=dict(place_name='Ga Đà Lạt'),
+                             start_date='2027-01-15', end_date='2027-01-17').items():
+        assert 'Must be null for web_search' in schema[field]['description']
+        assert field in TRAVEL_INFORMATION_PROMPT
+        with pytest.raises(ValidationError, match='web_search requires only query'):
+            TravelInformationArgs(kind='web_search', query='Ga Đà Lạt', **{field: value})
+    assert 'takes priority over the web_search rule' in DESTINATION_PROMPT

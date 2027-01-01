@@ -41,6 +41,7 @@ class QuestionSpec:
     options: tuple[QuestionOption, ...] = ()
     constraint_proposal: ConstraintProposal | None = None
     wording: str | None = None
+    resolves_conflict: bool = False  # Settled answers contradict each other, so they may be asked about again.
 
     def __post_init__(self):
         if not self.fields or any(not field.strip() for field in self.fields):
@@ -177,7 +178,8 @@ def prepare_question(spec: QuestionSpec) -> PendingQuestion:
              for no, (fields, text) in enumerate(groups, 1)]
     return PendingQuestion(question='\n'.join(f'{i.no}. {i.text}' for i in items),
         fields=[path for i in items for path in i.fields], items=items, kind=spec.kind,
-        options=deepcopy(list(spec.options)), constraint_proposal=deepcopy(spec.constraint_proposal))
+        options=deepcopy(list(spec.options)), constraint_proposal=deepcopy(spec.constraint_proposal),
+        resolves_conflict=spec.resolves_conflict)
 
 
 def render_question(question: PendingQuestion) -> str:

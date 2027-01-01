@@ -25,9 +25,7 @@ async def compose(settings, context, *, purpose, result=None, response_instructi
     batch = isinstance(place_details, PlaceBatchResult)
     is_analysis = isinstance(result, AnalyzeItineraryResult)
     is_web_price = isinstance(result, EstimatePlaceCostResult)
-    # Weighing a whole itinerary or several web sources takes longer than wording a result, so both get the regular model limit.
-    timeout = settings.execution_timeout(max(settings.composer_timeout_seconds, settings.llm_timeout_seconds)
-                                         if is_analysis or is_web_price else settings.composer_timeout_seconds)
+    timeout = settings.execution_timeout(settings.composer_timeout_seconds)
     prompt = WEB_PRICE_PROMPT if is_web_price else ANALYSIS_PROMPT if is_analysis else BATCH_PLACE_ANSWER_PROMPT if batch else PLACE_ANSWER_PROMPT if is_place_answer else PROMPT
     definition = AgentDefinition(name='llm_composer', description='Compose the user-facing response',
         system_prompt=prompt,

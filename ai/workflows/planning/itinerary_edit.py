@@ -275,6 +275,9 @@ MEAL_LABELS = {"breakfast": "bữa sáng", "lunch": "bữa trưa", "dinner": "b�
 SLOT_LABELS = {"morning": "buổi sáng", "afternoon": "buổi chiều", "evening": "buổi tối"}
 
 
+UNNAMED_PLACE = "địa điểm đã chọn"  # Internal IDs never reach the user.
+
+
 def _describe(key, planning_input, names):
     kind, _, rest = key.partition(":")
     if key == "budget":
@@ -285,9 +288,9 @@ def _describe(key, planning_input, names):
         return f"giữ nguyên ngày {rest}"
     if kind in {"keep", "replace"}:
         day, _, place_id = rest.partition(":")
-        return f"{'giữ' if kind == 'keep' else 'thay'} {names.get(place_id, place_id)} trong ngày {day}"
+        return f"{'giữ' if kind == 'keep' else 'thay'} {names.get(place_id, UNNAMED_PLACE)} trong ngày {day}"
     if kind == "must_visit":
-        return f"ghé {names.get(rest, rest)}"
+        return f"ghé {names.get(rest, UNNAMED_PLACE)}"
     item = next((item for item in [*planning_input.visit_requirements, *planning_input.meal_requirements]
                  if item.requirement_id == key), None)
     if item is None:
@@ -319,12 +322,33 @@ def _opening_note(key, planning_input):
     return f" Giờ mở cửa ngày {day.day}: {hours}." if hours else f" Địa điểm này đóng cửa ngày {day.day}."
 
 
+def _replacement_already_kept(keys, planning_input, names):
+    """Explain a swap whose new venue is already held on another day. None for any other conflict."""
+    baseline = planning_input.baseline
+    for item in baseline.replacements if baseline else ():
+        target = item.with_place_id
+        if target is None or target in planning_input.revisit_counts or not {target, item.place_id} <= names.keys():
+            continue
+        for held in baseline.activities:
+            if held.place_id != target or held.keep is None or held.day == item.day:
+                continue
+            whole_day = held.day in baseline.fixed_days
+            keep = f"keep_day:{held.day}" if whole_day else f"keep:{held.day}:{target}"
+            if set(keys) == {f"must_visit:{target}", keep, f"replace:{item.day}:{item.place_id}"}:
+                wish = f"giữ nguyên ngày {held.day}" if whole_day else "giữ địa điểm này ở đó"
+                return (f"{names[target]} đã có ở ngày {held.day}, mà bạn muốn {wish}, nên chưa thể thay "
+                        f"{names[item.place_id]} ở ngày {item.day}. Bạn muốn chọn điểm khác không?")
+    return None
+
+
 def conflict_explanation(planning_input, itinerary, names):
     """Name the requests that cannot hold together, from the solver's conflict diagnosis."""
     if planning_input is None or itinerary is None:
         return None
     prefix = "edit_conflict: "
     keys = [detail[len(prefix):] for detail in itinerary.diagnostics.unsatisfied_constraints if detail.startswith(prefix)]
+    if reason := _replacement_already_kept(keys, planning_input, names):
+        return reason
     described = [(key, text) for key in keys if (text := _describe(key, planning_input, names))]
     if not described:
         return None

@@ -4,9 +4,25 @@ import unicodedata
 from shared.contracts import PlaceMealRequirement, PlacePriceLimit, PlaceVisitRequirement
 
 
+# Verified public names of curated records, by normalized name. They only help to
+# look a record up: the requested text and the catalog name stay unchanged.
+# https://crazyhouse.vn/public/biet-thu-hang-nga-va-crazy-house
+# https://vinwonders.com/vi/wonderpedia/news/bang-gia-ve-vinwonders-nha-trang-cap-nhat/
+PLACE_ALIASES = {
+    "crazy house": "curated-da_lat-d614121bfbb6",
+    "vinwonders nha trang": "curated-nha_trang-be36e430c0b9",
+}
+
+
 def place_key(value):
     normalized = unicodedata.normalize("NFKD", value.casefold()).replace("đ", "d")
     return " ".join("".join(ch for ch in normalized if not unicodedata.combining(ch)).split())
+
+
+def reference_keys(references):
+    """Keys that name the same venues as the references, with the record IDs behind their aliases."""
+    keys = {place_key(reference) for reference in references}
+    return keys | {PLACE_ALIASES[key] for key in keys & PLACE_ALIASES.keys()}
 
 
 def resolve_places(references, places):
@@ -30,7 +46,7 @@ def match_place_references(references, places):
         external_id = getattr(place, "google_place_id", None)
         if external_id in external:
             external[external_id].add(identifier)
-        spellings = {place_key(place.name)}
+        spellings = {place_key(place.name), *(name for name, key in PLACE_ALIASES.items() if key == identifier)}
         source = getattr(place, "source", None)
         if source is not None and source.type == "user_requested" and source.original_name:
             spellings.add(place_key(source.original_name))

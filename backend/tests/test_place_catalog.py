@@ -97,6 +97,26 @@ def test_catalog_filters_and_limits_group_queries(monkeypatch, database):
 
 
 @pytest.mark.postgres
+def test_required_places_are_found_by_a_verified_alias(monkeypatch, database):
+    with database.engine.connect() as connection, connection.begin() as transaction:
+        connection.execute(text("""
+            INSERT INTO public.places (place_id, name, primary_taxonomy, taxonomy_tags, latitude, longitude, area_id)
+            VALUES ('curated-nha_trang-be36e430c0b9', 'Vinpearl Nha Trang', 'theme_park_entertainment',
+                    '{theme_park_entertainment}', 12.21, 109.24, 'nha_trang')
+        """))
+        catalog = PlaceCatalog(database.engine)
+
+        async def query(statement, **params):
+            return connection.execute(statement, params).mappings().all()
+
+        monkeypatch.setattr(catalog, "_query", query)
+        for city, expected in (("Nha Trang", ["Vinpearl Nha Trang"]), ("Đà Lạt", [])):
+            found = asyncio.run(catalog.fetch_references(city, "Asia/Ho_Chi_Minh", ["VinWonders Nha Trang"]))
+            assert [place.name for place in found] == expected
+        transaction.rollback()
+
+
+@pytest.mark.postgres
 def test_area_food_prices_read_only_open_dining_places_with_a_price(monkeypatch, database):
     from app.repositories.budget_catalog import BudgetCatalog
 

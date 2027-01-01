@@ -871,3 +871,44 @@ def test_tool_partial_answers_survive_chat_reload_and_idempotent_retry(database,
         assert run.state.pending_fields == ['travelers.adults']
         assert len(run.answers_history) == 1
         assert run.answers_history[0].resolved_fields == ['trip.duration_days', 'travelers.children']
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize('resolves_conflict', [True, False], ids=['conflict', 'already-settled'])
+def test_reload_keeps_only_conflict_questions_about_settled_fields(database, resolves_conflict):
+    """The next message must still match the meal question once the workflow is read back (409 stale_turn)."""
+    from ai.workflows.clarification.clarification_questions import QuestionSpec, askable_fields, prepare_question
+    from ai.workflows.planning.workflow_state import StateMachine
+    from ai.workflows.turns import StaleTurn, check_reference
+    from canonical_cases import answer, start
+
+    user, _, request_id, _ = start(database, seed)
+    request = TripRequest.model_validate(fixture('trip_request') | {'meal_requirements': [dict(
+        role='dinner', first_day=1, last_day=1, minimum_count=1, is_hard=True,
+        provenance={'source': 'user', 'evidence': 'user text'})]})
+    fields = ('meal_requirements', 'omitted_meals', 'daily_preferences')
+    request.meta.field_decisions['daily_preferences'] = 'SPECIFIED'
+    assert askable_fields(request, 'trip_request', fields) != fields
+    with database.sessions.begin() as session:
+        persistence = WorkflowPersistence(session, user)
+        run = persistence.load_graph(request_id)
+        run.outputs['request_parser'] = request
+        # Stored directly: the issuing gate would reject the unflagged question, older snapshots can hold it.
+        issued, episode, asked = persistence.issue_question(run, prepare_question(QuestionSpec(
+            'trip_request', fields, wording='Skip dinner or finish later?', resolves_conflict=resolves_conflict)), request)
+        StateMachine(run).update(status='clarifying', pending_questions=[issued], pending_fields=issued.fields,
+                                 destination_episode=episode, clarification_round=asked)
+        persistence.finish_graph(run)
+    reference = dict(workflow_id=request_id, episode_id=issued.episode_id, question_id=issued.question_id,
+                     expected_transitions=run.transitions)
+    with database.sessions.begin() as session:
+        persistence = WorkflowPersistence(session, user)
+        loaded = persistence.load_graph(request_id)
+        if not resolves_conflict:
+            assert loaded.state.status == 'parsing' and not loaded.pending_questions
+            with pytest.raises(StaleTurn):
+                check_reference(loaded, **reference)
+            return
+        assert loaded.state.status == 'clarifying' and loaded.pending_questions == [issued]
+        assert check_reference(loaded, **reference) == issued
+        persistence.answer_question(loaded, answer(issued, answer_raw='Skip dinner'))

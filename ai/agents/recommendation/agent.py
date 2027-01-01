@@ -16,7 +16,9 @@ from ai.schemas.interaction_contracts import (
     InitialRecommendationResult, PoolEvidence, ProviderUsageEvidence, RecommendationCode,
     RecommendationIssue, ReferenceEvidence, ScopeEvidence, SearchUsage,
 )
-from ai.planning.place_references import match_place_references, place_key, required_place_references, resolve_places
+from ai.planning.place_references import (
+    match_place_references, place_key, reference_keys, required_place_references, resolve_places,
+)
 from ai.planning.endpoint_references import endpoint_matches, endpoint_references
 from shared.contracts import PlaceCandidate, RecommendationReport
 from shared.errors import ApplicationError
@@ -83,7 +85,7 @@ def banned_place_types(request):
 
 
 def place_filter(request, days, excluded):
-    avoid = {place_key(ref) for ref in request.destination.avoid_places}
+    avoid = reference_keys(request.destination.avoid_places)
     banned_types = banned_place_types(request)
     lodging_requirements = set(_hotel_amenity_requirements(request))
 

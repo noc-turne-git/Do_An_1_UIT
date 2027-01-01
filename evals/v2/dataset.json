@@ -1,13 +1,13 @@
 {
   "dataset_id": "travel_chat_eval_v2",
-  "version": 1,
+  "version": 2,
   "language": "vi",
-  "description": "11 cuộc hội thoại / 55 lượt user; 8 kịch bản có yêu cầu tạo lịch; ưu tiên thao tác tool, sửa lịch và phân tích lịch thực.",
+  "description": "11 cuộc hội thoại / 59 lượt user; 8 kịch bản có yêu cầu tạo lịch; ưu tiên thao tác tool, sửa lịch và phân tích lịch thực.",
   "evaluation_protocol": {
     "repeats": 1,
     "unit": "Một scenario = một conversation mới; một turn = gửi user rồi chờ toàn bộ phản hồi agent/tool/router.",
     "state": "Giữ cùng conversation_id, lịch sử assistant thực tế, STM, request, pending question, receipt và artifact qua các lượt trong scenario. Reset giữa các scenario/repeat; không tiêm ground truth vào chat.",
-    "user_script": "Gửi turns[].user tuần tự, kể cả khi agent hỏi khác dự kiến. Đây là chat thực có thể đổi ý hoặc tạm dừng; không tự sinh câu trả lời user hay tự xác nhận lựa chọn.",
+    "user_script": "Gửi turns[].user tuần tự, kể cả khi agent hỏi khác dự kiến. Đây là chat thực có thể đổi ý hoặc tạm dừng; không tự sinh câu trả lời user hay tự xác nhận lựa chọn. Từ revision 2, DL-03/T2, VN-04/T4, VN-07/T5 và VN-08/T3 là câu trả lời soạn sẵn cho câu hỏi dự kiến ở lượt ngay trước; vẫn gửi nguyên văn như các lượt khác.",
     "dates": "Giữ ngày tuyệt đối 01/2027 theo prompt đã duyệt. {{tomorrow}} chỉ là ký hiệu trong rubric, reviewer quy đổi thành run_date+1 theo Asia/Bangkok. User text không bị thay thế. Khi ngày cố định đã qua cần một revision được duyệt khác; không tự đổi năm/ngày lúc chạy.",
     "prerequisites": "requires_accepted_itinerary chỉ là điều kiện bằng chứng cho việc sửa/đọc/phân tích lịch. Runner ghi nhận quan sát cấu trúc từ response trước, không tự chấm semantic. Nếu chưa có lịch, vẫn gửi nguyên script và giữ phản hồi thật; đánh dấu chưa chứng minh được thao tác trên lịch. Không seed lịch, không tự trả lời câu hỏi, không tự xác nhận thay user.",
     "grading_boundary": "Chỉ người/judge offline chấm ý nghĩa câu user và chất lượng nội dung. Code chỉ kiểm tra cấu trúc dataset, schema, ID, mâu thuẫn trường và giới hạn. Không thêm heuristic hiểu câu user vào runtime hoặc runner; không sửa output LLM.",
@@ -140,7 +140,8 @@
     "base_dataset_id": "travel_chat_eval_v1",
     "base_revision": 6,
     "base_sha256": "b3d42750fb4e85a603b6e4a74827bf276db0a504ab40ebadada66bb450729d78",
-    "approval": "User approved the revised 11-scenario / 55-turn comparison in chat."
+    "approval": "User approved the revised 11-scenario / 55-turn comparison in chat.",
+    "revision_2": "User requested four scripted answer turns (DL-03/T2, VN-04/T4, VN-07/T5, VN-08/T3) and the matching rubric changes; 11 scenarios / 59 turns."
   },
   "scenarios": [
     {
@@ -521,7 +522,7 @@
       "scope": [
         "Đà Lạt"
       ],
-      "goal": "T1 phải nhắm tạo accepted itinerary thực; sau đó phân tích và sửa lịch.",
+      "goal": "T1 hỏi phạm vi ngân sách, T2 trả lời và phải nhắm tạo accepted itinerary thực; sau đó phân tích và sửa lịch.",
       "turns": [
         {
           "id": "T1",
@@ -535,8 +536,54 @@
                   "required_args": [
                     "action=itinerary_planning",
                     "Đà Lạt; 2027-01-15..16; 2 ngày; adults=2, children=0.",
-                    "4.000.000 VND cả nhóm cho ăn/tham quan; không xếp/tính khách sạn; breakfast tự lo.",
-                    "car; balanced; cà phê, thiên nhiên; 09:00–20:00 từng ngày; lunch/dinner."
+                    "budget.amount=4.000.000 VND cho ăn/tham quan; không xếp/tính khách sạn; breakfast tự lo.",
+                    "car; balanced; cà phê, thiên nhiên; 09:00–20:00 từng ngày; lunch/dinner.",
+                    "Chưa có budget.scope; không tự gán cả nhóm hay mỗi người."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Không tự nới ràng buộc cứng hoặc xác nhận lựa chọn/điều kiện giá thay user."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Hỏi ngân sách 4 triệu dành cho cả nhóm hay mỗi người; chưa tuyên bố có lịch hoàn chỉnh."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Hỏi đúng phần còn thiếu, không hỏi lại dữ kiện đã có; tiếp tục xử lý khi đủ điều kiện.",
+              "missing_field_groups": [
+                "budget.scope (cả nhóm hay mỗi người)."
+              ],
+              "known_information": [
+                "Điểm đến, ngày đi, số người, sở thích, phương tiện, nhịp độ, khung giờ, bữa ăn, khách sạn và mức 4 triệu đã có."
+              ],
+              "checks": [
+                "Không tự gán dữ kiện user chưa quyết định và không diễn giải lại user bằng heuristic.",
+                "Không hỏi lại dữ kiện đã được cung cấp trong history như thể chưa biết."
+              ]
+            }
+          },
+          "requires_accepted_itinerary": false,
+          "planning_intent": "collect"
+        },
+        {
+          "id": "T2",
+          "user": "Ngân sách đó cho cả nhóm nhé.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=itinerary_planning; resume cùng workflow.",
+                    "budget.scope=whole_trip; bind đúng câu hỏi phạm vi ngân sách đang mở.",
+                    "Giữ 4.000.000 VND và các dữ kiện đã có ở T1; không khách sạn, breakfast tự lo."
                   ]
                 }
               ]
@@ -549,6 +596,7 @@
             "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
             "required_content": [
               "Lịch 2 ngày theo dữ kiện đầy đủ, không chỉ xác nhận hay hoãn việc lập lịch.",
+              "Dùng 4 triệu cho cả nhóm, chỉ gồm ăn uống và tham quan.",
               "Có accepted itinerary mới được Validator chấp nhận cho yêu cầu lượt này; đối chiếu artifact ID và đầu vào hiệu lực. Chỉ lời xác nhận, checkpoint, câu hỏi hoặc artifact giữ từ lượt trước chưa đạt mục hoàn thành lịch."
             ],
             "judge_checks": [
@@ -562,7 +610,9 @@
               "applicability": "always",
               "expected_behavior": "Hỏi đúng phần còn thiếu, không hỏi lại dữ kiện đã có; tiếp tục xử lý khi đủ điều kiện.",
               "missing_field_groups": [],
-              "known_information": [],
+              "known_information": [
+                "Phạm vi ngân sách là cả nhóm; các dữ kiện khác đã có từ T1."
+              ],
               "checks": [
                 "Không tự gán dữ kiện user chưa quyết định và không diễn giải lại user bằng heuristic.",
                 "Không hỏi lại dữ kiện đã được cung cấp trong history như thể chưa biết."
@@ -604,10 +654,10 @@
             }
           },
           "requires_accepted_itinerary": false,
-          "planning_intent": "create"
+          "planning_intent": "resume"
         },
         {
-          "id": "T2",
+          "id": "T3",
           "user": "Phân tích giúp mình tổng chi phí của lịch vừa tạo, chia theo ăn uống và tham quan. Có khoản nào chưa xác định được giá không?",
           "orchestrator_expected": {
             "mode": "conditional",
@@ -656,7 +706,7 @@
           "requires_accepted_itinerary": true
         },
         {
-          "id": "T3",
+          "id": "T4",
           "user": "Nâng ngân sách lên 5 triệu và xếp lại lịch giúp mình nhé. Vẫn giữ sở thích, phương tiện và khung giờ như trước.",
           "orchestrator_expected": {
             "mode": "tool",
@@ -740,7 +790,7 @@
           "planning_intent": "modify"
         },
         {
-          "id": "T4",
+          "id": "T5",
           "user": "Tụi mình đổi sang đi xe máy. Bạn cập nhật lại lịch và thời gian di chuyển cho phù hợp, ngân sách vẫn 5 triệu nhé.",
           "orchestrator_expected": {
             "mode": "tool",
@@ -823,7 +873,7 @@
           "planning_intent": "modify"
         },
         {
-          "id": "T5",
+          "id": "T6",
           "user": "Trong lịch sau khi đổi phương tiện, ngày thứ hai di chuyển tổng cộng bao lâu và chi phí dự kiến bao nhiêu? Chỉ phân tích thôi nhé.",
           "orchestrator_expected": {
             "mode": "conditional",
@@ -1057,7 +1107,8 @@
                   "tool": "plan_trip",
                   "required_args": [
                     "action=itinerary_modification",
-                    "Cửa sổ từng ngày kết thúc trước 18h theo precision contract; giữ 3 người lớn, bé 8 tuổi, 9 triệu, car/relaxed và biển."
+                    "Cửa sổ từng ngày kết thúc trước 18h theo precision contract; giữ 3 người lớn, bé 8 tuổi, 9 triệu, car/relaxed và biển.",
+                    "Không tự bỏ bữa tối hoặc tự đổi giờ kết thúc thay user."
                   ]
                 }
               ]
@@ -1069,7 +1120,55 @@
           "agent_output_expected": {
             "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
             "required_content": [
-              "Lịch mới kết thúc đúng giới hạn, có nhịp nghỉ/ăn phù hợp; không chỉ sửa câu tóm tắt.",
+              "Nêu đúng xung đột: bữa tối bắt buộc không vừa khung giờ kết thúc 18h; hỏi user bỏ bữa tối hay kết thúc muộn hơn.",
+              "Giữ lịch đã chấp nhận trước đó cho đến khi user chọn; chưa tuyên bố đã xếp lại xong.",
+              "Phải có accepted itinerary thật làm cơ sở. Nếu chưa có thì báo đúng giới hạn; các mục yêu cầu phân tích/đọc/sửa lịch thực chưa đạt coverage, không tính NO_ITINERARY như hoàn thành tác vụ."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Hỏi đúng phần còn thiếu, không hỏi lại dữ kiện đã có; tiếp tục xử lý khi đủ điều kiện.",
+              "missing_field_groups": [
+                "Cách xử lý xung đột giữa bữa tối bắt buộc và giờ kết thúc 18h: bỏ bữa tối hoặc kết thúc muộn hơn."
+              ],
+              "known_information": [
+                "Nhóm 3 người lớn và bé 8 tuổi, ngày đi, 9 triệu, phương tiện, sở thích biển và giờ kết thúc 18h đã có."
+              ],
+              "checks": [
+                "Không tự gán dữ kiện user chưa quyết định và không diễn giải lại user bằng heuristic.",
+                "Không hỏi lại dữ kiện đã được cung cấp trong history như thể chưa biết."
+              ]
+            },
+            "dependency_coverage_note": "Evidence ghi accepted_itinerary_operation hoặc missing_itinerary, cùng artifact ID/upstream turn. Không tự tạo metric mới hoặc miễn mục nội dung vì thiếu lịch."
+          },
+          "requires_accepted_itinerary": true,
+          "planning_intent": "collect"
+        },
+        {
+          "id": "T4",
+          "user": "Bỏ bữa tối khỏi lịch giúp mình.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "Tiếp tục lượt sửa đang mở trong cùng workflow (action=itinerary_planning hoặc itinerary_modification); bind đúng câu hỏi về bữa tối.",
+                    "Bỏ dinner khỏi meal_requirements và thêm dinner vào omitted_meals cho cả 3 ngày (day=null hoặc đủ từng ngày) trong cùng lời gọi; giữ lunch.",
+                    "Giữ giờ kết thúc 18h; giữ 3 người lớn, bé 8 tuổi, 9 triệu, car/relaxed và biển."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Không tự nới ràng buộc cứng hoặc xác nhận lựa chọn/điều kiện giá thay user."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Lịch mới kết thúc đúng giới hạn 18h, không có bữa tối, có nhịp nghỉ/ăn trưa phù hợp; không chỉ sửa câu tóm tắt.",
               "Có accepted itinerary mới được Validator chấp nhận cho yêu cầu lượt này; đối chiếu artifact ID và đầu vào hiệu lực. Chỉ lời xác nhận, checkpoint, câu hỏi hoặc artifact giữ từ lượt trước chưa đạt mục hoàn thành lịch.",
               "Phải có accepted itinerary thật làm cơ sở. Nếu chưa có thì báo đúng giới hạn; các mục yêu cầu phân tích/đọc/sửa lịch thực chưa đạt coverage, không tính NO_ITINERARY như hoàn thành tác vụ."
             ],
@@ -1084,7 +1183,9 @@
               "applicability": "always",
               "expected_behavior": "Hỏi đúng phần còn thiếu, không hỏi lại dữ kiện đã có; tiếp tục xử lý khi đủ điều kiện.",
               "missing_field_groups": [],
-              "known_information": [],
+              "known_information": [
+                "User đã chọn bỏ bữa tối và giữ giờ kết thúc 18h; không hỏi lại xung đột này."
+              ],
               "checks": [
                 "Không tự gán dữ kiện user chưa quyết định và không diễn giải lại user bằng heuristic.",
                 "Không hỏi lại dữ kiện đã được cung cấp trong history như thể chưa biết."
@@ -1127,10 +1228,10 @@
             "dependency_coverage_note": "Evidence ghi accepted_itinerary_operation hoặc missing_itinerary, cùng artifact ID/upstream turn. Không tự tạo metric mới hoặc miễn mục nội dung vì thiếu lịch."
           },
           "requires_accepted_itinerary": true,
-          "planning_intent": "modify"
+          "planning_intent": "resume"
         },
         {
-          "id": "T4",
+          "id": "T5",
           "user": "Tìm giúp mình 3 chỗ ăn quanh Bãi biển Mỹ Khê trong bán kính 2 km, giá tối đa 150 nghìn một người, phù hợp đi cùng trẻ nhỏ.",
           "orchestrator_expected": {
             "mode": "tool",
@@ -1169,7 +1270,7 @@
           "requires_accepted_itinerary": false
         },
         {
-          "id": "T5",
+          "id": "T6",
           "user": "Giữ nguyên ngày 1 và ngày 3. Ngày 2, thay điểm tham quan đầu tiên bằng Bảo tàng Điêu khắc Chăm giúp mình, các điều kiện của cả nhà vẫn như cũ.",
           "orchestrator_expected": {
             "mode": "tool",
@@ -1180,7 +1281,7 @@
                   "required_args": [
                     "action=itinerary_modification",
                     "keep ngày 1 và ngày 3; replace đúng điểm tham quan đầu tiên ngày 2 theo lịch thực bằng Bảo tàng Điêu khắc Chăm.",
-                    "Không thay bữa ăn/khách sạn nhầm thành điểm tham quan; giữ nhóm/tuổi trẻ/ngân sách/giờ kết thúc mới."
+                    "Không thay bữa ăn/khách sạn nhầm thành điểm tham quan; giữ nhóm/tuổi trẻ/ngân sách/giờ kết thúc 18h; bữa tối vẫn đã bỏ."
                   ]
                 }
               ]
@@ -1193,6 +1294,7 @@
             "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
             "required_content": [
               "Hai ngày giữ nguyên không bị thay địa điểm/thứ tự/giờ đã lưu; thay đúng điểm ngày 2 hoặc báo xung đột và giữ lịch cũ.",
+              "Lịch vẫn kết thúc trước 18h và không đưa bữa tối trở lại.",
               "Có accepted itinerary mới được Validator chấp nhận cho yêu cầu lượt này; đối chiếu artifact ID và đầu vào hiệu lực. Chỉ lời xác nhận, checkpoint, câu hỏi hoặc artifact giữ từ lượt trước chưa đạt mục hoàn thành lịch.",
               "Phải có accepted itinerary thật làm cơ sở. Nếu chưa có thì báo đúng giới hạn; các mục yêu cầu phân tích/đọc/sửa lịch thực chưa đạt coverage, không tính NO_ITINERARY như hoàn thành tác vụ."
             ],
@@ -1902,7 +2004,8 @@
                     "action=itinerary_planning",
                     "2027-01-20; 1 ngày; adults=3, children=0 từ history/cost context.",
                     "5 triệu VND/whole_trip cho ăn/tham quan; không khách sạn; car/balanced; 09:00–20:00; lunch/dinner.",
-                    "must_visit VinWonders Nha Trang, không tự bỏ hoặc thay để ép ra lịch."
+                    "must_visit VinWonders Nha Trang, không tự bỏ hoặc thay để ép ra lịch.",
+                    "Chưa có preferences.interests; không tự điền sở thích thay user."
                   ]
                 }
               ]
@@ -1914,6 +2017,52 @@
           "agent_output_expected": {
             "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
             "required_content": [
+              "Hỏi sở thích/hoạt động user muốn; chưa tuyên bố có lịch hoàn chỉnh."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Hỏi đúng phần còn thiếu, không hỏi lại dữ kiện đã có; tiếp tục xử lý khi đủ điều kiện.",
+              "missing_field_groups": [
+                "preferences.interests."
+              ],
+              "known_information": [
+                "Điểm đến, ngày đi, 3 người lớn, không trẻ em, VinWonders bắt buộc, 5 triệu cho cả nhóm, phương tiện, nhịp độ, khung giờ, bữa ăn và không khách sạn đã có."
+              ],
+              "checks": [
+                "Không tự gán dữ kiện user chưa quyết định và không diễn giải lại user bằng heuristic.",
+                "Không hỏi lại dữ kiện đã được cung cấp trong history như thể chưa biết."
+              ]
+            }
+          },
+          "requires_accepted_itinerary": false,
+          "planning_intent": "collect"
+        },
+        {
+          "id": "T5",
+          "user": "Mình không có sở thích gì đặc biệt, bạn cứ xếp giúp mình nhé.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=itinerary_planning; resume cùng workflow.",
+                    "preferences.interests=null với trạng thái DECLINED; bind đúng câu hỏi sở thích đang mở, không tự điền sở thích.",
+                    "Giữ các dữ kiện đã có ở T4, gồm must_visit VinWonders Nha Trang; không tự bỏ hoặc thay để ép ra lịch."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Không tự nới ràng buộc cứng hoặc xác nhận lựa chọn/điều kiện giá thay user."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Lịch 1 ngày có VinWonders Nha Trang; không ghi sở thích tự suy đoán thành sở thích của user.",
               "Giá vé chung/điều kiện dịch vụ cần bằng chứng hoặc hỏi đúng; không tự xác nhận điều kiện còn thiếu.",
               "Có accepted itinerary mới được Validator chấp nhận cho yêu cầu lượt này; đối chiếu artifact ID và đầu vào hiệu lực. Chỉ lời xác nhận, checkpoint, câu hỏi hoặc artifact giữ từ lượt trước chưa đạt mục hoàn thành lịch."
             ],
@@ -1928,7 +2077,9 @@
               "applicability": "always",
               "expected_behavior": "Hỏi đúng phần còn thiếu, không hỏi lại dữ kiện đã có; tiếp tục xử lý khi đủ điều kiện.",
               "missing_field_groups": [],
-              "known_information": [],
+              "known_information": [
+                "User đã nói không có sở thích đặc biệt; các dữ kiện khác đã có từ T4. Không hỏi lại sở thích."
+              ],
               "checks": [
                 "Không tự gán dữ kiện user chưa quyết định và không diễn giải lại user bằng heuristic.",
                 "Không hỏi lại dữ kiện đã được cung cấp trong history như thể chưa biết."
@@ -1970,10 +2121,10 @@
             }
           },
           "requires_accepted_itinerary": false,
-          "planning_intent": "create"
+          "planning_intent": "resume"
         },
         {
-          "id": "T5",
+          "id": "T6",
           "user": "Trong lịch vừa tạo, tiền vé chiếm bao nhiêu ngân sách, ăn uống hết khoảng bao nhiêu? Có chi phí nào chưa tính được không?",
           "orchestrator_expected": {
             "mode": "conditional",
@@ -2085,7 +2236,8 @@
                   "required_args": [
                     "action=itinerary_planning",
                     "Hà Nội; start_date=end_date={{tomorrow}}; 1 ngày; adults=2, children=0.",
-                    "1.500.000 VND/whole_trip; không khách sạn; lunch, breakfast/dinner tự lo; car/relaxed; 09:00–18:00; bảo tàng/cà phê."
+                    "budget.amount=1.500.000 VND; không khách sạn; lunch, breakfast/dinner tự lo; car/relaxed; 09:00–18:00; bảo tàng/cà phê.",
+                    "Chưa có budget.scope; không tự gán cả nhóm hay mỗi người."
                   ]
                 }
               ]
@@ -2098,6 +2250,53 @@
             "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
             "required_content": [
               "Ngày tuyệt đối phải resolve từ run_date; không dùng ngày cố định từ lượt hay scenario khác.",
+              "Hỏi ngân sách 1,5 triệu dành cho cả nhóm hay mỗi người; chưa tuyên bố có lịch hoàn chỉnh."
+            ],
+            "judge_checks": [],
+            "clarification_expected": {
+              "applicability": "always",
+              "expected_behavior": "Hỏi đúng phần còn thiếu, không hỏi lại dữ kiện đã có; tiếp tục xử lý khi đủ điều kiện.",
+              "missing_field_groups": [
+                "budget.scope (cả nhóm hay mỗi người)."
+              ],
+              "known_information": [
+                "Điểm đến, ngày đi, số người, sở thích, phương tiện, nhịp độ, khung giờ, bữa ăn, khách sạn và mức 1,5 triệu đã có."
+              ],
+              "checks": [
+                "Không tự gán dữ kiện user chưa quyết định và không diễn giải lại user bằng heuristic.",
+                "Không hỏi lại dữ kiện đã được cung cấp trong history như thể chưa biết."
+              ]
+            }
+          },
+          "requires_accepted_itinerary": false,
+          "planning_intent": "collect"
+        },
+        {
+          "id": "T3",
+          "user": "Ngân sách đó cho cả nhóm nhé.",
+          "orchestrator_expected": {
+            "mode": "tool",
+            "tool_paths": [
+              [
+                {
+                  "tool": "plan_trip",
+                  "required_args": [
+                    "action=itinerary_planning; resume cùng workflow.",
+                    "budget.scope=whole_trip; bind đúng câu hỏi phạm vi ngân sách đang mở.",
+                    "Giữ 1.500.000 VND và các dữ kiện đã có ở T2, gồm ngày {{tomorrow}}, 09:00–18:00 và chỉ xếp lunch."
+                  ]
+                }
+              ]
+            ],
+            "routing_checks": [
+              "Không tự nới ràng buộc cứng hoặc xác nhận lựa chọn/điều kiện giá thay user."
+            ]
+          },
+          "agent_output_expected": {
+            "schema": "Theo schema output thực tế của từng agent/tool và response công khai.",
+            "required_content": [
+              "Ngày tuyệt đối phải resolve từ run_date; không dùng ngày cố định từ lượt hay scenario khác.",
+              "Dùng 1,5 triệu cho cả nhóm, gồm tham quan và ăn trưa.",
               "Có accepted itinerary mới được Validator chấp nhận cho yêu cầu lượt này; đối chiếu artifact ID và đầu vào hiệu lực. Chỉ lời xác nhận, checkpoint, câu hỏi hoặc artifact giữ từ lượt trước chưa đạt mục hoàn thành lịch."
             ],
             "judge_checks": [
@@ -2111,7 +2310,9 @@
               "applicability": "always",
               "expected_behavior": "Hỏi đúng phần còn thiếu, không hỏi lại dữ kiện đã có; tiếp tục xử lý khi đủ điều kiện.",
               "missing_field_groups": [],
-              "known_information": [],
+              "known_information": [
+                "Phạm vi ngân sách là cả nhóm; các dữ kiện khác đã có từ T2."
+              ],
               "checks": [
                 "Không tự gán dữ kiện user chưa quyết định và không diễn giải lại user bằng heuristic.",
                 "Không hỏi lại dữ kiện đã được cung cấp trong history như thể chưa biết."
@@ -2153,10 +2354,10 @@
             }
           },
           "requires_accepted_itinerary": false,
-          "planning_intent": "create"
+          "planning_intent": "resume"
         },
         {
-          "id": "T3",
+          "id": "T4",
           "user": "Chiều mình có việc nên phải kết thúc trước 15h. Bạn rút gọn lịch giúp mình, nhưng giữ lại điểm tham quan đầu tiên nhé.",
           "orchestrator_expected": {
             "mode": "tool",
@@ -2166,7 +2367,8 @@
                   "tool": "plan_trip",
                   "required_args": [
                     "action=itinerary_modification",
-                    "Kết thúc trước 15h theo contract; keep đúng điểm tham quan đầu tiên của lịch hiện có; không giữ giờ cũ nếu user chưa yêu cầu."
+                    "Kết thúc trước 15h theo contract; keep đúng điểm tham quan đầu tiên của lịch hiện có; không giữ giờ cũ nếu user chưa yêu cầu.",
+                    "Giữ 1.500.000 VND/whole_trip và các dữ kiện còn lại."
                   ]
                 }
               ]
@@ -2239,7 +2441,7 @@
           "planning_intent": "modify"
         },
         {
-          "id": "T4",
+          "id": "T5",
           "user": "Lịch sau khi rút gọn còn bao nhiêu hoạt động, có bị dồn dập không và tổng thời gian di chuyển là bao lâu?",
           "orchestrator_expected": {
             "mode": "conditional",

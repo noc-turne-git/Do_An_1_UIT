@@ -369,3 +369,15 @@ def test_cancelling_a_batch_waits_for_both_tools_to_clean_up(monkeypatch):
         assert set(cleaned) == {'weather', 'place'}
 
     asyncio.run(check())
+
+
+def test_batched_results_get_thirty_seconds_to_compose(monkeypatch):
+    import ai.orchestration.composer as module
+    limits, create = [], module.create_agent_harness
+    monkeypatch.setattr(module, 'create_agent_harness',
+                        lambda definition, *a, **k: limits.append(definition.limits) or create(definition, *a, **k))
+    graph, reader, resolver, _ = providers(monkeypatch, found=True)
+    turn = run(graph, reader, resolver, MockLLMAdapter([plan(WEATHER, PLACE)]),
+               MockLLMAdapter([dict(kind='final', output=dict(text='Dự báo'))]))
+    assert turn.error is None
+    assert [(item.timeout, item.llm_timeout) for item in limits] == [(30, 30)]

@@ -8,12 +8,18 @@ from ai.schemas.place_contracts import PlaceSelector
 
 class TravelInformationArgs(Model):
     kind: Literal['weather', 'web_search']
-    city: str | None = Field(default=None, min_length=1, max_length=256)
-    country_code: str | None = Field(default=None, pattern='^[A-Z]{2}$')
-    place: PlaceSelector | None = None
-    start_date: date | None = None
-    end_date: date | None = None
-    query: str | None = Field(default=None, min_length=1, max_length=1000)
+    city: str | None = Field(default=None, min_length=1, max_length=256,
+        description='weather only. Must be null for web_search; write the location in query.')
+    country_code: str | None = Field(default=None, pattern='^[A-Z]{2}$',
+        description='weather only. Must be null for web_search, including for places in Vietnam.')
+    place: PlaceSelector | None = Field(default=None,
+        description='weather only. Must be null for web_search; write the venue name in query.')
+    start_date: date | None = Field(default=None,
+        description='weather only. Must be null for web_search; write the dates in query.')
+    end_date: date | None = Field(default=None,
+        description='weather only. Must be null for web_search; write the dates in query.')
+    query: str | None = Field(default=None, min_length=1, max_length=1000,
+        description='web_search only: standalone query with location, dates and qualifiers. Must be null for weather.')
     response_mode: Literal['brief_weather', 'compose'] = 'compose'
 
     @model_validator(mode='after')

@@ -60,11 +60,23 @@ def missing_planner_preferences(request: TripRequest, defaults: PlannerDefaults)
     return fields
 
 
+class MealConflict(Model):
+    """A required meal that the hours of one day leave no room for."""
+    day: int
+    role: str
+    meal_start: Clock
+    meal_end: Clock
+    duration_minutes: Minutes
+    activity_start: Clock
+    activity_end: Clock
+
+
 class PlannerIssue(Model):
     code: str
     fields: list[str]
     message: str
     day: int | None = None
+    meal_conflicts: list[MealConflict] = Field(default_factory=list, exclude_if=lambda value: not value)
 
 
 class ConstraintPlanningError(ApplicationError):
@@ -114,8 +126,16 @@ class DeterministicConstraintPlanner:
             raise ApplicationError(issue, "Clarify the mandatory price or meal requirement before planning")
         issues: list[PlannerIssue] = []
 
-        def issue(code, fields, message, day=None):
-            issues.append(PlannerIssue(code=code, fields=fields, message=message, day=day))
+        def issue(code, fields, message, day=None, meal_conflicts=()):
+            issues.append(PlannerIssue(code=code, fields=fields, message=message, day=day,
+                                       meal_conflicts=list(meal_conflicts)))
+
+        def meal_conflict(day, meal, start, end):
+            return MealConflict(day=day, role=meal.type, meal_start=meal.start, meal_end=meal.end,
+                                duration_minutes=meal.duration_minutes, activity_start=start, activity_end=end)
+
+        def omitted(role, day):
+            return any(skip.role == role and skip.day in (None, day) for skip in request.omitted_meals)
 
         trip = request.trip
         duration = trip.duration_days
@@ -144,6 +164,7 @@ class DeterministicConstraintPlanner:
                   "Hãy làm rõ loại hoạt động bắt buộc trong chuyến đi.")
             raise ConstraintPlanningError(issues)
         days = []
+        meal_configs = {}
 
         def resolve(value, path, default, *, preference=False, day=None):
             source = sources.get(path)
@@ -207,13 +228,14 @@ class DeterministicConstraintPlanner:
                     interests is None and not interests_declined):
                 continue
             meals = []
-            meal_config = (meal_windows_for_day(defaults.meal_windows, meal_requirements, number, duration)
-                           if meal_requirements else defaults.meal_windows)
+            meal_config = tuple(meal_windows_for_day(defaults.meal_windows, meal_requirements, number, duration)
+                                if meal_requirements else defaults.meal_windows)
+            meal_configs[number] = meal_config
             # A local arrival/departure can replace a soft default on the first/last day.
             meal_start = None if number == 1 and trip.arrival.datetime and not start["is_hard"] else start["value"]
             meal_end = None if number == duration and trip.departure.datetime and not end["is_hard"] else end["value"]
             for meal in meal_config:
-                if any(skip.role == meal.type and skip.day in (None, number) for skip in request.omitted_meals):
+                if omitted(meal.type, number):
                     if meal.required:
                         issue("conflicting_constraints", ["omitted_meals", "meal_requirements"],
                               "A required meal is also marked to be skipped", number)
@@ -226,7 +248,10 @@ class DeterministicConstraintPlanner:
                     hard_right = min(end["value"], meal.end) if end["is_hard"] else meal.end
                     if clock_minutes(hard_right) - clock_minutes(hard_left) < meal.duration_minutes:
                         issue("conflicting_constraints", ["meal_windows", "activity_window"],
-                              "Required configured meal does not fit hard activity window", number)
+                              "Required configured meal does not fit hard activity window", number,
+                              [meal_conflict(number, meal, start["value"], end["value"])]
+                              if any(r.is_hard and r.role == meal.type and r.applies_on(number)
+                                     for r in meal_requirements) else ())
                     else:
                         meals.append(clipped_meal(meal, hard_left, hard_right))
                 if fits:
@@ -273,7 +298,8 @@ class DeterministicConstraintPlanner:
                 start, end = day_bounds(day)
                 if not full_day(start, end):
                     daytime_minutes = max(0, min(end, 22 * 60) - max(start, 8 * 60))
-                    day.visit_target = day.visit_target * daytime_minutes // (14 * 60)
+                    # Round up so a kept stop does not use the whole target of a short day.
+                    day.visit_target = -(-day.visit_target * daytime_minutes // (14 * 60))
                 counts = day.target_activity_count
                 if daily is None or daily.max_activities is None:
                     counts.max.value = max(counts.max.value, day.visit_target)
@@ -285,7 +311,13 @@ class DeterministicConstraintPlanner:
                         for day in times.days if requirement.applies_on(day.day) for meal in day.meal_windows
                     )
                     if requirement.is_hard and opportunities < requirement.minimum_count:
-                        issue("meal_window_unavailable", ["meal_requirements"], "Required meal does not fit the trip window")
+                        issue("meal_window_unavailable", ["meal_requirements"], "Required meal does not fit the trip window",
+                              meal_conflicts=[
+                                  meal_conflict(day.day, meal, day.activity_window.start.value, day.activity_window.end.value)
+                                  for day in times.days if requirement.applies_on(day.day)
+                                  for meal in meal_configs[day.day]
+                                  if requirement.role in {meal.type, "any"} and not omitted(meal.type, day.day)
+                                  and meal.type not in {window.type for window in day.meal_windows}])
                 if issues:
                     raise ConstraintPlanningError(issues)
             return times

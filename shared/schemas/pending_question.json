@@ -299,6 +299,11 @@
       ],
       "default": null,
       "title": "Interaction"
+    },
+    "resolves_conflict": {
+      "default": false,
+      "title": "Resolves Conflict",
+      "type": "boolean"
     }
   },
   "required": [

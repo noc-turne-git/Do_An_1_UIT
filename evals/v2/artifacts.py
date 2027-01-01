@@ -119,6 +119,22 @@ def collect_source(source_root, conversation_id, run_id):
     return matches[0].parent if matches else None
 
 
+def accounted_sequence(events):
+    """Sequence that finalized metrics must match: the terminal http.turn event.
+
+    The logger finalizes metrics.json at http.turn, then closes the outer user_turn span.
+    Any other later event is outside that accounting, so the trace is not complete.
+    """
+    terminal = [e['sequence'] for e in events if e.get('event_type') == 'http.turn'
+                and e.get('phase') in {'completed', 'failed', 'cancelled'}]
+    if not terminal:
+        return None
+    later = [e for e in events if e['sequence'] > terminal[-1]]
+    if any(e.get('event_type') != 'span' or e.get('step') != 'user_turn' for e in later):
+        return None
+    return terminal[-1]
+
+
 def expanded_calls(events, calls):
     """Attach the actual inputs/outputs to each measured attempt, keeping evidence sequence IDs."""
     output = []
@@ -170,11 +186,10 @@ def export_turn(folder, meta, source_root):
                 raw = read_json(target / 'metrics.json')
             except (ValueError, OSError):
                 notes.append('Native metrics.json cannot be read; keep raw evidence for inspection.')
-        complete = (not notes and any(e.get('event_type') == 'http.turn' and
-                    e.get('phase') in {'completed', 'failed', 'cancelled'} for e in events))
-        if not (complete and raw and raw.get('finalized') and
+        sequence = None if notes else accounted_sequence(events)
+        if not (sequence is not None and raw and raw.get('finalized') and
                 raw.get('run_id') == meta.get('run_id') and
-                raw.get('last_sequence') == max((e['sequence'] for e in events), default=0)):
+                raw.get('last_sequence') == sequence):
             notes.append('Trace is incomplete or metrics are not finalized; component accounting is unknown.')
             raw = None
     measurements = numeric_metrics(raw, meta.get('client_duration_ms'))

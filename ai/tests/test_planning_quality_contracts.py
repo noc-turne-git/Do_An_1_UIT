@@ -142,3 +142,18 @@ def test_start_only_meal_keeps_raw_requirement_without_inventing_end():
     windows = list(meal_windows_for_day(MEAL_POLICY.values(), [original], 1, 2))
     assert next(m for m in windows if m.type=='dinner').start == '17:00'
     assert original.latest_end is None
+
+
+@pytest.mark.parametrize('pace,end,target', [
+    ('relaxed', '15:00', 2), ('balanced', '15:00', 2), ('active', '15:00', 3), ('active', '12:00', 2),
+])
+def test_partial_day_visit_target_rounds_up(pace, end, target):
+    r = request()
+    r.preferences.pace = pace
+    fields = {k: None for k in DailyPreference.model_fields if k != 'day'}
+    fields.update(activity_start='09:00', activity_end=end)
+    r.daily_preferences = [DailyPreference(day=1, **fields)]
+    for key in ('activity_start', 'activity_end'):
+        r.meta.field_sources['daily_preferences.0.' + key] = 'user'
+    day = DeterministicConstraintPlanner().plan(r, defaults()).days[0]
+    assert day.visit_target == day.target_activity_count.target.value == target

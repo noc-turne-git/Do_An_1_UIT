@@ -1,6 +1,7 @@
 """Approved fixture shape and itinerary-evidence accounting without API/model calls."""
 from copy import deepcopy
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -16,10 +17,10 @@ def dataset():
 def test_approved_shape_and_v1_preserved():
     data = dataset()
     validate_dataset(data)
-    assert data['dataset_id'] == 'travel_chat_eval_v2' and data['version'] == 1
+    assert data['dataset_id'] == 'travel_chat_eval_v2' and data['version'] == 2
     assert len(data['scenarios']) == 11
-    assert [len(s['turns']) for s in data['scenarios']] == [5, 4, 5, 5, 5, 5, 5, 4, 5, 6, 6]
-    assert sum(len(s['turns']) for s in data['scenarios']) == 55
+    assert [len(s['turns']) for s in data['scenarios']] == [5, 4, 6, 6, 5, 5, 6, 5, 5, 6, 6]
+    assert sum(len(s['turns']) for s in data['scenarios']) == 59
     assert len(METRICS) == 16
     source = ROOT.parent / 'v1/dataset.json'
     assert hashlib.sha256(source.read_bytes()).hexdigest() == data['provenance']['base_sha256']
@@ -29,8 +30,32 @@ def test_approved_shape_and_v1_preserved():
                for s in data['scenarios']) == 8
 
 
+@pytest.mark.parametrize('scenario_id,asked,answer,missing,arguments,needs_itinerary', [
+    ('DL-03', 1, 'Ngân sách đó cho cả nhóm nhé.', 'budget.scope', ['budget.scope=whole_trip'], False),
+    ('VN-04', 3, 'Bỏ bữa tối khỏi lịch giúp mình.', 'bữa tối', ['meal_requirements', 'omitted_meals', '18h'], True),
+    ('VN-07', 4, 'Mình không có sở thích gì đặc biệt, bạn cứ xếp giúp mình nhé.', 'preferences.interests',
+     ['preferences.interests=null', 'DECLINED'], False),
+    ('VN-08', 2, 'Ngân sách đó cho cả nhóm nhé.', 'budget.scope', ['budget.scope=whole_trip'], False),
+])
+def test_scripted_answers_follow_the_question_turn(scenario_id, asked, answer, missing, arguments, needs_itinerary):
+    scenario = next(s for s in dataset()['scenarios'] if s['id'] == scenario_id)
+    assert [t['id'] for t in scenario['turns']] == [f'T{i}' for i in range(1, len(scenario['turns']) + 1)]
+    question, reply = scenario['turns'][asked - 1:asked + 1]
+    output = question['agent_output_expected']
+    assert question['planning_intent'] == 'collect' and 'itinerary_judge_rubric' not in output
+    assert not any('accepted itinerary mới' in item for item in output['required_content'])
+    assert missing in ' '.join(output['clarification_expected']['missing_field_groups'])
+    assert 'whole_trip' not in json.dumps(question) or scenario_id == 'VN-07'
+    assert reply['user'] == answer and reply['planning_intent'] == 'resume'
+    assert reply['requires_accepted_itinerary'] is needs_itinerary
+    sent = ' '.join(reply['orchestrator_expected']['tool_paths'][0][0]['required_args'])
+    assert all(item in sent for item in arguments)
+
+
 def test_planning_rubric_and_dependency_coverage_are_explicit():
     data = dataset()
+    assert sum(t.get('planning_intent') in {'create', 'modify', 'resume'}
+               for s in data['scenarios'] for t in s['turns']) == 17
     for scenario in data['scenarios']:
         for turn in scenario['turns']:
             output = turn['agent_output_expected']
@@ -41,7 +66,8 @@ def test_planning_rubric_and_dependency_coverage_are_explicit():
             if turn['requires_accepted_itinerary']:
                 assert output['dependency_coverage_note']
     dalat = data['scenarios'][2]
-    assert dalat['turns'][0]['planning_intent'] == 'create'
+    assert dalat['turns'][0]['planning_intent'] == 'collect'
+    assert dalat['turns'][1]['planning_intent'] == 'resume'
     assert dalat['turns'][0]['orchestrator_expected']['tool_paths'][0][0]['tool'] == 'plan_trip'
     assert 'Giờ mở cửa Crazy House mới nhất' not in data['scenarios'][1]['turns'][0]['user']
     assert 'Ga Đà Lạt' in data['scenarios'][1]['turns'][0]['user']
@@ -73,16 +99,16 @@ def test_old_artifact_and_no_itinerary_do_not_count_as_new_success():
 def test_report_preserves_missing_prerequisite_without_auto_grading(tmp_path):
     root = tmp_path / 'v2'
     _, data = prepare(root, 'preview', ROOT / 'dataset.json')
-    turn = data['scenarios'][2]['turns'][1]
-    folder = root / 'trace' / data['scenarios'][2]['slug'] / 'preview/turn_02'
+    turn = data['scenarios'][2]['turns'][2]
+    folder = root / 'trace' / data['scenarios'][2]['slug'] / 'preview/turn_03'
     response = {'error_code': 'NO_ITINERARY'}
     write_json(folder / 'response.json', response)
     write_json(folder / 'turn.json', dict(status='completed', operation_evidence=operation_evidence(turn, None, response)))
     report = generate_report(root, 'preview')
-    row = next(r for r in report['turns'] if r['scenario_id'] == 'DL-03' and r['turn_id'] == 'T2')
+    row = next(r for r in report['turns'] if r['scenario_id'] == 'DL-03' and r['turn_id'] == 'T3')
     assert row['operation_evidence']['prerequisite_observation'] == 'not_observed'
     assert all(q['value'] is None for q in row['quality'].values())
-    assert report['dataset']['planned_turns'] == 55
+    assert report['dataset']['planned_turns'] == 59
     assert len(report['dataset']['metrics']) == 16
     assert report['dataset']['operation_evidence']['new_itinerary_observed'] == 0
     assert report['dataset']['operation_evidence']['prior_itinerary_observed'] == 0

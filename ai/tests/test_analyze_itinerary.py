@@ -265,7 +265,7 @@ def test_tool_is_offered_only_with_a_workflow():
     assert 'analyze_itinerary' not in {tool['name'] for tool in llm.requests[0].tools}
 
 
-def test_analysis_gets_the_regular_model_time_limit(trip, monkeypatch):  # noqa: F811
+def test_every_composer_answer_gets_the_regular_model_time_limit(trip, monkeypatch):  # noqa: F811
     import ai.orchestration.composer as module
     limits, create = [], module.create_agent_harness
     monkeypatch.setattr(module, 'create_agent_harness',
@@ -273,7 +273,7 @@ def test_analysis_gets_the_regular_model_time_limit(trip, monkeypatch):  # noqa:
     settings = AISettings(_env_file=None)
     chat(trip[0], 'q', call('budget'), previous=trip[3], settings=settings)
     chat(trip[0], 'Xem lại', planning_call(action='read_result'), finish(), previous=trip[3], settings=settings)
-    assert [item.timeout for item in limits] == [settings.llm_timeout_seconds, settings.composer_timeout_seconds]
+    assert [item.timeout for item in limits] == [30, 30]
 
 
 def test_one_place_question_omits_the_unrelated_schedule(stored):

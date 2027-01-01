@@ -765,3 +765,13 @@ def test_chat_fills_each_batch_and_defers_only_the_fourth_group(remaining):
     followup = next_turn.run.pending_questions[0]
     assert len(followup.items) == 1 and followup.items[0].fields == ['budget.amount', 'budget.scope']
     assert next_turn.run.state.clarification_round == first.run.state.clarification_round + 1
+
+
+@pytest.mark.parametrize('flag', [False, True])
+def test_conflict_flag_survives_storage_and_stays_out_of_ordinary_payloads(flag):
+    question = attach_identity(
+        prepare_question(QuestionSpec('trip_request', ('daily_preferences',), wording='Which one?', resolves_conflict=flag)),
+        question_id=uuid4(), episode_id=uuid4(), intent_snapshot='EXPLICIT', round=1)
+    payload = question.model_dump(mode='json')
+    assert payload.get('resolves_conflict') is (True if flag else None)
+    assert type(question).model_validate(payload) == question

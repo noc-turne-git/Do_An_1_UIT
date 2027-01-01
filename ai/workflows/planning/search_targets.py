@@ -7,7 +7,7 @@ from ai.agents.budget.contracts import Group
 from ai.agents.budget.supply import VISIT
 from ai.schemas.interaction_contracts import RouteReason, SearchPurpose, SearchTarget
 from ai.workflows.planning.interaction_policy import SearchOpportunity
-from ai.planning.place_references import place_key
+from ai.planning.place_references import place_key, reference_keys
 from ai.planning.configuration import budget_profile
 from ai.planning.quality import VISIT_RULES
 from ai.planning.scheduling_policy import day_bounds
@@ -186,7 +186,7 @@ def build_search_targets(evaluation, budget_input, area, revision, capabilities,
         if must_price:
             identifier = diagnostic.place_ids[0]
             item = mandatory[identifier]
-            avoid_keys = {place_key(ref) for ref in budget_input.request.destination.avoid_places}
+            avoid_keys = reference_keys(budget_input.request.destination.avoid_places)
             keys = {place_key(ref) for ref in (identifier, item.candidate.name, item.candidate.google_place_id) if ref}
             if not avoid_keys.intersection(keys):
                 target = SearchTarget(

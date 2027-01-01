@@ -1,6 +1,6 @@
 # Project evaluations
 
-[Eval v2](v2/README.md) có dataset mới **11 kịch bản / 55 lượt user**, trong đó 8
+[Eval v2](v2/README.md) có dataset mới **11 kịch bản / 59 lượt user**, trong đó 8
 kịch bản yêu cầu lập lịch. Bản này tăng kiểm thử tạo/sửa/phân tích lịch, tìm địa
 điểm, tính vé, tư vấn có ảnh/sự kiện và ủy quyền Agent A. Dataset và runner v1
 được giữ riêng để so sánh các batch cũ.

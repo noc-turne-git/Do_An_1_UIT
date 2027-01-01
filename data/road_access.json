@@ -32,6 +32,15 @@
     "longitude": 109.2112493,
     "source": "https://www.openstreetmap.org/node/7350763566"
   },
+  "curated-nha_trang-be36e430c0b9": {
+    "label": "Ga cáp treo Vinpearl phía đất liền, Cầu Đá",
+    "latitude": 12.202812,
+    "longitude": 109.2172955,
+    "source": "https://www.openstreetmap.org/way/1249479211",
+    "reference": "https://vinwonders.com/vi/wonderpedia/news/cap-treo-vinpearl-nha-trang/",
+    "visit_minutes": 320,
+    "visit_note": "Ước tính 300 phút tham quan, cộng 20 phút cáp treo hai chiều từ ga đất liền (nguồn VinWonders: 8,13 phút mỗi chiều, làm tròn lên). Chưa gồm thời gian xếp hàng."
+  },
   "curated-da_nang-a29ad7176213": {
     "label": "Ga cáp treo Suối Mơ, chân núi Bà Nà",
     "latitude": 16.0256556,

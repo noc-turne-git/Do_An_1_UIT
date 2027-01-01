@@ -15,6 +15,7 @@ from ai.schemas.itinerary_edits import EditInstructions
 from ai.schemas.trip_tools import PlanTripArgs
 from ai.tools.travel_information import TravelInformationTool
 from ai.workflows.planning.graph_workflow import GraphRun
+from ai.workflows.planning.itinerary_edit import accepted_itinerary, conflict_explanation
 from ai.workflows.planning.mock_workflow import fixture
 from orchestrator_support import change, chat, finish, planning_call
 from shared.contracts import PlanningInput, RecommendationReport, TimeConstraints, TripRequest, VisitRequirement
@@ -356,6 +357,29 @@ def test_conflict_with_a_kept_day_names_both_requests(trip):
     assert "giữ nguyên ngày 1" in turn.reply and "Hidden Museum" in turn.reply
 
 
+@pytest.mark.parametrize("whole_day", [True, False])
+def test_swapping_in_a_venue_held_on_another_day_explains_why(trip, whole_day):
+    graph, _, _, before = trip
+    first, held = visits(before)[0]
+    day, old = next(key for key in visits(before) if key[0] != first)
+    keep = {"day": first} if whole_day else {"place_reference": held}
+    turn = edit(graph, before, keep=[keep], replace=[{"place_reference": old, "with_place_reference": held}],
+                destination__must_visit=[held], destination__avoid_places=[old])
+    assert_restored(turn, before)
+    wish = f"giữ nguyên ngày {first}" if whole_day else "giữ địa điểm này ở đó"
+    assert (f"{held} đã có ở ngày {first}, mà bạn muốn {wish}, nên chưa thể thay {old} ở ngày {day}. "
+            "Bạn muốn chọn điểm khác không?") in turn.reply
+
+
+def test_conflict_text_never_shows_an_internal_id(trip):
+    _, _, _, before = trip
+    itinerary = before.final_result.model_copy(deep=True)
+    itinerary.diagnostics.unsatisfied_constraints = [
+        "edit_conflict: must_visit:candidate-x-1", "edit_conflict: replace:2:candidate-x-2"]
+    text = conflict_explanation(before.solver_input, itinerary, {})
+    assert "candidate-" not in text and "địa điểm đã chọn" in text
+
+
 def test_removing_a_kept_place_is_reported(trip):
     graph, _, _, before = trip
     day, name = visits(before)[0]
@@ -553,3 +577,119 @@ def test_travel_information_between_two_edits_does_not_disturb_them(trip, monkey
                   previous=info.run)
     assert second.tool_status == "COMPLETED", second.reply
     assert (3, "Hidden Museum") in slots(second.run) and name not in {p for _, p in slots(second.run)}
+
+
+# A required meal that no longer fits the requested hours
+
+SHORT_DAYS = [dict(day=n, activity_start="09:00", activity_end="18:00", return_by=None, start_location=None,
+                   end_location=None, min_activities=None, target_activities=None, max_activities=None,
+                   rest_minutes=None, pace_override=None) for n in (1, 2, 3)]
+
+
+def meal(role, **fields):
+    return {"role": role, "first_day": 1, "last_day": 3, "minimum_count": 1, "is_hard": True, "provenance": FACT, **fields}
+
+
+@pytest.fixture
+def meal_question(trip):
+    from ai.planning.constraint_planner import DeterministicConstraintPlanner
+
+    graph, components, _, before = trip
+    components.constraint_planner = DeterministicConstraintPlanner()
+    asked = chat(graph, "Kết thúc trước 18h", call(
+        change("daily_preferences", SHORT_DAYS), change("meal_requirements", [meal("dinner")])), previous=before)
+    return graph, before, asked
+
+
+def reply(graph, asked, text, *changes, **kwargs):
+    question = asked.run.pending_questions[0]
+    return chat(graph, text, planning_call(*changes, **kwargs), finish(), previous=asked.run,
+                question_id=question.question_id, episode_id=question.episode_id)
+
+
+def test_meal_outside_the_new_hours_asks_which_one_to_change(meal_question):
+    _, before, asked = meal_question
+    assert asked.tool_status == "NEEDS_INPUT" and asked.error is None and asked.edit_failure is None
+    assert "Bữa tối ngày 1, 2, 3 cần 60 phút trong khung 17:30–19:30, nhưng lịch kết thúc lúc 18:00." in asked.reply
+    assert "bỏ bữa tối khỏi lịch, hay kết thúc muộn hơn (từ 18:30 trở đi)?" in asked.reply
+    assert "Lịch hiện tại vẫn được giữ" in asked.reply
+    # Neither side is changed before the user answers, and the accepted itinerary stays available.
+    request = asked.run.outputs["request_parser"]
+    assert {day.activity_end for day in request.daily_preferences} == {"18:00"}
+    assert [r.role for r in request.meal_requirements] == ["dinner"] and not request.omitted_meals
+    itinerary, _, accepted, _ = accepted_itinerary(asked.run)
+    assert itinerary == before.final_result and accepted == before.outputs["request_parser"]
+    stored = GraphRun.model_validate_json(asked.run.model_dump_json())
+    assert stored.model_dump(mode="json") == asked.run.model_dump(mode="json")
+    assert stored.pending_questions[0].resolves_conflict
+
+
+def test_skipping_the_meal_finishes_the_edit(meal_question):
+    graph, _, asked = meal_question
+    done = reply(graph, asked, "Bỏ bữa tối", change("meal_requirements", []),
+                 change("omitted_meals", [{"role": "dinner", "day": None}]),
+                 bindings=[dict(item_no=1, paths=["meal_requirements", "omitted_meals"], evidence="Bỏ bữa tối")])
+    assert done.tool_status == "COMPLETED", done.reply
+    activities = slots(done.run).values()
+    assert all(a.departure_time <= "18:00" for a in activities) and not any(a.meal_type == "dinner" for a in activities)
+    assert done.run.edit is None
+
+
+def test_finishing_later_keeps_the_meal(meal_question):
+    graph, _, asked = meal_question
+    later = [dict(day, activity_end="20:00") for day in SHORT_DAYS]
+    done = reply(graph, asked, "Kết thúc lúc 20h", change("daily_preferences", later),
+                 bindings=[dict(item_no=1, paths=["daily_preferences"], evidence="Kết thúc lúc 20h")])
+    assert done.tool_status == "COMPLETED", done.reply
+    assert any(a.meal_type == "dinner" for a in slots(done.run).values())
+
+
+def test_swap_sent_while_the_question_is_open_is_not_lost(meal_question):
+    graph, before, asked = meal_question
+    day, name = visits(before)[0]
+    question = asked.run.pending_questions[0]
+    again = chat(graph, "Thay điểm đầu bằng Hidden Museum", call(replace=[dict(
+        place_reference=name, day=day, with_place_reference="Hidden Museum")]), previous=asked.run,
+        question_id=question.question_id, episode_id=question.episode_id)
+    assert again.tool_status == "NEEDS_INPUT" and "Bữa tối" in again.reply
+    assert again.run.edit.plan.replacements
+    done = reply(graph, again, "Bỏ bữa tối", change("meal_requirements", []),
+                 change("omitted_meals", [{"role": "dinner", "day": None}]))
+    assert done.tool_status == "COMPLETED", done.reply
+    assert (day, "Hidden Museum") in slots(done.run) and (day, name) not in slots(done.run)
+
+
+def test_meal_conflict_is_explained_when_no_question_is_left(trip):
+    from ai.planning.constraint_planner import DeterministicConstraintPlanner
+
+    graph, components, _, before = trip
+    components.constraint_planner = DeterministicConstraintPlanner()
+    before = before.model_copy(deep=True)
+    before.state.clarification_round = before.state.max_clarification_rounds
+    turn = chat(graph, "Kết thúc trước 18h", call(
+        change("daily_preferences", SHORT_DAYS), change("meal_requirements", [meal("dinner")])), previous=before)
+    assert_restored(turn, before)
+    assert "17:30–19:30" in turn.reply and "thiếu dữ liệu" not in turn.reply
+
+
+@pytest.mark.parametrize("requirement_fields,hours,expected", [
+    (dict(role="dinner", first_day=2, last_day=2), ("09:00", "18:00"), "Bữa tối ngày 2 cần 40 phút"),
+    (dict(role="lunch"), ("14:00", "21:00"), "bắt đầu sớm hơn (chậm nhất 13:20)"),
+    (dict(role="dinner", earliest_start="19:00", latest_end="20:00"), ("09:00", "19:15"), "từ 19:40 trở đi"),
+])
+def test_meal_conflicts_name_the_meal_and_the_hours(requirement_fields, hours, expected):
+    from ai.planning.constraint_planner import ConstraintPlanningError, DeterministicConstraintPlanner, PlannerDefaults
+    from ai.workflows.planning.planning_response import meal_conflict_text
+
+    payload = fixture("trip_request")
+    payload["daily_preferences"] = [dict(day, activity_start=hours[0], activity_end=hours[1]) for day in SHORT_DAYS]
+    payload["meal_requirements"] = [meal(**requirement_fields)]
+    payload["meta"]["field_sources"].update({f"daily_preferences.{i}.{name}": "user"
+                                             for i in range(3) for name in ("activity_start", "activity_end")})
+    defaults = PlannerDefaults(min_activities=0, target_activities=2, max_activities=6, rest_minutes=0, pace="balanced",
+                               interests=[], allow_preference_defaults=True)
+    with pytest.raises(ConstraintPlanningError) as caught:
+        DeterministicConstraintPlanner().plan(TripRequest.model_validate(payload), defaults)
+    assert all(issue.meal_conflicts for issue in caught.value.issues)
+    text = " ".join(meal_conflict_text([c for issue in caught.value.issues for c in issue.meal_conflicts]))
+    assert expected in text

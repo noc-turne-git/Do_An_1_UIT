@@ -3,7 +3,7 @@ from collections import Counter
 
 from pydantic import Field
 
-from ai.planning.place_references import place_key
+from ai.planning.place_references import place_key, reference_keys
 from shared.contracts import Minutes, Model, PlaceCandidate
 
 
@@ -26,7 +26,7 @@ def merge_candidates(base, delta, *, max_pool, max_new, must_ids=(), avoid_refs=
         raise ValueError("conflicting external identities in active pool")
     required = set(must_ids)
     coverage = set(coverage_ids)
-    avoid = {place_key(ref) for ref in avoid_refs}
+    avoid = reference_keys(avoid_refs)
     counts = Counter(place.place_id for place in delta)
     rejected = set()
     duplicates = 0

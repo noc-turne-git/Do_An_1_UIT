@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 
 import pytest
 
-from evals.v2.artifacts import (METRICS, export_turn, generate_report, numeric_metrics,
+from evals.v2.artifacts import (METRICS, accounted_sequence, export_turn, generate_report, numeric_metrics,
                                read_json, read_review, write_json)
 from evals.v2.run import ROOT, prepare, run_batch
 from evals.v2 import run as runner
@@ -82,11 +82,27 @@ def test_trace_export_preserves_native_payloads_and_all_stage_inputs(tmp_path):
     assert [s['sequence'] for s in expanded['stages']] == [1, 2, 3, 4, 5]
     assert prompt in (folder / 'trace.md').read_text(encoding='utf-8')
     assert values['total_duration_ms'] == 50 and values['composer_tokens'] == 0
+    # The logger closes the outer user_turn span after metrics.json is finalized at http.turn.
+    closing = dict(event(6, 'span', 'completed'), step='user_turn')
+    (source / 'events.jsonl').write_text(encoded + json.dumps(closing) + '\n', encoding='utf-8')
+    values, notes = export_turn(folder, meta, tmp_path / 'source')
+    assert not notes
+    assert values['total_duration_ms'] == 50 and values['orchestrator_tokens'] == 12
     # An unfinished HTTP trace cannot make absent calls look like measured zero.
     (source / 'events.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in events[:-1]), encoding='utf-8')
     values, notes = export_turn(folder, meta, tmp_path / 'source')
     assert notes and values['total_duration_ms'] == 99
     assert values['composer_tokens'] is None
+
+
+def test_only_the_closing_user_turn_span_may_follow_finalized_metrics():
+    http = dict(sequence=5, event_type='http.turn', phase='completed', step='http.turn')
+    span = dict(sequence=6, event_type='span', phase='completed', step='user_turn')
+    late_call = dict(sequence=6, event_type='llm.response', phase='received', step='agent_runtime.llm')
+    assert accounted_sequence([http]) == accounted_sequence([http, span]) == 5
+    assert accounted_sequence([http, late_call]) is None
+    assert accounted_sequence([dict(http, phase='started'), span]) is None
+    assert accounted_sequence([]) is None
 
 
 class FakeAPI:
@@ -218,7 +234,7 @@ def test_demo_auth_uses_requested_account_without_logging_secrets(monkeypatch, c
     request, timeout = requests[0]
     assert token == 'fake-demo-access-token'
     assert request.full_url == 'https://auth.example.test/auth/v1/token?grant_type=password'
-    assert json.loads(request.data) == {'email': 'demo@example.com', 'password': '1'}
+    assert json.loads(request.data) == {'email': 'demo@example.com', 'password': '123456'}
     assert timeout == 30
     assert capsys.readouterr() == ('', '')
 

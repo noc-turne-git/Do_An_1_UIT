@@ -1,7 +1,7 @@
 """Chat copy for an independently validated itinerary or a recoverable planning stop."""
 
 from shared.planning_endpoints import VIRTUAL_IDS
-from shared.contracts import CostRange
+from shared.contracts import CostRange, clock_minutes
 from ai.planning.cost_projection import project_itinerary_costs
 from ai.planning.place_references import untyped_must_do
 
@@ -48,6 +48,42 @@ PLANNING_FAILURE_MESSAGES = {
     "validator_deadline": "Đã hết thời gian dành cho bước kiểm tra lịch trình.",
     "validator_exception": "Có lỗi hệ thống khi kiểm tra lịch trình.",
 }
+
+
+MEAL_LABELS = {"breakfast": "bữa sáng", "lunch": "bữa trưa", "dinner": "bữa tối"}
+
+
+def meal_conflict_text(conflicts):
+    """State which meal clashes with which hours, then the choices the user has."""
+    def clock(minutes):
+        return f"{minutes // 60:02}:{minutes % 60:02}"
+
+    groups = {}
+    for item in conflicts:
+        days = groups.setdefault(tuple(item.model_dump(exclude={"day"}).values()), (item, []))[1]
+        if item.day not in days:
+            days.append(item.day)
+    statements, changes = [], []
+    for item, days in groups.values():
+        opens, closes = clock_minutes(item.meal_start), clock_minutes(item.meal_end)
+        earliest_end, latest_start = opens + item.duration_minutes, closes - item.duration_minutes
+        if latest_start < opens:
+            reason, change = "nhưng khung này quá ngắn", "đổi khung giờ của bữa"
+        elif clock_minutes(item.activity_end) < earliest_end:
+            reason = f"nhưng lịch kết thúc lúc {item.activity_end}"
+            change = f"kết thúc muộn hơn (từ {clock(earliest_end)} trở đi)"
+        elif clock_minutes(item.activity_start) > latest_start:
+            reason = f"nhưng lịch bắt đầu lúc {item.activity_start}"
+            change = f"bắt đầu sớm hơn (chậm nhất {clock(latest_start)})"
+        else:
+            reason = f"nhưng lịch chỉ từ {item.activity_start} đến {item.activity_end}"
+            change = "nới khung giờ hoạt động"
+        label = MEAL_LABELS[item.role]
+        statements.append(f"{label[0].upper()}{label[1:]} ngày {', '.join(map(str, sorted(days)))} cần {item.duration_minutes} phút "
+                          f"trong khung {item.meal_start}–{item.meal_end}, {reason}.")
+        changes.append(change)
+    meals = ", ".join(dict.fromkeys(MEAL_LABELS[item.role] for item in conflicts))
+    return " ".join(statements), f"Bạn muốn bỏ {meals} khỏi lịch, hay {' và '.join(dict.fromkeys(changes))}?"
 
 
 def _format_cost(cost, currency):

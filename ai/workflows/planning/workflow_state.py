@@ -163,7 +163,8 @@ class StateMachine:
                 spec.kind, self.run.state.destination_round, self.run.state.max_destination_rounds):
             self.update(status='awaiting_relaxation', pending_questions=[], pending_fields=[])
             return None
-        if request is not None and not spec.constraint_proposal and spec.kind != 'destination_choice':
+        if (request is not None and not spec.constraint_proposal and not spec.resolves_conflict
+                and spec.kind != 'destination_choice'):
             fields = askable_fields(request, spec.kind, spec.fields,
                                     parser=self.run.state.current_step == 'request_parser')
             if not fields:

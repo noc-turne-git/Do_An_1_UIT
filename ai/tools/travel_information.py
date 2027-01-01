@@ -8,7 +8,7 @@ from time import monotonic
 from urllib.parse import urlparse
 
 import httpx
-from ai.agents.destination.catalog import AREA_CITIES, area_key
+from ai.agents.destination.catalog import AREA_CITIES, AREA_COORDINATES, area_key
 from ai.schemas.place_contracts import PlaceDetailsArgs, PlaceDetailField
 from ai.schemas.travel_information import TravelInformationArgs, TravelInformationResult
 from ai.tools.places.get_place_details import PlaceDetailsTool
@@ -19,6 +19,7 @@ TOOL_NAME = 'get_travel_information'
 FORECAST = 'https://api.open-meteo.com/v1/forecast'
 GEOCODE = 'https://geocoding-api.open-meteo.com/v1/search'
 SEARCH = 'https://api.tavily.com/search'
+GEONAMES = 'https://www.geonames.org/'
 
 
 @contextmanager
@@ -116,11 +117,14 @@ class TravelInformationTool:
             name, lat, lon = location.name, location.latitude, location.longitude
             if lat is None or lon is None:
                 return failure('MISSING_COORDINATES', 'Địa điểm chưa có tọa độ đã xác minh.')
+        elif (key := area_key(args.city)) in AREA_COORDINATES and args.country_code in {None, 'VN'}:
+            name = AREA_CITIES[key]
+            geoname_id, lat, lon = AREA_COORDINATES[key]
+            sources.append({'title': 'GeoNames', 'url': f'{GEONAMES}{geoname_id}'})
         else:
-            key = area_key(args.city)
             name = AREA_CITIES.get(key, args.city)
             params = {'name': name, 'count': 100, 'language': 'vi', 'format': 'json'}
-            country = args.country_code or ('VN' if key in AREA_CITIES else None)
+            country = args.country_code
             if country:
                 params['countryCode'] = country
             with log_duration('geocoding'):

@@ -1922,6 +1922,7 @@ class PendingQuestion(Model):
     round: PositiveInt | None = None
     constraint_proposal: ConstraintProposal | None = None
     interaction: dict | None = None
+    resolves_conflict: StrictBool = False  # Settled answers contradict each other, so they may be asked about again.
 
     @model_serializer(mode='wrap')
     def compatible_payload(self, handler):
@@ -1931,6 +1932,8 @@ class PendingQuestion(Model):
             data.pop('items', None)
         if self.interaction is None:
             data.pop("interaction", None)
+        if not self.resolves_conflict:
+            data.pop("resolves_conflict", None)
         return data
 
     @model_validator(mode="after")
