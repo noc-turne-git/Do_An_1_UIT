@@ -228,6 +228,9 @@ def test_supply_gaps_name_what_agent_b_should_look_for(snapshot):  # noqa: F811
     assert under and all(gap.price_per_person_vnd.min > 0 and gap.shortfall_group_vnd > 0 for gap in under)
     visit = next(gap for gap in evaluation.supply_gaps if gap.group == Group.SIGHTSEEING)
     assert visit.exclude_place_ids == ["museum"]
+    # No venue costs the full share of a large budget, so one dearer than the museum is enough.
+    price = next(item for item in evaluation.places if item.place_id == "museum")
+    assert next(gap for gap in under if gap.role == "visit").price_per_person_vnd.min == int((price.price_min + price.price_max) / 2) + 1
 
 
 # --- Agent A ----------------------------------------------------------------------

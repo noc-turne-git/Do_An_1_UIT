@@ -157,6 +157,8 @@ async def _search(agent, request, *, provider=None, allowance=None):
         timezone = target.area.timezone
         days = _valid_days(request, target)
         excluded = set(target.excluded_place_ids)
+        if gap:  # Lunch and dinner share most venues, so each shortage gets its own.
+            excluded.update(candidates)
         keep, banned = place_filter(request.request, days, excluded)
         reference = target.same_place_id or target.must_visit_reference
         if target.role == "night":

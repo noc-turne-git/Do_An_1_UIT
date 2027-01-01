@@ -10,6 +10,7 @@ from shared.contracts import CostRange
 
 from .contracts import Group, SupplyGap, Unit
 from .coverage import availability, usable_price
+from .guidance import typical_price
 from .prices import MEALS, needs_boat_transit, requires_shared_purchase
 
 VISIT = "visit"
@@ -109,6 +110,8 @@ def supply_gaps(data, context, profiles, prices, meal_roles, excluded, counts, r
         upper = max(lower, ceil(budgets[slot] / count))
         cheap = sum(amount < lower for amount in best[slot])
         needed = 1 if nightly[slot] else count
+        # The share can exceed every price in the area. Any venue dearer than the usual one still helps.
+        lower = min(lower, typical_price([amount for amount, _ in priced[slot]]) + 1) if priced[slot] else lower
         gaps.append(gap("BELOW_SPENDING_TARGET", slot, needed, needed - min(needed, max(1, cheap)),
                         min(needed, max(1, cheap)), shortfall_group_vnd=round(share),
                         price_per_person_vnd=CostRange(min=lower, max=upper)))

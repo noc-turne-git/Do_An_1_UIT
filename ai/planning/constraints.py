@@ -73,11 +73,16 @@ def budget_target_twice(planning_input):
     return 2 * (amount * percent // 100) if amount is not None and percent is not None else None
 
 
+def spending_floor(amount):
+    """The share of an amount that a plan should spend. Beyond it, more spending has no value."""
+    return 9 * amount // 10
+
+
 def budget_floor_twice(planning_input):
     amount = planning_input.budget.amount
     # Costs are expressed in half VND. The first representable value above
-    # 90% is one unit beyond the integer part of twice that threshold.
-    return 9 * amount // 5 + 1 if amount else None
+    # the floor is one unit beyond the integer part of twice that threshold.
+    return spending_floor(2 * amount) + 1 if amount else None
 
 
 def cost_group(kind, visit_category=None):

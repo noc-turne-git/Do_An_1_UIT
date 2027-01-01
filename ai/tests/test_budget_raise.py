@@ -1,6 +1,9 @@
 """A raised budget upgrades the accepted itinerary instead of returning it unchanged."""
 import pytest
+from ortools.sat.python import cp_model
 
+from ai.planning.constraints import spending_floor
+from ai.planning.solvers.cp_sat import build_model
 from ai.workflows.planning.itinerary_edit import raised_spending_target
 from test_itinerary_modification import edit, short_solves, trip  # noqa: F401
 from test_major_attractions import accepted, places, solve
@@ -30,9 +33,17 @@ def test_the_target_makes_the_solver_spend_more_and_the_plan_stays_valid():
     assert result.metrics["total_cost"]["max"] <= p.budget.amount
 
 
-def test_an_unreachable_target_still_returns_a_valid_plan():
-    _, _, p = solver_case(spending_target_vnd=1_800_000)
-    assert solve(p).itinerary.status == "feasible"
+def test_an_unreachable_target_falls_back_to_what_the_candidates_allow():
+    _, spent, p = solver_case(spending_target_vnd=1_800_000)
+    built = build_model(p)
+    built.model.maximize(built.cost_midpoint_twice)
+    richest = cp_model.CpSolver()
+    richest.parameters.max_time_in_seconds = 10
+    assert richest.solve(built.model) == cp_model.OPTIMAL
+    reachable = richest.objective_value / 2
+    assert reachable < 1_800_000
+    cost = expected_cost(solve(p))
+    assert cost >= spending_floor(int(reachable)) and cost >= spent
 
 
 def test_fixed_days_stay_as_they_are_under_a_raised_budget():

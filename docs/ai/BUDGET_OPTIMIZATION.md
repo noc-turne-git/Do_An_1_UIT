@@ -57,7 +57,7 @@ Gọi `U` là utility hiện có tính từ điểm địa điểm, thời gian 
 - Khách sạn đắt hơn một khách sạn có cùng điểm, dịch vụ và tuyến bị loại ở cả CP-SAT và route search.
 - Khi ngân sách còn đủ mua vé sau khi trừ khách sạn rẻ nhất và giá trung vị của các bữa, lịch từ 2 ngày được ưu tiên ghé ít nhất một điểm vui chơi lớn: điểm có vé, từ 180 phút, thuộc `theme_park`, `water_park`, `hot_spring`, `cable_car` hoặc `wildlife` (`scheduling_policy.major_attractions`). Thiếu điểm này bị trừ `MAJOR_ATTRACTION_WEIGHT` trong `U`, và Validator tái tính cùng số hạng `P_major`. Đây là ưu tiên mềm, không áp dụng cho profile tiết kiệm.
 - Khi sửa lịch với thiết lập mới cho cả ngày (`baseline.adaptable_days`), Engine dùng cùng mức giá cho ngân sách còn thiếu như lịch mới. Engine lấy khách sạn cũ làm gợi ý và thử trước một nghiệm có điểm vui chơi lớn, giữ đủ bữa, chỉ đổi sang quán rẻ hơn. Sửa từng điểm lẻ không kích hoạt phần này.
-- Khi khách tăng ngân sách của một lịch đã có, `baseline.spending_target_vnd` đặt mức chi kỳ vọng mới bằng chi phí kỳ vọng cũ nhân tỷ lệ tăng, tối đa 90% ngân sách mới. Engine thử trước một lịch đạt mức này, rồi trừ `RAISED_BUDGET_WEIGHT = 2` cho phần còn thiếu, nên lịch được nâng cấp khi danh sách có lựa chọn phù hợp. Trần ngân sách và các phần khách yêu cầu giữ vẫn là ràng buộc cứng. Mục tiêu không đặt khi số người, số ngày hoặc loại chi phí thay đổi, và không có tác dụng với profile tiết kiệm.
+- Khi khách tăng ngân sách của một lịch đã có, `baseline.spending_target_vnd` đặt mức chi kỳ vọng mới bằng chi phí kỳ vọng cũ nhân tỷ lệ tăng, tối đa 90% ngân sách mới. Engine tìm trước mức chi mà các ứng viên thật sự cho phép, tối đa bằng mục tiêu, rồi đặt sàn cứng bằng 90% mức đó (`spending_floor`) và không thấp hơn chi phí các điểm đã có. Trong phần còn lại, lịch được chọn theo chất lượng như bình thường. Nếu không tìm được mức chi nào, engine quay về cách sửa lịch thông thường. Trần ngân sách và các phần khách yêu cầu giữ vẫn là ràng buộc cứng. Mục tiêu không đặt khi số người, số ngày hoặc loại chi phí thay đổi, và không có tác dụng với profile tiết kiệm.
 - Khi còn thời gian, pha cải thiện giảm gap chính xác rồi giảm độ lệch chi linh hoạt theo cơ hội giữa các ngày, với cùng cách xây dựng biên từ incumbent. Với các khách sạn có cùng điểm, dịch vụ và ma trận tuyến tương đương, hóa đơn thấp hơn có thể loại lựa chọn đắt hơn khi ràng buộc định danh và giá cho phép.
 - Các pha dùng cùng Routing Matrix, cùng deadline và hint từ nghiệm khả thi trước đó. Ca dày dùng thời gian còn lại cho pha chính. Pha cải thiện chạy nếu pha chính trả về sớm. Với ca nhỏ, tối đa 16% thời gian còn lại được dành cho bước cải thiện. Khi pha sau hết hạn, Engine giữ nghiệm khả thi đã có.
 
@@ -109,6 +109,8 @@ kiện cần, không thay cho việc xếp lịch.
 
 Mỗi phiên bản yêu cầu có tối đa một lượt tìm bổ sung cho `supply_gaps`, tối đa 3 mục tiêu và 20 ứng viên mới. Lượt
 này có hạn mức riêng, chạy sau các lượt tìm bắt buộc và không chạy khi chi phí bắt buộc đã vượt ngân sách. Khoảng
-giá đặt mức sàn, nên điểm miễn phí không lấp được khoản chi còn thiếu. Khách sạn không được tìm lại vì lượt đầu đã
+giá đặt mức sàn, nên điểm miễn phí không lấp được khoản chi còn thiếu. Sàn không vượt quá giá điển hình của vai trò đó
+trong danh sách hiện có, vì phần chia ngân sách có thể cao hơn mọi giá trong khu vực. Nơi giá cao hơn được đọc trước, và
+mỗi mục tiêu nhận địa điểm riêng. Khách sạn không được tìm lại vì lượt đầu đã
 đọc hết khu vực. Thiếu hụt còn lại xuất hiện trong cảnh báo `supply_gap:<lý do>:<vai trò>:<số thiếu hoặc số tiền>`
 của Handoff và không chặn việc xếp lịch.

@@ -289,7 +289,8 @@ SUPPLEMENTAL_CANDIDATES = text(f"""
 _RATE_MIN = f"({_PUBLISHED_RATE} ->> 'min_vnd')::numeric"
 _RATE_MAX = f"({_PUBLISHED_RATE} ->> 'max_vnd')::numeric"
 # Venues for a shortage named by Agent C. A price range sets a floor, so free and
-# cheap venues cannot fill a spending gap. Above the range they only rank lower.
+# cheap venues cannot fill a spending gap, and the dearest venue within the range comes
+# first. Above the range they only rank lower.
 GAP_CANDIDATES = text(f"""
     SELECT {PLACE_COLUMNS}, description, accessibility_notes, reservation_required,
            {_PRICE_HINT} AS price_record_present
@@ -306,6 +307,8 @@ GAP_CANDIDATES = text(f"""
            {_PUBLISHED_RATE} ->> 'unit' = :comparison_unit AND {_RATE_MAX} >= CAST(:lower AS numeric)))
     ORDER BY {_PRICE_HINT} DESC,
       COALESCE({_RATE_MIN} <= CAST(:upper AS numeric), true) DESC,
+      CASE WHEN CAST(:lower AS numeric) IS NOT NULL
+           THEN LEAST({_RATE_MIN} + {_RATE_MAX}, 2 * CAST(:upper AS numeric)) END DESC NULLS LAST,
       (taxonomy_tags && CAST(:interests AS text[])) DESC,
       rating DESC NULLS LAST, user_rating_count DESC NULLS LAST, place_id
     LIMIT :candidate_limit

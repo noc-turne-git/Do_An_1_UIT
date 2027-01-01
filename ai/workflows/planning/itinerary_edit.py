@@ -3,7 +3,7 @@ import json
 
 from pydantic import Field
 
-from ai.planning.constraints import budget_cost_categories, opening_windows
+from ai.planning.constraints import budget_cost_categories, opening_windows, spending_floor
 from ai.planning.itinerary_edits import slot_key
 from ai.planning.place_references import match_place_references, place_key, required_place_references
 from ai.schemas.itinerary_edits import EditInstructions
@@ -221,8 +221,8 @@ def raised_spending_target(itinerary, before, request, old_input, planning_input
             or len(old_input.time_constraints.days) != len(planning_input.time_constraints.days)
             or budget_cost_categories(old_input) != budget_cost_categories(planning_input)):
         return None
-    # Nine tenths is the spending floor of a new plan. Beyond it, more spending has no value.
-    return min((cost.min + cost.max) * new // (2 * old), 9 * new // 10) or None
+    # The solver lowers this to what the candidates can reach.
+    return min((cost.min + cost.max) * new // (2 * old), spending_floor(new)) or None
 
 
 def apply_baseline(run, planning_input, handoff):

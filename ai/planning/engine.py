@@ -12,10 +12,10 @@ from ortools.sat.python import cp_model
 
 from ai.logging import log_execution
 from ai.planning.extraction import extract_itinerary, snapshot
-from ai.planning.constraints import budget_floor_twice
+from ai.planning.constraints import budget_floor_twice, spending_floor
 from ai.planning.objectives import (
     add_budget_priority, budget_diagnostics, budget_pool_cost_upper_bound, budget_quality_utility,
-    budget_search_utility, raised_budget_utility, search_value,
+    budget_search_utility, clipped, search_value,
 )
 from ai.planning.scheduling_policy import (
     COMPACT_GAP_MINUTES, DISH_FAMILY,
@@ -509,6 +509,29 @@ def guard_budget_quality(model, built, incumbent, *, require_quality_gain=False)
             model.add(busy <= max(busy_limit, value(busy)))
 
 
+def raised_spending_floor(built, solver, started, deadline, callback, target):
+    """Find how much this trip can spend, up to the raised target.
+
+    Returns the plan that spends it and the floor, in half VND, for the search that
+    follows. The gap between the two leaves room to choose stops by quality.
+    """
+    spending = built.model.clone()
+    spending.maximize(clipped(spending, built.cost_midpoint_twice, 2 * target, "raised_spending"))
+    spender = cp_model.CpSolver()
+    spender.parameters.copy_from(solver.parameters)
+    if (not callback.set_phase_limit(spender, started, deadline)
+            or spender.solve(spending, callback) not in SOLUTION_STATUSES):
+        return None, None
+    reached = min(2 * target, spender.value(built.cost_midpoint_twice))
+    accepted = {slot_key(item) for item in built.input.baseline.activities}
+    shared = {key for members, _, _ in built.pass_purchases for key in members}
+    # Shared tickets are left out, so this never exceeds what the accepted stops cost.
+    before = sum(node.expected_twice for day, nodes in zip(built.input.time_constraints.days, built.nodes)
+                 for node in nodes if node.kind in {"visit", "meal"} and node.place_id not in shared
+                 and (day.day, node.place_id, node.kind, node.meal) in accepted)
+    return spender, max(spending_floor(reached), min(before, reached))
+
+
 def solve_edit(built, solver, started, deadline, callback):
     """Change an accepted itinerary: try a small neighbourhood first, then the full model."""
     model, p = built.model, built.input
@@ -527,8 +550,7 @@ def solve_edit(built, solver, started, deadline, callback):
     spending = (baseline.adaptable_days and p.optimization.budget_profile == "utilization"
                 and built.flexible_cost_inputs is not None and not isinstance(built.cost_midpoint_twice, int))
     raised = baseline.spending_target_vnd if spending else None
-    objective = (raised_budget_utility(built, raised) if raised else
-                 budget_search_utility(built) if spending else built.utility)
+    objective = budget_search_utility(built) if spending else built.utility
     model.maximize(objective)
     seed = model.clone()
     # Without this hint the search can settle on another hotel and never return.
@@ -553,6 +575,15 @@ def solve_edit(built, solver, started, deadline, callback):
                 seed.add(node.present == 0)
     # repair_hint stays off: with several workers OR-Tools 9.15 can abort the process.
     incumbent = None
+    if raised:
+        # The accepted stops score best by design, so a price on unspent budget rarely moves
+        # the search. Require the spending the candidates allow, then choose by quality.
+        incumbent, floor = raised_spending_floor(
+            built, solver, started, started + (deadline - started) * EDIT_SEED_SHARE, callback, raised)
+        if incumbent is not None:
+            model = model.clone()
+            model.add(built.cost_midpoint_twice >= floor)
+            hint_solution(model, incumbent)
     seeds = [seed]
     if (major := major_attractions(p)) and not any(item.place_id in major for item in baseline.activities):
         # Adding a half-day visit moves several stops at once, which the full search rarely
@@ -574,13 +605,7 @@ def solve_edit(built, solver, started, deadline, callback):
                 if node.kind == "visit" or node.meal in paid and node.high >= paid[node.meal]:
                     with_major.add(node.present == 0)
         seeds.insert(0, with_major)
-    if raised:
-        # The search rarely leaves the accepted stops by itself, so first ask for a plan
-        # that reaches the target. The other seeds follow when there is none.
-        upgraded = model.clone()
-        upgraded.add(built.cost_midpoint_twice >= 2 * raised)
-        seeds.insert(0, upgraded)
-    for index, candidate in enumerate(seeds, 1):  # Each further seed takes half a share more.
+    for index, candidate in enumerate(seeds if incumbent is None else (), 1):  # Each further seed takes half a share more.
         seed_solver = cp_model.CpSolver()
         seed_solver.parameters.copy_from(solver.parameters)
         seed_deadline = started + (deadline - started) * EDIT_SEED_SHARE * (1 + index) / 2
