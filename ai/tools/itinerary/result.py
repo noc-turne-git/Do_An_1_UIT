@@ -21,6 +21,16 @@ def accepted_price_basis(itinerary, names):
     return facts
 
 
+def _day_label(day):
+    return str(day.date) if day.date else f'Ngày {day.day} · chưa cung cấp'
+
+
+def without_schedule(facts, itinerary):
+    """Drop the daily rows that project_result adds and keep every other fact."""
+    rows = {_day_label(day) for day in itinerary.days}
+    return {key: value for key, value in facts.items() if key not in rows}
+
+
 def project_result(turn):
     """Project trusted facts, never the raw graph or the solver's unaccepted attempt."""
     run = turn.run
@@ -88,9 +98,9 @@ def project_result(turn):
                              for a in day.activities)
                 if day.return_time:
                     parts.append(f'Về điểm cuối {day.return_time}')
-                label = str(day.date) if day.date else f'Ngày {day.day} · chưa cung cấp'
-                result.facts[label] = ', '.join(parts)
-            result.warnings = [w.message[:300] for w in validation.warnings[:10]]
+                result.facts[_day_label(day)] = ', '.join(parts)
+            # Two stops behind the same cable car carry the same note.
+            result.warnings = list(dict.fromkeys(w.message[:300] for w in validation.warnings))[:10]
         else:
             result.status, result.error_code = 'FAILED', 'UNVERIFIED_RESULT'
     elif isinstance(handoff, PlanningHandoff):

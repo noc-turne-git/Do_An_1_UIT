@@ -176,7 +176,9 @@ def prepare_question(spec: QuestionSpec) -> PendingQuestion:
                   for path in spec.fields[:3]]
     items = [QuestionItem(no=no, fields=list(fields), text=text)
              for no, (fields, text) in enumerate(groups, 1)]
-    return PendingQuestion(question='\n'.join(f'{i.no}. {i.text}' for i in items),
+    # A single question reads better without a number. Its item keeps no=1 for answer binding.
+    wording = items[0].text if len(items) == 1 else '\n'.join(f'{i.no}. {i.text}' for i in items)
+    return PendingQuestion(question=wording,
         fields=[path for i in items for path in i.fields], items=items, kind=spec.kind,
         options=deepcopy(list(spec.options)), constraint_proposal=deepcopy(spec.constraint_proposal),
         resolves_conflict=spec.resolves_conflict)

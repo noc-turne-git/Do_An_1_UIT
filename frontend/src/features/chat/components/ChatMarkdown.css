@@ -116,8 +116,10 @@
 
 .chat-markdown-table th,
 .chat-markdown-table td {
+  min-width: 7.5rem;
   padding: 0.625rem 0.75rem;
   vertical-align: top;
+  overflow-wrap: break-word;
 }
 
 .chat-markdown-table th {

@@ -3,9 +3,10 @@
 Generic service scopes live here. Everything tied to one venue or ticket comes from
 ``price_rules``.
 """
+from collections import Counter
 from datetime import date
 
-from .contracts import Unit
+from .contracts import FareLine, Unit
 from .price_rules import price_rules
 from .price_validation import TariffAudience
 
@@ -100,7 +101,7 @@ def standard_planning_rate(published, place_id, selection, unit, required):
 
 
 def shared_ticket_fares(published, product, trip):
-    """Group totals (low, high) of one shared ticket, or the fact that is still missing."""
+    """Fare lines of one shared ticket for a party with children, or the fact that is still missing."""
     rate = published.default_rate
     if not trip or not trip.adults or trip.children is None:
         return None, "published_audience_details_required"
@@ -111,13 +112,15 @@ def shared_ticket_fares(published, product, trip):
         return None, "published_audience_details_required"
     if needs_child_ages([fare.audience for fare in fares], trip):
         return None, "published_child_ages_required"
-    total = 0
+    lines = [FareLine(audience="adult", count=trip.adults, unit_min=rate.min_vnd, unit_max=rate.max_vnd)]
+    charged = Counter()
     for age, height in children_facts(trip):
         matches = [fare for fare in fares if fits(fare.audience, age, height)]
         if len(matches) != 1:
             return None, "published_audience_details_required"
-        total += matches[0].fare_vnd
-    return (rate.min_vnd * trip.adults + total, rate.max_vnd * trip.adults + total), None
+        charged[matches[0].fare_vnd] += 1
+    return (*lines, *(FareLine(audience="child", count=count, unit_min=fare, unit_max=fare)
+                      for fare, count in charged.items())), None
 
 
 def children_facts(trip):

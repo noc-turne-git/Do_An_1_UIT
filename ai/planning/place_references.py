@@ -10,6 +10,7 @@ from shared.contracts import PlaceMealRequirement, PlacePriceLimit, PlaceVisitRe
 # https://vinwonders.com/vi/wonderpedia/news/bang-gia-ve-vinwonders-nha-trang-cap-nhat/
 PLACE_ALIASES = {
     "crazy house": "curated-da_lat-d614121bfbb6",
+    "biet thu hang nga (crazy house)": "curated-da_lat-d614121bfbb6",
     "vinwonders nha trang": "curated-nha_trang-be36e430c0b9",
 }
 

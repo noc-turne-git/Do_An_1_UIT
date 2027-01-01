@@ -5,6 +5,7 @@ from ai.orchestration.orchestrator_contracts import ComposerOutput, PlaceAnswerO
 from ai.schemas.place_contracts import PlaceBatchResult
 from ai.schemas.analysis_tools import AnalyzeItineraryResult
 from ai.schemas.cost_tools import EstimatePlaceCostResult
+from ai.tools.itinerary.result import without_schedule
 from ai.prompts.composer import ANALYSIS_PROMPT, BATCH_PLACE_ANSWER_PROMPT, PLACE_ANSWER_PROMPT, PROMPT, WEB_PRICE_PROMPT
 from ai.logging import traced
 
@@ -20,7 +21,9 @@ def _web_price_facts(result):
 
 
 @traced('llm_composer')
-async def compose(settings, context, *, purpose, result=None, response_instruction='', place_details=None, llm=None):
+async def compose(settings, context, *, purpose, result=None, response_instruction='', place_details=None,
+                  itinerary=None, llm=None):
+    """``itinerary`` is the schedule shown in this turn's own card, so its daily rows are not sent."""
     is_place_answer = place_details is not None
     batch = isinstance(place_details, PlaceBatchResult)
     is_analysis = isinstance(result, AnalyzeItineraryResult)
@@ -55,6 +58,8 @@ async def compose(settings, context, *, purpose, result=None, response_instructi
         data = dict(purpose=purpose, response_instruction=response_instruction,
                     status=result.status if result else None, facts=result.facts if result else {},
                     warnings=result.warnings if result else [])
+        if itinerary is not None:
+            data.update(facts=without_schedule(data['facts'], itinerary), itinerary_card=True)
 
     def cites_a_source(output):
         if not any(source.url in output.text for evidence in result.web_prices for source in evidence.sources):

@@ -44,7 +44,7 @@ cannot own trips or link to them. Unknown/foreign IDs return 404.
   remaining_destination_rounds, selection_policy, transitions }`. The full issued
   question/options snapshot and selection authority are returned for the UI. A response
   can have `remaining_destination_rounds=0` while a question remains open.
-  For newly accepted itineraries, the reply carries `assistant.itinerary_display`.
+  For newly accepted itineraries and successful `read_result` turns, the reply carries `assistant.itinerary_display`.
   Older saved receipts can still contain a separate `trip_summary` message.
   The information cap does not revoke the user's ability to choose, refine or delegate.
   `input_id` is an idempotency identity: an identical committed retry returns the stored

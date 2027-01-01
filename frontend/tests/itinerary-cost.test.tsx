@@ -32,6 +32,24 @@ test('shows saved place names and distinguishes free, unknown and estimated cost
   expect(screen.queryByText(/excluding transport/)).toBeNull()
 })
 
+test('words the road access of each stop by whether its visit includes the cable car', () => {
+  const stop = (place_id: string) => ({ place_id, kind: 'visit' as const, arrival_time: '10:00', start_time: '10:00',
+    departure_time: '11:00', price_status: 'ESTIMATED' as const, estimated_total_cost: null, travel_minutes_from_previous: null })
+  render(<ItineraryBoard place_names={{ bana: 'Bà Nà', mun: 'Hòn Mun' }} itinerary={{
+    currency: 'VND',
+    summary: { summary_message: '', price_status: 'ESTIMATED', total_cost: null },
+    road_access_points: {
+      bana: { latitude: 16, longitude: 108, label: 'Ga cáp treo Suối Mơ', visit_includes_cable_car: true },
+      mun: { latitude: 12.2, longitude: 109.2, label: 'Bến tàu' },
+    },
+    days: [{ day: 1, date: null, activities: [stop('bana'), stop('mun')] }],
+  }} />)
+  const note = (name: string) => screen.getByRole('button', { name: `View details for ${name}` }).closest('li')!.textContent
+  expect(note('Bà Nà')).toContain('Đường bộ đến ga cáp treo. Thời gian tham quan đã gồm cáp treo hai chiều, chưa gồm thời gian xếp hàng.')
+  expect(note('Bà Nà')).not.toContain('đi tàu')
+  expect(note('Hòn Mun')).toContain('Đường bộ đến Bến tàu. Chưa tính chặng đi tàu.')
+})
+
 test('labels a saved total that excludes transport', () => {
   render(<ItineraryBoard place_names={{}} itinerary={{
     currency: 'VND',

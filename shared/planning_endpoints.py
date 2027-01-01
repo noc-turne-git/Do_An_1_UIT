@@ -4,6 +4,8 @@ VIRTUAL_START = "__VIRTUAL_START__"
 VIRTUAL_END = "__VIRTUAL_END__"
 VIRTUAL_IDS = frozenset({VIRTUAL_START, VIRTUAL_END})
 OPEN_ROUTE_WARNING = "Open endpoints have unknown travel time and distance. Route totals exclude these legs."
+CABLE_CAR_NOTE = ("Đường bộ đến ga cáp treo. Thời gian tham quan đã gồm cáp treo hai chiều, "
+                  "chưa gồm thời gian xếp hàng.")
 
 
 def day_endpoints(day, hotel_nights, hotel_id=None):

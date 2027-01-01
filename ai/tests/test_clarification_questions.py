@@ -20,12 +20,23 @@ def choice_spec():
 def test_choice_builder_preserves_canonical_options_and_kind():
     spec = choice_spec()
     built = prepare_question(spec)
-    assert built.question.startswith('1. ') and built.options == list(spec.options)
+    assert built.question == built.items[0].text and built.options == list(spec.options)
     assert built.status == 'legacy' and built.question_id is None
     assert built.items[0].fields == ['destination.city']
     assert render_question(built).splitlines()[1:] == ['A. **Da Lat** — Weather', 'B. **Hue** — History']
     built.options[0].city = 'Changed after fallback'
     assert spec.options[0].city == 'Hue'
+
+
+@pytest.mark.parametrize('fields,expected', [
+    (('budget.scope',), 'Ngân sách này dành cho cả nhóm hay mỗi người?'),
+    (('trip.start_date', 'trip.duration_days'),
+     '1. Bạn dự định khởi hành ngày nào?\n2. Chuyến đi kéo dài bao nhiêu ngày?'),
+])
+def test_numbers_appear_only_when_there_are_several_questions(fields, expected):
+    built = prepare_question(QuestionSpec('trip_request', fields))
+    assert built.question == render_question(built) == expected
+    assert [item.no for item in built.items] == list(range(1, len(fields) + 1))
 
 
 def test_destination_info_can_request_non_destination_fields_and_preserve_proposal():
@@ -61,3 +72,14 @@ def test_issued_destination_question_uses_its_own_budget():
     assert run.state.destination_round == 1 and run.state.clarification_round == 0
     assert issued.question_id is not None
     assert run.pending_questions[0].options == list(choice_spec().options)
+
+
+def test_saved_single_questions_keep_loading_with_their_old_number():
+    from pydantic import ValidationError
+    from shared.contracts import PendingQuestion
+
+    item = {'no': 1, 'fields': ['budget.scope'], 'text': 'Ngân sách này dành cho ai?'}
+    for wording in (item['text'], f"1. {item['text']}"):
+        assert PendingQuestion(question=wording, fields=item['fields'], items=[item]).question == wording
+    with pytest.raises(ValidationError):
+        PendingQuestion(question='Câu hỏi khác?', fields=item['fields'], items=[item])

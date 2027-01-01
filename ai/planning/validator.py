@@ -5,7 +5,7 @@ from math import isclose
 import json
 
 from shared.contracts import Finding, ValidationResult, clock_minutes
-from shared.planning_endpoints import OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
+from shared.planning_endpoints import CABLE_CAR_NOTE, OPEN_ROUTE_WARNING, VIRTUAL_IDS, day_endpoints
 from shared.taxonomy import Taxonomy, matches_interest, planning_interest, planning_place_tags
 from ai.planning.itinerary_edits import (
     HOTEL_CHANGE, LOST_MEAL, TIME_SHIFT_PER_MINUTE, UNMET_PREFERRED_VISIT, baseline_meals, change_weight,
@@ -130,7 +130,8 @@ class ItineraryValidator:
         if itinerary.road_access_points != access:
             fail("input_integrity", "Road access points differ from planning input")
         for key, point in access.items():
-            warn("travel_time", f"Tuyến đường bộ đến {point.label}. Chưa tính chặng đi tàu.", pid=key)
+            warn("travel_time", CABLE_CAR_NOTE if point.visit_includes_cable_car
+                 else f"Tuyến đường bộ đến {point.label}. Chưa tính chặng đi tàu.", pid=key)
         for name in p.routing_omissions:
             warn("travel_time", f"Đã bỏ {name} vì không tìm được đường bộ đến địa điểm này.")
         for pin in p.map_only_places:

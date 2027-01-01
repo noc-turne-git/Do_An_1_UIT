@@ -329,7 +329,7 @@ Chat qua `ai/interface.py:run_turn` và đầu vào có cấu trúc cùng gọi 
 - `finish_graph` ghi projection và snapshot chứa toàn bộ checkpoint trong cùng một UPDATE, đối chiếu với dữ liệu chính thức trong DB và gắn liên kết hội thoại. Nếu tool từ chối câu trả lời sau khi ghi, savepoint hoàn tác cả lượt xử lý của tool. `Database.session` quản lý commit cuối của HTTP. `load_graph` kiểm tra lại identity, lịch sử và bộ đếm khi resume.
 - Chat dùng khóa `input_id` và khóa hội thoại. Khóa lượt độc lập tiếp tục có hiệu lực khi workflow commit checkpoint tìm kiếm bổ sung. Gửi lại cùng `input_id` và nội dung sẽ nhận phản hồi đã lưu.
 - Lịch sử chat lấy ảnh chụp TripRequest từ biên nhận đã lưu của từng lượt. Frontend so sánh các trường hiển thị giữa hai lượt và gắn thẻ thông tin mới thành một mục riêng trước phản hồi tương ứng.
-- Phản hồi trả lịch trình dùng phần hiển thị đã tạo từ lịch được Validator chấp nhận. Biên nhận gắn phần hiển thị với đúng phản hồi. Checkpoint cung cấp phần hiển thị theo ID lịch cho biên nhận cũ.
+- Phản hồi trả lịch trình dùng phần hiển thị đã tạo từ lịch được Validator chấp nhận, kể cả lượt `read_result` xem lại lịch cũ. `TurnResult.itinerary_card` đánh dấu các lượt này; Composer không nhận các dòng lịch từng ngày. Biên nhận gắn phần hiển thị với đúng phản hồi. Checkpoint cung cấp phần hiển thị theo ID lịch cho biên nhận cũ.
 
 ## Ma trận định tuyến từ PlanningHandoff
 
@@ -342,7 +342,8 @@ chặng mà không thỏa yêu cầu tham quan đảo hay thay thế vé chung.
 
 Engine lưu `road_access_points` cho các điểm đã xếp và đầu chặng trong Itinerary.
 Validator đối chiếu với PlanningInput. Bản đồ dùng các điểm này để tải tuyến,
-vẫn vẽ ghim ở vị trí gốc. Các chặng tàu chưa được mô hình hóa.
+vẫn vẽ ghim ở vị trí gốc. Các chặng tàu chưa được mô hình hóa. Cờ
+`visit_includes_cable_car` đánh dấu điểm có thời gian tham quan đã gồm cáp treo hai chiều.
 
 Ngân sách lập lịch mặc định tính lưu trú, ăn uống, tham quan và hoạt động. LLM Orchestrator ghi nhận yêu cầu tính cả di chuyển và request giữ nguyên giá trị đó. Hệ thống vẫn lập lịch với ba nhóm được hỗ trợ, rồi `response_router.py` thêm thông báo chi phí chưa bao gồm tiền di chuyển. Orchestrator chỉ dừng khi ngân sách chỉ dành cho di chuyển. Agent C phân bổ giữa ba nhóm đủ điều kiện theo nhu cầu và ưu tiên. Adapter chuyển phạm vi và số tiền của cả nhóm sang Engine. Engine ghi các nhóm được cộng trong `Itinerary.budget_cost_categories`, Validator đối chiếu lại từ PlanningInput và persistence giữ trường này trong artifact. API trả phạm vi từ artifact đã lưu. Lịch lịch sử có thể thiếu trường này, khi đó giao diện dùng nhãn tổng trong phạm vi chung. Ma trận tuyến đường phục vụ thời gian, khoảng cách và phương tiện.
 

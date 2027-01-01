@@ -194,6 +194,8 @@ async def orchestrate(settings, graph, *, llm=None, composer_llm=None, summarize
                                     cost_rejection=policy.cost_rejection, search_rejection=policy.search_rejection,
                                     analysis_rejection=policy.analysis_rejection,
                                     travel_result=travel_tool.result)
+    # A later read in the same turn, such as an analysis, answers with its own envelope.
+    turn.itinerary_card |= tool.turn is not None and tool.turn.itinerary_card
     turn.favorite_turn |= favorite_context_used
     turn.memory_update = candidate
     log_execution(step='response_router', event_type='chat.response', phase='completed',

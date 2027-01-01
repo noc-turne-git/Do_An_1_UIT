@@ -567,6 +567,11 @@
           "pattern": "\\S",
           "title": "Label",
           "type": "string"
+        },
+        "visit_includes_cable_car": {
+          "default": false,
+          "title": "Visit Includes Cable Car",
+          "type": "boolean"
         }
       },
       "required": [
@@ -757,6 +762,11 @@
           ],
           "default": null,
           "title": "Reason"
+        },
+        "includes_cable_car": {
+          "default": false,
+          "title": "Includes Cable Car",
+          "type": "boolean"
         }
       },
       "required": [

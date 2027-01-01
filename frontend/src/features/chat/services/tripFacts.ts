@@ -44,14 +44,20 @@ export function tripOverviewKey(request?: ChatTripRequest | null) {
 export function tripOverviewUpdates(messages: ChatMessage[]) {
   const updates = new Map<string, ChatTripRequest>()
   let previous: string | null = null
+  let previousDestination: string | null = null
   for (const message of messages) {
     if (!message.trip_snapshot) continue
     const baseline: string | null = message.previous_trip_snapshot
       ? tripOverviewKey(message.previous_trip_snapshot) : previous
     const current = tripOverviewKey(message.trip_snapshot)
     const planningTurn = message.planning_turn ?? Boolean(message.itinerary_id)
-    if (planningTurn && current !== baseline) updates.set(message.message_id, message.trip_snapshot)
+    const destination = tripFacts(message.trip_snapshot).destination
+    const destinationBefore: string | null = message.previous_trip_snapshot
+      ? tripFacts(message.previous_trip_snapshot).destination : previousDestination
+    const destinationSettled = destination !== null && destination !== destinationBefore
+    if ((planningTurn && current !== baseline) || destinationSettled) updates.set(message.message_id, message.trip_snapshot)
     previous = current
+    previousDestination = destination
   }
   return updates
 }

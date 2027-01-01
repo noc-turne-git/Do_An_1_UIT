@@ -1888,6 +1888,14 @@
           "default": null,
           "title": "Booking Max Total Vnd"
         },
+        "fare_lines": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FareLine"
+          },
+          "title": "Fare Lines",
+          "type": "array"
+        },
         "per_diner_max_vnd": {
           "anyOf": [
             {
@@ -2132,6 +2140,43 @@
       ],
       "title": "ExperienceType",
       "type": "string"
+    },
+    "FareLine": {
+      "additionalProperties": false,
+      "description": "What one audience of the party pays: a unit fare and its number of travelers.",
+      "properties": {
+        "audience": {
+          "enum": [
+            "adult",
+            "child"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "count": {
+          "exclusiveMinimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "unit_min": {
+          "minimum": 0,
+          "title": "Unit Min",
+          "type": "integer"
+        },
+        "unit_max": {
+          "minimum": 0,
+          "title": "Unit Max",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "audience",
+        "count",
+        "unit_min",
+        "unit_max"
+      ],
+      "title": "FareLine",
+      "type": "object"
     },
     "FeatureCheck": {
       "additionalProperties": false,
@@ -5126,6 +5171,11 @@
           "pattern": "\\S",
           "title": "Label",
           "type": "string"
+        },
+        "visit_includes_cable_car": {
+          "default": false,
+          "title": "Visit Includes Cable Car",
+          "type": "boolean"
         }
       },
       "required": [
@@ -6432,6 +6482,11 @@
           ],
           "default": null,
           "title": "Reason"
+        },
+        "includes_cable_car": {
+          "default": false,
+          "title": "Includes Cable Car",
+          "type": "boolean"
         }
       },
       "required": [

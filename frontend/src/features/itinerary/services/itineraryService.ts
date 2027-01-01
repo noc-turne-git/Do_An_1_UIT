@@ -40,7 +40,7 @@ export type SavedItinerary = {
     daily_flexible_costs: Record<number, CostRange | null>
   } | null
   itinerary: {
-    road_access_points?: Record<string, { latitude: number; longitude: number; label: string }>
+    road_access_points?: Record<string, { latitude: number; longitude: number; label: string; visit_includes_cable_car?: boolean }>
     map_only_places?: { place_id: string; name: string; latitude: number; longitude: number }[]
     currency: string
     days: {

@@ -146,7 +146,9 @@ export function ItineraryBoard({ itinerary, place_names: placeNames, place_image
                     <div className="min-w-0 flex-1 space-y-1">
                       <h4 className="break-words font-semibold"><button type="button" aria-label={`View details for ${placeNames[activity.place_id] ?? activity.place_id}`} aria-haspopup="dialog" onClick={openDetails} className="cursor-pointer text-left hover:text-[#087f8c]">{placeNames[activity.place_id] ?? activity.place_id}</button></h4>
                       {showTravel && itinerary.road_access_points?.[activity.place_id] && (
-                        <p className="text-sm text-neutral-600">Đường bộ đến {itinerary.road_access_points[activity.place_id].label}. Chưa tính chặng đi tàu.</p>
+                        <p className="text-sm text-neutral-600">{itinerary.road_access_points[activity.place_id].visit_includes_cable_car
+                          ? 'Đường bộ đến ga cáp treo. Thời gian tham quan đã gồm cáp treo hai chiều, chưa gồm thời gian xếp hàng.'
+                          : `Đường bộ đến ${itinerary.road_access_points[activity.place_id].label}. Chưa tính chặng đi tàu.`}</p>
                       )}
                       <p className="whitespace-nowrap text-sm tabular-nums text-neutral-600">
                         <time>{activity.start_time}</time> – <time>{activity.departure_time}</time>

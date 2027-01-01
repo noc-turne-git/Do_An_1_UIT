@@ -45,6 +45,12 @@ def _money(low, high):
     return amount.replace(',', '.') + 'đ'
 
 
+def _fare(fare):
+    label = 'Người lớn' if fare.audience == 'adult' else 'Trẻ em'
+    return (f'{label} — {_money(fare.unit_min, fare.unit_max)} × {fare.count} = '
+            f'{_money(fare.unit_min * fare.count, fare.unit_max * fare.count)}')
+
+
 def _party(party):
     if party.composition_assumed:
         return f'{party.total} người, tạm tính tất cả theo giá người lớn vì chưa rõ số trẻ em'
@@ -84,10 +90,12 @@ def _item(item, party):
         if item.shared_with:
             lines.append(f'Dùng chung vé với {_line(item.shared_with)}, không cộng thêm lần nữa.')
         else:
-            label = 'Người lớn' if item.status == 'PARTIAL' else 'Thành tiền'
-            lines.append(f'{label} — {"0đ (miễn phí)" if free else _money(item.total_min, item.total_max)}')
+            # An incomplete audience tariff covers adults only, and its fare line below already shows their total.
+            if item.status != 'PARTIAL' or not item.fares:
+                label = 'Người lớn' if item.status == 'PARTIAL' else 'Thành tiền'
+                lines.append(f'{label} — {"0đ (miễn phí)" if free else _money(item.total_min, item.total_max)}')
         if item.audience_tariff:
-            lines.append('Cách tính — cộng riêng vé người lớn và vé trẻ em theo biểu giá đã lưu.')
+            lines.extend(_fare(fare) for fare in item.fares)
         elif not free and rate:
             lines.append(f"Cách tính — {' × '.join([rate, *quantity])}")
     elif rate:

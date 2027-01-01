@@ -39,6 +39,7 @@
     "source": "https://www.openstreetmap.org/way/1249479211",
     "reference": "https://vinwonders.com/vi/wonderpedia/news/cap-treo-vinpearl-nha-trang/",
     "visit_minutes": 320,
+    "visit_includes_cable_car": true,
     "visit_note": "Ước tính 300 phút tham quan, cộng 20 phút cáp treo hai chiều từ ga đất liền (nguồn VinWonders: 8,13 phút mỗi chiều, làm tròn lên). Chưa gồm thời gian xếp hàng."
   },
   "curated-da_nang-a29ad7176213": {
@@ -47,6 +48,7 @@
     "longitude": 108.0303402,
     "source": "OpenStreetMap, Ga Suối Mơ (aerialway=station)",
     "visit_minutes": 240,
+    "visit_includes_cable_car": true,
     "visit_note": "Nửa ngày, gồm cáp treo hai chiều từ ga chân núi."
   },
   "curated-da_nang-8892ac137329": {
@@ -55,6 +57,7 @@
     "longitude": 108.0303402,
     "source": "OpenStreetMap, Ga Suối Mơ (aerialway=station)",
     "visit_minutes": 90,
+    "visit_includes_cable_car": true,
     "visit_note": "Ước tính 30 phút tham quan, cộng cáp treo hai chiều từ ga chân núi."
   }
 }

@@ -2232,6 +2232,11 @@
           "pattern": "\\S",
           "title": "Label",
           "type": "string"
+        },
+        "visit_includes_cable_car": {
+          "default": false,
+          "title": "Visit Includes Cable Car",
+          "type": "boolean"
         }
       },
       "required": [

@@ -17,6 +17,7 @@ from ai.workflows.planning.mock_workflow import fixture
 from ai.workflows.request_updates import empty_request
 from ai.workflows.turns import TurnResult
 from app.db.models import WorkflowRequestRecord, WorkflowArtifactRecord
+from test_itinerary_modification import graph_data, trip  # noqa: F401
 
 
 def setup_client(settings=None):
@@ -243,6 +244,45 @@ def test_only_planning_turns_publish_an_accepted_itinerary_to_the_assistant_mess
     assert receipt.response_payload['assistant'] == body['assistant']
 
 
+def test_reading_a_saved_itinerary_shows_exactly_one_card_and_other_turns_show_none(trip):  # noqa: F811
+    from ai.interface import run_turn
+    from orchestrator_support import MockLLMAdapter, finish, planning_call
+
+    graph, _, _, run = trip
+    app, session, _ = setup_client()
+    app.dependency_overrides.pop(get_current_user_id)
+    app.dependency_overrides[get_graph_orchestrator] = lambda: graph
+    itinerary_id = str(run.state.artifacts.itinerary_id)
+    guest = AnonymousSessionRecord(anonymous_session_id=uuid4(), expires_at=datetime.now(timezone.utc) + timedelta(days=1))
+    session.get.side_effect = lambda model, key: guest if model is AnonymousSessionRecord else None
+    conversation = ConversationRecord(conversation_id=uuid4(), anonymous_session_id=guest.anonymous_session_id, trip_details={},
+        revision=1, trip_request=run.outputs['request_parser'].model_dump(mode='json'),
+        guest_graph_snapshot=run.model_dump(mode='json'))
+    session.scalar.return_value = conversation
+    scripts = [[planning_call(action='read_result'), finish()], [finish('information')]]
+    composer = MockLLMAdapter([dict(kind='final', output=dict(text='Đây là lịch của bạn.'))])
+
+    async def scripted(*args, **kwargs):
+        return await run_turn(*args, llm=MockLLMAdapter(scripts.pop(0)), composer_llm=composer, **kwargs)
+
+    with (patch('app.api.chat.run_turn', side_effect=scripted),
+          TestClient(app, headers={'X-Anonymous-Session-ID': str(guest.anonymous_session_id)}) as client):
+        def send(content):
+            refs = client.get(f'/api/v1/chat/conversations/{conversation.conversation_id}').json()['turn_context']
+            response = client.post('/api/v1/chat/messages', json=dict(
+                content=content, conversation_id=str(conversation.conversation_id), **refs))
+            assert response.status_code == 201, response.text
+            return response.json()
+
+        read, other = send('Xem lại lịch'), send('Cảm ơn nhé')
+    assert read['assistant']['content'].startswith('Đây là lịch của bạn.') and read['trip_summary'] is None
+    assert read['assistant']['itinerary_id'] == read['itinerary_id'] == itinerary_id
+    assert read['assistant']['itinerary_display'] == run.explanation
+    assert read['assistant']['itinerary_budget'] is not None
+    assert other['itinerary_id'] == itinerary_id
+    assert other['assistant']['itinerary_id'] is other['assistant']['itinerary_display'] is None
+
+
 def test_rejects_invalid_messages_and_missing_auth():
     app, session, _ = setup_client()
     with TestClient(app) as client:
@@ -324,7 +364,7 @@ def test_guest_tool_question_restores_context_and_replays_exact_receipt():
         assert first['tool_status'] == 'NEEDS_INPUT'
         question = first['questions'][0]
         assert question['items'][0]['no'] == 1
-        assert first['assistant']['content'].startswith('1. ')
+        assert first['assistant']['content'] == question['items'][0]['text']
         rows = [call.args[0] for call in session.add.call_args_list]
         chat = next(row for row in rows if isinstance(row, ConversationRecord))
         chat.trip_details = {}

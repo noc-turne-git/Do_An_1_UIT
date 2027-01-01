@@ -17,6 +17,19 @@ it('keeps the place card when one reply also answers another question', () => {
   expect(card.textContent).not.toContain('Nội dung sau thẻ')
 })
 
+it.each([
+  ['Đường bộ đến ga cáp treo. Thời gian tham quan đã gồm cáp treo hai chiều, chưa gồm thời gian xếp hàng.'],
+  ['Lịch chỉ tính đường bộ đến điểm tiếp cận, chưa bao gồm hành trình đi tàu. Áp dụng cho: Hòn Mun.',
+    'Đường bộ đến ga cáp treo. Thời gian tham quan đã gồm cáp treo hai chiều, chưa gồm thời gian xếp hàng. Áp dụng cho: Bà Nà.'],
+])('keeps the schedule card when its notes mention a cable car', (...notes) => {
+  render(<ChatItinerary content="Lịch của bạn đây." itineraryDisplay={[
+    'Lịch trình chuyến đi', 'Ngày 1 · 20/01/2027', '• 09:00–13:00 · Tham quan tại Bà Nà · Chi phí: 1.000 VND', ...notes,
+  ].join('\n')} />)
+  const card = screen.getByRole('region', { name: 'Lịch trình chuyến đi' })
+  for (const note of notes) expect(within(card).getByText(note)).toBeTruthy()
+  expect(screen.getByText('Lịch của bạn đây.')).toBeTruthy()
+})
+
 it('renders undated itinerary days and activities in saved chat messages', () => {
   const savedDisplay = [
     'Lịch trình chuyến đi',
@@ -220,6 +233,17 @@ it('formats successful place lookups after and between unsuccessful lookups', ()
   expect(Array.from(cards, (card) => card.querySelector('h2')?.textContent)).toEqual(['Vườn A', 'Vườn B'])
   expect(screen.getByText('Mình chưa tìm thấy địa điểm này.').closest('.chat-place-details')).toBeNull()
   expect(screen.getByText('Bạn cho mình biết khu vực cụ thể nhé.').closest('.chat-place-details')).toBeNull()
+})
+
+it('shows each audience fare as its own row', () => {
+  const { container } = render(<ChatItinerary content={['## Ước tính chi phí', '### VinWonders Nha Trang',
+    'Thành tiền — 2.900.000đ', 'Người lớn — 1.050.000đ × 2 = 2.100.000đ', 'Trẻ em — 800.000đ × 1 = 800.000đ'].join('\n\n')} />)
+  expect([...container.querySelectorAll('.chat-place-row')].slice(-3).map((row) =>
+    [...row.children].map((cell) => cell.textContent))).toEqual([
+    ['Thành tiền', '2.900.000đ'],
+    ['Người lớn', '1.050.000đ × 2 = 2.100.000đ'],
+    ['Trẻ em', '800.000đ × 1 = 800.000đ'],
+  ])
 })
 
 it('shows each place of a cost estimate in a place details card', () => {

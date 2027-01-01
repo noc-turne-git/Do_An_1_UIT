@@ -1,6 +1,6 @@
 """Chat copy for an independently validated itinerary or a recoverable planning stop."""
 
-from shared.planning_endpoints import VIRTUAL_IDS
+from shared.planning_endpoints import CABLE_CAR_NOTE, VIRTUAL_IDS
 from shared.contracts import CostRange, clock_minutes
 from ai.planning.cost_projection import project_itinerary_costs
 from ai.planning.place_references import untyped_must_do
@@ -107,6 +107,18 @@ def _activity_cost(activity, currency):
     return _format_cost(cost, currency)
 
 
+def _road_access_notes(points, names):
+    """One note per kind of access. A schedule with both kinds names the places of each note."""
+    groups = [(note, [names.get(key, point.label) for key, point in points.items()
+                      if point.visit_includes_cable_car is cable_car])
+              for note, cable_car in (("Lịch chỉ tính đường bộ đến điểm tiếp cận, chưa bao gồm hành trình đi tàu.", False),
+                                      (CABLE_CAR_NOTE, True))]
+    groups = [(note, places) for note, places in groups if places]
+    if len(groups) == 1:
+        return [groups[0][0]]
+    return [f"{note} Áp dụng cho: {', '.join(dict.fromkeys(places))}." for note, places in groups]
+
+
 def render_itinerary(handoff, planning_input, itinerary):
     names = {item.place_id: item.candidate.name for item in handoff.budget_evaluation.places}
     endpoints = {**names, **{key: point.label for key, point in itinerary.road_access_points.items()}}
@@ -145,8 +157,7 @@ def render_itinerary(handoff, planning_input, itinerary):
         if day.end_location_id and day.end_location_id not in VIRTUAL_IDS:
             name = endpoints.get(day.end_location_id, day.end_location_id)
             lines.append(f"{day.return_time} · Đến {name}" if day.return_time else f"Điểm kết thúc · {name}")
-    if itinerary.road_access_points:
-        lines.append("Lịch chỉ tính đường bộ đến điểm tiếp cận, chưa bao gồm hành trình đi tàu.")
+    lines.extend(_road_access_notes(itinerary.road_access_points, names))
     cost = itinerary.summary.total_cost
     if cost is not None:
         label = "Chi phí ước tính trong phạm vi ngân sách"

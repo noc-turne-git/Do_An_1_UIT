@@ -13,6 +13,7 @@ from ai.agents.budget.contracts import CatalogPrice, PriceStatus, Unit
 from ai.agents.budget.quote import PRICE_GROUPS, area_meal_rate, quote_place, total_items
 from ai.agents.llm import MockLLMAdapter
 from ai.config import AISettings
+from ai.orchestration.cost_response import _item
 from ai.schemas.cost_tools import CostParty, EstimatePlaceCostArgs
 from ai.schemas.place_contracts import PlaceDetailsData, PlaceDetailsResult, PlaceReference, PlaceResolution
 from ai.tools.budget.estimate_place_cost import EstimatePlaceCostTool
@@ -158,6 +159,42 @@ def test_published_child_tariff_and_missing_ages():
     assert (fee.total_min, fee.status, fee.audience_tariff) == (440000, 'PRICED', True)
     partial, _ = quote(ROWS['citadel'], party(2, 1))
     assert (partial.total_min, partial.missing) == (400000, 'child_ages')
+
+
+def fares(record, people):
+    item, _ = quote(record, people)
+    return item, [line for line in _item(item, people) if line.startswith(('Người lớn', 'Trẻ em', 'Thành tiền', 'Cách tính'))]
+
+
+def test_audience_tariff_lists_only_the_fares_of_this_party():
+    record = row('curated-ha_long-616120fea2a1', published(ha_long_tariff()))
+    item, lines = fares(record, party(2))
+    assert item.audience_tariff and item.total_min == item.total_max == 80000
+    assert lines == ['Thành tiền — 80.000đ', 'Người lớn — 40.000đ × 2 = 80.000đ']
+    item, lines = fares(record, party(2, 2, [8, 10]))
+    assert item.total_min == 100000
+    assert lines == ['Thành tiền — 100.000đ', 'Người lớn — 40.000đ × 2 = 80.000đ', 'Trẻ em — 10.000đ × 2 = 20.000đ']
+
+
+def test_shared_ticket_lists_adult_and_child_fares():
+    item, lines = fares(ROWS['citadel'], party(2, 1, [8]))
+    assert item.total_min == 440000
+    assert lines == ['Thành tiền — 440.000đ', 'Người lớn — 200.000đ × 2 = 400.000đ', 'Trẻ em — 40.000đ × 1 = 40.000đ']
+    _, lines = fares(ROWS['citadel'], party(2))
+    assert lines == ['Thành tiền — 400.000đ', 'Cách tính — 200.000đ/người/lượt × 2 người']
+
+
+def test_children_priced_as_adults_keep_their_own_line():
+    # No stored fare covers a five-year-old, so the adult fare is used for the child.
+    item, lines = fares(row('curated-ha_long-616120fea2a1', published(ha_long_tariff())), party(2, 1, [5]))
+    assert item.child_fare_estimated and item.total_min == 120000
+    assert lines == ['Thành tiền — 120.000đ', 'Người lớn — 40.000đ × 2 = 80.000đ', 'Trẻ em — 40.000đ × 1 = 40.000đ']
+
+
+def test_an_incomplete_audience_tariff_shows_the_adult_part_once():
+    item, lines = fares(row('curated-ha_long-616120fea2a1', published(ha_long_tariff())), party(2, 1))
+    assert (item.status, item.missing, item.total_min) == ('PARTIAL', 'child_ages', 80000)
+    assert lines == ['Người lớn — 40.000đ × 2 = 80.000đ']
 
 
 def test_stored_free_admission_covers_children():

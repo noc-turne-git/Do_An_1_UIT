@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from ai.agents.recommendation.contracts import DINING
 from ai.planning.place_references import place_key
 
-from .contracts import Group, Price, PriceSelection, PriceStatus, PublishedPrice, Unit
+from .contracts import FareLine, Group, Price, PriceSelection, PriceStatus, PublishedPrice, Unit
 from .hotel_prices import HOTEL_RATE_VERSION, charged_rooms, read_hotel_rate
 from .price_rules import price_rules
 from .price_validation import CALCULATION, TARIFFS
@@ -429,6 +429,9 @@ def estimate_with_adult_fare(price, record, metadata, role, unit, *, selection=N
     return adult.model_copy(update={
         "price_status": PriceStatus.ESTIMATED, "confidence": min(adult.confidence, .7),
         "warnings": [*adult.warnings, ADULT_FARE_ESTIMATE],
+        # The estimate priced everyone as an adult. Show the children on their own line.
+        "fare_lines": tuple(line.model_copy(update=split) for line in adult.fare_lines for split in (
+            {"count": line.count - children}, {"audience": "child", "count": children})),
     })
 
 
@@ -579,7 +582,7 @@ def resolve_published_price(published, place_id, role, unit, selection, children
             return unresolved("published_child_ages_required" if ages_missing else "published_tariff_selection_required")
         adult_fare = day_fare(published, place_id, trip.dates)
         return apply_audience_tariffs(result, resolution.conditional_rates, counts, unit, rate.confidence,
-                                      rate_audiences(published, place_id), adult_fare, shared_key)
+                                      rate_audiences(published, place_id), trip.adults, adult_fare, shared_key)
 
     requires_confirmation = (
         rate.requires_conditions or children != 0 or product or resolution.calculation
@@ -630,7 +633,8 @@ def resolve_published_price(published, place_id, role, unit, selection, children
     booking_min = booking_max = None
     rooms = ()
     if shared_fares:
-        booking_min, booking_max = shared_fares
+        booking_min, booking_max = (sum(getattr(line, bound) * line.count for line in shared_fares)
+                                    for bound in ("unit_min", "unit_max"))
         lo, hi = booking_min / party_size, booking_max / party_size
         result.warnings.append("published_audience_tariff_estimate")
     if source_unit == Unit.MONUMENT and (not approved or not monument_applicable(published, selection)):
@@ -685,35 +689,46 @@ def resolve_published_price(published, place_id, role, unit, selection, children
         "source_urls": rate.source_urls, "conditions": [rate.conditions], "price_source": "SUPABASE",
         "shared_cost_key": shared_key,
         "booking_total_vnd": booking_min, "booking_max_total_vnd": booking_max,
-        "room_occupancies": rooms,
+        "fare_lines": shared_fares or (), "room_occupancies": rooms,
     })
 
 
-def apply_audience_tariffs(result, rates, counts, unit, default_confidence, audiences, adult_fare=None,
+def fare_lines(fares, audiences, adults):
+    """Split each tariff between adults and children. Adults all pay the one adult or general tariff."""
+    lines = []
+    for index, fare, count in fares:
+        grown = adults if audiences[index].group in {"adult", "everyone"} else 0
+        lines.extend(FareLine(audience=audience, count=number, unit_min=floor(fare.price_min), unit_max=ceil(fare.price_max))
+                     for audience, number in (("adult", grown), ("child", count - grown)) if number)
+    return tuple(sorted(lines, key=lambda line: line.audience))
+
+
+def apply_audience_tariffs(result, rates, counts, unit, default_confidence, audiences, adults, adult_fare=None,
                            shared_key=None):
     fares = []
     for index, count in counts.items():
         fare = resolve_published_tariff(rates[index], unit, default_confidence)
         if adult_fare and fare.price_min is not None and audiences[index].group in {"adult", "everyone"}:
             fare = fare.model_copy(update={"price_min": adult_fare[0], "price_max": adult_fare[1]})
-        fares.append((fare, count))
-    size = sum(count for _, count in fares)
-    if not size or any(fare.price_min is None for fare, _ in fares):
+        fares.append((index, fare, count))
+    size = sum(count for _, _, count in fares)
+    if not size or any(fare.price_min is None for _, fare, _ in fares):
         result.warnings.append("published_tariff_invalid")
         return result
-    source_statuses = {fare.source_price_status for fare, _ in fares}
+    source_statuses = {fare.source_price_status for _, fare, _ in fares}
     source_status = next(iter(source_statuses)) if len(source_statuses) == 1 else None
     documented = not shared_key and any(rate.get("audience") for rate in rates) and source_status in {PriceStatus.VERIFIED_PRICE, PriceStatus.DOCUMENTED_PRICE}
-    lo = sum(fare.price_min * count for fare, count in fares)
-    hi = sum(fare.price_max * count for fare, count in fares)
+    lo = sum(fare.price_min * count for _, fare, count in fares)
+    hi = sum(fare.price_max * count for _, fare, count in fares)
     return result.model_copy(update={
         "price_min": lo / size, "price_max": hi / size, "price_unit": unit,
         "booking_total_vnd": lo, "booking_max_total_vnd": hi,
+        "fare_lines": fare_lines(fares, audiences, adults),
         "price_status": (PriceStatus.ESTIMATED_FREE if hi == 0 else source_status if documented
                          else PriceStatus.ESTIMATED),
-        "confidence": min(CONFIDENCE[default_confidence], *(fare.confidence for fare, _ in fares)),
-        "source_urls": list(dict.fromkeys(url for fare, _ in fares for url in fare.source_urls)),
-        "conditions": list(dict.fromkeys(condition for fare, _ in fares for condition in fare.conditions)),
+        "confidence": min(CONFIDENCE[default_confidence], *(fare.confidence for _, fare, _ in fares)),
+        "source_urls": list(dict.fromkeys(url for _, fare, _ in fares for url in fare.source_urls)),
+        "conditions": list(dict.fromkeys(condition for _, fare, _ in fares for condition in fare.conditions)),
         "price_source": "SUPABASE", "warnings": [*result.warnings, "published_audience_tariff_estimate"],
         "shared_cost_key": shared_key,
         "source_price_status": source_status,

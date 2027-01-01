@@ -119,7 +119,7 @@ def quote_place(record, metadata, party, *, nights=None, meals=1, room_count=Non
 
 def _rate_details(price, published):
     audience = 'published_audience_tariff_estimate' in price.warnings
-    details = dict(audience_tariff=audience)
+    details = dict(audience_tariff=audience, fares=[line.model_dump() for line in price.fare_lines] if audience else [])
     if published and price.price_source != 'LEGACY':
         rate = published.default_rate
         details.update(conditions=[rate.conditions], source_urls=price.source_urls or rate.source_urls,

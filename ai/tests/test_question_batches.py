@@ -200,7 +200,7 @@ def test_resume_one_group_consumes_one_slot_and_only_reasks_unanswered_fields():
     assert updated.state.pending_fields == ['travelers.adults']
     assert updated.state.clarification_round == 2
     assert updated.pending_questions[0].question_id != question.question_id
-    assert updated.pending_questions[0].question.startswith('1. ')
+    assert updated.pending_questions[0].question == updated.pending_questions[0].items[0].text
 
 
 def start_batch(graph):

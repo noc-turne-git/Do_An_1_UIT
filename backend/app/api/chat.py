@@ -717,9 +717,11 @@ async def send_message(body: SendMessage, request: Request, principal: ChatPrinc
     assistant_view.route_result = turn.route_result
     assistant_view.destination_showcase = turn.destination_showcase
     assistant_view.search_results = turn.search_results
-    if turn.planning and run is not None and run.planning_outcome == "completed" and run.final_result is not None:
+    if ((turn.planning or turn.itinerary_card) and run is not None and run.planning_outcome == "completed"
+            and run.final_result is not None):
         itinerary_id = run.state.artifacts.itinerary_id
-        if itinerary_id is not None and itinerary_id != previous_itinerary_id:
+        # A saved schedule is shown again only when this turn read it for the user.
+        if itinerary_id is not None and (itinerary_id != previous_itinerary_id or turn.itinerary_card):
             assistant_view.itinerary_id = itinerary_id
             assistant_view.itinerary_display = _itinerary_display(run)
             assistant_view.itinerary_budget = ItineraryBudgetView.model_validate(run.final_result)

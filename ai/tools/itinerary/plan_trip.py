@@ -26,6 +26,7 @@ class PlanTripTool:
         self.needs_item_number = False
         self.available = available
         self.showcase = showcase
+        self.previous_itinerary_id = context.previous.state.artifacts.itinerary_id if context.previous else None
 
     async def _enrich(self, turn, args):
         if self.showcase is not None:
@@ -111,4 +112,6 @@ class PlanTripTool:
         self.turn = turn
         self.result = project_result(turn)
         self.result.validation_error = validation_error
+        turn.itinerary_card = self.result.status == 'COMPLETED' and (
+            args.action == 'read_result' or turn.run.state.artifacts.itinerary_id != self.previous_itinerary_id)
         return self.result

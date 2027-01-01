@@ -228,7 +228,8 @@ def plan(group, rows, review):
                 if minutes := entry.get('visit_minutes'):
                     change(place_id, visit_duration={
                         'source': 'estimated', 'min_minutes': minutes, 'typical_minutes': minutes,
-                        'max_minutes': minutes, 'confidence': .6, 'reason': entry['visit_note']})
+                        'max_minutes': minutes, 'confidence': .6, 'reason': entry['visit_note'],
+                        **({'includes_cable_car': True} if entry.get('visit_includes_cable_car') else {})})
     changes = {key: value for key, value in changes.items() if value}
     for value in changes.values():
         if EMBEDDED & set(value):

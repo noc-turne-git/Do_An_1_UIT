@@ -19,6 +19,19 @@ def test_names_of_the_same_park_resolve_to_one_record(reference):
     assert places[0].name == "Vinpearl Nha Trang"
 
 
+@pytest.mark.parametrize("reference", ["Crazy House", "Biệt thự Hằng Nga (Crazy House)", "Biệt thự Hằng Nga"])
+def test_both_names_of_the_hang_nga_villa_resolve_to_one_record(reference):
+    villa = "curated-da_lat-d614121bfbb6"
+    places = [place(villa, "Biệt thự Hằng Nga"), place("other", "Dinh I")]
+    assert resolve_places([reference], places) == {reference: villa}
+
+
+@pytest.mark.parametrize("reference", ["Dinh I (Đà Lạt)", "Biệt thự Hằng Nga (Đà Lạt)"])
+def test_parentheses_are_never_split_by_code(reference):
+    places = [place("curated-da_lat-d614121bfbb6", "Biệt thự Hằng Nga"), place("other", "Dinh I")]
+    assert resolve_places([reference], places) == {reference: None}
+
+
 @pytest.mark.parametrize("reference", ["VinWonders", "VinWonders Phú Quốc", "Vinpearl"])
 def test_an_alias_covers_only_its_full_name(reference):
     assert match_place_references([reference], [place(PARK, "Vinpearl Nha Trang")]) == {reference: []}

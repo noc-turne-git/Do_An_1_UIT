@@ -78,7 +78,9 @@ def test_verified_tool_output_can_be_read_again_and_composed_once():
         assert result['accepted_itinerary_id'] == str(turn.run.state.artifacts.itinerary_id)
         assert 'outputs' not in result and 'summary' in result['facts']
     assert len(composer.requests) == 1 and not composer.requests[0].tools
-    assert composer.requests[0].messages[-1]['content']['facts'] == result['facts']
+    days = {str(day.date) for day in turn.run.final_result.days}
+    assert composer.requests[0].messages[-1]['content']['facts'] == {
+        key: value for key, value in result['facts'].items() if key not in days}
 
     previous = GraphRun.model_validate_json(turn.run.model_dump_json())
     previous.outputs['validator'].is_valid = False
@@ -148,7 +150,7 @@ def test_real_responses_adapter_emits_strict_tool_contract_and_stops_on_question
     llm = OpenAILLMAdapter(model='test-model', client=client)
     composer = MockLLMAdapter([])
     turn = chat(workflow(), 'Giúp tôi lên lịch', llm=llm, composer=composer)
-    assert turn.tool_status == 'NEEDS_INPUT' and turn.reply.startswith('1. ')
+    assert turn.tool_status == 'NEEDS_INPUT' and turn.reply == turn.run.pending_questions[0].question
     assert len(client.requests) == 1 and not composer.requests
     payload = client.requests[0]
     assert payload['parallel_tool_calls'] is True

@@ -56,6 +56,14 @@ class EstimatePlaceCostArgs(Model):
         return self
 
 
+class CostFare(Model):
+    """One audience's share of a ticket with separate fares."""
+    audience: Literal['adult', 'child']
+    count: Quantity
+    unit_min: Amount
+    unit_max: Amount
+
+
 PriceGroup = Literal['verified', 'estimated', 'free', 'unknown']
 MissingCost = Literal['price', 'child_price', 'child_ages', 'room_allocation', 'shared_ticket',
                       'service_details', 'invalid_price', 'not_found', 'web_price', 'web_unavailable']
@@ -78,6 +86,7 @@ class CostItem(Model):
     nights: Quantity | None = None
     meals: Quantity | None = None
     audience_tariff: StrictBool = False
+    fares: list[CostFare] = Field(default_factory=list)  # The unit fares behind an audience tariff.
     child_fare_estimated: StrictBool = False  # No child fare is stored, so children use the adult fare.
     total_min: Amount | None = None
     total_max: Amount | None = None

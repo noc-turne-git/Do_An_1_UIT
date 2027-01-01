@@ -157,3 +157,16 @@ def test_area_food_query_binds_plain_taxonomy_values(monkeypatch):
     assert captured["area_id"] == "ha_noi"
     assert captured["taxonomies"] == ["local_food", "restaurant", "seafood_dining", "street_food"]
     assert all(type(value) is str for value in captured["taxonomies"])
+
+
+@pytest.mark.parametrize('flag', [True, False])
+def test_the_cable_car_flag_travels_from_the_visit_duration_to_the_road_access(flag):
+    duration = dict(min_minutes=240, typical_minutes=240, max_minutes=240, source='estimated', confidence=.6, reason='x')
+    row = dict.fromkeys(('google_place_id', 'address', 'business_status', 'rating', 'user_rating_count', 'opening_hours',
+                         'price', 'types')) | dict(
+        place_id='park', name='Park', latitude=16.0, longitude=108.0, primary_taxonomy='theme_park_entertainment',
+        taxonomy_tags=['theme_park_entertainment'], routing_latitude=16.02, routing_longitude=108.03, routing_label='Ga cáp treo',
+        visit_duration=duration | ({'includes_cable_car': True} if flag else {}))
+    place, = PlaceCatalog._places([row], 'Asia/Ho_Chi_Minh')
+    assert place.visit_duration.typical_minutes == 240
+    assert place.location.road_access.visit_includes_cable_car is flag

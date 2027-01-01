@@ -183,7 +183,7 @@ class CatalogDestinationAgent(DestinationAgent):
             region.province = destination.province
             region.country = destination.country or region.country
             return DestinationResult(request_type=request_type, selection_status="selected",
-                selected_region=region, selection_reason="Điểm đến đã được xác minh trong PostgreSQL.",
+                selected_region=region, selection_reason="Điểm đến có trong danh mục được hỗ trợ.",
                 candidate_regions=[], missing_fields=[])
 
         if destination.candidate_cities:
@@ -217,7 +217,7 @@ class CatalogDestinationAgent(DestinationAgent):
             selection_status="selected" if can_choose else "needs_user_choice",
             selected_region=catalog_region(best.candidate_id) if can_choose else None,
             selected_candidate_id=delegated.get(best.candidate_id, best.candidate_id) if can_choose else None,
-            selection_reason=best.reason + " Khu vực đã được xác minh trong PostgreSQL.")
+            selection_reason=best.reason)
 
     @staticmethod
     def _unavailable(request_type, reason):

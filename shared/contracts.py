@@ -972,6 +972,8 @@ class RoadAccess(Model):
     latitude: Annotated[float, Field(strict=True, ge=-90, le=90)]
     longitude: Annotated[float, Field(strict=True, ge=-180, le=180)]
     label: NonEmpty
+    # The visit duration already covers the cable car both ways from this point.
+    visit_includes_cable_car: StrictBool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class Location(Model):
@@ -1028,6 +1030,7 @@ class VisitDuration(Model):
     crawled_at: date | None = None
     confidence: Confidence | None = None
     reason: str | None = None
+    includes_cable_car: StrictBool = Field(default=False, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def ordered(self):
@@ -1947,7 +1950,11 @@ class PendingQuestion(Model):
             for no, item in enumerate(self.items, 1):
                 if item.no != no or len(item.text.splitlines()) != 1:
                     raise ValueError('Question items must be consecutive single lines')
-            if self.question != '\n'.join(f'{i.no}. {i.text}' for i in self.items):
+            # A single question is issued without a number; saved conversations may still hold "1. ...".
+            wordings = {'\n'.join(f'{i.no}. {i.text}' for i in self.items)}
+            if len(self.items) == 1:
+                wordings.add(self.items[0].text)
+            if self.question not in wordings:
                 raise ValueError('Question text must match its numbered snapshot')
         if self.kind == "planning_interaction":
             from ai.schemas.interaction_contracts import InteractionQuestion

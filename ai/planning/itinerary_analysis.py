@@ -15,7 +15,7 @@ from ai.schemas.analysis_tools import (
 )
 from shared.budget_scope import PLANNING_COST_CATEGORIES, budget_category
 from shared.contracts import CostRange, Itinerary, PlanningInput, TripRequest, ValidationResult, clock_minutes
-from shared.planning_endpoints import VIRTUAL_IDS
+from shared.planning_endpoints import CABLE_CAR_NOTE, VIRTUAL_IDS
 
 EVERYTHING = {'overview', 'improvement'}
 CATEGORY_NAMES = {'food': 'ăn uống', 'accommodation': 'lưu trú', 'attraction_tickets': 'vé tham quan',
@@ -227,7 +227,10 @@ def _routes(evidence, notes):
     if itinerary.map_only_places:
         notes.limit('MAP_ONLY_PLACES', 'route', 'Chỉ hiển thị trên bản đồ, chưa xếp vào lịch: '
                     + ', '.join(place.name for place in itinerary.map_only_places[:8]) + '.')
-    if itinerary.road_access_points:
+    access = itinerary.road_access_points.values()
+    if any(point.visit_includes_cable_car for point in access):
+        notes.limit('CABLE_CAR_IN_VISIT', 'route', CABLE_CAR_NOTE)
+    if any(not point.visit_includes_cable_car for point in access):
         notes.limit('FERRY_NOT_INCLUDED', 'route', 'Một số tuyến chỉ tính đến điểm đường bộ, chưa tính chặng đi tàu.')
     most = max((row.known_travel_minutes for row in days), default=0)
     return RouteFacts(mode=mode, total_known_travel_minutes=total, days=days,

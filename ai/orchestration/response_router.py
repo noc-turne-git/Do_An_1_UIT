@@ -453,7 +453,8 @@ async def route_response(settings, context, agent, tool, *, composer_llm=None, p
 
     _route('llm_composer', purpose)
     turn.reply = await compose(settings, context, purpose=purpose, result=result,
-                               response_instruction=decision.response_instruction if decision else '', llm=composer_llm)
+                               response_instruction=decision.response_instruction if decision else '', llm=composer_llm,
+                               itinerary=turn.run.final_result if turn.itinerary_card else None)
     if not turn.reply:
         if result and purpose == 'compose_results':
             turn.reply = 'Lịch trình đã được kiểm tra và chấp nhận.'

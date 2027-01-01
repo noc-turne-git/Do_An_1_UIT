@@ -340,6 +340,14 @@ class CatalogPrice(Model):
         return value if value is None or isinstance(value, dict) else {"agent_c_budget": None}
 
 
+class FareLine(Model):
+    """What one audience of the party pays: a unit fare and its number of travelers."""
+    audience: Literal["adult", "child"]
+    count: PositiveCount
+    unit_min: Count
+    unit_max: Count
+
+
 class Price(Model):
     price_min: int | float | None = None
     price_max: int | float | None = None
@@ -355,6 +363,7 @@ class Price(Model):
     shared_cost_key: str | None = None
     booking_total_vnd: int | None = None
     booking_max_total_vnd: int | None = None
+    fare_lines: tuple[FareLine, ...] = Field(default=(), exclude_if=lambda value: not value)
     # Undiscounted fare per eater when young children lower the party average.
     per_diner_max_vnd: int | float | None = Field(default=None, exclude_if=lambda value: value is None)
     room_occupancies: tuple[PositiveCount, ...] = ()

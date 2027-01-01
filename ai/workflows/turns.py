@@ -47,6 +47,7 @@ class TurnResult:
     memory_update: SummaryUpdate | None = None
     memory_catalog_evidence: tuple[ReceiptEvidence, ...] = ()
     planning_turn: bool = False
+    itinerary_card: bool = False  # This turn shows the accepted itinerary: a new one, or read_result.
     favorite_turn: bool = False
     favorite_proposal: FavoriteProposal | None = None
     favorite_card: FavoriteCard | None = None

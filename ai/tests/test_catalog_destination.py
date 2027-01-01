@@ -200,6 +200,15 @@ def test_catalog_delegation_preserves_the_issued_candidate_identity(monkeypatch)
     assert selected.destination_source == "AGENT_DELEGATED"
     assert selected.selected_candidate_id == option.candidate_id
     assert selected.selected_region.city == option.city
+    assert selected.selection_reason == "Hợp sở thích"
+
+
+def test_selection_reasons_never_name_the_database(monkeypatch):
+    agent, _ = resolver(monkeypatch, ["hoi_an"])
+    chosen = asyncio.run(agent.select(TripRequest.model_validate(request("EXPLICIT"))))
+    assert chosen.selection_reason == "Điểm đến có trong danh mục được hỗ trợ."
+    offered = asyncio.run(agent.select(TripRequest.model_validate(request("USER_UNKNOWN"))))
+    assert offered.selection_reason == "Hợp sở thích"
 
 
 def test_city_edit_discards_stale_geography():

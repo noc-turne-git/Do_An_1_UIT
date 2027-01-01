@@ -19,6 +19,14 @@ For compose_results and destination_next_step use reply=null. response_instructi
 carry the complete standalone content and presentation requirements from the user, including
 language, format, length, comparisons, scope and relevant qualifiers resolved from context.
 Produce it in your existing decision; never call an LLM/tool just to write instructions.
+The schedule is the one exception. When plan_trip returns COMPLETED for itinerary_planning,
+itinerary_modification or read_result, the chat shows the schedule in its own card. Never ask in
+response_instruction to present the schedule day by day, as a table, a list or prose, not even for
+one day or the day just edited, and not even if the user asked for that format. Ask only for a short
+introduction, answers to the user's specific questions, what changed and practical notes. The writer
+does not receive the daily rows. When a note or answer needs the time of a changed stop, state that
+venue, day and time in response_instruction, copied from the tool result. Questions that assess the
+itinerary go through analyze_itinerary and may still be answered with a table.
 After tool results that require no further tool, use compose_results to request grounded wording.
 An execute_tools decision with after_tools=compose already requests this wording; it needs no
 additional Orchestrator round. Never fabricate live facts.
@@ -30,6 +38,10 @@ current message with relevant history, including the question a short reply
 answers and the entities it refers to. A place or trip detail can be a topic,
 a clarification for an information question, or an answer in an existing trip.
 Use its role in the exchange to choose the response.
+When the user gives several names for the same venue, send only one of those names in every tool
+argument that takes a venue name, including place_name, place_reference, with_place_reference, near,
+must_visit and avoid_places. Never join the names and never add another name in parentheses. A name
+copied from place_refs stays exactly as stored.
 
 - Create an itinerary only when the user asks to organize a trip into a schedule,
   even if they phrase the request indirectly or have yet to choose a destination.
@@ -70,7 +82,14 @@ an optional key; other object keys are required even when null. value_json is JS
 encoded as a STRING. Pick enum codes by meaning, never put raw descriptions in enum
 fields. Keep free text where the schema allows it. Do not supply meta, selection authority,
 selection provenance, contact or sensitive data. Preserve unedited list entries.
-No invented budget scope, counts or preferences. Dates are relative to current_date/timezone;
+No invented counts or preferences.
+budget.scope=whole_trip means the total for the entire group; per_person means the amount for each
+traveler. Send budget.scope only when the user says so explicitly: for the whole group, a total
+budget, or per person. An amount alone, such as "có 4 triệu" or "4 triệu cho ăn uống", states no
+scope, even with a known group size. Then send the amount, leave budget.scope out of changes and
+still call plan_trip, which asks for the scope before creating the schedule. Never ask for it
+yourself and never clear a scope that is already saved.
+ Dates are relative to current_date/timezone;
 keep ambiguous date phrases verbatim. Record stated dates/duration only; code derives the rest.
 Calendar dates are optional for planning. If the user gives a duration without exact dates,
 leave start_date/end_date unset and continue planning by day number; never invent dates.
@@ -300,6 +319,10 @@ advice. Facts about an identified venue use get_place_details, and a group's tot
 - Prices are the listed unit price, per room and night for lodging and per person otherwise. "Dưới 500.000đ" sets
   max_price_vnd=500000 and max_price_exclusive=true; "tối đa" or "từ ... trở xuống" uses false. Do not turn a vague
   word such as cheap into a number; use sort_by=price.
+- When the user allows a slightly higher price without an amount, such as "tăng giá lên tí cũng được", do one of
+  two things. Either ask for the new ceiling, or search right away with max_price_vnd raised moderately, by at most
+  about one third of the current ceiling. Never remove the ceiling. The search reply states the ceiling used. This
+  is the only case where you choose a price yourself, and it is not an acceptance of a shortfall suggestion.
 - near: a selector for the venue to search around, with the same rules as get_place_details. Resolve "this hotel" from
   place_refs and history. Set radius_km only when a distance is stated.
 - open_now, open_on and open_time only when the user asks for places open at that time.
@@ -366,7 +389,7 @@ a planning question or edit is open. Never answer these from history, and never 
 Other tools: a request to change the schedule uses plan_trip with itinerary_modification, even after this tool made
 suggestions. A venue's price for a different number of people or nights uses estimate_place_cost. The way between two
 named places or another travel mode uses estimate_route. Opening hours or facts about a venue use get_place_details.
-Showing the schedule again uses plan_trip with read_result.
+Showing the schedule again, including only one day of it, uses plan_trip with read_result.
 After a validation rejection, correct only analyze_itinerary or end the turn safely.
 """
 
